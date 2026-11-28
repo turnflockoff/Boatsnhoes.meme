@@ -52,7 +52,13 @@ class ChallengeCreate(JobCreate):
       target_worker  only this worker can take it, until the job's own deadline
       target_tier    a random active worker in this trust tier (`audit-tier-v1`:
                      new, suspect or established), worked out when it is handed out
-    Workers can't tell an aimed test from normal work either."""
+    Workers can't tell an aimed test from normal work either.
+
+    `ttl_seconds` (`test-window-v1`): leave it out and the coordinator copies the deadline
+    window of a random recent normal job of the same type, so the deadline can't give the
+    test away. A number you send is used as is (operator health warns when no recent
+    normal job of that type has it)."""
+    ttl_seconds: int | None = Field(default=None, ge=10, le=3600)  # type: ignore[assignment]
     expected_result: str = Field(min_length=1, max_length=8192)
     target_worker: str | None = Field(default=None, pattern=WORKER_ID_PATTERN)
     target_tier: Literal["new", "suspect", "established"] | None = None

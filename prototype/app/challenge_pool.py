@@ -282,13 +282,17 @@ def _lost(exc: httpx.HTTPError) -> str:
 
 def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: int, *,
                 task_type: str | None = None, target_worker: str | None = None,
-                target_tier: str | None = None, ttl_seconds: int = 600,
+                target_tier: str | None = None, ttl_seconds: int | None = None,
                 now: Callable[[], float] = time.time,
                 wait: Callable[[float], None] = time.sleep) -> dict[str, Any]:
     """Send up to `count` tests from the pool to the coordinator as hidden tests.
 
     The pool file is re-saved after every step, so whatever happens it always says which
-    tests were used. The result lists job ids and outcomes only."""
+    tests were used. The result lists job ids and outcomes only.
+
+    `ttl_seconds` None (the default, `test-window-v1`) sends no window, so the coordinator
+    copies one from recent normal work of the same type; a fixed number here made every
+    test from the pool stand out (normal jobs default to 300 s, the pool sent 600 s)."""
     if not 1 <= count <= MAX_ISSUE:
         raise PoolError(f"--count must be 1-{MAX_ISSUE}")
     if target_worker is not None and target_tier is not None:
@@ -322,8 +326,9 @@ def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: in
         save_pool(path, pool)
 
         body = {"task_type": entry["task_type"], "payload": entry["payload"],
-                "expected_result": entry["expected_result"], "ttl_seconds": ttl_seconds,
-                **target}
+                "expected_result": entry["expected_result"], **target}
+        if ttl_seconds is not None:
+            body["ttl_seconds"] = ttl_seconds
         response = None
         try:
             for _ in range(5):
@@ -408,7 +413,7 @@ def _ready_by_type(path: Path) -> Counter[str]:
 
 def issue_to_leads(path: Path, client: httpx.Client, operator_token: str, *,
                    task_type: str | None = None, max_leads: int = 10,
-                   ttl_seconds: int = 600, dry_run: bool = False,
+                   ttl_seconds: int | None = None, dry_run: bool = False,
                    now: Callable[[], float] = time.time,
                    wait: Callable[[float], None] = time.sleep) -> dict[str, Any]:
     """Aim one hidden test from the pool at each rig the vouch check lists in
@@ -579,7 +584,9 @@ def main(argv: list[str] | None = None) -> int:
             aim = p.add_mutually_exclusive_group()
             aim.add_argument("--worker", help="only this rig can take them")
             aim.add_argument("--tier", choices=TIERS, help="a random active rig in this tier")
-            p.add_argument("--ttl", type=int, default=600, help="seconds, 10-3600")
+            p.add_argument("--ttl", type=int, default=None,
+                           help="seconds, 10-3600; leave out to copy the deadline window of "
+                                "recent normal work, so the window can't give tests away")
         if name == "issue-leads":
             p.add_argument("--url", required=True,
                            help="coordinator: https://..., or http://127.0.0.1:8000 on this "
@@ -590,7 +597,9 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--task", choices=sorted(tasks.EXECUTORS),
                            help="test type to use (default: one the lead agreed on)")
             p.add_argument("--max", type=int, default=10, help=f"rigs per run, 1-{MAX_LEADS}")
-            p.add_argument("--ttl", type=int, default=600, help="seconds, 10-3600")
+            p.add_argument("--ttl", type=int, default=None,
+                           help="seconds, 10-3600; leave out to copy the deadline window of "
+                                "recent normal work, so the window can't give tests away")
             p.add_argument("--dry-run", action="store_true",
                            help="show who would get a test; send nothing")
     args = parser.parse_args(argv)
@@ -625,7 +634,7 @@ def main(argv: list[str] | None = None) -> int:
                       "should see those answers.")
             return 0 if not skipped else 1
         # issue / issue-leads
-        if not 10 <= args.ttl <= 3600:
+        if args.ttl is not None and not 10 <= args.ttl <= 3600:
             raise PoolError("--ttl must be 10-3600 seconds")
         token = os.getenv("OPERATOR_TOKEN") or ""
         if not token:

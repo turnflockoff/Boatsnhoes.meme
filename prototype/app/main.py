@@ -22,7 +22,8 @@ from . import (audit_policy, browser_guard, client_address, input_limits, key_ro
                observability, owners, points, public_counts, rate_limit, review, rewards,
                schemas, storage, tasks, vouches, workers)
 from .ledger import (MAX_JOB_EVENTS, MAX_PAGE, PAUSE_VERSION, PUBLIC_EVENTS_RULE,
-                     RELEASE_OVERDUE_SECONDS, CoordinatorPaused, HiddenTestRevealed, Ledger)
+                     RELEASE_OVERDUE_SECONDS, TEST_WINDOW_RULE, CoordinatorPaused,
+                     HiddenTestRevealed, Ledger)
 from .models import (ChallengeCreate, EnrollmentCreate, JobCreate, JobEnvelope, PauseRequest,
                      ResultSubmission, WorkerRegistration)
 from .ledger_clock import LedgerClock, default_steady
@@ -34,6 +35,10 @@ access_log = logging.getLogger("bnh.access")
 
 # Fields covered by the coordinator's Ed25519 signature (versioned; see app/schemas.py).
 SIGNED_FIELDS = schemas.SIGNED_FIELDS
+# `test-window-v1`: the window a normal job gets when its creator sends none, and the
+# longest a hidden test may have (the API's own limits on `ttl_seconds`).
+DEFAULT_JOB_TTL = int(JobCreate.model_fields["ttl_seconds"].default)
+MAX_CHALLENGE_TTL = 3600
 
 # Audit-trail events that would tell a worker which jobs are audits or challenges.
 # They stay in the database for the operator but are hidden from the public job view.
@@ -422,6 +427,26 @@ def create_app(settings: Settings | None = None,
                 f"model check, plus {tasks.LEASE_GRACE_SECONDS} s for the network "
                 f"({tasks.LEASE_RULE})"))
 
+    def challenge_window(task_type: str, payload: str, asked: int | None) -> tuple[int, str]:
+        """`test-window-v1` (code audit, thirty-fourth pass): a hidden test's deadline
+        window (seconds from creation to `expires_at`). The window is in the signed job and
+        on the public job page, so a test sent with its own fixed number (the private pool
+        always sent 600 s) stood out from normal work queued with another (300 s by
+        default). Left out, it is copied from a random one of the newest normal jobs of the
+        same type that is long enough for this test (repeats kept, so common windows are
+        picked as often as normal work uses them); with no such job, the window a normal
+        job gets by default, or the shortest that fits. A number the operator sends is used
+        as is, after the same `lease-fit-v1` check as normal work."""
+        if asked is not None:
+            check_ttl_fits(task_type, payload, asked)
+            return asked, "as-asked"
+        needed = tasks.lease_needed(task_type, payload)
+        fits = [w for w in ledger.work_windows(task_type)
+                if needed <= w <= MAX_CHALLENGE_TTL]
+        if fits:
+            return int(rng.choice(fits)), "copied-from-normal-work"
+        return max(DEFAULT_JOB_TTL, needed), "default-no-normal-work"
+
     def require_operator(token: str | None) -> None:
         expected = settings.operator_token
         if not expected:
@@ -613,6 +638,19 @@ def create_app(settings: Settings | None = None,
                             "input as another hidden test (ignoring case, spacing, "
                             "punctuation and settings like the seed); rigs that compare "
                             "notes could spot them. Prefer a fresh input for each test")
+        # `test-window-v1`: hidden tests whose deadline window gives them away.
+        windows = ledger.test_windows()
+        if windows["unlike_work"]:
+            warnings.append(f"{windows['unlike_work']} open hidden test(s) have a deadline "
+                            "window (seconds from creation to deadline) that none of the "
+                            f"newest {windows['work_jobs_compared']} normal jobs of the same "
+                            "type has, so a rig can pick them out by it (threat model #11). "
+                            "Leave ttl_seconds out (challenge_pool: leave --ttl out) to copy "
+                            "one from normal work")
+        if windows["no_work_to_compare"]:
+            warnings.append(f"{windows['no_work_to_compare']} open hidden test(s) are of a "
+                            "task type with no normal work queued yet, so every job of that "
+                            "type a rig sees is a test; queue normal work of that type too")
         if settings.public_settle_delay_seconds == 0:
             warnings.append("PUBLIC_SETTLE_DELAY_SECONDS is 0, so the public ledger shows "
                             "each result's bucket the moment it is accepted: a rig can tell "
@@ -660,6 +698,7 @@ def create_app(settings: Settings | None = None,
                 "points": points.describe(settings.points_table),
                 "auditor_pick": settings.auditor_pick,
                 "tiebreak_decides": settings.tiebreak_decides, "hidden_test_reuse": reuse,
+                "hidden_test_windows": windows,
                 "reward_scoring": settings.reward_scoring,
                 "public_settle_delay_seconds": settings.public_settle_delay_seconds,
                 "public_counts_interval_seconds": settings.public_counts_interval_seconds,
@@ -804,13 +843,14 @@ def create_app(settings: Settings | None = None,
         # Same points as normal work of this type, so a test can't be spotted by them.
         reward_points = job_points(body.task_type, body.reward_points)
         model_sha256 = validated_model_hash(body.task_type, body.payload)
-        check_ttl_fits(body.task_type, body.payload, body.ttl_seconds)
+        ttl_seconds, window_source = challenge_window(body.task_type, body.payload,
+                                                      body.ttl_seconds)
         if not tasks.get(body.task_type).verify(body.payload, body.expected_result).ok:
             raise HTTPException(status_code=422,
                                 detail="expected_result fails this task's own verifier")
         t = now()
         fields, signature = new_job_fields(body.task_type, body.payload, reward_points,
-                                           t + body.ttl_seconds, model_sha256)
+                                           t + ttl_seconds, model_sha256)
         try:
             ledger.create_job(fields, signature, settings.max_attempts, t, job_kind="challenge",
                               expected_result=body.expected_result, target=body.target())
@@ -828,7 +868,9 @@ def create_app(settings: Settings | None = None,
         log.info("job created", extra={"job_id": fields["job_id"], "task_type": body.task_type})
         job = ledger.get_job(fields["job_id"]) or {}
         return {"job_id": fields["job_id"], "status": "queued", "job_kind": "challenge",
-                "target": body.target(), "assigned_worker": job.get("assigned_worker")}
+                "target": body.target(), "assigned_worker": job.get("assigned_worker"),
+                "deadline_window": {"rule": TEST_WINDOW_RULE, "seconds": ttl_seconds,
+                                    "source": window_source}}
 
     @app.get("/v1/audits")
     def list_audits(x_operator_token: str | None = Header(default=None)) -> dict[str, Any]:

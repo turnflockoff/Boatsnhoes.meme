@@ -92,6 +92,14 @@ MAX_PAUSE_REASON = 200
 # `tasks.input_fingerprint`). A rig that remembers "Name a ship." as a test recognises
 # "name a ship" with seed 8 just as well. Rewording is still not caught.
 TEST_REUSE_RULE = "test-reuse-v2"
+
+# `test-window-v1` (0.5.86, threat model #11): a hidden test's deadline window
+# (`expires_at - created_at`, public on the job page and in the signed job) is copied from
+# one of the newest WORK_WINDOW_SAMPLE normal jobs of its type, unless the operator asks
+# for a window. Before, the private pool always sent 600 s while normal jobs used whatever
+# the submitter sent (300 s by default), so every hidden test stood out.
+TEST_WINDOW_RULE = "test-window-v1"
+WORK_WINDOW_SAMPLE = 200
 COPY_MADE_EVENT = "ledger_copy_made"
 # `ledger-clock-v1` (app/ledger_clock.py): a reward report was signed; its time is at or
 # after the report's `until`, so nothing is written into a signed period afterwards.
@@ -949,6 +957,43 @@ class Ledger:
         return {"rule": TEST_REUSE_RULE, "fingerprint": tasks.FINGERPRINT_RULE,
                 "revealed_until": until, "retired_inputs": revealed,
                 "open_sharing_input": open_sharing}
+
+    # -- hidden tests' deadline windows (`test-window-v1`) ---------------------------
+    def work_windows(self, task_type: str, limit: int = WORK_WINDOW_SAMPLE) -> list[int]:
+        """`test-window-v1` (code audit, thirty-fourth pass): the deadline windows
+        (`expires_at - created_at`, i.e. the `ttl_seconds` they were queued with) of the
+        newest `limit` normal jobs of `task_type`, newest first, repeats kept. A hidden test
+        copies one of these so its deadline can't give it away. Only `work` jobs: re-checks
+        already copy their original's window, and hidden tests must not copy each other."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT expires_at - created_at FROM jobs WHERE job_kind='work' AND "
+                "task_type=? ORDER BY created_at DESC, job_id DESC LIMIT ?",
+                (task_type, limit)).fetchall()
+        return [int(r[0]) for r in rows]
+
+    def test_windows(self) -> dict[str, Any]:
+        """Operator-only numbers for `test-window-v1`: open hidden tests (queued or leased,
+        not held) whose deadline window no recent normal job of the same type has
+        (`unlike_work`: a rig can pick them out by it), and those of a type with no recent
+        normal work at all (`no_work_to_compare`: every job of that type is a test)."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT task_type, expires_at - created_at AS window FROM jobs "
+                "WHERE job_kind='challenge' AND status IN ('queued','leased') "
+                "AND release_at IS NULL").fetchall()
+        known: dict[str, set[int]] = {}
+        unlike = alone = 0
+        for r in rows:
+            if r["task_type"] not in known:
+                known[r["task_type"]] = set(self.work_windows(r["task_type"]))
+            windows = known[r["task_type"]]
+            if not windows:
+                alone += 1
+            elif int(r["window"]) not in windows:
+                unlike += 1
+        return {"rule": TEST_WINDOW_RULE, "open": len(rows), "unlike_work": unlike,
+                "no_work_to_compare": alone, "work_jobs_compared": WORK_WINDOW_SAMPLE}
 
     def note(self, now: int, event: str, job_id: str | None = None,
              worker_id: str | None = None, detail: str | None = None) -> None:
