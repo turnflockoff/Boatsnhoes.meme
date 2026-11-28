@@ -1718,7 +1718,7 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 **Proof**
 - 11 new tests (`tests/test_report_keys.py`); **10 fail on the old code** (most because `keys` didn't exist; the core one, a late old-key period passing `check`, fails for exactly that reason, and I re-ran that scenario on the old code to confirm it passed there).
 - I broke the new code 18 ways on purpose; **all 18 were caught** (the first try missed one: dropping the whole-number check on handover times, which would have crashed `check` instead of refusing; a test now covers it). A boundary test checks that a period ending exactly at the handover second is fine.
-- Full test count on the committed tree is below.
+- **2,682 tests: 2,681 passing, 1 skipped** on the committed tree (the root-only test, as designed).
 
 **Honest limits:** the old key can still sign a fake period that ended *before* the handover and hasn't been published yet; the next genuine copy then fails `ledger_copy compare` against it, so it's noticed but not prevented. The history only helps once it is published, so publish it right after rotating. No rotation has happened and nothing is published yet. Nothing ran on a GPU.
 
