@@ -1783,3 +1783,35 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **Ctrl-C isn't the only way a program gets stopped.** `kill`, a closed terminal and the out-of-memory killer each send a different signal, and by default Python handles only Ctrl-C gracefully.
 3. **Some stops can't be caught at all.** `kill -9` gives the program no chance to clean up, so the clean-up has to be arranged beforehand, here by asking the kernel to stop the child when the parent dies.
 4. **Respect the "ignore" setting.** `nohup` works by telling a program to ignore the hang-up signal; a fix that blindly took over that signal would have broken it.
+
+## 2026-11-28 (UTC): A setting name nobody reads (0.5.84)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it's waiting for your review), and `main` has nothing the drafts branch is missing. Every GPU item left needs the rig or a decision from you, so this session did the thirty-second "code audit" pass, on something no earlier pass looked at: **what happens when a setting's name is written wrong in `.env`.** Every setting's *value* is checked strictly, but nothing checked the *names*.
+
+**Found (old tree, one real `.env` read by the real `get_settings()`; the coordinator started with no error)**
+1. **A one-letter typo switched a protection off.** `POINTS_TABLES=...` (extra S): whoever queues a job picks its points again. `COORDINATOR_HANDOVER_PUBLIC_KY=...`: key handovers no longer need your offline USB key. `TIEBREAK_DECIDE`, `REWARD_SCORE`, `RECHECK_DELAY_MAX=0`: all stayed at their defaults.
+2. **Lower case counts as a different name.** `auditor_pick=trusted-first` was ignored; the rule stayed "uniform".
+3. **A name written twice: the last line wins.** `RATE_LIMIT_PER_MINUTE=60` near the top was quietly undone by a forgotten `RATE_LIMIT_PER_MINUTE=0` (= off) further down.
+4. **A line with a space in the name was skipped** (`TRUSTED PROXIES=127.0.0.1`), with only a small python-dotenv log line.
+5. **On a rig, the worst one:** `BNH_COORDINATOR_KY=<key>` was ignored, so the worker trusted whatever coordinator key it was shown on first contact, which is exactly what setting that key is meant to prevent.
+
+**Shipped (`settings-names-v1`, new `app/settings_names.py`)**
+- One list of every setting name any part of the prototype reads, plus GPU driver options (`MESA_*`, `RADV_*`, `GGML_VK_*`) you may set on purpose.
+- **The coordinator and the worker refuse to start** when `.env` has a line it can't read, the same name twice, or a name that isn't a setting but looks like one (other case, close spelling, or last word cut off like `LEASE` for `LEASE_SECONDS`). The message lists every problem at once with its line number and "did you mean ...?". The worker stops **before** it contacts the coordinator.
+- **Warnings, not refusals,** for: other unknown names in `.env`; a typo-like name in the environment (other programs put their own names there, so refusing would be risky); and a setting in `.env` that the environment overrides (python-dotenv never replaces a value already set, e.g. by a systemd unit, so editing `.env` would do nothing). They go to the log, the worker's terminal and the operator health page.
+- Messages show names and line numbers, **never values** (`.env` holds your tokens), and names are cut to plain printable characters.
+
+**Proof**
+- The same `.env` after the fix: the coordinator stops and lists all 9 problems; the worker stops with the same list.
+- 67 new tests in `tests/test_settings_names.py`, through the real `get_settings()` and the real worker start-up with real `.env` files. **28 fail on the old code**; the rest test the new module on its own. Two of them keep the list honest: every name the source code reads (found by reading the code itself) and every name in `.env.example` must be on it, so a new setting can't be forgotten. 35 ordinary environment names (including the ones GitHub Actions sets) are checked not to be mistaken for typos, and `.env.example` copied as is starts with no warnings.
+- I broke the new code 18 ways on purpose (duplicates allowed, unreadable lines allowed, case check off, the "cut off" rule off, matching too strict or too loose, typos as warnings only, override check reversed, names not cleaned, a setting missing from the list, the check not called by the coordinator or the worker, warnings not on the health page...); **all 18 were caught** (the "cut off" rule only after I added `LEASE` and `PUBLIC_SETTLE` cases, which no close-spelling match finds).
+- **2,784 tests: 2,783 passing, 1 skipped** on the committed tree (the root-only test, as designed).
+
+**Honest limits:** this is about names; wrong *values* were already refused by each setting's own check. A name that is unknown but not close to any setting (`MY_NOTES`) is only a warning. Other tools (`publish_report`, `rewards`) read `BNH_COORDINATOR_KEY` from the environment as before. If your own `.env` has a typo today, the coordinator will now refuse to start until you fix the line it names (see USER_TODO). Nothing ran on a GPU.
+
+**What you learned**
+1. **Silence is the dangerous failure.** A program that crashes on a typo gets fixed in a minute; one that ignores the typo runs for months with the protection off while you believe it's on.
+2. **Settings are matched by exact name.** `POINTS_TABLE` and `POINTS_TABLES` (or `auditor_pick` and `AUDITOR_PICK`) are as different to a program as two unrelated words.
+3. **In a `.env` file, the last line wins.** A name written twice doesn't give an error; the earlier value just disappears. Keep one line per setting.
+4. **The environment beats `.env`.** If something already set a value (a service file, your shell), `.env` doesn't replace it, so an edit there can look like it "doesn't work".
+5. **Error messages about secrets name the line, not the value.** That way the message can go in a log or a chat without leaking a token.
