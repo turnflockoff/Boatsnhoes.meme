@@ -21,14 +21,15 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 import time
 from pathlib import Path
 from typing import Any
 
 import httpx
-from dotenv import load_dotenv
+from dotenv import find_dotenv, load_dotenv
 
-from app import child_guard, schemas, secret_file, tasks
+from app import child_guard, schemas, secret_file, settings_names, tasks
 from app.key_rotation import RotationError, check_announcement, follow_chain
 from app.security import sha256_text
 from app.signing import fingerprint, parse_public_key, verify_manifest
@@ -363,8 +364,22 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(child_guard.exit_code(exc)) from None
 
 
+def load_settings_file(environ: dict[str, str] | None = None) -> None:
+    """Load `.env` like before, then check its names (`settings-names-v1`): a typo like
+    `BNH_COORDINATOR_KY` used to be ignored, so the worker trusted whatever coordinator key
+    it was shown first. Problems stop the worker; softer findings are printed as notes."""
+    path = find_dotenv()  # searched upward from this file's folder, as load_dotenv() did
+    load_dotenv(path)
+    try:
+        notes = settings_names.enforce(path, os.environ if environ is None else environ)
+    except settings_names.SettingsNameError as exc:
+        raise SystemExit(f"Stopped: {exc}") from exc
+    for note in notes:
+        print(f"Note ({settings_names.RULE}): {note}", file=sys.stderr, flush=True)
+
+
 def _main(argv: list[str] | None = None) -> None:
-    load_dotenv()
+    load_settings_file()
     parser = argparse.ArgumentParser(description="Local deterministic demo worker")
     parser.add_argument("--url", default="http://127.0.0.1:8000")
     parser.add_argument("--worker-id", default="demo-worker-01")

@@ -5,12 +5,16 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import find_dotenv, load_dotenv
 
+from . import settings_names
 from .client_address import parse_trusted_proxies
 from .points import parse_points_table
 
-load_dotenv()
+# The same file load_dotenv() finds on its own (searched upward from this folder), kept so
+# `settings-names-v1` checks exactly the file whose values were loaded.
+_DOTENV_PATH = find_dotenv()
+load_dotenv(_DOTENV_PATH)
 
 log = logging.getLogger("bnh.config")
 
@@ -116,6 +120,10 @@ class Settings:
     # How often the coordinator's release timer looks for held re-checks that are due
     # (seconds). 0 = no timer (tests call app.state.release_held themselves).
     recheck_release_tick_seconds: float = 0.0
+    # `settings-names-v1` (app/settings_names.py): warnings about `.env` and the environment
+    # found at start (unknown names, a typo-like name in the environment, a value in `.env`
+    # the environment overrides). Shown on the operator health page. Names only, no values.
+    settings_warnings: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not 0 <= self.recheck_delay_min_seconds <= self.recheck_delay_max_seconds:
@@ -214,6 +222,11 @@ def reward_scoring_env() -> str:
 def get_settings() -> Settings:
     from .tasks import EXECUTORS  # the task types a points table must cover
 
+    # `settings-names-v1`: a typo'd, duplicated or unreadable name in `.env` stops the start
+    # here, before any value is read, instead of quietly leaving a protection off.
+    name_warnings = settings_names.enforce(_DOTENV_PATH, os.environ)
+    for warning in name_warnings:
+        log.warning("setting name: %s", warning)
     db = _database_path()
     if os.getenv("PROTOTYPE_SECRET"):
         log.warning("PROTOTYPE_SECRET is no longer used: job manifests are now signed with the "
@@ -269,4 +282,5 @@ def get_settings() -> Settings:
                                            min(60, recheck_max), 0, 86400),
         recheck_delay_max_seconds=recheck_max,
         recheck_release_tick_seconds=float(_int_env("RECHECK_RELEASE_TICK_SECONDS", 1, 1, 60)),
+        settings_warnings=tuple(name_warnings),
     )

@@ -586,6 +586,8 @@ def create_app(settings: Settings | None = None,
             warnings.append("SUBMITTER_TOKEN is set but POINTS_TABLE isn't, so whoever holds "
                             f"the submitter token picks each job's points (up to "
                             f"{points.MAX_POINTS}); set POINTS_TABLE to fix points per task type")
+        # `settings-names-v1`: unknown or overridden setting names found at start.
+        warnings.extend(f"setting name: {w}" for w in settings.settings_warnings)
         # `test-reuse-v2`: hidden tests that share an input (or a near copy of one) with
         # another hidden test.
         reuse = ledger.test_reuse()
