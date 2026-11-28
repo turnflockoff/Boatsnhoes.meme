@@ -1745,7 +1745,7 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 - 19 new tests in `tests/test_log_screen.py`: the real app with an anonymous hostile path; every coordinator log line from hostile requests, in both formats; each of 13 risky characters in a field, a list, a dict key, the message and an error. **14 fail on the old code**; the other 5 are characters JSON already escaped, kept so they stay that way.
 - I broke the new code 10 ways on purpose (back to `ensure_ascii=False`, error text not cleaned, no indent, a looser "plain text" rule...); **all 10 were caught**.
 - Real uvicorn after the fix, both formats: **0 non-ASCII bytes** in the whole log, and the JSON line decodes to the exact path sent.
-- **2,700 tests: 2,699 passing, 1 skipped** on the committed tree (the root-only test, as designed).
+- **2,701 tests: 2,700 passing, 1 skipped** on the committed tree (the root-only test, as designed).
 
 **Honest limits:** an emoji in a label now shows as `⛵` in the raw log (any JSON viewer shows it normally). Files the GPU tools write from your own card's readings keep non-ASCII as is, since that's your machine's data, not a stranger's. uvicorn's own start-up and error lines aren't ours; its access log stays off (`--no-access-log`) and it quotes paths anyway. Nothing ran on a GPU.
 
