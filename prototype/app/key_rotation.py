@@ -374,6 +374,10 @@ def main(argv: list[str] | None = None) -> int:
             print("Restart the coordinator now. Workers that pinned the old key will follow "
                   "the signed handover; workers given a key by hand need the new one:")
             print(f"public_key  {entry['new_public_key']}")
+            # `reports-key-v1`: the public logbook must learn when the old key was retired.
+            print("Then publish the handover history to the public logbook, so the old key "
+                  f"can't sign a newer period: python -m app.publish_report keys "
+                  f"{history_path(path)}")
             return 0
         if not path.exists():
             print(f"error: {path} does not exist")

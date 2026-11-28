@@ -15,6 +15,7 @@ that period has been closed for 7 days.
 reports/
   index.json                                   list of published periods (bnh-reports-index/1)
   index.html                                   the website page (reads index.json)
+  key-history.json                             coordinator key handovers (after a rotation)
   2026-12-01T0000Z_2026-12-08T0000Z/           one folder per closed period (UTC)
     report.json                                signed reward report for that period
     ledger-copy.sqlite3                        redacted ledger up to the end of the period
@@ -43,7 +44,11 @@ python -m app.ledger_copy compare ../reports/<older>/ledger-copy.sqlite3 ../repo
 ```
 
 Get the coordinator's public key from more than one place (`index.json`, the website, a
-project post) and check they match. After a key rotation, pass `--public-key` once per key.
+project post) and check they match. After a key rotation, the coordinator's handover history
+is published here as `key-history.json`: then pass only the **current** key. Older keys are
+trusted through the chain of handovers (each signed by the old and the new key), and a period
+signed by a key that was already handed over when the period ended is flagged as a problem
+(`reports-key-v1`). Without that file, trusting several keys lets any of them sign any period.
 The tools treat every copy as a file from a stranger: they refuse one that holds anything
 but the plain ledger tables (views, triggers, extra tables), is damaged or is oversized, and
 they never change the file while checking it (`copy-open-v1`, `prototype/app/copy_guard.py`).
@@ -67,12 +72,20 @@ python -m app.publish_report add ~/bnh-private/report.json ~/bnh-private/ledger-
     --public-key <coordinator key>
 ```
 
+After a key rotation, publish the history before the next period (it holds no secrets,
+and the published file can only be extended):
+
+```bash
+python -m app.publish_report keys ./data/coordinator-signing.key.history.json
+```
+
 `add` refuses the live ledger (only redacted copies), unsigned or edited reports, a copy that
 doesn't match the report, a period that ended less than 7 days ago (`--min-wait-hours`), a
 period that overlaps or comes before one already posted, a period that would leave a gap
 with results in it (each new period must start where the last one ended, or at least leave
 out no accepted result; the first one must start at or before the first result), a copy that
-changes already-posted history, and anything already published (files here are never replaced). Then commit the new
+changes already-posted history, a report signed by a key that was handed over before the
+period ended (or by a key not in `key-history.json`), and anything already published (files here are never replaced). Then commit the new
 folder and `index.json`, open a pull request, and it goes live when merged into `main`.
 CI re-runs `check` on this folder for every change.
 

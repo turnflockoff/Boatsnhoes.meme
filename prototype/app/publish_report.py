@@ -25,13 +25,36 @@ copy is still there.
     period's start (or, for the first period, before its start) the copy has no accepted
     results, so every result lands in exactly one published period (`reports-gap-v1`);
   * the previous published copy and this one pass `ledger_copy compare` (the earlier
-    history is unchanged).
+    history is unchanged);
+  * if the coordinator's key history is published (`reports/key-history.json`), the key
+    that signed the report is one of its keys and wasn't handed over before the period
+    ended (`reports-key-v1`, below).
 It then writes `reports/<period>/report.json`, `ledger-copy.sqlite3` and `SHA256SUMS`, and
 adds the period to `reports/index.json`. It doesn't touch git: commit and open a pull
 request yourself, and it goes live on the site when that is merged into main.
 
 `check` re-checks everything already in the folder (file hashes, signatures, every report
 against its copy, every copy against the one before) and changes nothing. CI runs it.
+
+Key rotations (`reports-key-v1`, code audit pass 29). A rotation usually happens because the
+old key may have been stolen. Without the history the logbook can't tell which key was in
+use when, so "trust the old and the new key" let the old key sign any period, including one
+that ended long after it was retired. After every rotation, publish the coordinator's
+public handover history (it holds no secrets):
+
+    python -m app.publish_report keys ./data/coordinator-signing.key.history.json
+
+With `reports/key-history.json` in place:
+  * a period signed by a key that was handed over before the period ended is refused by
+    `add` and flagged by `check` (`rewards report --sign` only signs after `until`, and the
+    old private key is deleted at the handover, so a genuine one can't exist);
+  * every period must be signed by one of the history's keys;
+  * a reader passes only the current key; older keys are trusted through the signed chain
+    of handovers (never the other way round);
+  * the published history can only be extended, never rewritten or shortened.
+What it can't catch: the old key signing a fake period that ended *before* the handover and
+wasn't published yet. The next genuine copy then fails `ledger_copy compare` against it.
+
 Simulated, off-chain points only.
 """
 from __future__ import annotations
@@ -51,6 +74,7 @@ from typing import Any
 from . import json_file, rewards
 from .ledger import Ledger
 from .ledger_compare import CompareError, compare_copies
+from .key_rotation import HISTORY_FORMAT, RotationError, check_history
 from .ledger_copy import COPY_FORMAT, copy_info
 from .json_file import MAX_REPORT_BYTES
 from .signing import fingerprint, parse_public_key
@@ -62,6 +86,8 @@ INDEX_NAME = "index.json"
 REPORT_NAME = "report.json"
 COPY_NAME = "ledger-copy.sqlite3"
 SUMS_NAME = "SHA256SUMS"
+KEYS_NAME = "key-history.json"
+KEY_RULE = "reports-key-v1"
 DEFAULT_DIR = Path(__file__).resolve().parents[2] / "reports"
 DEFAULT_MIN_WAIT_HOURS = 168
 SITE_URL = "https://boatsnhoes.meme/reports/"
@@ -118,6 +144,112 @@ def _trusted_key(value: str | None) -> str:
     return key
 
 
+# -- key history (`reports-key-v1`) ------------------------------------------------------
+def _load_key_history(path: Path) -> list[dict[str, Any]]:
+    """The handovers in a `bnh-key-history/1` file, read like any file from a stranger and
+    checked link by link (every handover signed by its old and new key). Raises
+    PublishError for anything else; FileNotFoundError if there is no file."""
+    path = Path(path)
+    if path.is_symlink():
+        raise PublishError(f"{KEYS_NAME} is a symlink")
+    try:
+        data = json_file.load(path, KEYS_NAME)
+    except FileNotFoundError:
+        raise
+    except (OSError, ValueError) as exc:
+        raise PublishError(f"{KEYS_NAME} is not readable: {exc}") from None
+    if not isinstance(data, dict) or set(data) != {"format", "rotations"} \
+            or data["format"] != HISTORY_FORMAT or not isinstance(data["rotations"], list):
+        raise PublishError(f"{KEYS_NAME}: not a {HISTORY_FORMAT} file")
+    rotations = data["rotations"]
+    for i, entry in enumerate(rotations, start=1):
+        if not isinstance(entry, dict) or not _is_int(entry.get("sequence")) \
+                or not _is_int(entry.get("rotated_at")) \
+                or _signed_by(entry.get("old_public_key")) is None \
+                or _signed_by(entry.get("new_public_key")) is None:
+            raise PublishError(f"{KEYS_NAME}: handover {i} is malformed (whole-number "
+                               "sequence and time, lowercase public keys)")
+    try:
+        check_history(rotations)
+    except RotationError as exc:
+        raise PublishError(f"{KEYS_NAME}: {exc}") from None
+    return rotations
+
+
+def _folder_history(folder: Path) -> list[dict[str, Any]]:
+    """The key history published in `folder`, or [] if none is."""
+    try:
+        return _load_key_history(Path(folder) / KEYS_NAME)
+    except FileNotFoundError:
+        return []
+
+
+def _key_chain(rotations: list[dict[str, Any]]) -> list[str]:
+    """Every coordinator key in order, oldest first."""
+    if not rotations:
+        return []
+    return [rotations[0]["old_public_key"]] + [e["new_public_key"] for e in rotations]
+
+
+def _trust_through_chain(trusted: set[str], rotations: list[dict[str, Any]]) -> set[str]:
+    """A trusted key also vouches for every key handed over (directly or not) to it. Trust
+    never runs forward: an old key doesn't vouch for its successors."""
+    chain = _key_chain(rotations)
+    out = set(trusted)
+    for i, key in enumerate(chain):
+        if key in trusted:
+            out.update(chain[:i])
+    return out
+
+
+def _key_problem(key: str, until: int, rotations: list[dict[str, Any]]) -> str | None:
+    """Why `key` can't have signed a period ending at `until`, or None."""
+    if not rotations:
+        return None
+    if key not in _key_chain(rotations):
+        return (f"signed by {fingerprint(key)}, which isn't one of the coordinator keys in "
+                f"{KEYS_NAME}")
+    retired = {e["old_public_key"]: e["rotated_at"] for e in rotations}
+    if key in retired and until > retired[key]:
+        return (f"signed by {fingerprint(key)}, a key handed over at {retired[key]}, but the "
+                f"period ends at {until}: a retired key can't have signed it (old key "
+                "stolen or kept?)")
+    return None
+
+
+def publish_keys(source: Path, folder: Path) -> dict[str, Any]:
+    """Publish (or extend) the coordinator's key history in `folder`. Refuses a history that
+    isn't a valid chain, one that rewrites or shortens what is published, and one under
+    which a period already published turns out to be signed by a retired key."""
+    folder = Path(folder)
+    try:
+        new = _load_key_history(Path(source))
+    except FileNotFoundError:
+        raise PublishError(f"file not found: {say(str(source))}") from None
+    if not new:
+        raise PublishError("that history has no handovers yet; nothing to publish")
+    old = _folder_history(folder)
+    if new[:len(old)] != old or len(new) < len(old):
+        raise PublishError(f"that history doesn't start with the {len(old)} handover(s) "
+                           f"already in {KEYS_NAME}; published history is only ever "
+                           "extended, never rewritten")
+    if new == old:
+        return {"added": 0, "rotations": len(new), "current": _key_chain(new)[-1]}
+    for p in load_index(folder)["periods"]:
+        label, problem = _entry_shape(p)
+        if problem:
+            raise PublishError(f"{INDEX_NAME} is damaged ({label}: {problem}); run "
+                               "`publish_report check` and fix it first")
+        issue = _key_problem(p["signed_by"]["public_key"], p["until"], new)
+        if issue:
+            raise PublishError(f"period {label} is already published and {issue}. Treat this "
+                               "as an incident (docs/INCIDENT-RESPONSE.md) before publishing "
+                               "the history")
+    folder.mkdir(parents=True, exist_ok=True)
+    _write_json(folder / KEYS_NAME, {"format": HISTORY_FORMAT, "rotations": new})
+    return {"added": len(new) - len(old), "rotations": len(new), "current": _key_chain(new)[-1]}
+
+
 def _is_copy(path: Path) -> dict[str, Any]:
     try:
         info = copy_info(path)
@@ -171,6 +303,13 @@ def plan(report_path: Path, copy_path: Path, folder: Path, public_key: str | Non
         raise PublishError(f"{report_path.name} is not a reward report")
     if "signature" not in report:
         raise PublishError("the report is not signed; make it with `rewards report --sign`")
+    rotations = _folder_history(folder)
+    # `reports-key-v1`: the key you trust also vouches for the keys handed over to it.
+    named = (report.get("signature") or {}).get("public_key") \
+        if isinstance(report.get("signature"), dict) else None
+    if isinstance(named, str) and named.strip().lower() in \
+            _trust_through_chain({key}, rotations):
+        key = named.strip().lower()
     problems = rewards.check_signature(report, key)
     if problems:
         raise PublishError("signature check failed: " + "; ".join(problems))
@@ -182,6 +321,9 @@ def plan(report_path: Path, copy_path: Path, folder: Path, public_key: str | Non
             or not _is_int(period.get("until")):
         raise PublishError("the report has no valid period")
     since, until = period["since"], period["until"]
+    issue = _key_problem(key, until, rotations)
+    if issue:
+        raise PublishError(issue)
 
     info = _is_copy(copy_path)
     if info["until"] != until:
@@ -377,6 +519,12 @@ def check_folder(folder: Path, public_keys: list[str] | str | None = None) -> li
     trusted = {_trusted_key(k) for k in public_keys} if public_keys else (
         {_trusted_key(None)} if os.environ.get("BNH_COORDINATOR_KEY") else set())
     problems: list[str] = []
+    try:
+        rotations = _folder_history(folder)
+    except PublishError as exc:
+        problems.append(str(exc))
+        rotations = []
+    trusted = _trust_through_chain(trusted, rotations)
     extra = sorted(set(index) - INDEX_KEYS)
     if extra:
         problems.append(f"{INDEX_NAME} has unexpected fields: {say(', '.join(extra), 80)}")
@@ -446,6 +594,9 @@ def check_folder(folder: Path, public_keys: list[str] | str | None = None) -> li
         if trusted and key not in trusted:
             problems.append(f"{pid}: signed by {fingerprint(key)}, not a key you trust ("
                             + ", ".join(sorted(fingerprint(k) for k in trusted)) + ")")
+        issue = _key_problem(key, until, rotations)
+        if issue:
+            problems.append(f"{pid}: {issue}")
         try:
             report = json_file.load(report_path, REPORT_NAME, max_bytes=MAX_REPORT_BYTES)
             info = _is_copy(copy_path)
@@ -505,7 +656,13 @@ def main(argv: list[str] | None = None) -> int:
     chk = sub.add_parser("check", help="re-check everything already published")
     chk.add_argument("--dir", type=Path, default=DEFAULT_DIR)
     chk.add_argument("--public-key", action="append", default=None,
-                     help="trusted coordinator key; repeat it after a key rotation")
+                     help="trusted coordinator key: the current one is enough once the key "
+                          "history is published (`keys`)")
+    keys = sub.add_parser("keys", help="publish or extend the coordinator's key history "
+                                       "(after a key rotation)")
+    keys.add_argument("history", type=Path,
+                      help="the coordinator's <signing key>.history.json")
+    keys.add_argument("--dir", type=Path, default=DEFAULT_DIR)
     args = parser.parse_args(argv)
     now = int(time.time())
 
@@ -521,9 +678,27 @@ def main(argv: list[str] | None = None) -> int:
         count = len(load_index(args.dir)["periods"])
         print(f"OK: {count} published period(s) check out (hashes, signatures, reports "
               "against copies, history unchanged between copies)")
+        if args.public_key and len(set(args.public_key)) > 1 \
+                and not (args.dir / KEYS_NAME).exists():
+            print(f"Warning: several keys trusted and no {KEYS_NAME} here, so any of them may "
+                  "sign any period, even one that ended after that key was retired. Publish "
+                  "the key history with `publish_report keys`, then pass only the current key.")
         if count and not (args.public_key or os.environ.get("BNH_COORDINATOR_KEY")):
             print("No trusted key given, so this only shows the folder is consistent with "
                   "itself. Add --public-key <coordinator key> to check who signed it.")
+        return 0
+
+    if args.cmd == "keys":
+        try:
+            done = publish_keys(args.history, args.dir)
+        except PublishError as exc:
+            print(f"refused: {exc}", file=sys.stderr)
+            return 2
+        print(f"{done['added']} new handover(s); {done['rotations']} in {args.dir.name}/"
+              f"{KEYS_NAME}. Current key: {fingerprint(done['current'])}")
+        if done["added"]:
+            print(f"Next: commit {args.dir.name}/{KEYS_NAME} and open a pull request. From "
+                  f"now on check with only the current key: --public-key {done['current']}")
         return 0
 
     try:

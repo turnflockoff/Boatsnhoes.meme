@@ -77,7 +77,12 @@ coordinator but never restart it. Workers see `503` with `Retry-After: 60`; the 
    key file can't move workers to their own key.
 3. Without a handover key, tell rig owners privately to re-pin the new public key
    fingerprint, which you read to them from `python -m app.key_rotation show`.
-4. Resume.
+4. Publish the handover history to the public logbook (`python -m app.publish_report keys
+   ./data/coordinator-signing.key.history.json`, commit, pull request), so a report the old
+   key signs for any later period is refused and flagged (`reports-key-v1`). If it refuses
+   because a period already published was signed by the old key after the handover, that
+   period is fake: say so publicly where notices go.
+5. Resume.
 
 ### A bug is paying the wrong points
 1. Pause, so no more jobs are handed out under the bug.

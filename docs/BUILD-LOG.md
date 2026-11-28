@@ -1699,3 +1699,31 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 1. **"No overlaps" and "no gaps" are two different rules.** Stopping double counting doesn't stop leaving things out. A list of periods is only complete if each one starts where the last one ended (or the space between is provably empty).
 2. **A missing thing is the hardest to spot.** Every check here looked at what *was* published, and all of it was correct. The problem was what wasn't there, so the check has to go and look in the bigger copy for anything left out.
 3. **Allow the harmless case.** A gap with no results in it hurts nobody, so it's allowed; refusing it would just make you re-sign a report for no reason.
+
+## 2026-11-28 (UTC): A retired signing key could still sign the public logbook (0.5.81)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it's waiting for your review), and `main` has nothing the drafts branch is missing. Every GPU item left needs the rig or a decision from you, so this session did the twenty-ninth "code audit" pass, where two earlier features meet: **key rotation** (replacing the coordinator's signing key, usually because the old one may have been stolen) and the **public logbook** (`/reports/`, signed reward reports).
+
+**Found (old tree, `publish_report`)**
+1. **The logbook never heard about a rotation.** Its README said "after a key rotation, pass `--public-key` once per key", so the old and the new key were both trusted for *every* period.
+2. **So the old key could sign the future.** In a test, the key K0 was handed over to K1 at `T0+300`; period 2 ended at `T0+400` and was signed by K0. `add --public-key K0` published it, `check --public-key K0 --public-key K1` passed, and CI's `check` (no key) passed.
+3. **A stolen key file was enough.** The ledger copy that goes with a fake period can be built on top of the public copies, so a thief needs nothing else.
+
+**Shipped**
+- `python -m app.publish_report keys ./data/coordinator-signing.key.history.json` publishes the coordinator's handover history (it holds no secrets) as `reports/key-history.json`. It's read like any file from a stranger, each handover must be signed by its old and new key, and the published file can only grow, never be rewritten. It refuses if a period already published breaks the rule below, because then a fake is already up.
+- With that file, `add` refuses and `check` flags (CI too, no key needed) a period signed by a key that was **handed over before the period ended**, or by a key that isn't in the history. A genuine one can't exist: reports are signed only after the period ends, and the old private key is deleted at the handover.
+- Readers now pass only the **current** key; older keys are trusted through the signed chain of handovers, never the other way round.
+- `check` warns when you trust several keys and no history is published. `key_rotation rotate` prints the `keys` command, and the incident plan has the step.
+
+**Proof**
+- 11 new tests (`tests/test_report_keys.py`); **10 fail on the old code** (most because `keys` didn't exist; the core one, a late old-key period passing `check`, fails for exactly that reason, and I re-ran that scenario on the old code to confirm it passed there).
+- I broke the new code 18 ways on purpose; **all 18 were caught** (the first try missed one: dropping the whole-number check on handover times, which would have crashed `check` instead of refusing; a test now covers it). A boundary test checks that a period ending exactly at the handover second is fine.
+- Full test count on the committed tree is below.
+
+**Honest limits:** the old key can still sign a fake period that ended *before* the handover and hasn't been published yet; the next genuine copy then fails `ledger_copy compare` against it, so it's noticed but not prevented. The history only helps once it is published, so publish it right after rotating. No rotation has happened and nothing is published yet. Nothing ran on a GPU.
+
+**What you learned**
+1. **A signature says who, not when.** A key that was retired yesterday still makes valid signatures today. To know whether a signature is believable you also need to know when the key stopped being yours.
+2. **Rotating a key is only half the job; telling everyone is the other half.** The rigs already learned about rotations; the public logbook didn't, so it kept trusting the old key forever.
+3. **"Trust both" is a trap.** Trusting the old and the new key sounds safe, but it gives the old key (the one you were worried about) exactly the same power as the new one.
+4. **Trust can flow backwards, not forwards.** The new key can vouch for the old one (the old key signed the handover to it), but the old key must never vouch for its successors, or a thief could hand "your" identity to themselves.
