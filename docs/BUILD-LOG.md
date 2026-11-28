@@ -1844,3 +1844,32 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **Names can lie, so check the name.** DNS rebinding works because a site's name can be pointed at any address, even yours. The defence is cheap: the coordinator refuses any name it wasn't told to answer to.
 3. **A page can do harm without reading anything.** Browsers stop pages from *reading* other sites, but not from *sending* to them. Enough sends can use up limits meant for someone else.
 4. **Refuse before you count.** If a refused request still counts against an address, an attacker can use your own protection to lock you out. The order of checks matters as much as the checks.
+
+## 2026-11-28 (UTC): What a rig can tell from a job's deadline (0.5.86)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it's waiting for your review), and `main` has nothing the drafts branch is missing. Every GPU item left needs the rig or a decision from you, so this session did the thirty-fourth "code audit" pass, on something no earlier pass looked at: **whether a hidden test's deadline gives it away.** Earlier passes hid tests' points, events, timing and public totals, but not the deadline.
+
+**Found (old tree, in-process coordinator, the real `challenge_pool` code)**
+1. **Every job says how long it was given.** The deadline (`expires_at`) is part of the signed job each rig receives, and the public job page shows it next to the time the job was made. Deadline minus creation time is the job's *window*.
+2. **Hidden tests had their own window.** Normal jobs get whatever window the submitter sends (300 s by default). The private pool (`challenge_pool issue` and `issue-leads`) always sent **600 s**.
+3. **So one subtraction spotted them.** With 20 normal jobs and 20 hidden tests queued at the defaults, a rig that guessed "hidden test" whenever the window wasn't 300 s was **right 40 times out of 40**: 20 of 20 tests spotted, no normal job wrongly flagged, before running anything. It didn't even need the job page: the time left on the signed deadline when the job is handed out said the same.
+
+**Shipped (`test-window-v1`)**
+- **Hidden tests copy normal work.** When a test is sent without `ttl_seconds`, the coordinator picks the window of a random one of the newest 200 normal jobs of the same kind. Common windows come up as often as normal work uses them. Windows too short for the test are skipped, and re-checks and other tests are never copied (so one odd window can't spread).
+- **No normal work yet?** Then it uses the normal default (300 s, or the shortest that fits), and the operator health page warns: if a kind of job only ever appears as a test, every job of that kind is a test.
+- **Your own number still works,** but the health page warns when no recent normal job has that window.
+- **The pool sends no window** unless you pass `--ttl`. The coordinator's reply to you says where the window came from; nothing about it reaches rigs or public pages.
+
+**Proof**
+- The same 40-job replay after the fix: every window, test or not, is 300 s, so the guess is no better than a coin toss.
+- 16 new tests in `tests/test_test_window.py`, **14 fail on the old code**: the replay through the real pool code, the signed deadline, 400 picks following normal work's 60/30/10 mix, only the newest 200 counted, too-short windows skipped, same kind only, tests and re-checks never copied, your own window used, still length-checked and warned about (and the warning gone once the test is done), nothing leaking to rigs, and the pool and its command line sending no window by default.
+- I broke the new code 16 ways on purpose (ignore normal work, count every job kind, oldest instead of newest, mix job kinds, no length check, always the newest or the shortest window, skip the check on your own number, drop either warning, count finished tests, pool always 600, command line default 600, no range check, `issue-leads` 600, API default 300). **All 16 were caught** (the command-line default only after I added a test for it).
+- **2,852 tests: 2,851 passing, 1 skipped** on the committed tree (the root-only test, as designed).
+
+**Honest limits:** this hides the deadline, not everything. A test still shows up when you send it, so if normal work only ever arrives at fixed times, a job in between is a hint; two rigs comparing notes can still match prompts. A coordinator older than 0.5.86 gives a test with no window its old default (300 s), which can be too short for an AI test; it is then refused and goes back into the pool. No change to the ledger layout. Nothing ran on a GPU.
+
+**What you learned**
+1. **Every visible number is a fingerprint.** A secret test only stays secret if *everything* a rig can see about it looks like normal work: points, timing, and even how long it was given.
+2. **Defaults leak.** Nobody chose to make tests stand out; two programs just had different default numbers (300 vs 600). Differences you didn't pick are the easiest ones to miss.
+3. **Copying beats guessing.** Rather than picking a "normal-looking" number, the coordinator copies a real one from recent normal work, so tests follow whatever normal work does, even when that changes.
+4. **Measure the leak with a simple guesser.** "Right 40 of 40" before and "no better than chance" after is a clearer proof than any argument that the fix works.
