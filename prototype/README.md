@@ -396,6 +396,15 @@ Tested in software only. Fourth pass of the "code audit" item. Three tools read 
 
 **Limits:** it makes reading these files safe and the page's numbers match the signed files. It doesn't make a report true (the signature, consistency checks and `compare` do that), and a person still has to get the coordinator's key from somewhere they trust.
 
+## Implemented: a stopped worker no longer leaves llama-cli running (0.5.83, `child-stop-v1`)
+
+Tested in software, with real processes and a fake llama-cli. Thirty-first pass of the "code audit" item: **what happens to the program a worker starts when the worker itself is stopped.**
+
+- **Found (old tree):** llama-cli (worker) and the test command (`app.gpu_run`) run in their own process group, so a timeout stops all of it, but only Ctrl-C was handled. After `kill <worker>` (SIGTERM), a closed terminal or dropped SSH session (SIGHUP), or `kill -9` / the out-of-memory killer (SIGKILL), the worker was gone and llama-cli **kept running**, keeping the card and its VRAM busy for the next job, and the hidden test's prompt file stayed in /tmp. `gpu_run` stopped the same way wrote no report and left its test running.
+- **Fix (`app/child_guard.py`):** on Linux the child is started with "kill me when my parent ends" (`PR_SET_PDEATHSIG = SIGKILL`; it exits before running anything if the parent is already gone), which covers `kill -9` and crashes. `demo_worker.main` and `gpu_run.main` turn SIGTERM and SIGHUP into the same clean stop as Ctrl-C: llama-cli's process group stopped, prompt file deleted, `gpu_run`'s report still written (marked stopped early). The worker prints `Stopped (SIGTERM)...` and exits 143 (129 for SIGHUP, 130 for Ctrl-C). A signal set to "ignore" is left alone, so `nohup python demo_worker.py` survives a closed terminal.
+- **Proof:** `tests/test_child_stop.py` (16 tests): a helper process runs the real `llm_runner.run`, `demo_worker.main` or `gpu_run.main` with a fake that records its pid; the test stops the helper with each signal and checks the fake is gone, the prompt deleted, the report written, the exit code and message; one test reads `PR_GET_PDEATHSIG` from inside the child. **11 fail on the old code**; 16 of 16 deliberate breakages caught.
+- **Limits:** on `kill -9` the prompt file is still left (nothing gets to run; the folder is owner-only). Linux only. Under systemd the default `KillMode=control-group` already stopped everything, so this mattered for workers run by hand, in tmux/screen, over SSH or from scripts. No GPU.
+
 ## Implemented: what strangers can put in the coordinator's log (0.5.82, `log-screen-v1`)
 
 Tested in software, plus a real uvicorn coordinator before and after. Thirtieth pass of the "code audit" item: **the coordinator's own log, and who writes the text in it.** The 0.5.61 pass (`operator-screen-v1`) cleaned the operator's text views and said "JSON output doesn't need it". For the log, that was only half true.

@@ -1754,3 +1754,32 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **"It's JSON, so it's safe" was only half true.** JSON escapes the classic control characters, but there are dangerous ones outside plain ASCII too. One setting (`ensure_ascii`) decided whether those were escaped.
 3. **Text that reads backwards is an attack too.** A right-to-left mark doesn't run any code; it just makes a line *look* different from what it says (for example a status that reads in reverse). Logs are evidence, so they must look exactly like what they contain.
 4. **Clean for display, keep the original.** The fix doesn't throw anything away: the escaped JSON still decodes to the exact characters sent, so you can investigate who sent what.
+
+## 2026-11-28 (UTC): A stopped worker left llama-cli running on the card (0.5.83)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it's waiting for your review), and `main` has nothing the drafts branch is missing. Every GPU item left needs the rig or a decision from you, so this session did the thirty-first "code audit" pass, on something no earlier pass looked at: **what happens to the program a worker starts when the worker itself is stopped.** The worker starts llama-cli for each AI job, and `app.gpu_run` (the Phase 3 test recorder) starts your test command. Both put that program in its own process group so a timeout can stop all of it, but only Ctrl-C was handled.
+
+**Found (old tree, real processes, a fake llama-cli that sleeps 60 s)**
+1. **`kill <worker>` (SIGTERM), a closed terminal or dropped SSH session (SIGHUP), or the out-of-memory killer / `kill -9` (SIGKILL):** in all three, the worker was gone and **llama-cli kept running** on its own. On a rig that means the card and its VRAM stay busy, so the next job on that card (a restarted worker, or another rig's re-check) can run out of memory or time. With real llama-cli it most likely dies the next time it prints (nobody is reading any more), so it holds the card through the model load and the prompt; not measured, no GPU here.
+2. **The hidden test's prompt file was left in /tmp** in all three cases (owner-only folder, but it stays there).
+3. **`gpu_run` had the same problem, plus no report.** Stopped by SIGTERM or SIGHUP, it wrote no report and its test kept running. A test still running from an earlier recording can keep a card busy while the *next* one is recorded, which could make a CPU-only run look like it used that card.
+4. Ctrl-C was already fine in both (a test proves it stays that way).
+
+**Shipped (`child-stop-v1`, new `app/child_guard.py`)**
+- **The kernel cleans up after a crash:** on Linux, llama-cli and the `gpu_run` test are started with "kill me when my parent ends" (`PR_SET_PDEATHSIG`), so they stop even on `kill -9`. If the parent died a split second before that took effect, the child exits before running anything.
+- **SIGTERM and SIGHUP now stop like Ctrl-C:** the worker stops llama-cli, deletes the prompt file, prints `Stopped (SIGTERM)...` and exits with the usual code (143, 129; 130 for Ctrl-C, which used to print a traceback). `gpu_run` stops the test and still writes the report, marked "stopped early".
+- **`nohup` still works:** a signal set to "ignore" is left alone, so a worker started with `nohup` keeps running when the terminal closes (tested).
+
+**Proof**
+- 16 new tests in `tests/test_child_stop.py`, using real processes: a helper "worker" runs the real code with a fake llama-cli, the test stops it with SIGTERM, SIGHUP, SIGINT or SIGKILL and checks the fake is gone, the prompt deleted, the exit code and message. One test reads the setting back from inside the child to prove it's really armed. **11 fail on the old code** (5 of those go through the worker's start-up, which had no seam for a fake job on the old code; I showed the same thing there with a separate script). The other 5 test the new module on its own.
+- Same scripts after the fix: llama-cli and the test are stopped in all four cases; `gpu_run` writes its report for Ctrl-C, SIGTERM and SIGHUP.
+- I broke the new code 16 ways on purpose (kernel setting not armed or set to a harmless signal, SIGHUP not handled, `nohup`'s ignore overridden, old handlers not put back, wrong exit code, the guard dropped from either program start, no clean stop in the worker or `gpu_run`...); **all 16 were caught**.
+- Full suite before committing: 2,715 passing, 2 skipped (the root-only test, and a release test that skips while files are uncommitted). The count on the committed tree follows in the next commit.
+
+**Honest limits:** on `kill -9` the prompt file is still left in /tmp, because nothing gets to run (the folder is owner-only). The kernel setting is Linux only; the rigs run Linux. If you run the worker as a systemd service, stopping the service already killed everything by default, so this mattered for workers started by hand, in tmux/screen, over SSH or from scripts. Nothing ran on a GPU.
+
+**What you learned**
+1. **Stopping a program doesn't stop what it started.** A child process lives on its own unless someone stops it, and the parent can't do that if it was killed without warning.
+2. **Ctrl-C isn't the only way a program gets stopped.** `kill`, a closed terminal and the out-of-memory killer each send a different signal, and by default Python handles only Ctrl-C gracefully.
+3. **Some stops can't be caught at all.** `kill -9` gives the program no chance to clean up, so the clean-up has to be arranged beforehand, here by asking the kernel to stop the child when the parent dies.
+4. **Respect the "ignore" setting.** `nohup` works by telling a program to ignore the hang-up signal; a fix that blindly took over that signal would have broken it.

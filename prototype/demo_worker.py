@@ -28,7 +28,7 @@ from typing import Any
 import httpx
 from dotenv import load_dotenv
 
-from app import schemas, secret_file, tasks
+from app import child_guard, schemas, secret_file, tasks
 from app.key_rotation import RotationError, check_announcement, follow_chain
 from app.security import sha256_text
 from app.signing import fingerprint, parse_public_key, verify_manifest
@@ -349,6 +349,21 @@ def run_job(job: dict[str, Any]) -> str | None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Run the worker. Ctrl-C, SIGTERM (`kill`) and SIGHUP (a closed terminal or dropped SSH
+    session, unless started with nohup) all stop it the same clean way: a running llama-cli
+    is stopped and its prompt file deleted (`child-stop-v1`). Nothing is submitted for a job
+    cut short; its lease runs out and the coordinator hands it to another worker."""
+    with child_guard.stop_signals():
+        try:
+            _main(argv)
+        except KeyboardInterrupt as exc:
+            name = exc.signal_name if isinstance(exc, child_guard.Stopped) else "Ctrl-C"
+            print(f"Stopped ({name}). Any job in progress was dropped; its lease will run out "
+                  "and another worker gets it.", flush=True)
+            raise SystemExit(child_guard.exit_code(exc)) from None
+
+
+def _main(argv: list[str] | None = None) -> None:
     load_dotenv()
     parser = argparse.ArgumentParser(description="Local deterministic demo worker")
     parser.add_argument("--url", default="http://127.0.0.1:8000")
