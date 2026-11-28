@@ -196,7 +196,7 @@ def test_warnings_are_logged_and_on_the_operator_health_page(dotenv, caplog,
     assert any("MY_NOTES" in r.getMessage() for r in caplog.records if r.name == "bnh.config")
     settings = Settings(database_path=tmp_path / "h.sqlite3", operator_token=OPERATOR,
                         settings_warnings=settings.settings_warnings)
-    body = TestClient(create_app(settings)).get("/v1/operator/health", headers=OP).json()
+    body = TestClient(create_app(settings), base_url="http://127.0.0.1:8000").get("/v1/operator/health", headers=OP).json()
     assert any(w.startswith("setting name: MY_NOTES in .env") for w in body["warnings"])
 
 

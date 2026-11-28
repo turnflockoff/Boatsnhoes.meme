@@ -450,7 +450,10 @@ def local_coordinator() -> Iterator[tuple[httpx.Client, str, _Clock]]:
                             operator_token=token, audit_rate=0.0, audit_rate_new=0.0,
                             audit_rate_suspect=0.0)
         try:
-            with TestClient(create_app(settings, clock=clock)) as client:
+            # `browser-guard-v1`: the coordinator answers only to IP addresses, localhost and
+            # ALLOWED_HOSTS, not to the test client's made-up name "testserver".
+            with TestClient(create_app(settings, clock=clock),
+                            base_url="http://127.0.0.1") as client:
                 yield client, token, clock
         finally:
             quiet.setLevel(old_level)

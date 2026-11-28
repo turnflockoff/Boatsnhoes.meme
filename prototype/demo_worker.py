@@ -227,7 +227,9 @@ def load_or_pin_coordinator_key(client: httpx.Client, pin_file: Path,
     except CoordinatorError as exc:
         raise SystemExit(f"Could not fetch the coordinator key: {exc}.") from exc
     if response.status_code != 200:
-        raise SystemExit(f"Could not fetch the coordinator key ({response.status_code}).")
+        # `browser-guard-v1`: 421 = the coordinator doesn't answer to the name in --url.
+        raise SystemExit(f"Could not fetch the coordinator key ({response.status_code}): "
+                         f"{response.detail()}")
     info = response.json()
     served = str(info.get("public_key", "")).strip().lower()
     try:

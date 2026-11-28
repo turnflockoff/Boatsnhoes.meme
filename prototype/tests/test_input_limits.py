@@ -37,7 +37,8 @@ def make(tmp_path: Path, per_minute: int = 0, **extra: Any) -> TestClient:
                         audit_rate_suspect=0.0, operator_token=OPERATOR,
                         submitter_token=SUBMITTER, rate_limit_per_minute=per_minute,
                         auth_failure_limit=0, **extra)
-    return TestClient(create_app(settings, clock=lambda: T0), raise_server_exceptions=False)
+    return TestClient(create_app(settings, clock=lambda: T0), raise_server_exceptions=False,
+                      base_url="http://127.0.0.1:8000")
 
 
 def join(client: TestClient, worker_id: str = "wk-a", owner: str | None = None

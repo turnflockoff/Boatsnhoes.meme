@@ -41,7 +41,7 @@ def make(tmp_path: Path, audit_rate: float = 0.0, operator_token: str | None = O
                         max_attempts=2, audit_rate=audit_rate,
                         **flat_audit_rate(audit_rate), operator_token=operator_token)
     app = create_app(settings, clock=clock, rng=FirstPickRng(1))
-    return TestClient(app), clock, app.state.ledger
+    return TestClient(app, base_url="http://127.0.0.1:8000"), clock, app.state.ledger
 
 
 def code_for(client: TestClient, owner: str, ttl: int = 3600) -> str:

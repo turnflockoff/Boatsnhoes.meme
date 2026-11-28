@@ -149,7 +149,7 @@ def test_slots_are_given_back_so_the_operator_is_never_slowed_down(server) -> No
 # -- in-process checks ----------------------------------------------------------------------
 
 def test_health_ignores_a_token_header_even_while_locked_out(tmp_path: Path) -> None:
-    client = TestClient(create_app(settings(tmp_path, limit=2)))
+    client = TestClient(create_app(settings(tmp_path, limit=2)), base_url="http://127.0.0.1:8000")
     for i in range(2):
         assert client.get("/v1/audits", headers={"X-Operator-Token": wrong(i)}).status_code == 403
     assert client.get("/v1/audits", headers={"X-Operator-Token": OPERATOR}).status_code == 429
@@ -158,7 +158,7 @@ def test_health_ignores_a_token_header_even_while_locked_out(tmp_path: Path) -> 
 
 def test_an_empty_token_header_takes_a_slot_but_is_not_counted_as_a_failure(
         tmp_path: Path) -> None:
-    client = TestClient(create_app(settings(tmp_path, limit=2)))
+    client = TestClient(create_app(settings(tmp_path, limit=2)), base_url="http://127.0.0.1:8000")
     for _ in range(5):
         assert client.get("/v1/audits", headers={"X-Operator-Token": ""}).status_code == 403
     assert client.get("/v1/audits", headers={"X-Operator-Token": OPERATOR}).status_code == 200
@@ -172,7 +172,7 @@ def test_a_slot_is_given_back_when_the_endpoint_crashes(tmp_path: Path) -> None:
     def boom() -> None:
         raise RuntimeError("crash")
 
-    client = TestClient(app, raise_server_exceptions=False)
+    client = TestClient(app, raise_server_exceptions=False, base_url="http://127.0.0.1:8000")
     for _ in range(5):
         assert client.get("/boom", headers={"X-Operator-Token": OPERATOR}).status_code == 500
     assert client.get("/v1/audits", headers={"X-Operator-Token": OPERATOR}).status_code == 200
@@ -184,7 +184,7 @@ def test_the_too_many_at_once_reply_never_reveals_the_token_was_checked(
     app = create_app(settings(tmp_path, limit=1))
     limiter = app.state.limiter
     assert limiter.start_guess("testclient") is None  # another request holds the only slot
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://127.0.0.1:8000")
     r = client.get("/v1/audits", headers={"X-Operator-Token": OPERATOR})
     assert r.status_code == 429
     assert r.json()["detail"] == ("too many login attempts at once from this address; "

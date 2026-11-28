@@ -7,7 +7,7 @@ from pathlib import Path
 
 from dotenv import find_dotenv, load_dotenv
 
-from . import settings_names
+from . import browser_guard, settings_names
 from .client_address import parse_trusted_proxies
 from .points import parse_points_table
 
@@ -71,6 +71,9 @@ class Settings:
     # app/client_address.py: reverse proxies whose X-Forwarded-For header is believed, so
     # limits apply to the real client. Empty = the header is ignored (the safe default).
     trusted_proxies: tuple[str, ...] = ()
+    # app/browser_guard.py (`browser-guard-v1`): host names (besides IP addresses and
+    # localhost) that requests may use to reach the coordinator. Empty = none.
+    allowed_hosts: tuple[str, ...] = ()
     # app/points.py (`points-table-v1`): fixed simulated points per task type, as sorted
     # (task_type, points) pairs. Empty = whoever queues a job picks its points (0-1000).
     points_table: tuple[tuple[str, int], ...] = ()
@@ -266,6 +269,7 @@ def get_settings() -> Settings:
         rate_limit_max_clients=_int_env("RATE_LIMIT_MAX_CLIENTS", 50_000, 1000, 10_000_000),
         trusted_proxies=tuple(str(n) for n in
                               parse_trusted_proxies(os.getenv("TRUSTED_PROXIES"))),
+        allowed_hosts=browser_guard.parse_allowed_hosts(os.getenv("ALLOWED_HOSTS")),
         points_table=parse_points_table(os.getenv("POINTS_TABLE"), EXECUTORS),
         handover_public_key=handover_public_key_env(),
         reward_scoring=reward_scoring_env(),

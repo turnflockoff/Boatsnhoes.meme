@@ -42,7 +42,7 @@ class FirstPickRng(random.Random):
 
 class WorkerClient(TestClient):
     def __init__(self, app: Any, keys: dict[str, str] | None = None) -> None:
-        super().__init__(app)
+        super().__init__(app, base_url="http://127.0.0.1:8000")
         self.worker_keys: dict[str, str] = {} if keys is None else keys
 
     def request(self, method: str, url: Any, **kwargs: Any):  # type: ignore[override]

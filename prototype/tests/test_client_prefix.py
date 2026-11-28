@@ -50,7 +50,7 @@ def make(tmp_path: Path, **overrides):
                   auth_failure_limit=10, trusted_proxies=(PROXY,))
     values.update(overrides)
     app = create_app(Settings(**values), clock=lambda: T0, limiter_clock=Clock())
-    return TestClient(app, client=(PROXY, 40000)), app
+    return TestClient(app, client=(PROXY, 40000), base_url="http://127.0.0.1:8000"), app
 
 
 def wrong_token(client: TestClient, address: str) -> int:
@@ -106,7 +106,7 @@ def test_a_direct_ipv6_connection_is_grouped_too(tmp_path: Path) -> None:
     _, app = make(tmp_path, trusted_proxies=())
     codes = []
     for _ in range(25):
-        rig = TestClient(app, client=(fresh(HOME), 40000))
+        rig = TestClient(app, client=(fresh(HOME), 40000), base_url="http://127.0.0.1:8000")
         codes.append(rig.get("/v1/operator/health",
                              headers={"X-Operator-Token": "wrong-token-guess"}).status_code)
     assert codes.count(403) == 10 and codes.count(429) == 15

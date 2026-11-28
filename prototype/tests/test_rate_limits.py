@@ -46,7 +46,7 @@ def make(tmp_path: Path, operator_token: str | None = OPERATOR,
                         submitter_token=submitter_token, rate_limit_per_minute=per_minute,
                         auth_failure_limit=failure_limit, auth_failure_window_seconds=window)
     app = create_app(settings, clock=lambda: T0, limiter_clock=limiter_clock)
-    return TestClient(app), limiter_clock
+    return TestClient(app, base_url="http://127.0.0.1:8000"), limiter_clock
 
 
 def join(client: TestClient, worker_id: str) -> dict[str, str]:

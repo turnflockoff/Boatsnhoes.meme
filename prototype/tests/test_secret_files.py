@@ -211,7 +211,7 @@ def test_a_file_or_folder_belonging_to_another_user_is_refused(tmp_path: Path) -
 def add_hidden_test(home: Path) -> str:
     settings = Settings(database_path=home / "data" / "prototype.sqlite3",
                         operator_token=OPERATOR)
-    client = TestClient(create_app(settings))
+    client = TestClient(create_app(settings), base_url="http://127.0.0.1:8000")
     expected = hashlib.sha256(b"hidden-test-input-7").hexdigest()
     reply = client.post("/v1/challenges", json={"payload": "hidden-test-input-7",
                                                 "expected_result": expected},

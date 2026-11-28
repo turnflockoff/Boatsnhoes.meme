@@ -18,9 +18,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
-from . import (audit_policy, client_address, input_limits, key_rotation, observability, owners,
-               points, public_counts, rate_limit, review, rewards, schemas, storage, tasks, vouches,
-               workers)
+from . import (audit_policy, browser_guard, client_address, input_limits, key_rotation,
+               observability, owners, points, public_counts, rate_limit, review, rewards,
+               schemas, storage, tasks, vouches, workers)
 from .ledger import (MAX_JOB_EVENTS, MAX_PAGE, PAUSE_VERSION, PUBLIC_EVENTS_RULE,
                      RELEASE_OVERDUE_SECONDS, CoordinatorPaused, HiddenTestRevealed, Ledger)
 from .models import (ChallengeCreate, EnrollmentCreate, JobCreate, JobEnvelope, PauseRequest,
@@ -172,6 +172,8 @@ def create_app(settings: Settings | None = None,
                                      ipv6_prefix=settings.ipv6_client_prefix,
                                      max_clients=settings.rate_limit_max_clients)
     app.state.limiter = limiter
+    browser_refusals = browser_guard.Refusals()
+    app.state.browser_refusals = browser_refusals
     # `input-limits-v1` (app/input_limits.py): body size and nesting limits. Added before the
     # request logger below, so it runs inside it: refused bodies are still logged and counted.
     app.add_middleware(input_limits.BodyLimit, max_bytes=settings.max_body_bytes)
@@ -233,6 +235,20 @@ def create_app(settings: Settings | None = None,
         fields = {"request_id": request_id, "method": request.method,
                   "path": request.url.path}
         started = time.perf_counter()
+        # `browser-guard-v1`: a request from a web page (address trick or another site) is
+        # refused before it is counted, so a page can't use up or lock out this address.
+        refused = browser_guard.check(request.headers, request.url.path, settings.allowed_hosts)
+        if refused:
+            browser_refusals.record(refused)
+            log.warning("browser request refused", extra={
+                "reason": refused, "rule": browser_guard.RULE,
+                "host": browser_guard.shown_host(request.headers)})
+            response = browser_guard.refusal(refused)
+            response.headers["X-Request-ID"] = request_id
+            access_log.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
         blocked = limiter.check(client_of(request), request.url.path)
         # `guess-slot-v1`: a guessable token takes a slot before it is checked, so a burst
         # of wrong tokens sent at the same moment can't all be checked before the first
@@ -568,6 +584,7 @@ def create_app(settings: Settings | None = None,
         # app/rate_limit.py: someone keeps sending wrong keys/tokens/codes.
         limits = limiter.snapshot() | {"proxies": resolver.snapshot()}
         warnings.extend(resolver.warnings())
+        warnings.extend(browser_guard.warnings(browser_refusals))  # `browser-guard-v1`
         if limits["locked_out_clients"]:
             warnings.append(f"{len(limits['locked_out_clients'])} client address(es) locked out "
                             "after repeated wrong keys, tokens or enrollment codes: see "
@@ -638,7 +655,9 @@ def create_app(settings: Settings | None = None,
                             "unchecked_leads": vouch["unchecked_leads"],
                             "leads_to_test": vouch["leads_to_test"],
                             "weak_confirmations": vouch["weak_confirmations"]},
-                "rate_limits": limits, "points": points.describe(settings.points_table),
+                "rate_limits": limits,
+                "browser_guard": browser_guard.describe(settings.allowed_hosts, browser_refusals),
+                "points": points.describe(settings.points_table),
                 "auditor_pick": settings.auditor_pick,
                 "tiebreak_decides": settings.tiebreak_decides, "hidden_test_reuse": reuse,
                 "reward_scoring": settings.reward_scoring,
