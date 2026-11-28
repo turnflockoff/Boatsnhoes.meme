@@ -1727,3 +1727,30 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **Rotating a key is only half the job; telling everyone is the other half.** The rigs already learned about rotations; the public logbook didn't, so it kept trusting the old key forever.
 3. **"Trust both" is a trap.** Trusting the old and the new key sounds safe, but it gives the old key (the one you were worried about) exactly the same power as the new one.
 4. **Trust can flow backwards, not forwards.** The new key can vouch for the old one (the old key signed the handover to it), but the old key must never vouch for its successors, or a thief could hand "your" identity to themselves.
+
+## 2026-11-28 (UTC): What strangers can put in the coordinator's log (0.5.82)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it's waiting for your review), and `main` has nothing the drafts branch is missing. Every GPU item left needs the rig or a decision from you, so this session did the thirtieth "code audit" pass, on something no earlier pass looked at: **the coordinator's own log.** The 0.5.61 pass cleaned the text views you read (review queue, rig list...) and noted "JSON output doesn't need it". The log is JSON by default, so nobody had checked it.
+
+**Found (old tree, on a real uvicorn coordinator, default `LOG_FORMAT=json`)**
+1. **Anyone can write into your log.** Every request gets a log line with its web address path, and the path is whatever the client typed, with no key or token. uvicorn turns `%C2%9B` style codes into real characters before the app sees them.
+2. **Some of those characters act on a terminal.** `GET /v1/jobs/%C2%9B2J%E2%80%AEevil%E2%80%A8%C2%85x` (answered with a plain 404) put four of them into the log raw: the one-byte "escape code" start (U+009B; on some terminals it can clear the screen like ESC does), a right-to-left override (the rest of the line, status included, *displays backwards*), and two kinds of hidden line break that many log viewers split on.
+3. **Why JSON didn't stop it.** JSON always escapes ESC and normal line breaks, which is why the earlier pass trusted it. But the logger was set to `ensure_ascii=False` ("leave non-English characters alone"), and everything above plain ASCII went out as is. In `LOG_FORMAT=text`, values were quoted safely but an error's text was printed raw.
+
+**Shipped**
+- JSON log lines are now pure printable ASCII (`ensure_ascii=True`): those characters are written as `\u009b`, `‮` and so on. Any JSON reader still turns them back into exactly what was sent, so you can see a hostile request; it just can't act on your screen.
+- Text log lines also clean the message and error text (anything invisible or non-ASCII becomes `?`) and indent every line of an error, so a line break hidden in an error message can't start a fake log line.
+
+**Proof**
+- 19 new tests in `tests/test_log_screen.py`: the real app with an anonymous hostile path; every coordinator log line from hostile requests, in both formats; each of 13 risky characters in a field, a list, a dict key, the message and an error. **14 fail on the old code**; the other 5 are characters JSON already escaped, kept so they stay that way.
+- I broke the new code 10 ways on purpose (back to `ensure_ascii=False`, error text not cleaned, no indent, a looser "plain text" rule...); **all 10 were caught**.
+- Real uvicorn after the fix, both formats: **0 non-ASCII bytes** in the whole log, and the JSON line decodes to the exact path sent.
+- **2,700 tests: 2,699 passing, 1 skipped** on the committed tree (the root-only test, as designed).
+
+**Honest limits:** an emoji in a label now shows as `⛵` in the raw log (any JSON viewer shows it normally). Files the GPU tools write from your own card's readings keep non-ASCII as is, since that's your machine's data, not a stranger's. uvicorn's own start-up and error lines aren't ours; its access log stays off (`--no-access-log`) and it quotes paths anyway. Nothing ran on a GPU.
+
+**What you learned**
+1. **A log is a screen strangers can write on.** Anything a visitor sends that ends up in a log line will one day be shown on your terminal, so treat it like text from a stranger, even if they never logged in.
+2. **"It's JSON, so it's safe" was only half true.** JSON escapes the classic control characters, but there are dangerous ones outside plain ASCII too. One setting (`ensure_ascii`) decided whether those were escaped.
+3. **Text that reads backwards is an attack too.** A right-to-left mark doesn't run any code; it just makes a line *look* different from what it says (for example a status that reads in reverse). Logs are evidence, so they must look exactly like what they contain.
+4. **Clean for display, keep the original.** The fix doesn't throw anything away: the escaped JSON still decodes to the exact characters sent, so you can investigate who sent what.

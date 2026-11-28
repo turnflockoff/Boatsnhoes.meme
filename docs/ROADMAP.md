@@ -44,6 +44,7 @@ This roadmap separates implemented repository assets from proposed work. A check
 - [x] Implement coordinator job lifecycle and deadlines (SQLite state machine).
 - [x] Implement worker polling / job leasing / retries.
 - [x] Add structured logs and health reporting. *(JSON log lines with no secrets or job content, a request id per request, public `/health` with 200/503, operator `/v1/operator/health` with warnings. 18 tests, software only.)*
+- [x] Keep what strangers send out of the log as live characters. *(`log-screen-v1`, 0.5.82: the request path, which anyone can choose, reached the default JSON log with the 8-bit CSI byte, right-to-left marks and Unicode line breaks raw; log lines are now plain printable ASCII (JSON still decodes to exactly what was sent), and the text format cleans and indents exception text. 19 tests, 14 fail on the old code; 10 deliberate breakages caught. Software only.)*
 - [x] Add idempotent receipt submission.
 - [x] Test coordinator restart (jobs persist) and silent-worker recovery (lease timeout → requeue).
 - [x] Require a token to queue jobs and limit requests per client. *(`X-Submitter-Token` or `X-Operator-Token` on `POST /v1/jobs`; `RATE_LIMIT_PER_MINUTE` with `429`/`Retry-After`; lock-out after `AUTH_FAILURE_LIMIT` wrong credentials; `/health` exempt. In memory, per connecting address. 20 tests, software only.)*
