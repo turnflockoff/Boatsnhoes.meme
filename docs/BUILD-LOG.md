@@ -1815,3 +1815,32 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 3. **In a `.env` file, the last line wins.** A name written twice doesn't give an error; the earlier value just disappears. Keep one line per setting.
 4. **The environment beats `.env`.** If something already set a value (a service file, your shell), `.env` doesn't replace it, so an edit there can look like it "doesn't work".
 5. **Error messages about secrets name the line, not the value.** That way the message can go in a log or a chat without leaking a token.
+
+## 2026-11-28 (UTC): Web pages in a browser on the same machine (0.5.85)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it's waiting for your review), and `main` has nothing the drafts branch is missing. Every GPU item left needs the rig or a decision from you, so this session did the thirty-third "code audit" pass, on something no earlier pass looked at: **what a web page open in a browser can do to the coordinator.** Nothing in the coordinator is meant for a browser, but a browser is often open on the rig or on your own computer, and any page in it can send requests to `http://127.0.0.1:8000`.
+
+**Found (old tree, a real Chromium against a real uvicorn coordinator)**
+1. **The "address trick" (DNS rebinding) locked you out.** A page on a site like `evil.example` can make its own name point to 127.0.0.1. The browser then thinks the coordinator *is* that site, so the page can send any header and read every reply. (I used Chromium's `--host-resolver-rules` to play the attacker's DNS.) The page sent 10 wrong operator tokens; after that, **your own operator tool on that machine got `429` with the right token**, for 10 minutes.
+2. **A page on another site slowed down your rig, no trick needed.** Pages can't read replies from other sites, but they can still *send* plain requests. 400 of them took about a second; **the next request from a worker on the same machine got `429`** ("slow down").
+3. Neither needed a key or a token. The limits that stop strangers on the internet (0.5.19) counted the page's requests as if they came from the machine itself, because they did.
+
+**Shipped (`browser-guard-v1`, new `app/browser_guard.py`)**
+- **Name check:** every browser request says which name the page used (`Host`). It must now be an IP address (`127.0.0.1`, `[::1]`, `192.168.1.20`), `localhost`, or a name you list in the new `ALLOWED_HOSTS` setting. The address trick always arrives with the attacker's own name, so it gets `421`.
+- **Other-site check:** browsers label where a request came from (`Sec-Fetch-Site`, `Origin`). Anything labelled as another site, including another port on the same machine, gets `403`.
+- **Checked first, never counted:** refused requests don't touch the address's allowance or lock-out, so a page can't use them up. They're logged and counted on the operator health page, with a warning.
+- **Unaffected:** workers, the operator tools and `curl` (they send none of those labels and use `127.0.0.1`), `/health`, and you typing an address into your own browser. A worker that reaches the coordinator by an unlisted name now prints "add the name to ALLOWED_HOSTS" instead of a bare `(421)`.
+
+**Proof**
+- The same Chromium script after the fix: the page's 10 tokens got `421`, your tool `200`; the 400 other-site requests got `403`, the worker `200`.
+- 52 new tests in `tests/test_browser_guard.py` (both attacks replayed with the headers a browser sends, 15 bad `Host` shapes, 10 bad `Origin` shapes, `ALLOWED_HOSTS`, an https proxy, the health page, the log line, a real uvicorn server, the worker's message). **40 fail on the old code**; the other 12 check that normal use is unchanged.
+- I broke the new code 17 ways on purpose (name check always yes, `evillocalhost` let through, `same-site` allowed, other ports allowed, `null` origin allowed, doubled headers allowed, not wired into the coordinator, setting not read, no warning, host not made screen-safe, worker message dropped...); **all 17 were caught** (three only after I added tests for them).
+- **2,836 tests: 2,835 passing, 1 skipped** on the committed tree (the root-only test, as designed).
+
+**Honest limits:** this stops web pages, not programs: anything already running on the machine can still send what a worker can. Very old browsers that send neither label can still fire plain GET requests at the coordinator's IP address (the address trick is refused for them too). Recent Chrome also asks you before a public site may reach your own network; other browsers don't always. If a rig ever reaches the coordinator by a name, you'll need `ALLOWED_HOSTS` (see USER_TODO). Nothing ran on a GPU.
+
+**What you learned**
+1. **"Only on my machine" isn't private from your browser.** A service listening on 127.0.0.1 can't be reached from the internet, but every web page you open runs *on your machine*, so it can reach it.
+2. **Names can lie, so check the name.** DNS rebinding works because a site's name can be pointed at any address, even yours. The defence is cheap: the coordinator refuses any name it wasn't told to answer to.
+3. **A page can do harm without reading anything.** Browsers stop pages from *reading* other sites, but not from *sending* to them. Enough sends can use up limits meant for someone else.
+4. **Refuse before you count.** If a refused request still counts against an address, an attacker can use your own protection to lock you out. The order of checks matters as much as the checks.
