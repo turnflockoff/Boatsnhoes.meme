@@ -163,6 +163,32 @@ PAYLOAD_FORM_RULE = "payload-form-v1"
 # test uses a value normal work never does, for a setting normal work keeps to a few values.
 TEST_SETTINGS_RULE = "test-settings-v1"
 
+# `test-range-v1` (code audit, thirty-seventh pass): what `test-settings-v1` can't see. When
+# normal work spreads a number setting out (a random seed for every job), every value is
+# new, so "a value normal work never uses" says nothing; but a test whose seed is picked from
+# another range (normal 1-1000, tests 5000+) still stands out to a rig that has seen enough
+# normal jobs (shown before the fix: 10 of 10 tests spotted, no normal job flagged, no
+# warning). Operator health now also warns when an open test's number setting lies well
+# outside the range normal work spreads it over: more than RANGE_GAPS average gaps past the
+# lowest or highest of at least RANGE_MIN_WORK normal values. With 20 normal jobs a value
+# drawn the way normal work draws it is flagged about 0.6% of the time; with 200, 0.07%.
+TEST_RANGE_RULE = "test-range-v1"
+RANGE_MIN_WORK = 20
+RANGE_GAPS = 3
+
+
+def outside_work_range(work_values: list[int], value: int) -> bool:
+    """`test-range-v1`: True when `value` lies more than RANGE_GAPS average gaps below the
+    lowest or above the highest of `work_values`. Only for settings normal work spreads out
+    (fewer than two jobs per value on average; the others are `test-settings-v1`'s) and only
+    with at least RANGE_MIN_WORK values to compare. Never raises."""
+    n = len(work_values)
+    if n < RANGE_MIN_WORK or 2 * len(set(work_values)) <= n:
+        return False
+    lo, hi = min(work_values), max(work_values)
+    gap = (hi - lo) / (n - 1)
+    return value < lo - RANGE_GAPS * gap or value > hi + RANGE_GAPS * gap
+
 
 class _RepeatedKey(ValueError):
     pass

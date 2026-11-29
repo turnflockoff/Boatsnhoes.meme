@@ -1933,3 +1933,32 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 3. **Reuse a fix that already works.** Re-checks had the same problem in 0.5.71 and got a "hold, then release at a random time" fix. Hidden tests now use the same machinery instead of a new one, so there's less new code to get wrong.
 4. **A test that passes on old code can still be useful.** The replay with the hold switched off *must* still leak; if it ever stopped leaking, the "after" result would prove nothing.
 
+
+## 2026-11-29 (UTC): Hidden tests' numbers picked from another range (0.5.89)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it's waiting for your review), and `main` has nothing the drafts branch is missing. Every GPU item left needs the rig or a decision from you, so this session did the thirty-seventh "code audit" pass, picking up a limit that 0.5.87 wrote down: **a hidden test whose seed comes from a different range than normal work's.**
+
+**Found (old tree, in-process coordinator)**
+1. **The older warning only knows "few values".** Since 0.5.87, operator health warns when a test uses a setting value normal work never uses, but only if normal work sticks to a few values (seed always 0, say). If every normal job picks its own random seed, every seed is "new", so it says nothing.
+2. **But a range still shows.** Normal work picked seeds from 1-1000; the tests picked theirs from 5000-5999.
+3. **So the biggest gap picked them out.** Replay: 30 normal jobs, 10 hidden tests, one rig doing everything. A rig that sorted the seeds it saw, cut the list at the biggest jump and called the smaller side "test" was **right 40 times out of 40**: all 10 tests spotted, no normal job wrongly flagged. Operator health: no warning.
+
+**Shipped (`test-range-v1`)**
+- **A second warning, for spread-out settings.** Operator health now also warns when an open hidden test's seed, answer length or timeout lies **well outside** the range the newest 200 normal jobs of the same type use. "Well outside" means more than 3 average gaps past the lowest or highest normal value, and it only checks once there are at least 20 normal jobs to compare.
+- It covers exactly the settings the older warning skips, so one cause never gives two warnings. Held tests count; finished ones don't.
+- New `hidden_test_ranges` numbers on the operator health page. The warning names the setting (e.g. `seed`), never the value or which test.
+
+**Proof**
+- The same replay after the fix: the warning counts all 10 tests and names `seed` only.
+- **How often it cries wolf:** a test value drawn exactly the way normal work draws it is flagged about 0.6% of the time with 20 normal jobs, 0.07% with 200. A test from the next range up (1500-2500 against normal 1-1000) is caught more than 95% of the time even with only 20.
+- 12 new tests in `tests/test_test_range.py`, **10 fail on the old code** (the other 2: the leak replay, which must still leak, and a case where the older warning is the right one).
+- I broke the new code 14 ways on purpose (no "spread out" check, wrong minimum, only the top end checked, no margin, `<=` instead of `<`, margin too wide, minimum too small, finished tests counted, held tests skipped, tests counted as normal work, names cut short, warning dropped, names printed as a list, oldest work used instead of newest). **All 14 were caught.**
+- **Full suite: 2,906 tests, 2,905 passing, 1 skipped** on the committed tree (the root-only test, as designed).
+
+**Honest limits:** this is a warning, not a fix: the coordinator can't change a test's seed without changing its right answer, so you still pick the values. A value *inside* normal work's range, but where normal work never puts one (normal seeds all even, test seeds odd), isn't caught; neither is the question's own wording, language or length. No change to the ledger layout, no new setting. Nothing ran on a GPU.
+
+**What you learned**
+1. **"New" isn't the same as "odd".** When every normal job has a random seed, every seed is new, so "never seen before" is useless. What gives a test away is being *far from* everything else.
+2. **Gaps are a ruler.** The average gap between normal values tells you how close together they sit. A value a few gaps past the edge is plausible; a value thousands of gaps away is not.
+3. **Every alarm has a false-alarm rate.** Any rule like this will sometimes flag an innocent value. Measuring that rate (0.6% here) and choosing the margin on purpose beats guessing.
+4. **Split the work between rules.** The older warning handles "few values", the new one handles "spread out", so a single cause never shows up twice.

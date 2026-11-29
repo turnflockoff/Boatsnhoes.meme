@@ -1059,6 +1059,41 @@ class Ledger:
         return {"rule": tasks.TEST_SETTINGS_RULE, "open": len(rows), "unlike_work": unlike,
                 "settings": sorted(names), "work_jobs_compared": WORK_WINDOW_SAMPLE}
 
+    def test_ranges(self) -> dict[str, Any]:
+        """Operator-only numbers for `test-range-v1`: open hidden tests (queued or leased,
+        held ones too) with a number setting well outside the range the newest normal jobs
+        of the same type spread it over (`tasks.outside_work_range`). Covers the settings
+        `test_settings` skips because normal work doesn't keep them to a few values.
+        `settings` names which settings gave tests away; never their values or which tests."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT task_type, payload FROM jobs WHERE job_kind='challenge' "
+                "AND status IN ('queued','leased')").fetchall()
+        profiles: dict[str, dict[str, list[int]]] = {}
+        outside = 0
+        names: set[str] = set()
+        for r in rows:
+            executor = tasks.EXECUTORS.get(r["task_type"])
+            if executor is None:
+                continue
+            if r["task_type"] not in profiles:
+                seen: dict[str, list[int]] = {}
+                for found in self.work_settings(r["task_type"]):
+                    for name, value in found.items():
+                        if isinstance(value, int):  # visible_settings drops booleans
+                            seen.setdefault(name, []).append(value)
+                profiles[r["task_type"]] = seen
+            profile = profiles[r["task_type"]]
+            odd = {name for name, value in executor.visible_settings(r["payload"]).items()
+                   if isinstance(value, int) and name in profile
+                   and tasks.outside_work_range(profile[name], value)}
+            if odd:
+                outside += 1
+                names |= odd
+        return {"rule": tasks.TEST_RANGE_RULE, "open": len(rows), "outside_work_range": outside,
+                "settings": sorted(names), "work_jobs_compared": WORK_WINDOW_SAMPLE,
+                "min_work_jobs": tasks.RANGE_MIN_WORK}
+
     def note(self, now: int, event: str, job_id: str | None = None,
              worker_id: str | None = None, detail: str | None = None) -> None:
         """Append one audit-trail event outside any other change (e.g. a refused receipt).

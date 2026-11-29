@@ -691,6 +691,15 @@ def create_app(settings: Settings | None = None,
                             "same type uses, while normal work keeps to a few values, so a "
                             "rig can pick them out by it (threat model #11). Write tests with "
                             "the settings normal work uses; see hidden_test_settings")
+        # `test-range-v1`: hidden tests whose number settings lie outside normal work's spread.
+        test_ranges = ledger.test_ranges()
+        if test_ranges["outside_work_range"]:
+            warnings.append(f"{test_ranges['outside_work_range']} open hidden test(s) use a "
+                            f"value for {', '.join(test_ranges['settings'])} well outside the "
+                            f"range the newest {test_ranges['work_jobs_compared']} normal jobs "
+                            "of the same type spread it over, so a rig can pick them out by it "
+                            "(threat model #11). Pick test values from the same range normal "
+                            "work uses; see hidden_test_ranges")
         if windows["no_work_to_compare"]:
             warnings.append(f"{windows['no_work_to_compare']} open hidden test(s) are of a "
                             "task type with no normal work queued yet, so every job of that "
@@ -744,6 +753,7 @@ def create_app(settings: Settings | None = None,
                 "tiebreak_decides": settings.tiebreak_decides, "hidden_test_reuse": reuse,
                 "hidden_test_windows": windows,
                 "hidden_test_settings": test_settings,
+                "hidden_test_ranges": test_ranges,
                 "reward_scoring": settings.reward_scoring,
                 "public_settle_delay_seconds": settings.public_settle_delay_seconds,
                 "public_counts_interval_seconds": settings.public_counts_interval_seconds,
