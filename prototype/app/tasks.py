@@ -227,6 +227,17 @@ def unlike_work_length(work_values: list[int], value: int) -> bool:
     return value < lo - RANGE_GAPS * gap or value > hi + RANGE_GAPS * gap
 
 
+# `blend-check-v1` (code audit, thirty-ninth pass): the three warnings above only fire once a
+# test is already queued, i.e. once rigs can already see it; and the pool tool sent tests
+# without asking, so a test that stood out went out anyway (shown before the fix: a
+# paragraph-long test among one-line normal questions was queued, and only then did health
+# warn). `POST /v1/challenges` with `blend_check: true` now runs the same checks first and
+# refuses (409, nothing queued) a test that would stand out; `challenge_pool issue` asks
+# for it by default and keeps such tests in the pool for later.
+BLEND_CHECK_RULE = "blend-check-v1"
+BLEND_CHECK_STANDS_OUT = "this hidden test would stand out"
+
+
 class _RepeatedKey(ValueError):
     pass
 

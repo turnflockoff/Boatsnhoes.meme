@@ -75,6 +75,8 @@ MAX_ISSUE = 50
 LEADS_POLICY = "lead-tests-v1"
 MAX_LEADS = 20
 RETIRED_RETRIES = 3
+# `blend-check-v1`: a run stops trying after this many tests that would stand out.
+MAX_STOOD_OUT = 20
 
 
 class PoolError(Exception):
@@ -283,6 +285,7 @@ def _lost(exc: httpx.HTTPError) -> str:
 def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: int, *,
                 task_type: str | None = None, target_worker: str | None = None,
                 target_tier: str | None = None, ttl_seconds: int | None = None,
+                blend_check: bool = True,
                 now: Callable[[], float] = time.time,
                 wait: Callable[[float], None] = time.sleep) -> dict[str, Any]:
     """Send up to `count` tests from the pool to the coordinator as hidden tests.
@@ -292,7 +295,12 @@ def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: in
 
     `ttl_seconds` None (the default, `test-window-v1`) sends no window, so the coordinator
     copies one from recent normal work of the same type; a fixed number here made every
-    test from the pool stand out (normal jobs default to 300 s, the pool sent 600 s)."""
+    test from the pool stand out (normal jobs default to 300 s, the pool sent 600 s).
+
+    `blend_check` (`blend-check-v1`, on by default) asks the coordinator to refuse a test
+    that would stand out from recent normal work (its settings, numbers or question
+    length). Such a test goes back in the pool, is listed in `stood_out` with what gave it
+    away, and the next one is tried instead, up to MAX_STOOD_OUT per run."""
     if not 1 <= count <= MAX_ISSUE:
         raise PoolError(f"--count must be 1-{MAX_ISSUE}")
     if target_worker is not None and target_tier is not None:
@@ -304,16 +312,21 @@ def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: in
     if not candidates:
         raise PoolError("no unused tests in the pool" + (f" for {task_type}" if task_type else ""))
     picker = secrets.SystemRandom()
-    chosen = picker.sample(candidates, min(count, len(candidates)))
+    order = picker.sample(candidates, len(candidates))  # every candidate, random order
     target = {"target_worker": target_worker} if target_worker else (
         {"target_tier": target_tier} if target_tier else {})
     target_label = (f"worker:{target_worker}" if target_worker else
                     f"tier:{target_tier}" if target_tier else None)
     headers = {"X-Operator-Token": operator_token}
     result: dict[str, Any] = {"policy": POOL_POLICY, "asked": count, "target": target_label,
-                              "issued": [], "retired": 0, "unknown": 0, "stopped": None}
+                              "issued": [], "retired": 0, "unknown": 0, "stopped": None,
+                              "blend_check": blend_check, "stood_out": [],
+                              "not_confirmed": 0}
+    tried = 0  # tests used up or retired; one that stood out goes back and doesn't count
 
-    for entry in chosen:
+    for entry in order:
+        if tried >= count or len(result["stood_out"]) >= MAX_STOOD_OUT:
+            break
         # Cross it off first: if anything below goes wrong, the test is never sent twice.
         pool["entries"] = [e for e in pool["entries"] if e["id"] != entry["id"]]
         record = {"id": entry["id"], "task_type": entry["task_type"],
@@ -327,6 +340,8 @@ def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: in
 
         body = {"task_type": entry["task_type"], "payload": entry["payload"],
                 "expected_result": entry["expected_result"], **target}
+        if blend_check:
+            body["blend_check"] = True
         if ttl_seconds is not None:
             body["ttl_seconds"] = ttl_seconds
         response = None
@@ -348,9 +363,12 @@ def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: in
         detail = _detail(response) if response is not None else ""
 
         job_id = None
+        confirmed = False
         if status == 200:
             try:
-                job_id = response.json().get("job_id")
+                reply = response.json()
+                job_id = reply.get("job_id")
+                confirmed = (reply.get("blend_check") or {}).get("checked") is True
             except (ValueError, AttributeError):
                 job_id = None
             if not (isinstance(job_id, str) and JOB_ID_PATTERN.fullmatch(job_id)):
@@ -361,6 +379,18 @@ def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: in
         if status == 200:
             record["outcome"], record["job_id"] = "issued", job_id
             result["issued"].append({"job_id": record["job_id"], "task_type": entry["task_type"]})
+            if blend_check and not confirmed:
+                # An older coordinator ignores `blend_check`: the test is queued unchecked.
+                result["not_confirmed"] += 1
+        elif status == 409 and tasks.BLEND_CHECK_STANDS_OUT in detail:
+            # `blend-check-v1`: nothing was queued. Back in the pool; try the next one.
+            pool["used"].remove(record)
+            pool["entries"].append(entry)
+            why = detail.split(" by: ", 1)[-1].split(";", 1)[0] if " by: " in detail else ""
+            result["stood_out"].append({"id": entry["id"], "task_type": entry["task_type"],
+                                        "by": why})
+            save_pool(path, pool)
+            continue
         elif status == 409 and "already a hidden test" in detail:
             record["outcome"] = "retired"  # revealed by a ledger copy (test-reuse-v2)
             result["retired"] += 1
@@ -380,6 +410,7 @@ def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: in
                 result["stopped"] = (f"unexpected answer {status}; this test may or may not "
                                      "have been queued, so it stays used")
         save_pool(path, pool)
+        tried += 1
         if result["stopped"]:
             break
 
@@ -397,10 +428,23 @@ def issue_text(result: dict[str, Any]) -> str:
     if result["unknown"]:
         lines.append(f"{result['unknown']} test(s) may or may not have been queued; they are "
                      "crossed off so they can't be sent twice.")
+    if result.get("stood_out"):
+        lines.append(f"Kept {len(result['stood_out'])} test(s) in the pool because they would "
+                     "stand out from recent normal work (blend-check-v1):")
+        for item in result["stood_out"]:
+            lines.append(f"  {item['id']}  {item['task_type']}  by: {item['by'] or '?'}")
+    if result.get("not_confirmed"):
+        lines.append(f"{result['not_confirmed']} test(s) were queued but the coordinator didn't "
+                     "say it checked them (older coordinator?); see operator health.")
     if result["stopped"]:
         lines.append(f"Stopped: {result['stopped']}")
     if len(result["issued"]) < result["asked"] and not result["stopped"]:
-        lines.append("The pool ran out; add fresh tests.")
+        if result.get("stood_out"):
+            lines.append("No other ready test blends in; add tests that look like normal work "
+                         "(same settings, numbers and question lengths), or wait for more "
+                         "normal work.")
+        else:
+            lines.append("The pool ran out; add fresh tests.")
     lines.append(f"{result['ready_left']} test(s) left in the pool.")
     return "\n".join(lines)
 
@@ -414,6 +458,7 @@ def _ready_by_type(path: Path) -> Counter[str]:
 def issue_to_leads(path: Path, client: httpx.Client, operator_token: str, *,
                    task_type: str | None = None, max_leads: int = 10,
                    ttl_seconds: int | None = None, dry_run: bool = False,
+                   blend_check: bool = True,
                    now: Callable[[], float] = time.time,
                    wait: Callable[[float], None] = time.sleep) -> dict[str, Any]:
     """Aim one hidden test from the pool at each rig the vouch check lists in
@@ -449,7 +494,7 @@ def issue_to_leads(path: Path, client: httpx.Client, operator_token: str, *,
         "policy": LEADS_POLICY, "dry_run": dry_run, "unchecked_leads": len(unchecked),
         "already_waiting": [w for w in unchecked if w not in to_test],
         "aimed": [], "skipped": [], "not_reached": [], "retired": 0, "unknown": 0,
-        "stopped": None}
+        "stopped": None, "stood_out": 0}
     for position, worker in enumerate(to_test):
         if position >= max_leads:
             result["not_reached"] = to_test[position:]
@@ -460,6 +505,7 @@ def issue_to_leads(path: Path, client: httpx.Client, operator_token: str, *,
             continue
         types = [task_type] if task_type else sorted(lead.get("task_types") or [])
         aimed = None
+        stood_out = 0
         for _ in range(1 + RETIRED_RETRIES):
             pick = next((t for t in types if ready[t] > 0), None)
             if pick is None:
@@ -469,8 +515,10 @@ def issue_to_leads(path: Path, client: httpx.Client, operator_token: str, *,
                 aimed = {"worker_id": worker, "task_type": pick, "job_id": None}
                 break
             one = issue_tests(path, client, operator_token, 1, task_type=pick,
-                              target_worker=worker, ttl_seconds=ttl_seconds, now=now, wait=wait)
+                              target_worker=worker, ttl_seconds=ttl_seconds,
+                              blend_check=blend_check, now=now, wait=wait)
             ready = _ready_by_type(path)
+            stood_out += len(one["stood_out"])
             result["retired"] += one["retired"]
             result["unknown"] += one["unknown"]
             if one["issued"]:
@@ -481,10 +529,13 @@ def issue_to_leads(path: Path, client: httpx.Client, operator_token: str, *,
             if aimed or one["stopped"] or not one["retired"]:
                 break
             # The test picked had been revealed by a ledger copy and was retired: try another.
+        result["stood_out"] += stood_out
         if aimed:
             result["aimed"].append(aimed)
         elif result["stopped"] is None:
-            reason = (f"no ready {' or '.join(types)} test left in the pool" if types
+            reason = (f"no ready {' or '.join(types)} test blends in with recent normal work "
+                      "(blend-check-v1)" if types and stood_out else
+                      f"no ready {' or '.join(types)} test left in the pool" if types
                       else "no task type to test it on")
             result["skipped"].append({"worker_id": worker, "reason": reason})
         if result["stopped"]:
@@ -535,6 +586,9 @@ def leads_text(result: dict[str, Any]) -> str:
         lines.append(f"Skipped {item['worker_id']}: {item['reason']}.")
     if result["retired"]:
         lines.append(f"Retired {result['retired']} test(s) a ledger copy had already revealed.")
+    if result.get("stood_out"):
+        lines.append(f"Kept {result['stood_out']} test(s) in the pool because they would stand "
+                     "out from recent normal work (blend-check-v1).")
     if result["unknown"]:
         lines.append(f"{result['unknown']} test(s) may or may not have been queued; they are "
                      "crossed off so they can't be sent twice.")
@@ -587,6 +641,10 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--ttl", type=int, default=None,
                            help="seconds, 10-3600; leave out to copy the deadline window of "
                                 "recent normal work, so the window can't give tests away")
+        if name in ("issue", "issue-leads"):
+            p.add_argument("--no-blend-check", action="store_true",
+                           help="send tests even if they would stand out from recent normal "
+                                "work (blend-check-v1 is on by default)")
         if name == "issue-leads":
             p.add_argument("--url", required=True,
                            help="coordinator: https://..., or http://127.0.0.1:8000 on this "
@@ -649,7 +707,8 @@ def main(argv: list[str] | None = None) -> int:
             with OperatorClient(args.url, allow_plain_http=args.allow_plain_http) as client:
                 leads = issue_to_leads(args.pool, client, token, task_type=args.task,
                                        max_leads=args.max, ttl_seconds=args.ttl,
-                                       dry_run=args.dry_run)
+                                       dry_run=args.dry_run,
+                                       blend_check=not args.no_blend_check)
             print(leads_text(leads))
             clean = not (leads["stopped"] or leads["unknown"] or leads["skipped"]
                          or leads["not_reached"])
@@ -657,7 +716,7 @@ def main(argv: list[str] | None = None) -> int:
         with OperatorClient(args.url, allow_plain_http=args.allow_plain_http) as client:
             result = issue_tests(args.pool, client, token, args.count, task_type=args.task,
                                  target_worker=args.worker, target_tier=args.tier,
-                                 ttl_seconds=args.ttl)
+                                 ttl_seconds=args.ttl, blend_check=not args.no_blend_check)
         print(issue_text(result))
         return 0 if not result["stopped"] and not result["unknown"] else 1
     except PoolError as exc:

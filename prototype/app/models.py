@@ -64,8 +64,15 @@ class ChallengeCreate(JobCreate):
     `ttl_seconds` (`test-window-v1`): leave it out and the coordinator copies the deadline
     window of a random recent normal job of the same type, so the deadline can't give the
     test away. A number you send is used as is (operator health warns when no recent
-    normal job of that type has it)."""
+    normal job of that type has it).
+
+    `blend_check` (`blend-check-v1`): true runs operator health's three "stands out"
+    checks (settings, number ranges, question length) on this test *before* queuing it;
+    if any fires, nothing is queued and the answer is `409` naming what stands out (names
+    only). `challenge_pool issue` sends it by default. Off by default here so older scripts
+    keep working."""
     ttl_seconds: int | None = Field(default=None, ge=10, le=3600)  # type: ignore[assignment]
+    blend_check: bool = False
     expected_result: str = Field(min_length=1, max_length=8192)
     target_worker: str | None = Field(default=None, pattern=WORKER_ID_PATTERN)
     target_tier: Literal["new", "suspect", "established"] | None = None

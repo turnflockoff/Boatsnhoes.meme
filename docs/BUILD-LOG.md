@@ -1992,3 +1992,32 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **Repeats can fool a ruler.** If you measure "how close together are normal values" by counting every job, lots of repeats make the spacing look tiny. Measuring between the *different* values gives an honest spacing.
 3. **Some false alarms are unavoidable.** With long-tailed data, any new question has roughly a 1-in-(jobs seen + 1) chance of being the longest yet. No margin removes that; more normal work does.
 4. **Keep one rule per cause.** A long test warns here; an odd seed warns in the range warning; the same test never shows up twice for one reason.
+
+## 2026-11-29 (UTC): Hidden tests checked before they're sent, not after (0.5.91)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it's waiting for your review), and `main` has nothing the drafts branch is missing. Every GPU item left needs the rig or a decision from you, so this session did the thirty-ninth "code audit" pass. The last three hours added three warnings about hidden tests that stand out from normal work. This hour asked: **when do those warnings fire?**
+
+**Found (old tree, in-process coordinator)**
+1. **Only after the test is on offer.** All three warnings (odd setting, number from another range, question much longer) look at tests that are already queued. By the time operator health warns, any rig can already take the test and spot it.
+2. **The pool tool never asked.** `challenge_pool issue` sent whatever it drew from your pool.
+3. **Replay:** 30 one-line normal questions of 20-90 characters, one 450-character test in the pool. `issue --count 1` queued it (1 open test), and only then did health warn. Too late.
+
+**Shipped (`blend-check-v1`)**
+- **One profile, two uses.** The three checks now share one description of the newest 200 normal jobs, so the warning and the new check can't drift apart.
+- **Check first.** `POST /v1/challenges` takes `blend_check: true`. The coordinator runs the same three checks on the test *before* queuing it. If any fires: `409`, nothing queued, and the message names what stands out (`prompt_chars`, `seed`, ...), never values or the question. Off by default on the API, so older scripts keep working.
+- **The pool tool asks by default.** `challenge_pool issue` and `issue-leads` send it (`--no-blend-check` to skip). A refused test **stays in your pool** (not used up), is listed with the reason, and the next one is tried, up to 20 per run. If nothing blends in, it tells you to add tests that look like normal work or wait for more normal work. If a coordinator accepts tests without confirming it checked them, the tool says so.
+
+**Proof**
+- The same replay after the fix: 0 tests queued, the long one still in the pool, no warning needed.
+- **The check and the warnings always agree:** for 60 random tests (mixed lengths, lines, seeds, `max_tokens`), the check refused exactly the ones health flags once queued.
+- 19 new tests in `tests/test_blend_check.py`, **15 fail on the old code** (the other 4 check what must not change: wrong answers are still refused first, the operator token is still needed, too little normal work still lets a test through, the leads tool passes `--no-blend-check` on).
+- I broke the new code 16 ways on purpose (check always passes, each of the three checks left out in turn, field never sent, refused test not put back, refused test counted as used, no 20-refusal cap, older coordinator not reported, wrong reason for a skipped lead, on by default on the API, off by default in the tool, leads not counting refusals, reply always saying "checked", command-line flag ignored, leads ignoring the flag). **All 16 were caught** (the last one only after I added a test for it).
+- **Full suite: FULLCOUNT** on the committed tree.
+
+**Honest limits:** the check is only as good as the three warnings: under 20 normal jobs of a type it can't tell, and a question's wording, language and topic still aren't checked. Normal work keeps changing after a test is queued, so the health warnings stay. No change to the ledger layout, no new setting. Nothing ran on a GPU.
+
+**What you learned**
+1. **A warning after the fact is a smoke alarm, not a lock.** It tells you something already went wrong. Checking *before* the test goes out stops the leak instead of reporting it.
+2. **One rule, one place.** The warning and the check use the same code, so they can't disagree. If they had separate copies, one would eventually be fixed and the other forgotten.
+3. **"No" shouldn't cost you a test.** A test refused for standing out wasn't seen by anyone, so it goes back in the pool. A test that may have been sent is crossed off for good; that rule hasn't changed.
+4. **Old and new versions should notice each other.** An older coordinator ignores the new field silently, so the reply now says "checked", and the tool reports when that's missing.

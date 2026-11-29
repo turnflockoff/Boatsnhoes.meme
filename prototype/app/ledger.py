@@ -1009,21 +1009,91 @@ class Ledger:
         return {"rule": TEST_WINDOW_RULE, "open": len(rows), "unlike_work": unlike,
                 "no_work_to_compare": alone, "work_jobs_compared": WORK_WINDOW_SAMPLE}
 
-    # -- hidden tests' settings (`test-settings-v1`) ----------------------------------
-    def work_settings(self, task_type: str,
-                      limit: int = WORK_WINDOW_SAMPLE) -> list[dict[str, Any]]:
-        """`test-settings-v1` (code audit, thirty-fifth pass): the settings a rig can read
-        off each of the newest `limit` normal jobs of `task_type` (`visible_settings`),
-        newest first. Only `work` jobs, as in `work_windows`."""
+    # -- one profile of normal work, three ways a test can stand out ---------------------
+    def work_profile(self, task_type: str,
+                     limit: int = WORK_WINDOW_SAMPLE) -> dict[str, Any] | None:
+        """What the newest `limit` normal jobs of `task_type` look like to a rig, for the
+        three warnings below and for `blend-check-v1`: `few` (settings normal work keeps to
+        a few values, each used twice on average or more: `test-settings-v1`), `ranges`
+        (every number setting's values: `test-range-v1`) and `lengths` (question length
+        and line count: `test-length-v1`). None for an unknown task type."""
         executor = tasks.EXECUTORS.get(task_type)
         if executor is None:
-            return []
+            return None
         with closing(self._connect()) as db:
             rows = db.execute(
                 "SELECT payload FROM jobs WHERE job_kind='work' AND task_type=? "
                 "ORDER BY created_at DESC, job_id DESC LIMIT ?", (task_type, limit)).fetchall()
-        return [executor.visible_settings(r[0]) for r in rows]
+        seen: dict[str, list[Any]] = {}
+        ranges: dict[str, list[int]] = {}
+        lengths: dict[str, list[int]] = {}
+        for r in rows:
+            for name, value in executor.visible_settings(r[0]).items():
+                seen.setdefault(name, []).append(value)
+                if isinstance(value, int):  # visible_settings drops booleans
+                    ranges.setdefault(name, []).append(value)
+            for name, value in executor.visible_measures(r[0]).items():
+                lengths.setdefault(name, []).append(value)
+        # Only settings normal work keeps to a few values can single a test out by value.
+        few = {name: set(values) for name, values in seen.items()
+               if 2 * len(set(values)) <= len(values)}
+        return {"few": few, "ranges": ranges, "lengths": lengths, "work_jobs": len(rows)}
 
+    @staticmethod
+    def stands_out(task_type: str, payload: str,
+                   profile: dict[str, Any]) -> dict[str, set[str]]:
+        """Which settings or measures of one hidden test's (standard-form) payload stand
+        out from `profile`, per rule: `settings` (a value normal work never uses, for a
+        setting it keeps to a few values), `ranges` (a number well outside normal work's
+        spread, `tasks.outside_work_range`) and `lengths` (question length or line count
+        well outside, `tasks.unlike_work_length`). Names only, never values."""
+        executor = tasks.EXECUTORS[task_type]
+        visible = executor.visible_settings(payload)
+        return {
+            "settings": {name for name, value in visible.items()
+                         if name in profile["few"] and value not in profile["few"][name]},
+            "ranges": {name for name, value in visible.items()
+                       if isinstance(value, int) and name in profile["ranges"]
+                       and tasks.outside_work_range(profile["ranges"][name], value)},
+            "lengths": {name for name, value in executor.visible_measures(payload).items()
+                        if name in profile["lengths"]
+                        and tasks.unlike_work_length(profile["lengths"][name], value)},
+        }
+
+    def blend_check(self, task_type: str, payload: str) -> list[str]:
+        """`blend-check-v1`: the same three checks operator health runs on open hidden
+        tests, run on a new one *before* it is queued, so a test that would stand out never
+        reaches a rig. Returns the setting/measure names that stand out (empty: it blends
+        in, or there's too little normal work to tell, the same as the warnings)."""
+        profile = self.work_profile(task_type)
+        if profile is None:
+            return []
+        found = self.stands_out(task_type, payload, profile)
+        return sorted(found["settings"] | found["ranges"] | found["lengths"])
+
+    def _open_tests_standing_out(self, rule: str) -> tuple[int, int, set[str]]:
+        """Open hidden tests (queued or leased, held ones too): how many, how many stand
+        out by `rule` (a key of `stands_out`), and the names that gave them away."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT task_type, payload FROM jobs WHERE job_kind='challenge' "
+                "AND status IN ('queued','leased')").fetchall()
+        profiles: dict[str, dict[str, Any] | None] = {}
+        count = 0
+        names: set[str] = set()
+        for r in rows:
+            if r["task_type"] not in profiles:
+                profiles[r["task_type"]] = self.work_profile(r["task_type"])
+            profile = profiles[r["task_type"]]
+            if profile is None:
+                continue
+            odd = self.stands_out(r["task_type"], r["payload"], profile)[rule]
+            if odd:
+                count += 1
+                names |= odd
+        return len(rows), count, names
+
+    # -- hidden tests' settings (`test-settings-v1`) ----------------------------------
     def test_settings(self) -> dict[str, Any]:
         """Operator-only numbers for `test-settings-v1`: open hidden tests (queued or
         leased, not held) with a setting value that none of the newest normal jobs of the
@@ -1031,32 +1101,8 @@ class Ledger:
         used twice on average or more). Seeds picked at random for every normal job are
         all different, so no seed stands out and none is flagged. `settings` names which
         settings gave tests away; never their values or which tests."""
-        with closing(self._connect()) as db:
-            rows = db.execute(
-                "SELECT task_type, payload FROM jobs WHERE job_kind='challenge' "
-                "AND status IN ('queued','leased')").fetchall()  # held ones too
-        profiles: dict[str, dict[str, set[Any]]] = {}
-        unlike = 0
-        names: set[str] = set()
-        for r in rows:
-            executor = tasks.EXECUTORS.get(r["task_type"])
-            if executor is None:
-                continue
-            if r["task_type"] not in profiles:
-                seen: dict[str, list[Any]] = {}
-                for found in self.work_settings(r["task_type"]):
-                    for name, value in found.items():
-                        seen.setdefault(name, []).append(value)
-                # Only settings normal work keeps to a few values can single a test out.
-                profiles[r["task_type"]] = {name: set(values) for name, values in seen.items()
-                                            if 2 * len(set(values)) <= len(values)}
-            profile = profiles[r["task_type"]]
-            odd = {name for name, value in executor.visible_settings(r["payload"]).items()
-                   if name in profile and value not in profile[name]}
-            if odd:
-                unlike += 1
-                names |= odd
-        return {"rule": tasks.TEST_SETTINGS_RULE, "open": len(rows), "unlike_work": unlike,
+        open_tests, unlike, names = self._open_tests_standing_out("settings")
+        return {"rule": tasks.TEST_SETTINGS_RULE, "open": open_tests, "unlike_work": unlike,
                 "settings": sorted(names), "work_jobs_compared": WORK_WINDOW_SAMPLE}
 
     def test_ranges(self) -> dict[str, Any]:
@@ -1065,32 +1111,8 @@ class Ledger:
         of the same type spread it over (`tasks.outside_work_range`). Covers the settings
         `test_settings` skips because normal work doesn't keep them to a few values.
         `settings` names which settings gave tests away; never their values or which tests."""
-        with closing(self._connect()) as db:
-            rows = db.execute(
-                "SELECT task_type, payload FROM jobs WHERE job_kind='challenge' "
-                "AND status IN ('queued','leased')").fetchall()
-        profiles: dict[str, dict[str, list[int]]] = {}
-        outside = 0
-        names: set[str] = set()
-        for r in rows:
-            executor = tasks.EXECUTORS.get(r["task_type"])
-            if executor is None:
-                continue
-            if r["task_type"] not in profiles:
-                seen: dict[str, list[int]] = {}
-                for found in self.work_settings(r["task_type"]):
-                    for name, value in found.items():
-                        if isinstance(value, int):  # visible_settings drops booleans
-                            seen.setdefault(name, []).append(value)
-                profiles[r["task_type"]] = seen
-            profile = profiles[r["task_type"]]
-            odd = {name for name, value in executor.visible_settings(r["payload"]).items()
-                   if isinstance(value, int) and name in profile
-                   and tasks.outside_work_range(profile[name], value)}
-            if odd:
-                outside += 1
-                names |= odd
-        return {"rule": tasks.TEST_RANGE_RULE, "open": len(rows), "outside_work_range": outside,
+        open_tests, outside, names = self._open_tests_standing_out("ranges")
+        return {"rule": tasks.TEST_RANGE_RULE, "open": open_tests, "outside_work_range": outside,
                 "settings": sorted(names), "work_jobs_compared": WORK_WINDOW_SAMPLE,
                 "min_work_jobs": tasks.RANGE_MIN_WORK}
 
@@ -1101,34 +1123,8 @@ class Ledger:
         count (`visible_measures`) lies well outside the lengths the newest normal jobs of
         the same type use (`tasks.unlike_work_length`). `measures` names which measures gave
         tests away; never the lengths or which tests."""
-        with closing(self._connect()) as db:
-            rows = db.execute(
-                "SELECT task_type, payload FROM jobs WHERE job_kind='challenge' "
-                "AND status IN ('queued','leased')").fetchall()
-            profiles: dict[str, dict[str, list[int]]] = {}
-            unlike = 0
-            names: set[str] = set()
-            for r in rows:
-                executor = tasks.EXECUTORS.get(r["task_type"])
-                if executor is None:
-                    continue
-                if r["task_type"] not in profiles:
-                    work = db.execute(
-                        "SELECT payload FROM jobs WHERE job_kind='work' AND task_type=? "
-                        "ORDER BY created_at DESC, job_id DESC LIMIT ?",
-                        (r["task_type"], WORK_WINDOW_SAMPLE)).fetchall()
-                    seen: dict[str, list[int]] = {}
-                    for w in work:
-                        for name, value in executor.visible_measures(w[0]).items():
-                            seen.setdefault(name, []).append(value)
-                    profiles[r["task_type"]] = seen
-                profile = profiles[r["task_type"]]
-                odd = {name for name, value in executor.visible_measures(r["payload"]).items()
-                       if name in profile and tasks.unlike_work_length(profile[name], value)}
-                if odd:
-                    unlike += 1
-                    names |= odd
-        return {"rule": tasks.TEST_LENGTH_RULE, "open": len(rows), "unlike_work": unlike,
+        open_tests, unlike, names = self._open_tests_standing_out("lengths")
+        return {"rule": tasks.TEST_LENGTH_RULE, "open": open_tests, "unlike_work": unlike,
                 "measures": sorted(names), "work_jobs_compared": WORK_WINDOW_SAMPLE,
                 "min_work_jobs": tasks.RANGE_MIN_WORK}
 

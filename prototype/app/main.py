@@ -27,6 +27,7 @@ from .ledger import (MAX_JOB_EVENTS, MAX_PAGE, PAUSE_VERSION, PUBLIC_EVENTS_RULE
 from .models import (MAX_PAYLOAD_CHARS, ChallengeCreate, EnrollmentCreate, JobCreate,
                      JobEnvelope, PauseRequest, ResultSubmission, WorkerRegistration)
 from .ledger_clock import LedgerClock, default_steady
+from .tasks import BLEND_CHECK_RULE, BLEND_CHECK_STANDS_OUT
 from .security import sha256_text
 from .signing import ManifestSigner, SigningKeyError, fingerprint, verify_manifest
 
@@ -917,6 +918,14 @@ def create_app(settings: Settings | None = None,
         if not tasks.get(body.task_type).verify(payload, body.expected_result).ok:
             raise HTTPException(status_code=422,
                                 detail="expected_result fails this task's own verifier")
+        if body.blend_check:
+            # `blend-check-v1`: the health warnings' checks, before the test reaches a rig.
+            # Operator-only answer, so it may name what stands out (never values).
+            odd = ledger.blend_check(body.task_type, payload)
+            if odd:
+                raise HTTPException(status_code=409, detail=(
+                    f"{BLEND_CHECK_STANDS_OUT} from recent normal work of this type by: "
+                    f"{', '.join(odd)}; nothing was queued ({BLEND_CHECK_RULE})"))
         t = now()
         # `test-spread-v1`: held until its own random second; the deadline counts from then
         # (and is signed again when it is released, like a re-check).
@@ -944,7 +953,8 @@ def create_app(settings: Settings | None = None,
                 "target": body.target(), "assigned_worker": job.get("assigned_worker"),
                 "deadline_window": {"rule": TEST_WINDOW_RULE, "seconds": ttl_seconds,
                                     "source": window_source},
-                "release": {"rule": TEST_SPREAD_RULE, "held_seconds": release - t}}
+                "release": {"rule": TEST_SPREAD_RULE, "held_seconds": release - t},
+                "blend_check": {"rule": BLEND_CHECK_RULE, "checked": body.blend_check}}
 
     @app.get("/v1/audits")
     def list_audits(x_operator_token: str | None = Header(default=None)) -> dict[str, Any]:
