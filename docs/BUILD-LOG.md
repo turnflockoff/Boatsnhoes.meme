@@ -1953,7 +1953,7 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 - **How often it cries wolf:** a test value drawn exactly the way normal work draws it is flagged about 0.6% of the time with 20 normal jobs, 0.07% with 200. A test from the next range up (1500-2500 against normal 1-1000) is caught more than 95% of the time even with only 20.
 - 12 new tests in `tests/test_test_range.py`, **10 fail on the old code** (the other 2: the leak replay, which must still leak, and a case where the older warning is the right one).
 - I broke the new code 14 ways on purpose (no "spread out" check, wrong minimum, only the top end checked, no margin, `<=` instead of `<`, margin too wide, minimum too small, finished tests counted, held tests skipped, tests counted as normal work, names cut short, warning dropped, names printed as a list, oldest work used instead of newest). **All 14 were caught.**
-- **Full suite: 2,906 tests, 2,905 passing, 1 skipped** on the committed tree (the root-only test, as designed).
+- **Full suite: 2,907 tests, 2,906 passing, 1 skipped** on the committed tree (the root-only test, as designed).
 
 **Honest limits:** this is a warning, not a fix: the coordinator can't change a test's seed without changing its right answer, so you still pick the values. A value *inside* normal work's range, but where normal work never puts one (normal seeds all even, test seeds odd), isn't caught; neither is the question's own wording, language or length. No change to the ledger layout, no new setting. Nothing ran on a GPU.
 
