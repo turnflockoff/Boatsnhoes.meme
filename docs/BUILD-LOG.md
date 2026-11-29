@@ -2012,7 +2012,7 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 - **The check and the warnings always agree:** for 60 random tests (mixed lengths, lines, seeds, `max_tokens`), the check refused exactly the ones health flags once queued.
 - 19 new tests in `tests/test_blend_check.py`, **15 fail on the old code** (the other 4 check what must not change: wrong answers are still refused first, the operator token is still needed, too little normal work still lets a test through, the leads tool passes `--no-blend-check` on).
 - I broke the new code 16 ways on purpose (check always passes, each of the three checks left out in turn, field never sent, refused test not put back, refused test counted as used, no 20-refusal cap, older coordinator not reported, wrong reason for a skipped lead, on by default on the API, off by default in the tool, leads not counting refusals, reply always saying "checked", command-line flag ignored, leads ignoring the flag). **All 16 were caught** (the last one only after I added a test for it).
-- **Full suite: FULLCOUNT** on the committed tree.
+- **Full suite: 2,940 tests, 2,939 passing, 1 skipped** on the committed tree (the root-only test, as designed).
 
 **Honest limits:** the check is only as good as the three warnings: under 20 normal jobs of a type it can't tell, and a question's wording, language and topic still aren't checked. Normal work keeps changing after a test is queued, so the health warnings stay. No change to the ledger layout, no new setting. Nothing ran on a GPU.
 
