@@ -24,8 +24,8 @@ from . import (audit_policy, browser_guard, client_address, input_limits, key_ro
 from .ledger import (MAX_JOB_EVENTS, MAX_PAGE, PAUSE_VERSION, PUBLIC_EVENTS_RULE,
                      RELEASE_OVERDUE_SECONDS, TEST_WINDOW_RULE, CoordinatorPaused,
                      HiddenTestRevealed, Ledger)
-from .models import (ChallengeCreate, EnrollmentCreate, JobCreate, JobEnvelope, PauseRequest,
-                     ResultSubmission, WorkerRegistration)
+from .models import (MAX_PAYLOAD_CHARS, ChallengeCreate, EnrollmentCreate, JobCreate,
+                     JobEnvelope, PauseRequest, ResultSubmission, WorkerRegistration)
 from .ledger_clock import LedgerClock, default_steady
 from .security import sha256_text
 from .signing import ManifestSigner, SigningKeyError, fingerprint, verify_manifest
@@ -417,6 +417,24 @@ def create_app(settings: Settings | None = None,
         except tasks.TaskError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    def standard_payload(task_type: str, payload: str) -> str:
+        """`payload-form-v1` (code audit, thirty-fifth pass, threat model #11): a new job's
+        payload as it will be stored, signed and handed to rigs. Before, it was signed the
+        way its creator wrote it, so the private pool's hidden tests (written by the
+        operator's tools) stood out from normal work (written by submitters' scripts) by
+        spacing, key order, escapes or settings left out. Normal jobs and hidden tests go
+        through the same rewrite, so the form says nothing about who made a job."""
+        try:
+            form = tasks.get(task_type).standard_form(payload)
+        except tasks.TaskError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if len(form) > MAX_PAYLOAD_CHARS:
+            raise HTTPException(status_code=422, detail=(
+                f"payload is {len(form)} characters once written in the standard form "
+                f"({tasks.PAYLOAD_FORM_RULE}: every setting filled in); the limit is "
+                f"{MAX_PAYLOAD_CHARS}. Shorten the prompt"))
+        return form
+
     def check_ttl_fits(task_type: str, payload: str, ttl_seconds: int) -> None:
         """`lease-fit-v1`: a job whose deadline comes before its own run limit can't be
         finished honestly; refuse it instead of letting rigs run it for nothing."""
@@ -647,6 +665,15 @@ def create_app(settings: Settings | None = None,
                             "type has, so a rig can pick them out by it (threat model #11). "
                             "Leave ttl_seconds out (challenge_pool: leave --ttl out) to copy "
                             "one from normal work")
+        # `test-settings-v1`: hidden tests whose settings normal work never uses.
+        test_settings = ledger.test_settings()
+        if test_settings["unlike_work"]:
+            warnings.append(f"{test_settings['unlike_work']} open hidden test(s) use a value "
+                            f"for {', '.join(test_settings['settings'])} that none of the "
+                            f"newest {test_settings['work_jobs_compared']} normal jobs of the "
+                            "same type uses, while normal work keeps to a few values, so a "
+                            "rig can pick them out by it (threat model #11). Write tests with "
+                            "the settings normal work uses; see hidden_test_settings")
         if windows["no_work_to_compare"]:
             warnings.append(f"{windows['no_work_to_compare']} open hidden test(s) are of a "
                             "task type with no normal work queued yet, so every job of that "
@@ -699,6 +726,7 @@ def create_app(settings: Settings | None = None,
                 "auditor_pick": settings.auditor_pick,
                 "tiebreak_decides": settings.tiebreak_decides, "hidden_test_reuse": reuse,
                 "hidden_test_windows": windows,
+                "hidden_test_settings": test_settings,
                 "reward_scoring": settings.reward_scoring,
                 "public_settle_delay_seconds": settings.public_settle_delay_seconds,
                 "public_counts_interval_seconds": settings.public_counts_interval_seconds,
@@ -819,9 +847,10 @@ def create_app(settings: Settings | None = None,
         disk.check_new_work()
         reward_points = job_points(body.task_type, body.reward_points)
         model_sha256 = validated_model_hash(body.task_type, body.payload)
-        check_ttl_fits(body.task_type, body.payload, body.ttl_seconds)
+        payload = standard_payload(body.task_type, body.payload)  # `payload-form-v1`
+        check_ttl_fits(body.task_type, payload, body.ttl_seconds)
         t = now()
-        fields, signature = new_job_fields(body.task_type, body.payload, reward_points,
+        fields, signature = new_job_fields(body.task_type, payload, reward_points,
                                            t + body.ttl_seconds, model_sha256)
         ledger.create_job(fields, signature, settings.max_attempts, t)
         log.info("job created", extra={"job_id": fields["job_id"], "task_type": body.task_type})
@@ -843,13 +872,16 @@ def create_app(settings: Settings | None = None,
         # Same points as normal work of this type, so a test can't be spotted by them.
         reward_points = job_points(body.task_type, body.reward_points)
         model_sha256 = validated_model_hash(body.task_type, body.payload)
-        ttl_seconds, window_source = challenge_window(body.task_type, body.payload,
+        # `payload-form-v1`: the same rewrite as normal work, so a test written by the
+        # operator's own tools looks like a job from any submitter's script.
+        payload = standard_payload(body.task_type, body.payload)
+        ttl_seconds, window_source = challenge_window(body.task_type, payload,
                                                       body.ttl_seconds)
-        if not tasks.get(body.task_type).verify(body.payload, body.expected_result).ok:
+        if not tasks.get(body.task_type).verify(payload, body.expected_result).ok:
             raise HTTPException(status_code=422,
                                 detail="expected_result fails this task's own verifier")
         t = now()
-        fields, signature = new_job_fields(body.task_type, body.payload, reward_points,
+        fields, signature = new_job_fields(body.task_type, payload, reward_points,
                                            t + ttl_seconds, model_sha256)
         try:
             ledger.create_job(fields, signature, settings.max_attempts, t, job_kind="challenge",

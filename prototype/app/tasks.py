@@ -10,6 +10,10 @@ Every job type plugs in by implementing `TaskExecutor`:
                                                              and is echoed in the receipt)
   - recognisable_text(payload) -> the part a rig would remember (coordinator, hidden-test
                                   reuse check; see `input_fingerprint`)
+  - standard_form(payload) -> the payload as the coordinator stores and signs it
+                              (`payload-form-v1`, coordinator, at job creation)
+  - visible_settings(payload) -> settings a rig can read off the payload (coordinator,
+                                 operator health; `test-settings-v1`)
 
 `Verdict.confidence` is explicit about how much a check proves:
   "exact"          the coordinator recomputed / fully checked the answer
@@ -75,6 +79,19 @@ class TaskExecutor:
         it. Never raises: it is also used on old rows whose payload may not validate today."""
         return payload
 
+    def standard_form(self, payload: str) -> str:
+        """`payload-form-v1`: the payload written the one way the coordinator stores and
+        signs it, so the way a submitter's tool happened to write it (spacing, key order,
+        escapes, settings left out) can't tell rigs which jobs came from whom. Called after
+        `validate`; raises TaskError like it. Default: unchanged, for tasks whose payload
+        text *is* the input (demo:sha256 hashes it byte for byte)."""
+        return payload
+
+    def visible_settings(self, payload: str) -> dict[str, Any]:
+        """`test-settings-v1`: the settings a rig can read off this payload besides the
+        input itself (name -> str or int). Never raises; old or broken rows give {}."""
+        return {}
+
     def run_limit_seconds(self, payload: str) -> int:
         """`lease-fit-v1`: the longest an honest worker may spend on this job after claiming
         it (checking files, running, stopping the program), not counting the network.
@@ -126,6 +143,25 @@ class Sha256Task(TaskExecutor):
 
 
 PAYLOAD_RULE = "llm-payload-v2"
+
+# `payload-form-v1` (code audit, thirty-fifth pass, threat model #11): a job's payload
+# reaches every rig exactly as the coordinator signed it. It used to be signed exactly as
+# the job's creator wrote it, so the creator's tool showed through: Python's json.dumps
+# writes `{"model_id": "m", "prompt": ...}` with spaces and `\u00e9` escapes, `jq -c` and
+# JavaScript write it compact with raw letters, a hand-written file may leave `timeout_s`
+# out or put the keys in another order. Hidden tests come from the operator's private
+# pool, normal work from submitters' scripts, so the form alone picked out every test
+# (shown before the fix: 40 of 40 guessed right). Now every new `llm:generate` payload is
+# rewritten before it is signed: all five keys in PAYLOAD_KEYS order, defaults filled in,
+# no spaces, letters written as themselves (only quotes, backslashes and control
+# characters escaped, the way JSON requires).
+PAYLOAD_FORM_RULE = "payload-form-v1"
+
+# `test-settings-v1`: what the standard form can't hide. Seed, max_tokens, timeout and model
+# change the answer, so the coordinator can't copy them from normal work the way it copies
+# a deadline window (`test-window-v1`). Operator health warns instead when an open hidden
+# test uses a value normal work never does, for a setting normal work keeps to a few values.
+TEST_SETTINGS_RULE = "test-settings-v1"
 
 
 class _RepeatedKey(ValueError):
@@ -183,6 +219,7 @@ class LlmGenerateTask(TaskExecutor):
     task_type = "llm:generate"
     MAX_OUTPUT_CHARS = 4000
     MIN_TIMEOUT_S, DEFAULT_TIMEOUT_S, MAX_TIMEOUT_S = 5, 60, 300
+    DEFAULT_MAX_TOKENS, DEFAULT_SEED = 64, 0
 
     def __init__(self, registry: dict[str, model_registry.ModelEntry] | None = None):
         self._registry = registry
@@ -234,7 +271,8 @@ class LlmGenerateTask(TaskExecutor):
             # worker that took it crashed writing the prompt file (UnicodeEncodeError).
             raise TaskError("prompt must be valid text (it has half of a character pair, "
                             "a \\ud800-\\udfff escape on its own)")
-        max_tokens, seed = data.get("max_tokens", 64), data.get("seed", 0)
+        max_tokens = data.get("max_tokens", self.DEFAULT_MAX_TOKENS)
+        seed = data.get("seed", self.DEFAULT_SEED)
         timeout_s = data.get("timeout_s", self.DEFAULT_TIMEOUT_S)
         for name, value, low, high in (("max_tokens", max_tokens, 1, 256), ("seed", seed, 0, 2**31 - 1),
                                        ("timeout_s", timeout_s, self.MIN_TIMEOUT_S,
@@ -246,6 +284,32 @@ class LlmGenerateTask(TaskExecutor):
     def model_sha256(self, payload: str) -> str | None:
         spec = self.validate(payload)  # raises TaskError if the model isn't pinned here
         return self.registry[spec.model_id].sha256
+
+    def standard_form(self, payload: str) -> str:
+        """`payload-form-v1`: every key, in PAYLOAD_KEYS order, defaults filled in, compact,
+        letters as themselves. Same meaning as the payload it came from: `validate` of the
+        result gives the same InferenceSpec (the prompt is kept character for character)."""
+        spec = self.validate(payload)
+        return json.dumps({"model_id": spec.model_id, "prompt": spec.prompt,
+                           "max_tokens": spec.max_tokens, "seed": spec.seed,
+                           "timeout_s": spec.timeout_s},
+                          ensure_ascii=False, separators=(",", ":"))
+
+    def visible_settings(self, payload: str) -> dict[str, Any]:
+        """`test-settings-v1`: model_id, max_tokens, seed and timeout_s as a rig would run
+        them (defaults filled in). Parsed without the model registry; never raises."""
+        try:
+            data = json.loads(payload)
+        except (ValueError, TypeError, RecursionError):
+            return {}
+        if not isinstance(data, dict):
+            return {}
+        found = {"model_id": data.get("model_id"),
+                 "max_tokens": data.get("max_tokens", self.DEFAULT_MAX_TOKENS),
+                 "seed": data.get("seed", self.DEFAULT_SEED),
+                 "timeout_s": data.get("timeout_s", self.DEFAULT_TIMEOUT_S)}
+        return {k: v for k, v in found.items()
+                if isinstance(v, (str, int)) and not isinstance(v, bool)}
 
     def recognisable_text(self, payload: str) -> str:
         """Only the prompt: the same question with another seed, max_tokens, timeout or

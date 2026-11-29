@@ -995,6 +995,56 @@ class Ledger:
         return {"rule": TEST_WINDOW_RULE, "open": len(rows), "unlike_work": unlike,
                 "no_work_to_compare": alone, "work_jobs_compared": WORK_WINDOW_SAMPLE}
 
+    # -- hidden tests' settings (`test-settings-v1`) ----------------------------------
+    def work_settings(self, task_type: str,
+                      limit: int = WORK_WINDOW_SAMPLE) -> list[dict[str, Any]]:
+        """`test-settings-v1` (code audit, thirty-fifth pass): the settings a rig can read
+        off each of the newest `limit` normal jobs of `task_type` (`visible_settings`),
+        newest first. Only `work` jobs, as in `work_windows`."""
+        executor = tasks.EXECUTORS.get(task_type)
+        if executor is None:
+            return []
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT payload FROM jobs WHERE job_kind='work' AND task_type=? "
+                "ORDER BY created_at DESC, job_id DESC LIMIT ?", (task_type, limit)).fetchall()
+        return [executor.visible_settings(r[0]) for r in rows]
+
+    def test_settings(self) -> dict[str, Any]:
+        """Operator-only numbers for `test-settings-v1`: open hidden tests (queued or
+        leased, not held) with a setting value that none of the newest normal jobs of the
+        same type uses, for a setting that normal work keeps to a few values (each value
+        used twice on average or more). Seeds picked at random for every normal job are
+        all different, so no seed stands out and none is flagged. `settings` names which
+        settings gave tests away; never their values or which tests."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT task_type, payload FROM jobs WHERE job_kind='challenge' "
+                "AND status IN ('queued','leased') AND release_at IS NULL").fetchall()
+        profiles: dict[str, dict[str, set[Any]]] = {}
+        unlike = 0
+        names: set[str] = set()
+        for r in rows:
+            executor = tasks.EXECUTORS.get(r["task_type"])
+            if executor is None:
+                continue
+            if r["task_type"] not in profiles:
+                seen: dict[str, list[Any]] = {}
+                for found in self.work_settings(r["task_type"]):
+                    for name, value in found.items():
+                        seen.setdefault(name, []).append(value)
+                # Only settings normal work keeps to a few values can single a test out.
+                profiles[r["task_type"]] = {name: set(values) for name, values in seen.items()
+                                            if 2 * len(set(values)) <= len(values)}
+            profile = profiles[r["task_type"]]
+            odd = {name for name, value in executor.visible_settings(r["payload"]).items()
+                   if name in profile and value not in profile[name]}
+            if odd:
+                unlike += 1
+                names |= odd
+        return {"rule": tasks.TEST_SETTINGS_RULE, "open": len(rows), "unlike_work": unlike,
+                "settings": sorted(names), "work_jobs_compared": WORK_WINDOW_SAMPLE}
+
     def note(self, now: int, event: str, job_id: str | None = None,
              worker_id: str | None = None, detail: str | None = None) -> None:
         """Append one audit-trail event outside any other change (e.g. a refused receipt).

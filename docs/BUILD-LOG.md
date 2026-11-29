@@ -1873,3 +1873,33 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **Defaults leak.** Nobody chose to make tests stand out; two programs just had different default numbers (300 vs 600). Differences you didn't pick are the easiest ones to miss.
 3. **Copying beats guessing.** Rather than picking a "normal-looking" number, the coordinator copies a real one from recent normal work, so tests follow whatever normal work does, even when that changes.
 4. **Measure the leak with a simple guesser.** "Right 40 of 40" before and "no better than chance" after is a clearer proof than any argument that the fix works.
+
+## 2026-11-29 (UTC): What a job's text gives away besides its question (0.5.87)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it's waiting for your review), and `main` has nothing the drafts branch is missing. Every GPU item left needs the rig or a decision from you, so this session did the thirty-fifth "code audit" pass, following on from last hour's: **besides the question itself, does the *text* of an AI job tell a rig it's a hidden test?** Last hour hid the deadline; this hour looked at how the job is written.
+
+**Found (old tree, in-process coordinator, the real `challenge_pool` code)**
+1. **A rig sees the job exactly as it was typed.** An AI job's settings travel as a small piece of JSON text (`{"model_id": ..., "prompt": ..., "seed": ...}`), and the coordinator signed it exactly as the job's creator sent it.
+2. **Every tool types JSON its own way.** Python puts spaces after `:` and `,` and writes `é` as `é`; `jq -c` and JavaScript leave the spaces out and write `é`; a hand-written file may leave a setting out or put the keys in another order.
+3. **So the "handwriting" picked out the tests.** Normal work comes from submitters' scripts; hidden tests come from your private pool file. In a replay with 30 normal jobs from a Python script and 10 tests from a compact pool file, a rig that cut the question out of each job and called the rarer leftover "test" was **right 40 times out of 40**: all 10 tests spotted, no normal job wrongly flagged, before running anything.
+
+**Shipped (`payload-form-v1` and `test-settings-v1`)**
+- **One handwriting for everyone.** Before signing, the coordinator now rewrites every new AI job, normal or hidden test, the same way: all five settings in a fixed order, the ones left out filled in with their defaults, no spaces, letters written as themselves. The question is kept character for character, and the job means exactly the same thing. The reply shows the rewritten version.
+- **Too long once filled in?** A job just under the 4,096-character limit can go over it once its missing settings are written in. That is now refused with a reason instead of being stored over the limit.
+- **What can't be rewritten gets a warning.** The seed, answer length, timeout and model change the answer, so the coordinator can't copy them from normal work the way it now copies deadlines. Instead, the operator health page warns when an open hidden test uses a value that recent normal work never uses, for a setting that normal work keeps to a few values. (If every normal job has its own random seed, no seed stands out, so none is flagged.) The warning names the setting, never the value or the test.
+- SHA-256 practice jobs aren't rewritten: their text *is* the thing being hashed.
+
+**Proof**
+- The same 40-job replay after the fix: one form for all 40 jobs, so the guess spots nothing.
+- 28 new tests in `tests/test_payload_form.py`, **24 fail on the old code**: the replay, six ways of writing one job all signed the same (signature still valid), tests and normal jobs treated alike, settings filled in, nine awkward questions (accents, emoji, line breaks, quotes, control characters, full-width letters) kept exactly, practice jobs untouched, the length limit, a test stored by an older coordinator still recognised after a ledger copy reveals it, and the settings warning.
+- Two older tests changed, on purpose: the shared helper that writes AI jobs in tests now writes the standard form, and "same job with the keys reordered" is now *the same input* rather than a near copy (after the rewrite it is byte for byte the same).
+- I broke the new code 14 ways on purpose (normal jobs or tests not rewritten, spaces kept, letters escaped, keys sorted, settings not filled in, no length check, no "few values" rule, finished tests counted, tests compared with themselves, warning dropped, defaults missing in the comparison, true/false counted as numbers, values shown in the warning). **All 14 were caught** (letters-escaped only after I added a test that letters stay letters).
+- **2,878 tests: 2,877 passing, 1 skipped** on the committed tree (the root-only test, as designed). During development one full run had a single failure I couldn't identify from the summary; four full runs since were clean, so it looks like an existing timing-sensitive test, not this change. Noting it honestly in case it shows up again.
+
+**Honest limits:** this hides how a job was *written*, not what it asks. The question's own wording, language and length can still differ between your tests and normal work, and settings picked from different ranges (normal seeds 1-1000, test seeds 5000+) slip past the warning. Jobs queued before 0.5.87 keep the form they were sent in. No change to the ledger layout. Nothing ran on a GPU.
+
+**What you learned**
+1. **Text has handwriting.** Two pieces of JSON can mean exactly the same thing and still look different (spaces, order, escapes). Anyone who sees the raw text can tell which tool wrote it.
+2. **Normalise before you sign.** If a server signs whatever it's given, it passes the sender's quirks along. Rewriting into one standard form first ("canonical form") means the signature covers the meaning, not the typing style.
+3. **Fix what you can, warn about what you can't.** The format could be fixed automatically; the settings can't (changing them would change the right answer), so those get a warning that tells you what to match.
+4. **A good warning knows what "normal" looks like.** "This seed is new" would fire on every job if normal work uses random seeds, so the warning only speaks up when normal work sticks to a few values and the test doesn't.

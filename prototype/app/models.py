@@ -35,9 +35,16 @@ class PauseRequest(BaseModel):
     reason: str = Field(min_length=1, max_length=200)
 
 
+# Longest payload a job may have, as sent and (`payload-form-v1`) once written in the
+# standard form the coordinator signs.
+MAX_PAYLOAD_CHARS = 4096
+
+
 class JobCreate(BaseModel):
     task_type: str = Field(default="demo:sha256", pattern="^(demo:sha256|llm:generate)$")
-    payload: str = Field(min_length=1, max_length=4096)
+    # `payload-form-v1`: for llm:generate the coordinator rewrites this into one standard
+    # form before signing it (see tasks.PAYLOAD_FORM_RULE); the reply has the signed form.
+    payload: str = Field(min_length=1, max_length=MAX_PAYLOAD_CHARS)
     # Leave out to get the default: 1, or the task type's number when POINTS_TABLE is set
     # (app/points.py). With a table, any other number is refused.
     reward_points: int | None = Field(default=None, ge=0, le=1000)

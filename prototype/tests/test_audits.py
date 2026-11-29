@@ -61,8 +61,10 @@ def make(tmp_path: Path, audit_rate: float = 1.0, operator_token: str | None = O
 
 
 def llm_payload(prompt: str = "Name a boat.") -> str:
+    # Written in the coordinator's standard form (`payload-form-v1`: keys in this order, no
+    # spaces), so tests can compare a job's signed payload with it directly.
     return json.dumps({"model_id": MODEL_ID, "prompt": prompt, "max_tokens": 16, "seed": 7,
-                       "timeout_s": 30})
+                       "timeout_s": 30}, ensure_ascii=False, separators=(",", ":"))
 
 
 def claim(client: TestClient, worker: str):
