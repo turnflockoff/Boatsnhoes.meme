@@ -1962,3 +1962,33 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **Gaps are a ruler.** The average gap between normal values tells you how close together they sit. A value a few gaps past the edge is plausible; a value thousands of gaps away is not.
 3. **Every alarm has a false-alarm rate.** Any rule like this will sometimes flag an innocent value. Measuring that rate (0.6% here) and choosing the margin on purpose beats guessing.
 4. **Split the work between rules.** The older warning handles "few values", the new one handles "spread out", so a single cause never shows up twice.
+
+## 2026-11-29 (UTC): Hidden tests' questions much longer than normal work's (0.5.90)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it's waiting for your review), and `main` has nothing the drafts branch is missing. Every GPU item left needs the rig or a decision from you, so this session did the thirty-eighth "code audit" pass, picking up a limit that both 0.5.87 and 0.5.89 wrote down: **does the question's *length* give a hidden test away?**
+
+**Found (old tree, in-process coordinator)**
+1. **The question reaches the rig as typed.** Since 0.5.87 the coordinator rewrites a job's *settings* into one standard form, but it keeps the question character for character (changing it would change the job). The settings warnings look at seed, answer length, timeout and model, not the question.
+2. **Normal questions and test questions tend to differ in length.** Submitters send short one-liners ("Name a boat"); a hand-written test pool easily runs to a paragraph.
+3. **So the biggest gap picked them out.** Replay: 30 normal jobs with one-line questions of 20-90 characters, 10 hidden tests of 300-600 characters, every setting alike, one rig doing everything. A rig that sorted the question lengths it saw, cut at the biggest jump and called the smaller side "test" was **right 40 times out of 40**: all 10 tests spotted, no normal job wrongly flagged. Operator health: no warning.
+
+**Shipped (`test-length-v1`)**
+- **A third warning, for the question itself.** Operator health now warns when an open hidden test's question length (characters) or number of lines lies **well outside** what the newest 200 normal jobs of the same type use: more than 3 average gaps past the shortest or longest, once there are at least 20 normal jobs.
+- **Measured between different lengths.** Lengths repeat a lot (200 questions of 20-90 characters use each length about three times). Counting the repeats would make the range look tighter than it is, and a 91-character test would look odd; it doesn't.
+- **One value is the tightest range.** If every normal question is on one line, a test on four lines stands out, and is named `prompt_lines`.
+- New `hidden_test_lengths` numbers on the operator health page. The warning names the measure (`prompt_chars` or `prompt_lines`), never the length or which test. Held tests count; finished ones and SHA-256 practice jobs don't.
+
+**Proof**
+- The same replay after the fix: the warning counts all 10 tests and names `prompt_chars` only.
+- **How often it cries wolf:** real question lengths have a long tail (most short, a few long). Drawn that way, a test written like normal work is flagged about **3%** of the time with 20 normal jobs, **0.5%** with 200. A wider margin barely helps (5 gaps: 2.3% and 0.4%), because most false alarms are simply a question longer than any normal one seen yet, so I kept the same margin as last hour's warning. It gets quieter as normal work piles up. A paragraph-long test among one-liners is caught 90-98% of the time; 600+ characters, over 99.9%.
+- 14 new tests in `tests/test_test_length.py`, **13 fail on the old code** (the other one is the leak replay, which must still leak). One of my own tests had a counting slip ("for a gull" is 10 characters, not 9); fixed the test, not the code.
+- I broke the new code 16 ways on purpose (rule always quiet, no minimum, repeats counted in the gap, only the top end checked, one-value case ignored, no margin, `<=` instead of `<`, line count dropped, bytes counted instead of characters, held tests skipped, finished tests counted, oldest work used instead of newest, tests counted as normal work, warning dropped, names printed as a list, names cut short). **All 16 were caught.**
+- **Full suite: 2,921 tests, 2,920 passing, 1 skipped** on the committed tree (the root-only test, as designed).
+
+**Honest limits:** this is a warning, not a fix: the coordinator can't shorten your question without changing the job, so you still write tests to match. A length *inside* normal work's range isn't checked, and neither is the wording, language or topic (tests all about boats among normal work about cooking is still a hint). No change to the ledger layout, no new setting. Nothing ran on a GPU.
+
+**What you learned**
+1. **What you can't rewrite, you have to match.** The coordinator could fix the format and the timing for you; it can't fix the question. A warning that says *which* thing stands out is the next best help.
+2. **Repeats can fool a ruler.** If you measure "how close together are normal values" by counting every job, lots of repeats make the spacing look tiny. Measuring between the *different* values gives an honest spacing.
+3. **Some false alarms are unavoidable.** With long-tailed data, any new question has roughly a 1-in-(jobs seen + 1) chance of being the longest yet. No margin removes that; more normal work does.
+4. **Keep one rule per cause.** A long test warns here; an odd seed warns in the range warning; the same test never shows up twice for one reason.

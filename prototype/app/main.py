@@ -700,6 +700,15 @@ def create_app(settings: Settings | None = None,
                             "of the same type spread it over, so a rig can pick them out by it "
                             "(threat model #11). Pick test values from the same range normal "
                             "work uses; see hidden_test_ranges")
+        # `test-length-v1`: hidden tests whose question is much longer or shorter than normal work's.
+        test_lengths = ledger.test_lengths()
+        if test_lengths["unlike_work"]:
+            warnings.append(f"{test_lengths['unlike_work']} open hidden test(s) have a question "
+                            f"length ({', '.join(test_lengths['measures'])}) well outside the "
+                            f"lengths the newest {test_lengths['work_jobs_compared']} normal "
+                            "jobs of the same type use, so a rig can pick them out by it "
+                            "(threat model #11). Write test questions about as long as normal "
+                            "work's, on as many lines; see hidden_test_lengths")
         if windows["no_work_to_compare"]:
             warnings.append(f"{windows['no_work_to_compare']} open hidden test(s) are of a "
                             "task type with no normal work queued yet, so every job of that "
@@ -754,6 +763,7 @@ def create_app(settings: Settings | None = None,
                 "hidden_test_windows": windows,
                 "hidden_test_settings": test_settings,
                 "hidden_test_ranges": test_ranges,
+                "hidden_test_lengths": test_lengths,
                 "reward_scoring": settings.reward_scoring,
                 "public_settle_delay_seconds": settings.public_settle_delay_seconds,
                 "public_counts_interval_seconds": settings.public_counts_interval_seconds,

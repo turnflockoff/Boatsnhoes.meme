@@ -1094,6 +1094,44 @@ class Ledger:
                 "settings": sorted(names), "work_jobs_compared": WORK_WINDOW_SAMPLE,
                 "min_work_jobs": tasks.RANGE_MIN_WORK}
 
+    # -- hidden tests' question lengths (`test-length-v1`) ------------------------------
+    def test_lengths(self) -> dict[str, Any]:
+        """Operator-only numbers for `test-length-v1` (code audit, thirty-eighth pass):
+        open hidden tests (queued or leased, held ones too) whose question length or line
+        count (`visible_measures`) lies well outside the lengths the newest normal jobs of
+        the same type use (`tasks.unlike_work_length`). `measures` names which measures gave
+        tests away; never the lengths or which tests."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT task_type, payload FROM jobs WHERE job_kind='challenge' "
+                "AND status IN ('queued','leased')").fetchall()
+            profiles: dict[str, dict[str, list[int]]] = {}
+            unlike = 0
+            names: set[str] = set()
+            for r in rows:
+                executor = tasks.EXECUTORS.get(r["task_type"])
+                if executor is None:
+                    continue
+                if r["task_type"] not in profiles:
+                    work = db.execute(
+                        "SELECT payload FROM jobs WHERE job_kind='work' AND task_type=? "
+                        "ORDER BY created_at DESC, job_id DESC LIMIT ?",
+                        (r["task_type"], WORK_WINDOW_SAMPLE)).fetchall()
+                    seen: dict[str, list[int]] = {}
+                    for w in work:
+                        for name, value in executor.visible_measures(w[0]).items():
+                            seen.setdefault(name, []).append(value)
+                    profiles[r["task_type"]] = seen
+                profile = profiles[r["task_type"]]
+                odd = {name for name, value in executor.visible_measures(r["payload"]).items()
+                       if name in profile and tasks.unlike_work_length(profile[name], value)}
+                if odd:
+                    unlike += 1
+                    names |= odd
+        return {"rule": tasks.TEST_LENGTH_RULE, "open": len(rows), "unlike_work": unlike,
+                "measures": sorted(names), "work_jobs_compared": WORK_WINDOW_SAMPLE,
+                "min_work_jobs": tasks.RANGE_MIN_WORK}
+
     def note(self, now: int, event: str, job_id: str | None = None,
              worker_id: str | None = None, detail: str | None = None) -> None:
         """Append one audit-trail event outside any other change (e.g. a refused receipt).

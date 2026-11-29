@@ -14,6 +14,8 @@ Every job type plugs in by implementing `TaskExecutor`:
                               (`payload-form-v1`, coordinator, at job creation)
   - visible_settings(payload) -> settings a rig can read off the payload (coordinator,
                                  operator health; `test-settings-v1`)
+  - visible_measures(payload) -> lengths a rig can read off the input itself (coordinator,
+                                 operator health; `test-length-v1`)
 
 `Verdict.confidence` is explicit about how much a check proves:
   "exact"          the coordinator recomputed / fully checked the answer
@@ -90,6 +92,12 @@ class TaskExecutor:
     def visible_settings(self, payload: str) -> dict[str, Any]:
         """`test-settings-v1`: the settings a rig can read off this payload besides the
         input itself (name -> str or int). Never raises; old or broken rows give {}."""
+        return {}
+
+    def visible_measures(self, payload: str) -> dict[str, int]:
+        """`test-length-v1`: lengths a rig can read off the job's input itself (name -> int),
+        which no standard form can hide without changing the question. Never raises; old or
+        broken rows, and tasks with nothing to measure, give {}."""
         return {}
 
     def run_limit_seconds(self, payload: str) -> int:
@@ -187,6 +195,35 @@ def outside_work_range(work_values: list[int], value: int) -> bool:
         return False
     lo, hi = min(work_values), max(work_values)
     gap = (hi - lo) / (n - 1)
+    return value < lo - RANGE_GAPS * gap or value > hi + RANGE_GAPS * gap
+
+
+# `test-length-v1` (code audit, thirty-eighth pass): what neither the standard form nor the
+# settings warnings can hide: the question itself reaches the rig as typed, so its length is
+# on show. Normal questions are often one short line; a hand-written test pool easily runs to
+# a paragraph (shown before the fix: 30 normal questions of 20-90 characters and 10 tests of
+# 300-600, a rig splitting the lengths it saw at the biggest gap picked out 10 of 10 tests,
+# no normal job flagged, no warning). Operator health now warns when an open test's question
+# length (characters, lines) lies more than RANGE_GAPS average gaps outside the lengths the
+# newest normal jobs use. The gap is measured between the *different* lengths seen: lengths
+# repeat a lot (200 questions of 20-90 characters use each length about three times), and
+# counting repeats would shrink the gap until a 91-character test looked odd. One length only
+# (every normal question on one line) is the narrowest range: any other value stands out.
+TEST_LENGTH_RULE = "test-length-v1"
+
+
+def unlike_work_length(work_values: list[int], value: int) -> bool:
+    """`test-length-v1`: True when `value` lies more than RANGE_GAPS average gaps below the
+    lowest or above the highest of `work_values`, the gap being the average step between the
+    different values seen; with a single different value, True for anything else. Needs at
+    least RANGE_MIN_WORK values. Never raises."""
+    if len(work_values) < RANGE_MIN_WORK:
+        return False
+    seen = sorted(set(work_values))
+    if len(seen) == 1:
+        return value != seen[0]
+    lo, hi = seen[0], seen[-1]
+    gap = (hi - lo) / (len(seen) - 1)
     return value < lo - RANGE_GAPS * gap or value > hi + RANGE_GAPS * gap
 
 
@@ -336,6 +373,19 @@ class LlmGenerateTask(TaskExecutor):
                  "timeout_s": data.get("timeout_s", self.DEFAULT_TIMEOUT_S)}
         return {k: v for k, v in found.items()
                 if isinstance(v, (str, int)) and not isinstance(v, bool)}
+
+    def visible_measures(self, payload: str) -> dict[str, int]:
+        """`test-length-v1`: the prompt's length in characters (as Python counts them: one
+        per code point, the way a rig's JSON reader hands it over) and its number of lines
+        (line breaks + 1). Parsed without the model registry; never raises."""
+        try:
+            data = json.loads(payload)
+        except (ValueError, TypeError, RecursionError):
+            return {}
+        prompt = data.get("prompt") if isinstance(data, dict) else None
+        if not isinstance(prompt, str):
+            return {}
+        return {"prompt_chars": len(prompt), "prompt_lines": prompt.count("\n") + 1}
 
     def recognisable_text(self, payload: str) -> str:
         """Only the prompt: the same question with another seed, max_tokens, timeout or
