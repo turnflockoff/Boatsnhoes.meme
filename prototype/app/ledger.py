@@ -286,6 +286,12 @@ WORKER_INDEXES = (
 # is signed again with a deadline counted from the release, so neither its page nor its
 # signed deadline says when the original was accepted. NULL = an ordinary, released job.
 RECHECK_RELEASE_RULE = "recheck-release-v1"
+# `test-spread-v1` (code audit, thirty-sixth pass): a new hidden test is held the same way
+# (app/main.py picks its wait, TEST_DELAY_MIN/MAX_SECONDS), so tests sent together come out
+# at separate random seconds instead of all in the second the operator sent them. Its
+# private event is `test_held`; release_due brings re-checks and tests out alike.
+TEST_SPREAD_RULE = "test-spread-v1"
+HELD_KINDS = ("audit", "tiebreak", "challenge")
 HELD_INDEXES = (
     "CREATE INDEX IF NOT EXISTS jobs_held ON jobs(release_at) WHERE release_at IS NOT NULL",
 )
@@ -708,9 +714,11 @@ class Ledger:
     # -- jobs -----------------------------------------------------------------------
     def create_job(self, fields: dict[str, Any], signature: str, max_attempts: int,
                    now: int, job_kind: str = "work", expected_result: str | None = None,
-                   target: str | None = None) -> None:
+                   target: str | None = None, release_at: int | None = None) -> None:
         """`target` (hidden tests only, see parse_target) aims the job at one worker or at
-        a trust tier; it is assigned in the same transaction, like an audit."""
+        a trust tier; it is assigned in the same transaction, like an audit, or when it is
+        released if it is held. `release_at` (`test-spread-v1`, hidden tests only): store
+        it held until then; `fields["expires_at"]` must already count from then."""
         if target is not None and (job_kind != "challenge" or parse_target(target) is None):
             raise ValueError("only hidden test jobs can have a target")
         with self._tx() as db:
@@ -719,20 +727,23 @@ class Ledger:
                 self._refuse_if_revealed(db, fields["task_type"], fields["payload"],
                                          fields["payload_hash"])
             self._insert_job(db, fields, signature, max_attempts, now, job_kind,
-                             expected_result=expected_result, target=target)
+                             expected_result=expected_result, target=target,
+                             release_at=release_at)
             if target is not None:
-                self._assign_auditors(db, now)
+                self._assign_auditors(db, now)  # a held one waits for its release
 
     def _insert_job(self, db: sqlite3.Connection, fields: dict[str, Any], signature: str,
                     max_attempts: int, now: int, job_kind: str, audit_of: str | None = None,
                     expected_result: str | None = None,
                     exclude_workers: tuple[str, ...] = (),
                     target: str | None = None, release_at: int | None = None) -> None:
-        """`release_at` (`recheck-release-v1`, re-checks only): store the job held until
-        then, without its public `job_created`; release_due starts its life later."""
+        """`release_at` (`recheck-release-v1` for re-checks, `test-spread-v1` for hidden
+        tests): store the job held until then, without its public `job_created`;
+        release_due starts its life later."""
         held = release_at is not None and release_at > now
-        if held and job_kind not in ASSIGNED_KINDS:
-            raise ValueError("only re-checks (audits and tie-breakers) can be held")
+        if held and job_kind not in HELD_KINDS:
+            raise ValueError("only re-checks (audits and tie-breakers) and hidden tests "
+                             "can be held")
         db.execute(
             "INSERT INTO jobs(job_id, task_type, payload, payload_hash, reward_points, "
             "expires_at, signature, status, max_attempts, created_at, updated_at, job_kind, "
@@ -747,8 +758,9 @@ class Ledger:
             db.execute("INSERT INTO job_exclusions(job_id, worker_id) VALUES(?,?)",
                        (fields["job_id"], worker_id))
         if held:
-            # Private: it says a re-check exists and when it comes out.
-            self._event(db, now, "recheck_held", job_id=fields["job_id"],
+            # Private: it says a re-check (or a hidden test) exists and when it comes out.
+            self._event(db, now, "test_held" if job_kind == "challenge" else "recheck_held",
+                        job_id=fields["job_id"],
                         detail=f"release_at={int(release_at)}")  # type: ignore[arg-type]
             return
         # Same public event name for every kind, so the audit trail does not reveal it.
@@ -764,7 +776,8 @@ class Ledger:
             return None if row[0] is None else int(row[0])
 
     def release_due(self, now: int, prepare: Prepare) -> int:
-        """`recheck-release-v1`: release every held re-check whose time has come. Each
+        """`recheck-release-v1` / `test-spread-v1`: release every held re-check or hidden
+        test whose time has come. Each
         one's life starts now: `created_at` is now, its public `job_created` is written now,
         and `prepare(job, now)` gives its new deadline (now + the same window) and the
         signature over it, so the signed job matches a job made at this moment. Then it is
@@ -979,9 +992,10 @@ class Ledger:
         normal work at all (`no_work_to_compare`: every job of that type is a test)."""
         with closing(self._connect()) as db:
             rows = db.execute(
-                "SELECT task_type, expires_at - created_at AS window FROM jobs "
-                "WHERE job_kind='challenge' AND status IN ('queued','leased') "
-                "AND release_at IS NULL").fetchall()
+                # `test-spread-v1`: a held test counts too; its window runs from its release.
+                "SELECT task_type, expires_at - COALESCE(release_at, created_at) AS window "
+                "FROM jobs WHERE job_kind='challenge' AND status IN ('queued','leased')"
+                ).fetchall()
         known: dict[str, set[int]] = {}
         unlike = alone = 0
         for r in rows:
@@ -1020,7 +1034,7 @@ class Ledger:
         with closing(self._connect()) as db:
             rows = db.execute(
                 "SELECT task_type, payload FROM jobs WHERE job_kind='challenge' "
-                "AND status IN ('queued','leased') AND release_at IS NULL").fetchall()
+                "AND status IN ('queued','leased')").fetchall()  # held ones too
         profiles: dict[str, dict[str, set[Any]]] = {}
         unlike = 0
         names: set[str] = set()
@@ -1819,11 +1833,25 @@ class Ledger:
                         f"OR w.revoked_at IS NOT NULL)", *ASSIGNED_KINDS, now),
                     # `recheck-release-v1`: re-checks waiting for their random release time
                     # (counted in `open`), and how many of them are well past it.
-                    "waiting_for_release": one("SELECT COUNT(*) FROM jobs WHERE status='queued' "
-                                "AND release_at IS NOT NULL"),
-                    "release_overdue": one("SELECT COUNT(*) FROM jobs WHERE status='queued' "
-                                           "AND release_at IS NOT NULL AND release_at<=?",
-                                           now - RELEASE_OVERDUE_SECONDS),
+                    "waiting_for_release": one(
+                        f"SELECT COUNT(*) FROM jobs WHERE status='queued' "
+                        f"AND release_at IS NOT NULL AND job_kind IN ({kinds})",
+                        *ASSIGNED_KINDS),
+                    "release_overdue": one(
+                        f"SELECT COUNT(*) FROM jobs WHERE status='queued' "
+                        f"AND release_at IS NOT NULL AND release_at<=? "
+                        f"AND job_kind IN ({kinds})",
+                        now - RELEASE_OVERDUE_SECONDS, *ASSIGNED_KINDS),
+                },
+                # `test-spread-v1`: hidden tests waiting for their random release time.
+                "hidden_tests": {
+                    "waiting_for_release": one(
+                        "SELECT COUNT(*) FROM jobs WHERE status='queued' "
+                        "AND release_at IS NOT NULL AND job_kind='challenge'"),
+                    "release_overdue": one(
+                        "SELECT COUNT(*) FROM jobs WHERE status='queued' "
+                        "AND release_at IS NOT NULL AND release_at<=? "
+                        "AND job_kind='challenge'", now - RELEASE_OVERDUE_SECONDS),
                 },
                 # Hidden tests aimed at one rig or a trust tier (operator-only numbers).
                 "aimed_tests": {
@@ -1833,6 +1861,7 @@ class Ledger:
                         "SELECT COUNT(*) FROM jobs j LEFT JOIN workers w "
                         "ON w.worker_id=j.assigned_worker WHERE j.status='queued' "
                         "AND j.job_kind='challenge' AND j.target IS NOT NULL "
+                        "AND j.release_at IS NULL "  # held: not handed to anyone yet
                         "AND (j.assigned_worker IS NULL OR j.assigned_until IS NULL "
                         "OR j.assigned_until<=? OR w.revoked_at IS NOT NULL)", now),
                 },

@@ -1903,3 +1903,33 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **Normalise before you sign.** If a server signs whatever it's given, it passes the sender's quirks along. Rewriting into one standard form first ("canonical form") means the signature covers the meaning, not the typing style.
 3. **Fix what you can, warn about what you can't.** The format could be fixed automatically; the settings can't (changing them would change the right answer), so those get a warning that tells you what to match.
 4. **A good warning knows what "normal" looks like.** "This seed is new" would fire on every job if normal work uses random seeds, so the warning only speaks up when normal work sticks to a few values and the test doesn't.
+
+## 2026-11-29 (UTC): Hidden tests sent together arrived in the same second (0.5.88)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it's waiting for your review), and `main` has nothing the drafts branch is missing. Every GPU item left needs the rig or a decision from you, so this session did the thirty-sixth "code audit" pass, picking up a limit the last two passes wrote down: **does *when* a hidden test appears give it away?**
+
+**Found (old tree, in-process coordinator, the real `challenge_pool` code)**
+1. **Every job says when it was made.** The public job page shows the second each job was created, and the signed deadline says the same thing to the rig that gets it.
+2. **The pool sends tests in a batch.** `challenge_pool issue --count 10` sends its ten tests one after another, so all ten were made in the same second. Normal work arrives whenever submitters send it.
+3. **So "made in the same second as another job" picked them out.** Replay: 30 normal jobs at random times 20-120 s apart and one `issue --count 10` in the middle, with one rig doing everything. A rig that called any job made within a second of another job "test" was **right 40 times out of 40**: all 10 tests spotted, no normal job wrongly flagged.
+
+**Shipped (`test-spread-v1`)**
+- **Each test waits its own random time.** A new hidden test is now kept out of sight for a random 60-600 seconds, separately for every test, exactly the way re-checks have been kept back since 0.5.71. While it waits, no rig can see it or take it, and nothing about it is public.
+- **Then it starts life like any job.** When its time comes, it gets its creation time and a fresh signed deadline from that moment. A test aimed at one rig or a trust tier is handed out then.
+- **New settings:** `TEST_DELAY_MIN_SECONDS` / `TEST_DELAY_MAX_SECONDS` (default 60 and 600; `TEST_DELAY_MAX_SECONDS=0` turns it off). Added to `.env.example`.
+- **Your view:** the reply when you send a test says how long it's held. The operator health page counts tests waiting to come out, and warns if the release timer has stopped.
+
+**Proof**
+- The same replay after the fix: **0 of 10 tests spotted**, no normal job flagged.
+- 15 new tests in `tests/test_test_spread.py`. With only the two new settings added to the old code, **11 fail**; the other 4 should pass there (the replay that proves the old leak, two settings checks, and a rule about sharing ledger copies that already held).
+- I broke the new code 16 ways on purpose (hold always off, one fixed wait, wait not stored, deadline counted from sending, the private event made public, a public "created" while waiting, tests not allowed to wait, held aimed tests reported as stuck, late-release warning dropped, window measured from sending, settings warning skipping held tests, re-check count including tests, default off, bad settings allowed, wait misreported, setting name not registered). **All 16 were caught** (the window one only after I added a second, normal-looking test to the warning check).
+- **Full suite: 2,895 tests, 2,894 passing, 1 skipped** on the committed tree (the root-only test, as designed).
+
+**Honest limits:** this stops a batch from looking like a batch; it doesn't make tests arrive at the same moments as normal work. If normal work only ever comes in big bursts, a lone job between bursts is still a hint. Tests now reach rigs 1-10 minutes after you send them. No change to the ledger layout. Nothing ran on a GPU.
+
+**What you learned**
+1. **"When" is data too.** A job's creation time is public, so the pattern of arrivals can give away who sent it, even when everything else about the job looks normal.
+2. **Batches stand out.** Ten jobs in one second look nothing like jobs trickling in. Sending them one at a time with random gaps hides the batch.
+3. **Reuse a fix that already works.** Re-checks had the same problem in 0.5.71 and got a "hold, then release at a random time" fix. Hidden tests now use the same machinery instead of a new one, so there's less new code to get wrong.
+4. **A test that passes on old code can still be useful.** The replay with the hold switched off *must* still leak; if it ever stopped leaking, the "after" result would prove nothing.
+

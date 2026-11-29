@@ -22,8 +22,8 @@ from . import (audit_policy, browser_guard, client_address, input_limits, key_ro
                observability, owners, points, public_counts, rate_limit, review, rewards,
                schemas, storage, tasks, vouches, workers)
 from .ledger import (MAX_JOB_EVENTS, MAX_PAGE, PAUSE_VERSION, PUBLIC_EVENTS_RULE,
-                     RELEASE_OVERDUE_SECONDS, TEST_WINDOW_RULE, CoordinatorPaused,
-                     HiddenTestRevealed, Ledger)
+                     RELEASE_OVERDUE_SECONDS, TEST_SPREAD_RULE, TEST_WINDOW_RULE,
+                     CoordinatorPaused, HiddenTestRevealed, Ledger)
 from .models import (MAX_PAYLOAD_CHARS, ChallengeCreate, EnrollmentCreate, JobCreate,
                      JobEnvelope, PauseRequest, ResultSubmission, WorkerRegistration)
 from .ledger_clock import LedgerClock, default_steady
@@ -49,7 +49,9 @@ PRIVATE_EVENTS = {"audit_scheduled", "audit_match", "audit_mismatch", "audit_not
                   "auditor_assigned", "auditor_unassigned", "audit_assignment_expired",
                   "test_assigned", "test_unassigned", "test_assignment_expired",
                   # `recheck-release-v1`: a re-check exists and is waiting to come out.
-                  "recheck_held"}
+                  "recheck_held",
+                  # `test-spread-v1`: the same for a hidden test.
+                  "test_held"}
 
 # `refusal-log-v1`: operator health warns about a rig that has repeated refused
 # submissions this many times since start. One or two repeats are a worker retrying after a
@@ -365,6 +367,16 @@ def create_app(settings: Settings | None = None,
         return t + rng.randint(settings.recheck_delay_min_seconds,
                                settings.recheck_delay_max_seconds)
 
+    def test_release_time(t: int) -> int:
+        """`test-spread-v1` (code audit, thirty-sixth pass): when a hidden test sent now
+        comes out. A random whole second between TEST_DELAY_MIN_SECONDS and
+        TEST_DELAY_MAX_SECONDS from now, picked separately for every test, so a batch sent
+        together doesn't appear in one second; `t` itself when the hold is off."""
+        if settings.test_delay_max_seconds <= 0:
+            return t
+        return t + rng.randint(settings.test_delay_min_seconds,
+                               settings.test_delay_max_seconds)
+
     def prepare_release(job: dict[str, Any], t: int) -> tuple[int, str]:
         """A held re-check coming out at `t`: same window as it was made with, counted from
         `t`, signed again with the current key over the new deadline."""
@@ -580,6 +592,11 @@ def create_app(settings: Settings | None = None,
         if snap["audits"]["release_overdue"]:
             warnings.append(f"{snap['audits']['release_overdue']} re-check(s) more than "
                             f"{RELEASE_OVERDUE_SECONDS} s past their release time: the "
+                            "coordinator's release timer isn't running "
+                            "(RECHECK_RELEASE_TICK_SECONDS), so they can't be handed out")
+        if snap["hidden_tests"]["release_overdue"]:
+            warnings.append(f"{snap['hidden_tests']['release_overdue']} hidden test(s) more "
+                            f"than {RELEASE_OVERDUE_SECONDS} s past their release time: the "
                             "coordinator's release timer isn't running "
                             "(RECHECK_RELEASE_TICK_SECONDS), so they can't be handed out")
         if snap["queue"]["past_deadline"]:
@@ -881,11 +898,15 @@ def create_app(settings: Settings | None = None,
             raise HTTPException(status_code=422,
                                 detail="expected_result fails this task's own verifier")
         t = now()
+        # `test-spread-v1`: held until its own random second; the deadline counts from then
+        # (and is signed again when it is released, like a re-check).
+        release = test_release_time(t)
         fields, signature = new_job_fields(body.task_type, payload, reward_points,
-                                           t + ttl_seconds, model_sha256)
+                                           release + ttl_seconds, model_sha256)
         try:
             ledger.create_job(fields, signature, settings.max_attempts, t, job_kind="challenge",
-                              expected_result=body.expected_result, target=body.target())
+                              expected_result=body.expected_result, target=body.target(),
+                              release_at=release if release > t else None)
         except HiddenTestRevealed as exc:
             # `test-reuse-v2`: the rigs that ran this input (or a near copy) before can tell
             # it's a test. Says how it matched, never which old test or what it contained.
@@ -902,7 +923,8 @@ def create_app(settings: Settings | None = None,
         return {"job_id": fields["job_id"], "status": "queued", "job_kind": "challenge",
                 "target": body.target(), "assigned_worker": job.get("assigned_worker"),
                 "deadline_window": {"rule": TEST_WINDOW_RULE, "seconds": ttl_seconds,
-                                    "source": window_source}}
+                                    "source": window_source},
+                "release": {"rule": TEST_SPREAD_RULE, "held_seconds": release - t}}
 
     @app.get("/v1/audits")
     def list_audits(x_operator_token: str | None = Header(default=None)) -> dict[str, Any]:

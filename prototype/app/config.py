@@ -123,6 +123,13 @@ class Settings:
     # How often the coordinator's release timer looks for held re-checks that are due
     # (seconds). 0 = no timer (tests call app.state.release_held themselves).
     recheck_release_tick_seconds: float = 0.0
+    # `test-spread-v1` (code audit, thirty-sixth pass): a new hidden test is held the same
+    # way, for a random whole number of seconds between these two, so tests sent together
+    # (`challenge_pool issue --count 10`) don't all appear in the same second. Released by
+    # the same timer. Max 0 = queued at once (the old behaviour). Settings built in code
+    # start at 0; get_settings holds tests 60-600 s unless TEST_DELAY_* say otherwise.
+    test_delay_min_seconds: int = 0
+    test_delay_max_seconds: int = 0
     # `settings-names-v1` (app/settings_names.py): warnings about `.env` and the environment
     # found at start (unknown names, a typo-like name in the environment, a value in `.env`
     # the environment overrides). Shown on the operator health page. Names only, no values.
@@ -132,6 +139,9 @@ class Settings:
         if not 0 <= self.recheck_delay_min_seconds <= self.recheck_delay_max_seconds:
             raise ValueError("RECHECK_DELAY_MIN_SECONDS must be between 0 and "
                              "RECHECK_DELAY_MAX_SECONDS")
+        if not 0 <= self.test_delay_min_seconds <= self.test_delay_max_seconds:
+            raise ValueError("TEST_DELAY_MIN_SECONDS must be between 0 and "
+                             "TEST_DELAY_MAX_SECONDS")
         if self.recheck_release_tick_seconds < 0:
             raise ValueError("RECHECK_RELEASE_TICK_SECONDS can't be negative")
 
@@ -245,6 +255,8 @@ def get_settings() -> Settings:
             raise ValueError("SUBMITTER_TOKEN must be different from OPERATOR_TOKEN")
     # `recheck-release-v1`: RECHECK_DELAY_MAX_SECONDS=0 alone turns the hold off.
     recheck_max = _int_env("RECHECK_DELAY_MAX_SECONDS", 600, 0, 86400)
+    # `test-spread-v1`: TEST_DELAY_MAX_SECONDS=0 alone turns the hidden-test hold off.
+    test_max = _int_env("TEST_DELAY_MAX_SECONDS", 600, 0, 86400)
     return Settings(
         database_path=db,
         signing_key_path=default_signing_key_path(),
@@ -286,5 +298,7 @@ def get_settings() -> Settings:
                                            min(60, recheck_max), 0, 86400),
         recheck_delay_max_seconds=recheck_max,
         recheck_release_tick_seconds=float(_int_env("RECHECK_RELEASE_TICK_SECONDS", 1, 1, 60)),
+        test_delay_min_seconds=_int_env("TEST_DELAY_MIN_SECONDS", min(60, test_max), 0, 86400),
+        test_delay_max_seconds=test_max,
         settings_warnings=tuple(name_warnings),
     )
