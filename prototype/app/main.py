@@ -938,7 +938,8 @@ def create_app(settings: Settings | None = None,
     def create_challenge(body: ChallengeCreate,
                          x_operator_token: str | None = Header(default=None)) -> dict[str, Any]:
         """Operator-only: queue a hidden known-answer job. Workers can't tell it apart.
-        `target_worker` / `target_tier` aim it at one rig or a trust tier (see models)."""
+        `target_worker` / `target_owner` / `target_tier` aim it at one rig, one person's
+        rigs (`owner-aim-v1`) or a trust tier (see models)."""
         require_operator(x_operator_token)
         disk.check_new_work()
         if body.target_worker is not None:
@@ -947,6 +948,17 @@ def create_app(settings: Settings | None = None,
                 raise HTTPException(status_code=404, detail="no such worker")
             if aimed.get("revoked_at") is not None:
                 raise HTTPException(status_code=409, detail="that worker is revoked")
+        if body.target_owner is not None:
+            # `owner-aim-v1`: the person must have a rig that could take it some day.
+            person = ledger.owner_rigs(body.target_owner)
+            if not person["rigs"]:
+                hint = (f"; did you mean '{owners.lookalike_name(person['lookalike'])}'?"
+                        if person["lookalike"] else "")
+                raise HTTPException(status_code=404,
+                                    detail=f"no rig has that owner label{hint}")
+            if not person["unrevoked"]:
+                raise HTTPException(status_code=409,
+                                    detail="every rig with that owner label is revoked")
         # Same points as normal work of this type, so a test can't be spotted by them:
         # the table's number, or (`test-points-v1`) copied from recent normal work.
         reward_points, points_source = challenge_points(body.task_type, body.reward_points)

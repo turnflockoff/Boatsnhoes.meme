@@ -272,7 +272,7 @@ def test_only_hidden_tests_can_be_aimed(tmp_path: Path) -> None:
     assert parse_target(None) is None
     assert parse_target("worker:wk-a") == ("worker", "wk-a")
     assert parse_target("tier:suspect") == ("tier", "suspect")
-    for bad in ("worker:", "tier:vip", "owner:x", "wk-a"):
+    for bad in ("worker:", "tier:vip", "owner:", "team:x", "wk-a"):
         with pytest.raises(ValueError):
             parse_target(bad)
     fields = {"job_id": "j1", "task_type": "demo:sha256", "payload": "x", "payload_hash": "h",

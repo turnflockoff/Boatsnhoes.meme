@@ -1,5 +1,5 @@
 # BOATS N HOES: Project Task List (Claude + dev work)
-**Version:** 0.5.93 | **Last updated:** 2026-12-04 | Personal to-dos live in USER_TODO.md.
+**Version:** 0.5.94 | **Last updated:** 2026-12-04 | Personal to-dos live in USER_TODO.md.
 
 ## Phase 0: Foundation
 - [x] Buy boatsnhoes.meme
@@ -131,7 +131,8 @@
 - [x] Code audit, thirty-ninth pass: check hidden tests before they are sent *(`blend-check-v1`, 0.5.91: the three "stands out" warnings only fired once a test was already queued, and the pool tool sent tests without asking. `POST /v1/challenges` with `blend_check: true` runs the same checks first and refuses (409, nothing queued) a test that would stand out; `challenge_pool issue|issue-leads` ask by default, keep such tests in the pool and try the next; 19 tests, 15 fail on the old code)*
 - [x] Code audit, fortieth pass: hidden tests' points *(`test-points-v1`, 0.5.92: without `POINTS_TABLE` the pool's tests always paid the default 1 point while normal work paid what the submitter sent (10, say), and points are in the signed job, so a rig spotted 10 of 10 tests with no false alarm. Now a test sent without points copies them from a random recent normal job of its type; health warns about open tests whose points no recent normal job pays; `blend_check` refuses them up front. 15 tests, all fail on the old code; 14 of 14 deliberate breakages caught. Software only)*
 - [x] Code audit, forty-first pass: one person's cards passed over *(`sibling-share-v1`, 0.5.93: a re-check or aimed test waits for one rig while any other rig asking gets nothing, and the public page shows when the job was made, so two cards of one owner could pick out 3 of 8 and 2 of 13 tier-aimed tests and 14 of 39 tests aimed at one card by name, never a false alarm. Now an eligible rig of the same owner takes the waiting job when it's next in line; tier-aimed replay 0 of 23. A test aimed by name can't be shared, so the reply and the pool tool warn. 13 tests, 8 fail on the old code)*
-- [ ] Aim a hidden test at a person instead of one rig (`owner:` target, so any of their eligible cards may take it; needs ledger format 3 because older code can't read the new target)
+- [x] Aim a hidden test at a person instead of one rig *(`owner-aim-v1`, ledger format 3, 0.5.94: `target_owner` on `POST /v1/challenges`, `challenge_pool issue --owner`; a random active rig of that person gets it and any of their other eligible cards may take it, so none is passed over (replay: 0 spotted, vs. still spotted when aimed by name). The 0.5.93 code raised `bad target` inside rigs' "next job" requests on such a test, so the format number went to 3 and it now refuses the ledger. 29 tests, 26 fail on the old code. Software only)*
+- [ ] Let the vouch-check follow-up (`issue-leads`) aim at a lead's owner instead of the lead rig by name (a lead whose owner runs other cards can still spot its test today)
 - [ ] Many seed nodes in different regions
 - [ ] Node peer limits and rate limits
 - [ ] Public status page

@@ -61,6 +61,11 @@ def _say(text: str, limit: int = 80) -> str:
     return clean if len(clean) <= limit else clean[:limit] + "..."
 
 
+def lookalike_name(existing: str) -> str:
+    """A stored owner label, safe to put in a message (printable ASCII, cut short)."""
+    return _say(existing)
+
+
 def lookalike_message(kind: str, existing: str) -> str:
     if kind == "owner":
         return (f"owner looks like the existing owner '{_say(existing)}' (only letter case or "

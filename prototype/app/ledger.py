@@ -329,8 +329,12 @@ ASSIGNED_KINDS = ("audit", "tiebreak")
 SIBLING_SHARE_RULE = "sibling-share-v1"
 SIBLING_SPOT_NOTE = ("this test waits only for the named rig, so the same owner's "
                      "other active rigs can see themselves passed over while it "
-                     "waits and tell it is a test; aim at a tier, or send it "
-                     "first-come, to avoid that")
+                     "waits and tell it is a test; aim at the owner (target_owner), "
+                     "a tier, or send it first-come, to avoid that")
+# `owner-aim-v1` (ledger format 3): a hidden test aimed at a person (`owner:<label>`) goes
+# to a random active rig of theirs, and any of their other eligible rigs may take it in
+# the pick's place (`sibling-share-v1`), so none of their cards is passed over.
+OWNER_AIM_RULE = "owner-aim-v1"
 
 # `follow-through-v2` (threat model #4 follow-up): an audit/tie-breaker pick whose window ran
 # out (event `e`) while the pick was taking other jobs. Busy means it leased some other job
@@ -344,7 +348,8 @@ _BUSY_IN_WINDOW = (
     "AND a.id<e.id))")
 
 # Aimed hidden tests (threat model #1 and #8): a challenge with a `target` goes only to the
-# worker it names, or to a random active worker in the named trust tier, instead of to
+# worker it names, to a random active rig of the named owner (`owner-aim-v1`, ledger
+# format 3), or to a random active worker in the named trust tier, instead of to
 # whoever asks first. Their private events have their own names, so they never count
 # towards a rig's audit follow-through.
 TARGET_TIERS = ("new", "suspect", "established")
@@ -355,11 +360,12 @@ _EVENTS = {
 
 
 def parse_target(target: str | None) -> tuple[str, str] | None:
-    """'worker:wk-a' -> ('worker', 'wk-a'); 'tier:new' -> ('tier', 'new'); None -> None."""
+    """'worker:wk-a' -> ('worker', 'wk-a'); 'tier:new' -> ('tier', 'new');
+    'owner:pat' -> ('owner', 'pat') (`owner-aim-v1`, ledger format 3); None -> None."""
     if target is None:
         return None
     kind, _, value = target.partition(":")
-    if kind == "worker" and value:
+    if kind in ("worker", "owner") and value:
         return kind, value
     if kind == "tier" and value in TARGET_TIERS:
         return kind, value
@@ -1277,13 +1283,22 @@ class Ledger:
     def _target_candidates(self, db: sqlite3.Connection, target: tuple[str, str],
                            now: int) -> list[str]:
         """Who an aimed hidden test may go to. A named worker gets it as long as it isn't
-        revoked (active or not: the operator chose it). A tier target goes to active,
-        unrevoked workers whose tier, worked out now from their record, matches."""
+        revoked (active or not: the operator chose it). An owner target goes to that
+        person's active, unrevoked rigs. A tier target goes to active, unrevoked workers
+        whose tier, worked out now from their record, matches."""
         kind, value = target
         if kind == "worker":
             row = db.execute("SELECT revoked_at FROM workers WHERE worker_id=?",
                              (value,)).fetchone()
             return [value] if row is not None and row["revoked_at"] is None else []
+        if kind == "owner":
+            # `owner-aim-v1`: any active, unrevoked rig of that person. Owner labels are
+            # compared without letter case, like everywhere else (`owner-name-v1`).
+            return [r["worker_id"] for r in db.execute(
+                "SELECT worker_id FROM workers WHERE revoked_at IS NULL "
+                "AND owner IS NOT NULL AND lower(owner)=lower(?) "
+                "AND last_seen_at IS NOT NULL AND last_seen_at>? ORDER BY worker_id",
+                (value, now - self.active_seconds))]
         if self.tier_of is None:
             return []
         active = [r["worker_id"] for r in db.execute(
@@ -1421,6 +1436,26 @@ class Ledger:
         self._event(db, now, "job_leased", row["job_id"], worker_id)
         job = db.execute("SELECT * FROM jobs WHERE job_id=?", (row["job_id"],)).fetchone()
         return dict(job)
+
+    def owner_rigs(self, owner: str) -> dict[str, Any]:
+        """`owner-aim-v1`: before aiming a hidden test at a person, how many rigs they have
+        (`rigs`), how many aren't revoked (`unrevoked`), and, when they have none, an
+        existing owner label that reads the same once case and `. _ -` are ignored
+        (`lookalike`), so a typo gets a helpful answer instead of a test nobody can take."""
+        key = owners.owner_key(owner)
+        with closing(self._connect()) as db:
+            row = db.execute(
+                "SELECT COUNT(*), SUM(revoked_at IS NULL) FROM workers WHERE owner IS NOT NULL "
+                "AND lower(owner)=lower(?)", (owner,)).fetchone()
+            lookalike = None
+            if not row[0]:
+                for (existing,) in db.execute("SELECT DISTINCT lower(owner) FROM workers "
+                                              "WHERE owner IS NOT NULL ORDER BY 1"):
+                    if owners.owner_key(existing) == key:
+                        lookalike = existing
+                        break
+        return {"rigs": int(row[0] or 0), "unrevoked": int(row[1] or 0),
+                "lookalike": lookalike}
 
     def same_owner_active(self, worker_id: str, now: int) -> int:
         """`sibling-share-v1`: how many other active, unrevoked rigs share `worker_id`'s
@@ -2181,6 +2216,13 @@ class Ledger:
             for r in q("SELECT job_id FROM jobs WHERE target LIKE 'worker:%' AND worker_id "
                        "IS NOT NULL AND worker_id!=substr(target, 8)") if has_target else ():
                 problems.append(f"hidden test aimed at one worker taken by another "
+                                f"{r['job_id']}")
+            # `owner-aim-v1`: an owner-aimed test is taken by one of that person's rigs.
+            for r in q("SELECT j.job_id FROM jobs j LEFT JOIN workers w "
+                       "ON w.worker_id=j.worker_id WHERE j.target LIKE 'owner:%' "
+                       "AND j.worker_id IS NOT NULL AND (w.owner IS NULL "
+                       "OR lower(w.owner)!=lower(substr(j.target, 7)))") if has_target else ():
+                problems.append(f"hidden test aimed at one owner taken by another owner's rig "
                                 f"{r['job_id']}")
             for r in q("SELECT j.job_id FROM jobs j JOIN jobs o ON o.job_id=j.audit_of "
                        "WHERE j.job_kind IN ('audit','tiebreak') AND "

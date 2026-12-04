@@ -315,7 +315,7 @@ def test_issue_sends_no_points_and_the_right_target(tmp_path: Path) -> None:
 @pytest.mark.parametrize("kwargs, why", [
     ({"count": 0}, "--count"), ({"count": 51}, "--count"),
     ({"count": 1, "target_tier": "vip"}, "--tier"),
-    ({"count": 1, "target_tier": "new", "target_worker": "wk-a"}, "not both"),
+    ({"count": 1, "target_tier": "new", "target_worker": "wk-a"}, "not more than one"),
     ({"count": 1, "task_type": "demo:sha256"}, "no unused tests in the pool for demo:sha256")])
 def test_issue_refuses_bad_requests_before_touching_the_pool(tmp_path: Path, kwargs,
                                                              why: str) -> None:

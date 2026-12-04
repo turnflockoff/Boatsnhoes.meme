@@ -4,9 +4,13 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
+from . import owners
+
 # `input-limits-v1`: worker names and capability names are plain ASCII, so a name can't
 # hide a newline, a NUL, a right-to-left override or HTML in logs, reports or pages.
 WORKER_ID_PATTERN = r"^[A-Za-z0-9._:-]{3,80}$"
+# Owner labels (`owner-name-v1`): the person or group who runs a rig.
+OWNER_PATTERN = r"^[A-Za-z0-9._-]{1,64}$"
 Capability = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9:._-]{0,63}$")]
 MAX_CAPABILITIES = 16
 # Same bound as app/input_limits.MAX_TIMESTAMP (2^53): any real date fits, SQLite can store it.
@@ -25,7 +29,7 @@ class WorkerRegistration(BaseModel):
 class EnrollmentCreate(BaseModel):
     """Operator-only. `owner` names the person or group who runs the rig. Workers with the
     same owner never audit or break ties on each other's results."""
-    owner: str = Field(pattern=r"^[A-Za-z0-9._-]{1,64}$")
+    owner: str = Field(pattern=OWNER_PATTERN)
     ttl_seconds: int = Field(default=86400, ge=60, le=7 * 86400)
 
 
@@ -57,6 +61,9 @@ class ChallengeCreate(JobCreate):
     By default any worker may take it (first-come). To aim it (threat model #1 and #8),
     set at most one of:
       target_worker  only this worker can take it, until the job's own deadline
+      target_owner   a random active rig of this owner label (`owner-aim-v1`); any of
+                     their other eligible rigs may take it in its place, so none of their
+                     cards sees itself passed over (a named aim can't be shared)
       target_tier    a random active worker in this trust tier (`audit-tier-v1`:
                      new, suspect or established), worked out when it is handed out
     Workers can't tell an aimed test from normal work either.
@@ -76,16 +83,22 @@ class ChallengeCreate(JobCreate):
     expected_result: str = Field(min_length=1, max_length=8192)
     target_worker: str | None = Field(default=None, pattern=WORKER_ID_PATTERN)
     target_tier: Literal["new", "suspect", "established"] | None = None
+    # Same shape as an enrollment's owner label; saved in lower case like the label.
+    target_owner: str | None = Field(default=None, pattern=OWNER_PATTERN)
 
     @model_validator(mode="after")
     def _one_target(self) -> "ChallengeCreate":
-        if self.target_worker is not None and self.target_tier is not None:
-            raise ValueError("set target_worker or target_tier, not both")
+        aims = [a for a in (self.target_worker, self.target_tier, self.target_owner)
+                if a is not None]
+        if len(aims) > 1:
+            raise ValueError("set at most one of target_worker, target_owner, target_tier")
         return self
 
     def target(self) -> str | None:
         if self.target_worker is not None:
             return f"worker:{self.target_worker}"
+        if self.target_owner is not None:
+            return f"owner:{owners.canonical(self.target_owner)}"
         if self.target_tier is not None:
             return f"tier:{self.target_tier}"
         return None

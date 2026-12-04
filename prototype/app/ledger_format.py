@@ -44,7 +44,11 @@ The rule, from this version on:
      forgotten.
 
 Formats so far: 1 = the layout of 0.5.68-0.5.70; 2 = 0.5.71 (`recheck-release-v1`), which
-adds `jobs.release_at` for re-checks held back until a random later second.
+adds `jobs.release_at` for re-checks held back until a random later second; 3 = 0.5.94
+(`owner-aim-v1`), same tables, but `jobs.target` may now hold `owner:<label>` (a hidden
+test aimed at a person). Format-2 code raises on that value inside a rig's "next job"
+request (shown with the 0.5.93 code: the person's other card failed at once, and every
+rig failed once the first pick's turn ran out), so it must not open a format-3 ledger.
 
 What it can't do: versions from before this rule (0.5.67 and older) don't read the number,
 so they would still open a newer ledger. No coordinator has run for real yet, so no real
@@ -63,7 +67,7 @@ from pathlib import Path
 from typing import Any
 
 RULE = "ledger-format-v1"
-FORMAT = 2
+FORMAT = 3
 UPGRADE_EVENT = "ledger_format_upgraded"
 
 # sha256 of `layout()` for each format. A fresh ledger and an upgraded old one must both
@@ -74,6 +78,9 @@ FINGERPRINTS = {
     # with release_at set is held: format-1 code would hand it out at once, so it must
     # not open a format-2 ledger.
     2: "ea8b0353b13b113fc4a09dc1f4e9a2a20dd2529e3744a5cdcf156556bcdd0e9b",
+    # `owner-aim-v1` (0.5.94): no layout change; `jobs.target` may hold `owner:<label>`,
+    # which format-2 code can't read (it raises inside rigs' next-job requests).
+    3: "ea8b0353b13b113fc4a09dc1f4e9a2a20dd2529e3744a5cdcf156556bcdd0e9b",
 }
 
 

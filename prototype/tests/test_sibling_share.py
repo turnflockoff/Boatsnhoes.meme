@@ -236,9 +236,10 @@ def test_pool_tool_says_when_a_named_aim_can_be_spotted(tmp_path: Path) -> None:
 
 # -- the leak, replayed ------------------------------------------------------------------------
 
-def replay(tmp_path: Path, seed: int, minutes: int = 90) -> dict[str, list[int]]:
+def replay(tmp_path: Path, seed: int, minutes: int = 90,
+           target: dict | None = None) -> dict[str, list[int]]:
     """Four rigs, wk-a and wk-b both pat's. Normal work every 5-40 s, a hidden test aimed at
-    the `new` tier every 2-6 minutes. Rigs poll every 5 s when idle and are busy 5-50 s per
+    the `new` tier (or `target`) every 2-6 minutes. Rigs poll every 5 s when idle and are busy 5-50 s per
     job. Afterwards pat's two cards compare notes: a job one of them got is flagged when the
     other asked after its public `job_created` and before it was taken, and got nothing or
     a newer job. Returns [flagged, total] per kind of job pat's cards got."""
@@ -267,7 +268,7 @@ def replay(tmp_path: Path, seed: int, minutes: int = 90) -> dict[str, list[int]]
             c.post("/v1/jobs", json={"task_type": "demo:sha256", "payload": f"w{t}"})
             next_work = t + r.randint(5, 40)
         if t == next_test:
-            aimed(c, f"t{t}", target_tier="new")
+            aimed(c, f"t{t}", **(target or {"target_tier": "new"}))
             next_test = t + r.randint(120, 360)
         for w, s in rigs.items():
             if s["job"] and t >= s["busy_until"]:

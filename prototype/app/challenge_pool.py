@@ -10,7 +10,7 @@ to the coordinator in small batches, each one used once and then crossed off.
     python -m app.challenge_pool make-demo --pool ~/bnh-private/tests.json --count 20
     python -m app.challenge_pool status --pool ~/bnh-private/tests.json
     OPERATOR_TOKEN=... python -m app.challenge_pool issue --pool ~/bnh-private/tests.json \\
-        --url http://127.0.0.1:8000 --count 3 --tier new
+        --url http://127.0.0.1:8000 --count 3 --tier new   (or --owner pat, or --worker wk-a)
     OPERATOR_TOKEN=... python -m app.challenge_pool issue-leads --pool ~/bnh-private/tests.json \\
         --url http://127.0.0.1:8000 [--dry-run]
 
@@ -68,6 +68,8 @@ from app.worker_guard import JOB_ID_PATTERN, say
 POOL_FORMAT = "bnh-test-pool/1"
 POOL_POLICY = "test-pool-v1"
 TIERS = ("new", "suspect", "established")
+# `owner-aim-v1`: the shape of an owner label (same as the coordinator's enrollment rule).
+OWNER_LABEL = re.compile(r"[A-Za-z0-9._-]{1,64}")
 # Same limits as ChallengeCreate in app/models.py, so `add` refuses what the coordinator would.
 MAX_PAYLOAD = 4096
 MAX_EXPECTED = 8192
@@ -284,7 +286,8 @@ def _lost(exc: httpx.HTTPError) -> str:
 
 def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: int, *,
                 task_type: str | None = None, target_worker: str | None = None,
-                target_tier: str | None = None, ttl_seconds: int | None = None,
+                target_tier: str | None = None, target_owner: str | None = None,
+                ttl_seconds: int | None = None,
                 blend_check: bool = True,
                 now: Callable[[], float] = time.time,
                 wait: Callable[[float], None] = time.sleep) -> dict[str, Any]:
@@ -303,8 +306,13 @@ def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: in
     away, and the next one is tried instead, up to MAX_STOOD_OUT per run."""
     if not 1 <= count <= MAX_ISSUE:
         raise PoolError(f"--count must be 1-{MAX_ISSUE}")
-    if target_worker is not None and target_tier is not None:
-        raise PoolError("aim at one rig (--worker) or one tier (--tier), not both")
+    if sum(a is not None for a in (target_worker, target_tier, target_owner)) > 1:
+        raise PoolError("aim at one rig (--worker), one person (--owner) or one tier "
+                        "(--tier), not more than one")
+    if target_owner is not None:
+        if not OWNER_LABEL.fullmatch(target_owner):
+            raise PoolError("--owner must be an owner label: 1-64 letters, digits, . _ -")
+        target_owner = target_owner.lower()  # how owner labels are saved
     if target_tier is not None and target_tier not in TIERS:
         raise PoolError(f"--tier must be one of {', '.join(TIERS)}")
     pool = load_pool(path)
@@ -313,15 +321,17 @@ def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: in
         raise PoolError("no unused tests in the pool" + (f" for {task_type}" if task_type else ""))
     picker = secrets.SystemRandom()
     order = picker.sample(candidates, len(candidates))  # every candidate, random order
-    target = {"target_worker": target_worker} if target_worker else (
-        {"target_tier": target_tier} if target_tier else {})
+    target = ({"target_worker": target_worker} if target_worker else
+              {"target_owner": target_owner} if target_owner else
+              {"target_tier": target_tier} if target_tier else {})
     target_label = (f"worker:{target_worker}" if target_worker else
+                    f"owner:{target_owner}" if target_owner else
                     f"tier:{target_tier}" if target_tier else None)
     headers = {"X-Operator-Token": operator_token}
     result: dict[str, Any] = {"policy": POOL_POLICY, "asked": count, "target": target_label,
                               "issued": [], "retired": 0, "unknown": 0, "stopped": None,
                               "blend_check": blend_check, "stood_out": [],
-                              "not_confirmed": 0}
+                              "not_confirmed": 0, "aim_not_confirmed": 0}
     tried = 0  # tests used up or retired; one that stood out goes back and doesn't count
 
     for entry in order:
@@ -385,6 +395,11 @@ def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: in
                     and siblings["other_active_rigs_of_owner"] > 0:
                 # `sibling-share-v1`: the owner's other rigs can spot a test aimed by name.
                 result["spottable"] = result.get("spottable", 0) + 1
+            if target_label is not None and isinstance(reply, dict) \
+                    and reply.get("target") != target_label:
+                # An older coordinator ignores a kind of aim it doesn't know (`target_owner`
+                # before 0.5.94) and queues the test first-come instead.
+                result["aim_not_confirmed"] += 1
             if blend_check and not confirmed:
                 # An older coordinator ignores `blend_check`: the test is queued unchecked.
                 result["not_confirmed"] += 1
@@ -442,8 +457,12 @@ def issue_text(result: dict[str, Any]) -> str:
     if result.get("spottable"):
         lines.append(f"{result['spottable']} test(s) aimed at a rig whose owner runs other "
                      "active rigs: those rigs can see themselves passed over while it waits "
-                     "and tell it's a test (sibling-share-v1). Aim at a tier, or send it "
-                     "first-come, to avoid that.")
+                     "and tell it's a test (sibling-share-v1). Aim at the person "
+                     "(--owner), a tier, or send it first-come, to avoid that.")
+    if result.get("aim_not_confirmed"):
+        lines.append(f"{result['aim_not_confirmed']} test(s) were queued but the coordinator "
+                     f"didn't confirm the aim {result['target']} (older coordinator?); they "
+                     "may go to any rig.")
     if result.get("not_confirmed"):
         lines.append(f"{result['not_confirmed']} test(s) were queued but the coordinator didn't "
                      "say it checked them (older coordinator?); see operator health.")
@@ -648,6 +667,9 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--task", choices=sorted(tasks.EXECUTORS))
             aim = p.add_mutually_exclusive_group()
             aim.add_argument("--worker", help="only this rig can take them")
+            aim.add_argument("--owner",
+                             help="a random active rig of this person (owner label); any "
+                                  "of their rigs may take it, so none is passed over")
             aim.add_argument("--tier", choices=TIERS, help="a random active rig in this tier")
             p.add_argument("--ttl", type=int, default=None,
                            help="seconds, 10-3600; leave out to copy the deadline window of "
@@ -727,6 +749,7 @@ def main(argv: list[str] | None = None) -> int:
         with OperatorClient(args.url, allow_plain_http=args.allow_plain_http) as client:
             result = issue_tests(args.pool, client, token, args.count, task_type=args.task,
                                  target_worker=args.worker, target_tier=args.tier,
+                                 target_owner=args.owner,
                                  ttl_seconds=args.ttl, blend_check=not args.no_blend_check)
         print(issue_text(result))
         return 0 if not result["stopped"] and not result["unknown"] else 1

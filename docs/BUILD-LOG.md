@@ -2088,3 +2088,37 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 3. **Your own two cards are the realistic case.** You don't need a criminal ring to compare notes; one person with two rigs on one desk already can. Design for the setup you actually have.
 4. **Share inside the boundary you already trust.** Same-owner rigs were already treated as one person for re-checks. Letting them share a waiting job changes nobody's odds, so it closes the leak at no cost.
 - **Full suite on the committed tree (e72d1fd): 2,968 tests, 2,967 passing, 1 skipped** (the root-only test, as designed).
+
+## 2026-12-04 (UTC): Aim a hidden test at a person, not one card (0.5.94)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" just means it waits for your review), and `main` has nothing the drafts branch lacks. Every GPU item left needs the rig or a decision from you. Last hour ended with one honest limit: a hidden test aimed at **one card by name** still lets that person's *other* card see itself passed over. It was written down as the next TASKS item, so this hour built it.
+
+**The problem, in one line.** You aim a test at card A. Card B (same person) asks for work, gets nothing, and later sees on the public page that a job already existed. Normal work never does that, so B knows it was a test. The replay from last session still shows it when aimed by name (kept as a test so the limit stays known).
+
+**Shipped (`owner-aim-v1`)**
+- **A new kind of aim: the person.** `target_owner: "pat"` on `POST /v1/challenges`, or `python -m app.challenge_pool issue --owner pat`. One of pat's active cards is picked at random, and any of pat's other eligible cards may take it instead (the same sharing re-checks got last session). So none of pat's cards is ever passed over. Replay aimed at the person: **0 spotted** on both seeds; normal work still 0.
+- **Helpful refusals.** No rig with that label: `404`, and if you typed `bob_smith` for `bob-smith` it says "did you mean 'bob-smith'?". All of that person's rigs revoked: `409`. Two kinds of aim at once: `422`.
+- **The pick doesn't hog it.** Like a tier aim, the picked card has `AUDIT_ASSIGN_SECONDS` to show up; then another of the person's active cards is picked. A named aim still waits for its one card until the deadline.
+- **The pool tool checks the coordinator listened.** A coordinator from before today doesn't know `target_owner` and would quietly send the test first-come. The tool now notices the reply doesn't echo the aim and says so.
+- **The named-aim warning** now suggests `--owner`.
+- **A new ledger check:** a test aimed at a person that ended up with another person's rig is flagged.
+
+**Ledger format 3 (why the version number of the file went up)**
+- No table changed, but a stored value now means something new (`owner:pat` in a job's target).
+- I checked what yesterday's code does with it: on a ledger holding one owner-aimed test, the 0.5.93 code crashed with `bad target 'owner:pat'` when pat's other card asked for work, and for **every** rig once the first pick's turn ran out. One test would stop the whole network.
+- So the format number is now 3, and the 0.5.93 code refuses to open the ledger (`LedgerTooNew`) instead of crashing mid-run. Opening an older ledger with today's code upgrades it in one recorded step (2 → 3).
+- Shared ledger copies already remove every target, so a person's label in a target never gets published.
+
+**Proof**
+- 29 new tests in `tests/test_owner_aim.py`, **26 fail on the old code**. The 3 that pass there: the two replays aimed at the person (the old code ignores the new field and sends the test first-come, which can't be spotted this way either) and the named-aim replay that documents the remaining leak.
+- I broke the new code 16 ways on purpose. **14 were caught at first.** The 2 misses got their own tests: matching owner labels with letter case (only labels written before 0.5.79 could show it) and a pick whose turn lasted to the deadline. Now **16 of 16**.
+- Two older tests changed, on purpose: one listed `owner:x` as a target that must be refused (it's valid now), the other expected the pool's old "not both" wording.
+- **Full suite on the working tree:** see the line below for the committed tree.
+
+**Honest limits:** rigs of *different* owners comparing notes can still spot any reserved job (a ring under several names). A named aim is still allowed and still spottable by the owner's other cards (warned). The vouch-check follow-up (`issue-leads`) still aims at the lead card by name: added to TASKS. Code from 0.5.67 or older doesn't read the format number at all. Nothing ran on a GPU.
+
+**What you learned**
+1. **Aim at the thing you actually want to test.** You want to know if *a person* is honest; pinning the test to one of their cards made the test visible to their other card. Matching the target to the real question removed the leak.
+2. **A new value can be as breaking as a new column.** No table changed, yet old code crashed on the new text. "Did the data's meaning change?" deserves a version bump just like "did the layout change?".
+3. **Fail loudly at the door, not quietly in the middle.** Old code refusing to open the file is annoying; old code crashing on every rig's request mid-shift is an outage. The format number turns the second into the first.
+4. **Old servers ignore what they don't understand.** An unknown field was silently dropped, which would have turned an aimed test into an unaimed one. When you send something new, check the reply echoes it back.
