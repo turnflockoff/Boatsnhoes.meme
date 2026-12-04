@@ -77,9 +77,16 @@ class ChallengeCreate(JobCreate):
     checks (settings, number ranges, question length) on this test *before* queuing it;
     if any fires, nothing is queued and the answer is `409` naming what stands out (names
     only). `challenge_pool issue` sends it by default. Off by default here so older scripts
-    keep working."""
+    keep working.
+
+    `answer_model_sha256` (`answer-model-v1`): the sha256 of the model file the expected
+    answer was made with. When given, a test whose file isn't the one pinned now is refused
+    (`409`, nothing queued), and so is a hash for a task that runs no model (`422`).
+    `challenge_pool issue` always sends it for model tasks. Optional so older scripts keep
+    working; the reply's `answer_model.checked` says whether it was checked."""
     ttl_seconds: int | None = Field(default=None, ge=10, le=3600)  # type: ignore[assignment]
     blend_check: bool = False
+    answer_model_sha256: str | None = Field(default=None, pattern=r"^[0-9a-fA-F]{64}$")
     expected_result: str = Field(min_length=1, max_length=8192)
     target_worker: str | None = Field(default=None, pattern=WORKER_ID_PATTERN)
     target_tier: Literal["new", "suspect", "established"] | None = None

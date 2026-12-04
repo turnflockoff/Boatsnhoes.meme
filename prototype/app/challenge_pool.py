@@ -40,6 +40,12 @@ Rules it keeps:
 - Since 0.5.95 (`lead-owner-v1`) `issue-leads` aims at a lead's *owner* (`target_owner`)
   when the vouch check says they run other active cards, so none of those cards sees itself
   passed over (0.5.93/0.5.94); one test per person per run. `--by-name` keeps the old aim.
+- Since 0.5.96 (`answer-model-v1`) every model test records which model file its answer
+  came from (the file pinned here when it was added). `issue` never sends a test whose
+  file isn't the one pinned now (after `model_registry pin --replace`, say): an honest rig
+  running the new file would fail it and get a strike. It also sends the hash, so the
+  coordinator refuses the test (409) if *its* pin differs. `stamp-model` records the pinned
+  file for tests added before 0.5.96, if that is the file that made their answers.
 
 What it does not do: write good tests for you. For `llm:generate` the known answer has to
 come from running the pinned model yourself (on the rig, Phase 3); nothing here has been run
@@ -84,6 +90,9 @@ MAX_LEADS = 20
 RETIRED_RETRIES = 3
 # `blend-check-v1`: a run stops trying after this many tests that would stand out.
 MAX_STOOD_OUT = 20
+# `answer-model-v1` (0.5.96): each test records the model file its answer came from.
+ANSWER_MODEL_RULE = tasks.ANSWER_MODEL_RULE
+SHA256_HEX = re.compile(r"[0-9a-fA-F]{64}")
 
 
 class PoolError(Exception):
@@ -176,6 +185,30 @@ def check_test(task_type: Any, payload: Any, expected: Any) -> str | None:
     return None
 
 
+def answer_model_state(entry: dict[str, Any]) -> str:
+    """`answer-model-v1`: "none" (the task runs no model), "matches" (the answer came from
+    the file pinned in this machine's registry now), "other" (another file, or the model
+    isn't pinned here any more) or "no_record" (added before 0.5.96: nobody wrote down
+    which file made the answer). Only "none" and "matches" may be sent."""
+    try:
+        pin = tasks.get(entry["task_type"]).model_sha256(entry["payload"])
+    except tasks.TaskError:
+        pin = None
+        uses_model = True  # listed model no longer pinned (or registry unreadable)
+    else:
+        uses_model = pin is not None
+    if not uses_model:
+        return "none"
+    recorded = entry.get("answer_model_sha256")
+    if not isinstance(recorded, str):
+        return "no_record"
+    return "matches" if pin is not None and recorded == pin else "other"
+
+
+def usable_now(entry: dict[str, Any]) -> bool:
+    return answer_model_state(entry) in ("none", "matches")
+
+
 def known_inputs(pool: dict[str, Any]) -> set[str]:
     """Exact input hashes and near-copy fingerprints (`tasks.input_fingerprint`) of every
     test in the pool or used before. Used tests recorded before 0.5.39 have no fingerprint,
@@ -192,7 +225,10 @@ def known_inputs(pool: dict[str, Any]) -> set[str]:
 
 def add_tests(pool: dict[str, Any], items: Iterable[tuple[str, Any]], source: str,
               now: float) -> tuple[int, list[str]]:
-    """Add (label, item) pairs, each item a dict with task_type, payload, expected_result.
+    """Add (label, item) pairs, each item a dict with task_type, payload, expected_result
+    and, optionally, answer_model_sha256 (the sha256 of the model file the answer was made
+    with; it must be the file pinned here). Each model test records the file pinned here
+    as the one its answer came from (`answer-model-v1`), so make answers with that file.
     Returns how many were added and one line per skipped item (never the input itself)."""
     seen = known_inputs(pool)
     added, skipped = 0, []
@@ -203,6 +239,17 @@ def add_tests(pool: dict[str, Any], items: Iterable[tuple[str, Any]], source: st
         task_type = item.get("task_type", "llm:generate")
         payload, expected = item.get("payload"), item.get("expected_result")
         reason = check_test(task_type, payload, expected)
+        pin = tasks.get(task_type).model_sha256(payload) if reason is None else None
+        if reason is None and item.get("answer_model_sha256") is not None:
+            claimed = item["answer_model_sha256"]
+            if pin is None:
+                reason = f"{task_type} runs no model; leave answer_model_sha256 out"
+            elif not (isinstance(claimed, str) and SHA256_HEX.fullmatch(claimed)):
+                reason = "answer_model_sha256 must be a sha256: 64 hex characters"
+            elif claimed.lower() != pin:
+                reason = (f"{tasks.ANSWER_MODEL_STALE} than the one pinned here; an honest "
+                          "rig running the pinned file would fail it. Make the answer with "
+                          f"the pinned file ({ANSWER_MODEL_RULE})")
         if reason is None and input_hash(task_type, payload) in seen:
             reason = "this input is already in the pool or was used before"
         if reason is None and tasks.input_fingerprint(task_type, payload) in seen:
@@ -215,6 +262,7 @@ def add_tests(pool: dict[str, Any], items: Iterable[tuple[str, Any]], source: st
         seen |= {input_hash(task_type, payload), tasks.input_fingerprint(task_type, payload)}
         pool["entries"].append({"id": secrets.token_hex(6), "task_type": task_type,
                                 "payload": payload, "expected_result": expected,
+                                "answer_model_sha256": pin,
                                 "added_at": _now_iso(now), "source": source})
         added += 1
     return added, skipped
@@ -248,9 +296,13 @@ def pool_status(pool: dict[str, Any]) -> dict[str, Any]:
     """Counts only: no inputs, answers or input hashes."""
     ready = Counter(e["task_type"] for e in pool["entries"])
     used = Counter(u["outcome"] for u in pool["used"])
+    states = Counter(answer_model_state(e) for e in pool["entries"])
     return {"format": POOL_FORMAT, "policy": POOL_POLICY, "ready": dict(sorted(ready.items())),
             "ready_total": sum(ready.values()), "used": dict(sorted(used.items())),
-            "used_total": len(pool["used"])}
+            "used_total": len(pool["used"]),
+            "answer_model": {"rule": ANSWER_MODEL_RULE, "matches_pin": states["matches"],
+                             "other_model": states["other"],
+                             "no_record": states["no_record"]}}
 
 
 def status_text(status: dict[str, Any]) -> str:
@@ -260,9 +312,37 @@ def status_text(status: dict[str, Any]) -> str:
     if status["used_total"]:
         parts = ", ".join(f"{n} {k}" for k, n in status["used"].items())
         lines.append(f"Used so far: {status['used_total']} ({parts}).")
-    if status["ready_total"] < 5:
+    model = status.get("answer_model") or {}
+    if model.get("other_model"):
+        lines.append(f"{model['other_model']} test(s) were answered with another model file "
+                     "than the one pinned here (re-pinned since they were added?); `issue` "
+                     "keeps them back, because an honest rig running the pinned file would "
+                     "fail them. Pin that file again, or add new answers made with the "
+                     f"pinned file ({ANSWER_MODEL_RULE}).")
+    if model.get("no_record"):
+        lines.append(f"{model['no_record']} test(s) have no record of which model file made "
+                     "their answer (added before 0.5.96); `issue` keeps them back. If you "
+                     "made those answers with the file pinned now, `stamp-model` records it.")
+    if status["ready_total"] - model.get("other_model", 0) - model.get("no_record", 0) < 5:
         lines.append("Running low: add fresh tests before the next batch.")
     return "\n".join(lines)
+
+
+def stamp_model(pool: dict[str, Any]) -> int:
+    """`answer-model-v1`: record the file pinned here as the answer's file for every model
+    test with no record (added before 0.5.96). Only true if you made those answers with
+    that file; returns how many were stamped."""
+    stamped = 0
+    for entry in pool["entries"]:
+        if answer_model_state(entry) == "no_record":
+            try:
+                pin = tasks.get(entry["task_type"]).model_sha256(entry["payload"])
+            except tasks.TaskError:
+                continue  # not pinned here: nothing to record
+            if pin is not None:
+                entry["answer_model_sha256"] = pin
+                stamped += 1
+    return stamped
 
 
 # ---- issuing ----------------------------------------------------------------------------
@@ -324,6 +404,16 @@ def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: in
     candidates = [e for e in pool["entries"] if task_type is None or e["task_type"] == task_type]
     if not candidates:
         raise PoolError("no unused tests in the pool" + (f" for {task_type}" if task_type else ""))
+    # `answer-model-v1`: a test whose answer came from another model file than the one
+    # pinned now would fail an honest rig; keep it in the pool, never send it.
+    states = Counter(answer_model_state(e) for e in candidates)
+    candidates = [e for e in candidates if usable_now(e)]
+    if not candidates:
+        raise PoolError(
+            "no usable tests in the pool" + (f" for {task_type}" if task_type else "") +
+            f": {states['other']} answered with another model file than the one pinned "
+            f"here, {states['no_record']} with no record of which model file "
+            f"(added before 0.5.96); see `status` ({ANSWER_MODEL_RULE})")
     picker = secrets.SystemRandom()
     order = picker.sample(candidates, len(candidates))  # every candidate, random order
     target = ({"target_worker": target_worker} if target_worker else
@@ -336,7 +426,10 @@ def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: in
     result: dict[str, Any] = {"policy": POOL_POLICY, "asked": count, "target": target_label,
                               "issued": [], "retired": 0, "unknown": 0, "stopped": None,
                               "blend_check": blend_check, "stood_out": [],
-                              "not_confirmed": 0, "aim_not_confirmed": 0}
+                              "not_confirmed": 0, "aim_not_confirmed": 0,
+                              "other_model": states["other"],
+                              "no_model_record": states["no_record"],
+                              "model_not_confirmed": 0}
     tried = 0  # tests used up or retired; one that stood out goes back and doesn't count
 
     for entry in order:
@@ -359,6 +452,8 @@ def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: in
             body["blend_check"] = True
         if ttl_seconds is not None:
             body["ttl_seconds"] = ttl_seconds
+        if entry.get("answer_model_sha256"):
+            body["answer_model_sha256"] = entry["answer_model_sha256"]
         response = None
         try:
             for _ in range(5):
@@ -408,6 +503,11 @@ def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: in
             if blend_check and not confirmed:
                 # An older coordinator ignores `blend_check`: the test is queued unchecked.
                 result["not_confirmed"] += 1
+            if "answer_model_sha256" in body and not (
+                    isinstance(reply, dict) and isinstance(reply.get("answer_model"), dict)
+                    and reply["answer_model"].get("checked") is True):
+                # An older coordinator (before 0.5.96) ignores `answer_model_sha256`.
+                result["model_not_confirmed"] += 1
         elif status == 409 and tasks.BLEND_CHECK_STANDS_OUT in detail:
             # `blend-check-v1`: nothing was queued. Back in the pool; try the next one.
             pool["used"].remove(record)
@@ -417,6 +517,16 @@ def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: in
                                         "by": why})
             save_pool(path, pool)
             continue
+        elif status == 409 and tasks.ANSWER_MODEL_STALE in detail:
+            # `answer-model-v1`: this machine's registry and the coordinator's disagree on
+            # the pinned file; every other test for that model would be refused too.
+            pool["used"].remove(record)
+            pool["entries"].append(entry)
+            result["stopped"] = ("409: the model file pinned on the coordinator isn't the one "
+                                 "this test's answer was made with (this machine's registry "
+                                 "pins another file); nothing was queued and the test is "
+                                 "back in the pool. Use the same pinned file on both "
+                                 f"({ANSWER_MODEL_RULE})")
         elif status == 409 and "already a hidden test" in detail:
             record["outcome"] = "retired"  # revealed by a ledger copy (test-reuse-v2)
             result["retired"] += 1
@@ -471,6 +581,18 @@ def issue_text(result: dict[str, Any]) -> str:
     if result.get("not_confirmed"):
         lines.append(f"{result['not_confirmed']} test(s) were queued but the coordinator didn't "
                      "say it checked them (older coordinator?); see operator health.")
+    if result.get("other_model"):
+        lines.append(f"Kept {result['other_model']} test(s) in the pool: their answer was made "
+                     "with another model file than the one pinned here, so an honest rig "
+                     f"would fail them ({ANSWER_MODEL_RULE}).")
+    if result.get("no_model_record"):
+        lines.append(f"Kept {result['no_model_record']} test(s) in the pool: no record of "
+                     "which model file made their answer (added before 0.5.96); see "
+                     "`stamp-model`.")
+    if result.get("model_not_confirmed"):
+        lines.append(f"{result['model_not_confirmed']} test(s) were queued but the coordinator "
+                     "didn't confirm the model file their answer came from (older "
+                     "coordinator?); check it pins the same file as this machine.")
     if result["stopped"]:
         lines.append(f"Stopped: {result['stopped']}")
     if len(result["issued"]) < result["asked"] and not result["stopped"]:
@@ -478,6 +600,8 @@ def issue_text(result: dict[str, Any]) -> str:
             lines.append("No other ready test blends in; add tests that look like normal work "
                          "(same settings, numbers and question lengths), or wait for more "
                          "normal work.")
+        elif result.get("other_model") or result.get("no_model_record"):
+            lines.append("No other ready test was answered with the model file pinned here.")
         else:
             lines.append("The pool ran out; add fresh tests.")
     lines.append(f"{result['ready_left']} test(s) left in the pool.")
@@ -487,7 +611,8 @@ def issue_text(result: dict[str, Any]) -> str:
 # ---- following up the vouch check (`lead-tests-v1`) -------------------------------------
 
 def _ready_by_type(path: Path) -> Counter[str]:
-    return Counter(e["task_type"] for e in load_pool(path)["entries"])
+    """Tests that may be sent now (`answer-model-v1`: answered with the pinned file)."""
+    return Counter(e["task_type"] for e in load_pool(path)["entries"] if usable_now(e))
 
 
 def issue_to_leads(path: Path, client: httpx.Client, operator_token: str, *,
@@ -712,6 +837,9 @@ def main(argv: list[str] | None = None) -> int:
                        ("add", "add tests from a JSON-lines file"),
                        ("make-demo", "add SHA-256 practice tests"),
                        ("status", "how many tests are ready and used (no answers shown)"),
+                       ("stamp-model", ("record the model file pinned here as the one that "
+                                        "made the answers of tests added before 0.5.96 "
+                                        "(only if it did)")),
                        ("issue", "send tests to a coordinator as hidden tests"),
                        ("issue-leads", ("aim one test at each unchecked rig the vouch "
                                         "check lists (lead-tests-v1)"))):
@@ -720,7 +848,8 @@ def main(argv: list[str] | None = None) -> int:
         if name == "add":
             p.add_argument("--file", type=Path, required=True,
                            help='one JSON object per line: {"task_type", "payload", '
-                                '"expected_result"}')
+                                '"expected_result"} and optionally "answer_model_sha256" (the '
+                                'model file the answer came from; must be the pinned one)')
         if name == "make-demo":
             p.add_argument("--count", type=int, required=True)
         if name == "status":
@@ -777,6 +906,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "status":
             status = pool_status(load_pool(args.pool))
             print(json.dumps(status, indent=2) if args.json else status_text(status))
+            return 0
+        if args.command == "stamp-model":
+            pool = load_pool(args.pool)
+            stamped = stamp_model(pool)
+            save_pool(args.pool, pool)
+            print(f"Recorded the pinned model file for {stamped} test(s) ({ANSWER_MODEL_RULE}).")
             return 0
         if args.command in ("add", "make-demo"):
             pool = load_pool(args.pool)

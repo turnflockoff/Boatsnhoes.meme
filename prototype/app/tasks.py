@@ -237,6 +237,16 @@ def unlike_work_length(work_values: list[int], value: int) -> bool:
 BLEND_CHECK_RULE = "blend-check-v1"
 BLEND_CHECK_STANDS_OUT = "this hidden test would stand out"
 
+# `answer-model-v1` (0.5.96): a hidden test's known answer comes from one model *file*.
+# After `model_registry pin --replace` (same model id, another file), the pool tool still
+# sent answers made with the old file, the coordinator signed the test with the new file's
+# hash, and an honest rig running the new file failed it and got a strike (shown in-process
+# before the fix). The pool now records the file each answer came from and sends it as
+# `answer_model_sha256`; the coordinator refuses (409, nothing queued) one that isn't the
+# file pinned now, and operator health counts open jobs carrying another model hash.
+ANSWER_MODEL_RULE = "answer-model-v1"
+ANSWER_MODEL_STALE = "its answer was made with another model file"
+
 
 class _RepeatedKey(ValueError):
     pass

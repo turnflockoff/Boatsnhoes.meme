@@ -205,6 +205,15 @@ This assumes the auditor is honest. The rest of this document is about when that
   (`recheck-release-v1`), which holds a new re-check for a random 60-600 s and releases it
   at its own second, with its deadline counted and signed from then.
 - **The tolerance rule is a guess** until Phase 3 produces real output from two cards.
+- **A hidden test is only as good as its answer's model file** (#8, #11, `answer-model-v1`,
+  0.5.96). The pool tool used to send answers made with a file that had since been re-pinned
+  (`model_registry pin --replace`); the coordinator signed them with the new file's hash and
+  an honest rig running that file failed them and got a strike (shown in-process). Each pool
+  test now records the file its answer came from, `issue` never sends one for another file,
+  and the coordinator refuses `answer_model_sha256` that isn't its pinned file (`409`). The
+  record is what the operator says made the answer; nothing proves how an answer was made.
+  Re-checks of work done on the old file still can't run on the new one and expire; operator
+  health counts them (`open_jobs_other_model`).
 
 ## Order of the next fixes
 

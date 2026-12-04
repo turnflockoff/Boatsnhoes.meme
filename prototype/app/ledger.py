@@ -1031,6 +1031,18 @@ class Ledger:
         return {"rule": TEST_WINDOW_RULE, "open": len(rows), "unlike_work": unlike,
                 "no_work_to_compare": alone, "work_jobs_compared": WORK_WINDOW_SAMPLE}
 
+    # -- model file of open jobs (`answer-model-v1`) -----------------------------------
+    def open_model_jobs(self) -> list[dict[str, Any]]:
+        """Operator-only: kind, task type, payload and signed model hash of every open job
+        (queued, leased or held) that carries a model hash. The caller compares each with
+        the file pinned now: after a re-pin, these are jobs rigs on the new file refuse,
+        re-checks that will expire, and hidden tests whose answer came from the old file."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT job_kind, task_type, payload, model_sha256 FROM jobs "
+                "WHERE status IN ('queued','leased') AND model_sha256 IS NOT NULL").fetchall()
+        return [dict(r) for r in rows]
+
     # -- hidden tests' points (`test-points-v1`) ---------------------------------------
     def work_points(self, task_type: str, limit: int = WORK_WINDOW_SAMPLE) -> list[int]:
         """`test-points-v1` (code audit, fortieth pass): the simulated points of the newest

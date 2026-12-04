@@ -28,7 +28,8 @@ from .ledger import (MAX_JOB_EVENTS, MAX_PAGE, PAUSE_VERSION, PUBLIC_EVENTS_RULE
 from .models import (MAX_PAYLOAD_CHARS, ChallengeCreate, EnrollmentCreate, JobCreate,
                      JobEnvelope, PauseRequest, ResultSubmission, WorkerRegistration)
 from .ledger_clock import LedgerClock, default_steady
-from .tasks import BLEND_CHECK_RULE, BLEND_CHECK_STANDS_OUT
+from .tasks import (ANSWER_MODEL_RULE, ANSWER_MODEL_STALE, BLEND_CHECK_RULE,
+                    BLEND_CHECK_STANDS_OUT)
 from .security import sha256_text
 from .signing import ManifestSigner, SigningKeyError, fingerprint, verify_manifest
 
@@ -362,6 +363,27 @@ def create_app(settings: Settings | None = None,
         n = ledger.same_owner_active(target_worker, t)
         return {"rule": SIBLING_SHARE_RULE, "other_active_rigs_of_owner": n,
                 "note": (SIBLING_SPOT_NOTE if n else None)}
+
+    def jobs_on_other_model() -> dict[str, Any]:
+        """`answer-model-v1`: open jobs whose signed model hash isn't the file pinned now
+        (re-pinned or un-pinned since they were made), by kind. Operator-only."""
+        counts = {"work": 0, "re_check": 0, "hidden_test": 0}
+        pins: dict[tuple[str, Any], str | None] = {}
+        for job in ledger.open_model_jobs():
+            executor = tasks.EXECUTORS.get(job["task_type"])
+            model_id = (executor.visible_settings(job["payload"]).get("model_id")
+                        if executor is not None else None)
+            key = (job["task_type"], model_id if isinstance(model_id, str) else job["payload"])
+            if key not in pins:
+                try:
+                    pins[key] = tasks.get(job["task_type"]).model_sha256(job["payload"])
+                except tasks.TaskError:
+                    pins[key] = None  # unknown type, model no longer listed or pinned
+            if pins[key] != job["model_sha256"]:
+                kind = {"work": "work", "challenge": "hidden_test"}.get(job["job_kind"],
+                                                                       "re_check")
+                counts[kind] += 1
+        return {"rule": ANSWER_MODEL_RULE, "total": sum(counts.values()), **counts}
 
     def job_points(task_type: str, requested: int | None) -> int:
         """app/points.py: the table's number when POINTS_TABLE is set, else the request's."""
@@ -750,6 +772,17 @@ def create_app(settings: Settings | None = None,
                             "jobs of the same type use, so a rig can pick them out by it "
                             "(threat model #11). Write test questions about as long as normal "
                             "work's, on as many lines; see hidden_test_lengths")
+        # `answer-model-v1`: jobs made for a model file that isn't pinned any more.
+        other_model = jobs_on_other_model()
+        if other_model["total"]:
+            warnings.append(f"{other_model['total']} open job(s) carry a model file hash that "
+                            "isn't the one pinned now (the model was re-pinned or un-pinned "
+                            f"after they were made): {other_model['work']} normal, "
+                            f"{other_model['re_check']} re-check, {other_model['hidden_test']} "
+                            "hidden test. Rigs that moved to the new file refuse them, so they "
+                            "expire; a re-check that expires leaves its original unchecked, "
+                            "and a hidden test's answer came from the old file. If the re-pin "
+                            "was a mistake, pin the old file back; see open_jobs_other_model")
         if windows["no_work_to_compare"]:
             warnings.append(f"{windows['no_work_to_compare']} open hidden test(s) are of a "
                             "task type with no normal work queued yet, so every job of that "
@@ -806,6 +839,7 @@ def create_app(settings: Settings | None = None,
                 "hidden_test_settings": test_settings,
                 "hidden_test_ranges": test_ranges,
                 "hidden_test_lengths": test_lengths,
+                "open_jobs_other_model": other_model,
                 "reward_scoring": settings.reward_scoring,
                 "public_settle_delay_seconds": settings.public_settle_delay_seconds,
                 "public_counts_interval_seconds": settings.public_counts_interval_seconds,
@@ -964,6 +998,17 @@ def create_app(settings: Settings | None = None,
         # the table's number, or (`test-points-v1`) copied from recent normal work.
         reward_points, points_source = challenge_points(body.task_type, body.reward_points)
         model_sha256 = validated_model_hash(body.task_type, body.payload)
+        if body.answer_model_sha256 is not None:
+            # `answer-model-v1`: the known answer must come from the file pinned now, or an
+            # honest rig running that file fails the test and gets a strike.
+            if model_sha256 is None:
+                raise HTTPException(status_code=422, detail=(
+                    f"{body.task_type} runs no model; leave answer_model_sha256 out"))
+            if body.answer_model_sha256.lower() != model_sha256:
+                raise HTTPException(status_code=409, detail=(
+                    f"{ANSWER_MODEL_STALE} than the one pinned here for this model, so an "
+                    "honest rig would fail it; nothing was queued. Make a new answer with "
+                    f"the pinned file ({ANSWER_MODEL_RULE})"))
         # `payload-form-v1`: the same rewrite as normal work, so a test written by the
         # operator's own tools looks like a job from any submitter's script.
         payload = standard_payload(body.task_type, body.payload)
@@ -1011,6 +1056,8 @@ def create_app(settings: Settings | None = None,
                            "source": points_source},
                 "release":{"rule": TEST_SPREAD_RULE, "held_seconds": release - t},
                 "blend_check": {"rule": BLEND_CHECK_RULE, "checked": body.blend_check},
+                "answer_model": {"rule": ANSWER_MODEL_RULE,
+                                 "checked": body.answer_model_sha256 is not None},
                 "siblings": aimed_siblings(body.target_worker, t)}
 
     @app.get("/v1/audits")

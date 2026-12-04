@@ -2152,3 +2152,34 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 3. **Don't let one test answer two questions.** A test passed by the person's *other* card says that card is honest, not the suspect one. So the suspect stays on the list until it passes one itself.
 4. **When the other side is older, do the old safe thing.** If the coordinator can't count person-aimed tests, the tool quietly goes back to aiming by name rather than half-using a new feature.
 - **Full suite on the committed tree (0a8c819): 3,026 tests, 3,025 passing, 1 skipped** (the root-only test, as designed).
+
+## 2026-12-04 (UTC): A hidden test's answer belongs to one model file (0.5.96)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it waits for your review), and `main` has nothing the drafts branch lacks. Every GPU item left needs the rig or a decision from you. So I went looking for a way the hidden tests could hurt an *honest* rig, and found one in how a test's known answer relates to the model file.
+
+**The problem, in one line.** A hidden test's "right answer" is whatever the model file said when you made the test. If you later swap that file (`model_registry pin --replace`: a fresh download, another quantization), the old answers are wrong for the new file, but the tool kept sending them.
+
+**Shown before the fix (old code, real pool tool and coordinator, in-process):** two tests made with file A; re-pin to file B; `challenge_pool issue` sent both; the coordinator signed them with B's hash; an honest rig running B gave B's answer; both tests failed. The rig got a strike, dropped to `suspect` (every result re-checked from then on), and operator health said "decide whether to revoke". With the optional penalty rule on, it would also lose that period's unchecked points. Nobody was warned.
+
+**Shipped (`answer-model-v1`)**
+- **Each test remembers its file.** `challenge_pool add` stores the sha256 of the model file pinned on this machine with every AI test (or the hash a line gives, which must be that same file). Practice SHA-256 tests run no model and store nothing.
+- **Old answers stay home.** `issue` never sends a test made for another file (or for a model that isn't pinned any more). They stay in the pool, the output says how many, and pinning the old file back makes them usable again. `status` counts them. `issue-leads` only counts usable tests.
+- **The coordinator double-checks.** The pool tool sends the hash; `POST /v1/challenges` refuses it with `409` (nothing queued) if the coordinator's own pin differs, and the tool then puts the test back and stops. A coordinator from before today ignores the hash; the tool notices and says so.
+- **Operator health** counts open jobs (normal, re-checks, hidden tests) still carrying an old model hash after a re-pin, with a warning: rigs on the new file refuse them, and a re-check that expires leaves its original unchecked.
+- **Older pool files:** AI tests added before today have no record, so they're kept back too; `python -m app.challenge_pool stamp-model --pool ...` records the pinned file for them if that's the file you made their answers with. (There are no real AI tests yet: the pool needs answers from the rig.)
+- **What didn't change:** no ledger layout or format change, no points change, nothing new is sent to rigs.
+
+**Proof**
+- 25 new tests in `tests/test_answer_model.py`; **all 25 fail on the old code** (a few just because the new counts don't exist there; the repro, the coordinator refusal, the health counts and the hold-back fail on behaviour).
+- One older test changed on purpose: it switched the model registry under both the pool tool and the coordinator to fake "the coordinator lacks the model". The pool tool now stops first; the coordinator's own `422` is still checked in that test.
+- I broke the new code 14 ways on purpose; **14 of 14 caught**.
+- Lint (ruff): no new findings in the files I touched.
+- **Full suite on the working tree: 3,051 tests, 3,049 passing, 2 skipped** (the root-only test, as designed, and a release test that only runs on a committed tree; see the line below).
+
+**Honest limits:** the tool records which file the operator *says* made the answer; it can't see how an answer was produced. Re-checks of work done on the old file still can't run on the new one (now at least health says so). Nothing ran on a GPU.
+
+**What you learned**
+1. **A known answer is only "known" for one exact file.** Same model name, different file (re-download, other quantization) can mean different words. So the answer has to carry the file's fingerprint, not just the model's name.
+2. **A check that fails honest people is worse than no check.** A strike on an honest rig erodes trust in the whole system. Guarding the tests themselves matters as much as guarding against cheaters.
+3. **Check on both ends.** The pool's machine and the coordinator can have different registries; the pool checks locally, and the coordinator checks again before anything is queued.
+4. **Changing a pin is an event with consequences.** Jobs already out there were made for the old file. Health now counts them so a re-pin isn't silent.
