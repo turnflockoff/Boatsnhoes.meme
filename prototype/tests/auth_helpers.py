@@ -17,7 +17,7 @@ from typing import Any, Sequence
 
 from fastapi.testclient import TestClient
 
-from app import schemas, workers
+from app import schemas, tasks, workers
 
 OPERATOR = "operator-token-that-is-long-enough-456"
 OP = {"X-Operator-Token": OPERATOR}
@@ -82,9 +82,12 @@ def enroll(client: WorkerClient, worker_id: str, owner: str | None = None,
     else:
         ledger = client.app.state.ledger
         code, _ = workers.issue_code(ledger, owner, 3600, client.app.state.now())
-    body: dict[str, Any] = {"worker_id": worker_id, "enrollment_code": code}
-    if capabilities is not None:
-        body["capabilities"] = capabilities
+    # `rig-fit-v1` (0.5.98): the coordinator only hands a rig the task types it registered,
+    # so a test rig says it can run every task type unless a test gives its own list (the
+    # real worker sends `demo_worker.supported_tasks()`).
+    body: dict[str, Any] = {"worker_id": worker_id, "enrollment_code": code,
+                            "capabilities": (sorted(tasks.EXECUTORS) if capabilities is None
+                                             else capabilities)}
     r = client.post("/v1/workers/register", json=body)
     assert r.status_code == 200, r.text
     key = r.json()["worker_key"]

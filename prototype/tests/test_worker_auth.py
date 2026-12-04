@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app import model_registry, workers
+from app import model_registry, tasks, workers
 from app.config import Settings
 from app.ledger import Ledger
 from app.main import create_app
@@ -51,8 +51,10 @@ def code_for(client: TestClient, owner: str, ttl: int = 3600) -> str:
 
 
 def register(client: TestClient, worker_id: str, code: str, **extra):
+    # `rig-fit-v1`: test rigs say they can run every task type (see auth_helpers.enroll).
     return client.post("/v1/workers/register",
-                       json={"worker_id": worker_id, "enrollment_code": code} | extra)
+                       json={"worker_id": worker_id, "enrollment_code": code,
+                             "capabilities": sorted(tasks.EXECUTORS)} | extra)
 
 
 def join(client: TestClient, worker_id: str, owner: str | None = None) -> str:

@@ -58,6 +58,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import sqlite3
 import threading
 import time
@@ -375,6 +376,55 @@ _EVENTS = {
 WITHDRAWN_EVENTS = {"audit": "audit_assignment_withdrawn",
                     "challenge": "test_assignment_withdrawn"}
 
+# `rig-fit-v1` (0.5.98): work only goes to rigs that said they can run it. Every worker sends
+# its task types when it starts (`capabilities`, stored with the rig) and, each time it asks
+# for work, the sha256 of every model file pinned on it (`pins`, kept in memory only: no
+# ledger layout change). Before, both were ignored: a rig without llama-cli, or one still on
+# the old model file after a re-pin, was handed AI work and picked for AI re-checks it had
+# to refuse, and audit follow-through counted each refused re-check as a *drop* against an
+# honest rig. Now first-come work, the random pick for re-checks and tie-breakers, aimed
+# hidden tests and the same-owner share all skip a rig that can't run the job; a pick made
+# before the rig said so is withdrawn (never a drop). A rig that sends no `pins` (an older
+# worker, or none since the coordinator restarted) is matched on task type only, as before.
+# Every kind of job is matched the same way, so what a rig gets says nothing about the job.
+RIG_FIT_RULE = "rig-fit-v1"
+MAX_PINS = 16
+_PIN_RE = re.compile(r"[0-9a-f]{64}\Z")
+
+
+def parse_pins(text: str) -> frozenset[str]:
+    """`rig-fit-v1`: a worker's `pins` value: up to MAX_PINS model-file sha256 hashes (64
+    lowercase hex characters), comma-separated; the empty string means "no model file
+    pinned here". Raises ValueError (with a message that never repeats the input)."""
+    if text == "":
+        return frozenset()
+    parts = text.split(",")
+    if len(parts) > MAX_PINS or not all(_PIN_RE.match(p) for p in parts):
+        raise ValueError(f"pins must be at most {MAX_PINS} comma-separated sha256 hashes "
+                         "(64 lowercase hex characters each), or empty for none")
+    return frozenset(parts)
+
+
+def _capability_set(raw: Any) -> frozenset[str] | None:
+    """A rig's stored task types, or None if the stored value can't be read (then it is not
+    filtered on, as before `rig-fit-v1`)."""
+    try:
+        value = json.loads(raw) if isinstance(raw, str) else None
+    except ValueError:
+        return None
+    if isinstance(value, list) and all(isinstance(v, str) for v in value):
+        return frozenset(value)
+    return None
+
+
+def rig_fits(caps: frozenset[str] | None, pins: frozenset[str] | None, task_type: str,
+             model_sha256: str | None) -> bool:
+    """`rig-fit-v1`: could a rig with these task types and pinned files run this job? An
+    unknown side (None) is not held against it."""
+    if caps is not None and task_type not in caps:
+        return False
+    return model_sha256 is None or pins is None or model_sha256 in pins
+
 
 def parse_target(target: str | None) -> tuple[str, str] | None:
     """'worker:wk-a' -> ('worker', 'wk-a'); 'tier:new' -> ('tier', 'new');
@@ -435,6 +485,9 @@ class Ledger:
         self.tiebreak_decides = tiebreak_decides
         self.untrusted = untrusted
         self.stale_checker = stale_checker
+        # `rig-fit-v1`: the model files each rig last said it has pinned (memory only; a
+        # rig that hasn't said since this process started is not filtered on files).
+        self._rig_pins: dict[str, frozenset[str]] = {}
         # `refusal-log-v1`: repeats of a refusal already in the audit trail, per rig, since
         # this process started (memory only, like the request limits).
         self._repeats: Counter[str] = Counter()
@@ -710,6 +763,7 @@ class Ledger:
             db.execute("UPDATE workers SET capabilities=? WHERE worker_id=?",
                        (capabilities, worker_id))
             self._event(db, now, "worker_updated", worker_id=worker_id)
+            self._withdraw_unfit(db, worker_id, now)  # `rig-fit-v1`
 
     def worker_for_key(self, key_hash: str) -> dict[str, Any] | None:
         with closing(self._connect()) as db:
@@ -1341,6 +1395,71 @@ class Ledger:
         history = self._audit_history_rows(db)
         return [w for w in active if self.tier_of(history[w]) == value]
 
+    @staticmethod
+    def _worker_caps(db: sqlite3.Connection,
+                     worker_ids: list[str]) -> dict[str, frozenset[str] | None]:
+        """`rig-fit-v1`: each rig's stored task types (None where unreadable)."""
+        if not worker_ids:
+            return {}
+        rows = db.execute(f"SELECT worker_id, capabilities FROM workers WHERE worker_id IN "
+                          f"({','.join('?' * len(worker_ids))})", worker_ids).fetchall()
+        return {r["worker_id"]: _capability_set(r["capabilities"]) for r in rows}
+
+    def _fit_filter(self, db: sqlite3.Connection, candidates: list[str], task_type: str,
+                    model_sha256: str | None) -> list[str]:
+        """`rig-fit-v1`: the candidates that said they can run this job, in the same order."""
+        caps = self._worker_caps(db, candidates)
+        return [w for w in candidates
+                if rig_fits(caps.get(w), self._rig_pins.get(w), task_type, model_sha256)]
+
+    def _withdraw_unfit(self, db: sqlite3.Connection, worker_id: str, now: int) -> None:
+        """`rig-fit-v1`: take back every waiting pick of `worker_id` for a job it now says it
+        can't run (other task types, or another model file). Never counted as a drop: the
+        rig couldn't have run it. Jobs it already holds are left alone; it may finish them."""
+        caps = self._worker_caps(db, [worker_id]).get(worker_id)
+        pins = self._rig_pins.get(worker_id)
+        kinds = ",".join("?" * len(ASSIGNED_KINDS))
+        for row in db.execute(
+                f"SELECT job_id, job_kind, target, task_type, model_sha256 FROM jobs "
+                f"WHERE status='queued' AND assigned_worker=? "
+                f"AND (job_kind IN ({kinds}) OR target IS NOT NULL) "
+                f"ORDER BY created_at, job_id", (worker_id, *ASSIGNED_KINDS)).fetchall():
+            if rig_fits(caps, pins, row["task_type"], row["model_sha256"]):
+                continue
+            kind = "challenge" if row["job_kind"] == "challenge" and row["target"] else "audit"
+            db.execute("UPDATE jobs SET assigned_worker=NULL, assigned_until=NULL "
+                       "WHERE job_id=?", (row["job_id"],))
+            if not self._leased_since_assignment(db, row["job_id"], worker_id,
+                                                 _EVENTS[kind][0]):
+                # Private, like every pick.
+                self._event(db, now, WITHDRAWN_EVENTS[kind], row["job_id"], worker_id,
+                            detail=RIG_FIT_RULE)
+
+    def rig_fit(self, now: int, current_pins: frozenset[str],
+                ai_task: str = "llm:generate") -> dict[str, Any]:
+        """`rig-fit-v1`, for operator health: active, unrevoked rigs that can't take AI work
+        made now. `without_ai_task`: they didn't list `ai_task`. `on_other_model_file`:
+        they list it but their last `pins` lack a file pinned on the coordinator now.
+        `pins_not_reported`: they list it but haven't sent `pins` since this process
+        started (older worker), so they are matched on task type only."""
+        with closing(self._connect()) as db:
+            rows = db.execute("SELECT worker_id, capabilities FROM workers "
+                              "WHERE revoked_at IS NULL AND last_seen_at IS NOT NULL "
+                              "AND last_seen_at>? ORDER BY worker_id",
+                              (now - self.active_seconds,)).fetchall()
+        out: dict[str, Any] = {"rule": RIG_FIT_RULE, "without_ai_task": [],
+                               "on_other_model_file": [], "pins_not_reported": []}
+        for r in rows:
+            caps = _capability_set(r["capabilities"])
+            pins = self._rig_pins.get(r["worker_id"])
+            if caps is not None and ai_task not in caps:
+                out["without_ai_task"].append(r["worker_id"])
+            elif pins is None:
+                out["pins_not_reported"].append(r["worker_id"])
+            elif not current_pins <= pins:
+                out["on_other_model_file"].append(r["worker_id"])
+        return out
+
     def _stale_check(self) -> StaleCheck:
         """`stale-model-v1`: a checker for one pass (never stale without a stale_checker)."""
         if self.stale_checker is None:
@@ -1388,6 +1507,8 @@ class Ledger:
                 candidates = self._target_candidates(db, target, now)
             else:
                 candidates = self._eligible_auditors(db, row["job_id"], now)
+            # `rig-fit-v1`: only rigs that said they can run it.
+            candidates = self._fit_filter(db, candidates, row["task_type"], row["model_sha256"])
             if previous is not None and row["revoked_at"] is None \
                     and not self._leased_since_assignment(db, row["job_id"], previous,
                                                           assigned_ev):
@@ -1438,7 +1559,8 @@ class Ledger:
             "AND id>? LIMIT 1", (job_id, worker_id, assigned_id)).fetchone() is not None
 
     def claim_next(self, worker_id: str, lease_seconds: int, now: int,
-                   lease_for: Callable[[str, str], int] | None = None) -> dict[str, Any] | None:
+                   lease_for: Callable[[str, str], int] | None = None,
+                   pins: frozenset[str] | None = None) -> dict[str, Any] | None:
         """Atomically lease the oldest queued job `worker_id` may take, or return None.
         Work and challenge jobs are first-come; audits, tie-breakers and aimed hidden tests
         only go to the worker they were assigned to (see _assign_auditors).
@@ -1446,8 +1568,12 @@ class Ledger:
         seconds this job's lease must last; the lease is the longer of that and
         `lease_seconds`, and never past the job's own deadline.
         Raises CoordinatorPaused while paused; the worker still counts as seen, so rigs
-        that keep asking during a pause stay active for audit picks after it."""
+        that keep asking during a pause stay active for audit picks after it.
+        `pins` (`rig-fit-v1`): the model files the worker says it has pinned now; remembered
+        for this rig (None keeps what it said before, if anything)."""
         with self._tx() as db:
+            if pins is not None:
+                self._rig_pins[worker_id] = pins
             pause = self._pause_row(db)
             db.execute("UPDATE workers SET last_seen_at=? WHERE worker_id=?", (now, worker_id))
             if pause is None:
@@ -1458,6 +1584,7 @@ class Ledger:
                now: int, lease_for: Callable[[str, str], int] | None = None
                ) -> dict[str, Any] | None:
         self._sweep(db, now)
+        self._withdraw_unfit(db, worker_id, now)
         self._assign_auditors(db, now)
         # An excluded worker's owner is excluded too, so one person's rigs never
         # audit or break ties on each other's results.
@@ -1474,10 +1601,14 @@ class Ledger:
             "AND j.target IS NULL) OR j.assigned_worker=?) "
             "ORDER BY created_at, job_id",
             (worker_id, owner["owner"] if owner else None, *ASSIGNED_KINDS, worker_id))
+        caps = self._worker_caps(db, [worker_id]).get(worker_id)
+        pins = self._rig_pins.get(worker_id)
         try:
-            # `stale-model-v1`: the oldest job this rig may take that isn't held back.
+            # `stale-model-v1`: the oldest job this rig may take that isn't held back, and
+            # `rig-fit-v1`: that it said it can run.
             row = next((r for r in cursor
-                        if not stale(r["task_type"], r["payload"], r["model_sha256"])), None)
+                        if not stale(r["task_type"], r["payload"], r["model_sha256"])
+                        and rig_fits(caps, pins, r["task_type"], r["model_sha256"])), None)
         finally:
             cursor.close()
         shared = self._sibling_share(db, worker_id, owner["owner"] if owner else None, row,
@@ -1577,6 +1708,8 @@ class Ledger:
                     assert self.tier_of is not None
                     candidates, _ = auditor_pool(candidates,
                                                  lambda w: self.tier_of(history[w]))
+            candidates = self._fit_filter(db, candidates, job["task_type"],
+                                          job["model_sha256"])  # `rig-fit-v1`
             if worker_id not in candidates:
                 continue
             assigned_ev = _EVENTS["challenge" if target else "audit"][0]

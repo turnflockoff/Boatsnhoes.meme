@@ -75,7 +75,7 @@ def story(tmp_path: Path):
     clock.t += 60
     assert client.post("/v1/workers/wk-bad/revoke", headers=OP).status_code == 200
     r = client.post("/v1/workers/register", json={
-        "worker_id": "wk-later", "enrollment_code": spare, "capabilities": ["echo"]})
+        "worker_id": "wk-later", "enrollment_code": spare, "capabilities": ["demo:sha256"]})
     assert r.status_code == 200, r.text
     client.worker_keys["wk-later"] = r.json()["worker_key"]
     lost = run_job(client, "wk-a", "after the backup")

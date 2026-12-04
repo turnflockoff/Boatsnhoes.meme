@@ -29,7 +29,7 @@ from typing import Any
 import httpx
 from dotenv import find_dotenv, load_dotenv
 
-from app import child_guard, schemas, secret_file, settings_names, tasks
+from app import child_guard, model_registry, schemas, secret_file, settings_names, tasks
 from app.key_rotation import RotationError, check_announcement, follow_chain
 from app.security import sha256_text
 from app.signing import fingerprint, parse_public_key, verify_manifest
@@ -42,6 +42,25 @@ SIGNED_FIELDS = schemas.SIGNED_FIELDS
 def supported_tasks() -> set[str]:
     """Task types this machine can actually run right now."""
     return {name for name, ex in tasks.EXECUTORS.items() if ex.available()[0]}
+
+
+def local_pins() -> list[str]:
+    """`rig-fit-v1`: sha256 of every model file pinned in this machine's registry, sorted.
+    Empty when nothing is pinned or the registry can't be read (then this rig can't run any
+    AI job, and saying so keeps the coordinator from handing it one)."""
+    try:
+        entries = model_registry.load().values()
+    except model_registry.RegistryError:
+        return []
+    return sorted({e.sha256 for e in entries if e.pinned and e.sha256})
+
+
+def next_job_params(worker_id: str) -> dict[str, str]:
+    """What the worker sends with every "next job" request: its id and, re-read each time
+    so a re-pin on this rig counts at once, the model files pinned here (`rig-fit-v1`).
+    The coordinator then hands it only work it can run, and never picks it for a re-check
+    it would have to refuse (a refused re-check used to count as a drop against it)."""
+    return {"worker_id": worker_id, "pins": ",".join(local_pins())}
 
 
 class ManifestError(Exception):
@@ -418,7 +437,7 @@ def _main(argv: list[str] | None = None) -> None:
         refusals = 0
         while True:
             response = post_with_backoff(client, "/v1/jobs/next",
-                                         params={"worker_id": args.worker_id})
+                                         params=next_job_params(args.worker_id))
             if response.status_code == 404:
                 print("No queued jobs.")
                 return

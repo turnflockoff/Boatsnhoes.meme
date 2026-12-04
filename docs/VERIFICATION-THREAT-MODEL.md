@@ -221,6 +221,14 @@ This assumes the auditor is honest. The rest of this document is about when that
   own current pin, for every kind of job alike; a pick made before the re-pin is withdrawn
   without counting. It only knows its own pin: a rig still on the old file gets new jobs
   it must refuse, so rigs should move soon after a re-pin.
+- **Work only goes to rigs that said they can run it** (#4, `rig-fit-v1`, 0.5.98). The
+  task types a rig registers were stored and never read, so a rig without llama-cli was
+  picked to re-check AI work it couldn't run and marked as dropping it (shown in-process).
+  Now every rig also sends the model files pinned on it each time it asks for work, and
+  first-come work, re-check and tie-breaker picks, hidden tests and the same-owner share
+  all skip a rig that can't run the job; a pick made before the rig said so is withdrawn
+  without counting. Closes 0.5.97's limit. The list is the rig's own claim: one that claims
+  a file it lacks is refused by its own worker and marked as before.
 
 ## Order of the next fixes
 

@@ -19,12 +19,12 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
 from . import (audit_policy, browser_guard, client_address, input_limits, key_rotation,
-               observability, owners, points, public_counts, rate_limit, review, rewards,
+               model_registry, observability, owners, points, public_counts, rate_limit, review, rewards,
                schemas, storage, tasks, vouches, workers)
 from .ledger import (MAX_JOB_EVENTS, MAX_PAGE, PAUSE_VERSION, PUBLIC_EVENTS_RULE,
-                     RELEASE_OVERDUE_SECONDS, SIBLING_SHARE_RULE, SIBLING_SPOT_NOTE,
+                     MAX_PINS, RELEASE_OVERDUE_SECONDS, SIBLING_SHARE_RULE, SIBLING_SPOT_NOTE,
                      STALE_MODEL_RULE, TEST_POINTS_RULE, WITHDRAWN_EVENTS, TEST_SPREAD_RULE, TEST_WINDOW_RULE,
-                     CoordinatorPaused, HiddenTestRevealed, Ledger)
+                     CoordinatorPaused, HiddenTestRevealed, Ledger, parse_pins)
 from .models import (MAX_PAYLOAD_CHARS, ChallengeCreate, EnrollmentCreate, JobCreate,
                      JobEnvelope, PauseRequest, ResultSubmission, WorkerRegistration)
 from .ledger_clock import LedgerClock, default_steady
@@ -381,6 +381,15 @@ def create_app(settings: Settings | None = None,
                 counts[kind] += 1
         return {"rule": ANSWER_MODEL_RULE, "held_back_by": STALE_MODEL_RULE,
                 "total": sum(counts.values()), **counts}
+
+    def coordinator_pins() -> frozenset[str]:
+        """`rig-fit-v1`: the model files pinned on the coordinator now (none if its registry
+        can't be read; the held-back count already warns about that)."""
+        try:
+            return frozenset(e.sha256 for e in model_registry.load().values()
+                             if e.pinned and e.sha256)
+        except model_registry.RegistryError:
+            return frozenset()
 
     def job_points(task_type: str, requested: int | None) -> int:
         """app/points.py: the table's number when POINTS_TABLE is set, else the request's."""
@@ -782,6 +791,13 @@ def create_app(settings: Settings | None = None,
                             "answer came from the old file. If the re-pin was a mistake, pin "
                             "the old file back and they go out again; see "
                             "open_jobs_other_model")
+        # `rig-fit-v1`: active rigs that get no AI work made now.
+        fit = ledger.rig_fit(t, coordinator_pins())
+        if fit["on_other_model_file"]:
+            warnings.append(f"{len(fit['on_other_model_file'])} active rig(s) report another "
+                            "model file than the one pinned on the coordinator, so they get no "
+                            "AI jobs or AI re-checks made for it (nothing is held against "
+                            "them). Pin the same file on those rigs; see rig_fit")
         if windows["no_work_to_compare"]:
             warnings.append(f"{windows['no_work_to_compare']} open hidden test(s) are of a "
                             "task type with no normal work queued yet, so every job of that "
@@ -839,6 +855,7 @@ def create_app(settings: Settings | None = None,
                 "hidden_test_ranges": test_ranges,
                 "hidden_test_lengths": test_lengths,
                 "open_jobs_other_model": other_model,
+                "rig_fit": fit,
                 "reward_scoring": settings.reward_scoring,
                 "public_settle_delay_seconds": settings.public_settle_delay_seconds,
                 "public_counts_interval_seconds": settings.public_counts_interval_seconds,
@@ -1120,12 +1137,18 @@ def create_app(settings: Settings | None = None,
 
     @app.post("/v1/jobs/next", response_model=JobEnvelope)
     def next_job(worker_id: str | None = None,
+                 pins: str | None = Query(default=None, max_length=MAX_PINS * 65),
                  authorization: str | None = Header(default=None)) -> JobEnvelope:
         worker_id = authenticate_worker(authorization, worker_id)
+        # `rig-fit-v1`: the model files pinned on the rig; checked before anything changes.
+        try:
+            rig_pins = None if pins is None else parse_pins(pins)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
         t = now()
         # `lease-fit-v1`: the lease outlasts the job's own time limit (app/tasks.py).
         job = ledger.claim_next(worker_id, settings.lease_seconds, t,
-                                lease_for=tasks.lease_needed)
+                                lease_for=tasks.lease_needed, pins=rig_pins)
         if job is None:
             raise HTTPException(status_code=404, detail="no queued jobs")
         log.info("job leased", extra={"job_id": job["job_id"], "worker_id": worker_id,

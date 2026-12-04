@@ -2217,3 +2217,35 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 3. **Blame needs a fair test.** A "dropped" count is only fair if the rig had a real chance to do the job. When the system made the job impossible, the drop shouldn't count, so the pick is withdrawn instead.
 4. **Treat every kind of job the same when hiding something.** Holding back only re-checks would have made held jobs a tell. Holding back every old-file job equally keeps them indistinguishable.
 - **Full suite on the committed tree (8e06349): 3,065 tests, 3,064 passing, 1 skipped** (the root-only test, as designed).
+
+## 2026-12-04 (UTC): Work only goes to rigs that said they can run it (0.5.98)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it waits for your review), and `main` has nothing the drafts branch lacks. Every GPU item left needs the rig or a decision from you. Last hour's honest limit was "a rig still on the old model file gets new-file jobs it must refuse, and that counts as a drop". Following it, I found a wider version of the same problem that doesn't need a re-pin at all.
+
+**The problem, in one line.** Every worker tells the coordinator which kinds of job it can run when it starts (a rig without llama-cli says "demo only"). The coordinator saved that list and **never looked at it** when handing out work.
+
+**Shown before the fix (old code, real coordinator and the real worker check, in-process):** rig A did an AI job. Rig B, which had said "demo only", was picked at random to re-check it. B's worker refused it ("unsupported task type"), the lease ran out, and B's audit follow-through read `dropped: 1`. That is the count operator health uses to warn about rigs that skip checks they don't like, so an honest rig without llama-cli would collect a mark every time it was picked. The same happened to a rig still on the old model file after a re-pin.
+
+**Shipped (`rig-fit-v1`)**
+- **The worker says which model files it has.** Every "next job" request now carries `pins=`: the fingerprint (sha256) of each model file pinned on that rig, re-read every time so a re-pin on the rig counts at once. Empty means none. Badly formed lists are refused (`422`) before anything changes. The coordinator keeps each rig's latest list in memory only: no change to the ledger file.
+- **The coordinator only hands a job to a rig that can run it**, by task type and by model file, everywhere a job meets a rig: first-come work, the random pick for re-checks and tie-breakers, hidden tests (whoever they're aimed at) and the same-owner share. A demo-only rig still gets demo work.
+- **Old picks are taken back, not counted.** If a rig says it can't run a job it was already picked for (new list, or restarted without llama-cli), the pick is withdrawn with a private note that never counts as a drop, and someone else is picked. A test aimed at that rig by name waits until it can run it. A job a rig already holds is never taken back.
+- **Older workers still work.** A rig that sends no `pins` is matched on task type only, as before.
+- **Nothing is given away.** Every kind of job is matched the same way, and a rig says what it has *before* it sees any job, so it can't use the list to dodge only re-checks: saying "no AI" means no AI work at all.
+- **Operator health** has a new `rig_fit` section listing active rigs with no AI task, rigs on another model file than the coordinator, and rigs that haven't reported files, with a warning while any rig is on another file.
+- **Test rigs** now register every task type, like a real rig with llama-cli (the server's own default is unchanged). Two other test helpers that registered rigs their own way were updated the same way.
+- **What didn't change:** no ledger layout or format change, no points change, no new setting.
+
+**Proof**
+- 34 new tests in `tests/test_rig_fit.py`, **28 fail on the old code**. The 6 that pass there check what must not change (an older worker treated as before, a held job not taken back, a refused list changing nothing, nothing written to the ledger file, a rig that fits keeping its pick).
+- I broke the new code 17 ways on purpose; **14 were caught at first**. The misses: withdrawing *every* pick (even ones the rig could run), dropping the 16-file limit, and health only checking "any file in common" instead of "has every file the coordinator pinned". Each got its own test; now **17 of 17**.
+- Lint (ruff): no new findings in the files I touched.
+- **Full suite on the working tree: 3,099 tests, 3,095 passing, 2 skipped, 2 failed**: a Ctrl-C subprocess test that timed out at 15 s and a burst-of-requests lock-out test. Both pass every time on their own (3 of 3), both depend on timing under load, and an earlier entry noted the same kind of one-off; see the line below for the committed tree.
+
+**Honest limits:** the file list is the rig's own claim; the coordinator can't see its disk. A rig that claims a file it doesn't have is refused by its own worker and marked as before (that one is its own doing). After a coordinator restart, rigs count as "files unknown" until they next ask (seconds for a running worker). Nothing ran on a GPU.
+
+**What you learned**
+1. **Data you collect but never use is a bug waiting to happen.** The rigs told us what they could run from day one; nobody read it. When you store something, ask "who reads this?"
+2. **A fair mark needs a fair chance.** Counting a refused re-check as a "drop" is only fair if the rig could have run it. Matching jobs to rigs first means every mark that's left is earned.
+3. **Ask before, not after.** The rig says what it has *before* seeing a job. That ordering is what stops a cheater from using "I can't run that" to skip only the checks.
+4. **New fields need a polite fallback.** Older workers don't send the list, so the coordinator treats "not said" as "unknown", not "nothing". Mixing old and new software keeps working.
