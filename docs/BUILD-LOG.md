@@ -2216,3 +2216,4 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **Don't hand out work you know can't be done.** The coordinator already knew the job was for an old file (health counted it). Knowing and still sending it turned a coordinator problem into a mark on the worker.
 3. **Blame needs a fair test.** A "dropped" count is only fair if the rig had a real chance to do the job. When the system made the job impossible, the drop shouldn't count, so the pick is withdrawn instead.
 4. **Treat every kind of job the same when hiding something.** Holding back only re-checks would have made held jobs a tell. Holding back every old-file job equally keeps them indistinguishable.
+- **Full suite on the committed tree (8e06349): 3,065 tests, 3,064 passing, 1 skipped** (the root-only test, as designed).
