@@ -47,6 +47,17 @@ Rules it keeps:
   coordinator refuses the test (409) if *its* pin differs. `stamp-model` records the pinned
   file for tests added before 0.5.96, if that is the file that made their answers.
 
+- Since 0.5.100 (`reclaim-unseen-v1`) a test that expired before any rig took it can go
+  back in the pool. `issue` keeps a copy of each issued test in the private pool file until
+  `reclaim` learns its fate from the coordinator's public job page: expired with no lease
+  ever (`attempts` 0, no `job_leased`) means no rig ever saw it, so it is put back, still
+  fresh; any other end (taken, answered, failed) drops the copy for good. Before this, a
+  test aimed at a rig that later lost llama-cli or moved to another model file, or that
+  nobody asked for in time, expired and was gone from the pool for nothing.
+
+    python -m app.challenge_pool reclaim --pool ~/bnh-private/tests.json \
+        --url http://127.0.0.1:8000 [--dry-run]
+
 What it does not do: write good tests for you. For `llm:generate` the known answer has to
 come from running the pinned model yourself (on the rig, Phase 3); nothing here has been run
 with real model output yet. `make-demo` makes SHA-256 practice tests, which are only useful
@@ -93,6 +104,11 @@ MAX_STOOD_OUT = 20
 # `answer-model-v1` (0.5.96): each test records the model file its answer came from.
 ANSWER_MODEL_RULE = tasks.ANSWER_MODEL_RULE
 SHA256_HEX = re.compile(r"[0-9a-fA-F]{64}")
+# `reclaim-unseen-v1` (0.5.100): an issued test that expired before any rig took it goes back.
+RECLAIM_RULE = "reclaim-unseen-v1"
+KEPT_COPY = "kept_until_seen"  # the issued test's copy, in its used record, until its fate is known
+MAX_RECLAIM_CHECKS = 200
+JOB_STATES = ("queued", "leased", "accepted", "rejected", "failed", "expired")
 
 
 class PoolError(Exception):
@@ -295,11 +311,15 @@ def make_demo_tests(count: int) -> list[tuple[str, dict[str, str]]]:
 def pool_status(pool: dict[str, Any]) -> dict[str, Any]:
     """Counts only: no inputs, answers or input hashes."""
     ready = Counter(e["task_type"] for e in pool["entries"])
-    used = Counter(u["outcome"] for u in pool["used"])
+    # `reclaim-unseen-v1`: a test put back is ready again, not used.
+    used = Counter(u["outcome"] for u in pool["used"] if u.get("outcome") != "reclaimed")
     states = Counter(answer_model_state(e) for e in pool["entries"])
     return {"format": POOL_FORMAT, "policy": POOL_POLICY, "ready": dict(sorted(ready.items())),
             "ready_total": sum(ready.values()), "used": dict(sorted(used.items())),
-            "used_total": len(pool["used"]),
+            "used_total": sum(used.values()),
+            "reclaim": {"rule": RECLAIM_RULE,
+                        "put_back": sum(u.get("outcome") == "reclaimed" for u in pool["used"]),
+                        "fate_unknown": sum(_has_copy(u) for u in pool["used"])},
             "answer_model": {"rule": ANSWER_MODEL_RULE, "matches_pin": states["matches"],
                              "other_model": states["other"],
                              "no_record": states["no_record"]}}
@@ -323,6 +343,13 @@ def status_text(status: dict[str, Any]) -> str:
         lines.append(f"{model['no_record']} test(s) have no record of which model file made "
                      "their answer (added before 0.5.96); `issue` keeps them back. If you "
                      "made those answers with the file pinned now, `stamp-model` records it.")
+    reclaim = status.get("reclaim") or {}
+    if reclaim.get("put_back"):
+        lines.append(f"Put back so far: {reclaim['put_back']} test(s) that expired before any "
+                     f"rig took them ({RECLAIM_RULE}).")
+    if reclaim.get("fate_unknown"):
+        lines.append(f"{reclaim['fate_unknown']} issued test(s) not known to be taken yet; "
+                     "`reclaim` puts back any that expire before a rig takes them.")
     if status["ready_total"] - model.get("other_model", 0) - model.get("no_record", 0) < 5:
         lines.append("Running low: add fresh tests before the next batch.")
     return "\n".join(lines)
@@ -490,6 +517,8 @@ def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: in
                                      "test may or may not have been queued, so it stays used")
         if status == 200:
             record["outcome"], record["job_id"] = "issued", job_id
+            # `reclaim-unseen-v1`: kept until `reclaim` learns whether a rig ever took it.
+            record[KEPT_COPY] = dict(entry)
             result["issued"].append({"job_id": record["job_id"], "task_type": entry["task_type"]})
             siblings = reply.get("siblings") if isinstance(reply, dict) else None
             siblings = siblings if isinstance(siblings, dict) else {}
@@ -622,6 +651,143 @@ def issue_text(result: dict[str, Any]) -> str:
         else:
             lines.append("The pool ran out; add fresh tests.")
     lines.append(f"{result['ready_left']} test(s) left in the pool.")
+    return "\n".join(lines)
+
+
+# ---- putting back tests nobody took (`reclaim-unseen-v1`) -------------------------------
+
+def _has_copy(record: Any) -> bool:
+    return (isinstance(record, dict) and record.get("outcome") == "issued"
+            and isinstance(record.get(KEPT_COPY), dict))
+
+
+def job_fate(reply: Any) -> str:
+    """What the coordinator's public job page says happened to an issued test:
+    "unseen" (expired, never leased: no rig ever saw it), "seen" (a rig took it at some
+    point, or it ended another way), "waiting" (still queued or leased), or "unclear"
+    (a reply this tool won't trust; nothing is changed for it)."""
+    if not isinstance(reply, dict):
+        return "unclear"
+    status, attempts, events = reply.get("status"), reply.get("attempts"), reply.get("events")
+    if status not in JOB_STATES or type(attempts) is not int \
+            or not isinstance(events, list):
+        return "unclear"
+    if status in ("queued", "leased"):
+        return "waiting"
+    leased = any(isinstance(e, dict) and e.get("event") == "job_leased" for e in events)
+    if status == "expired" and attempts == 0 and not leased \
+            and reply.get("worker_id") is None:
+        total = reply.get("events_total")
+        if type(total) is int and total > len(events):
+            return "unclear"  # some events weren't shown; a lease could be among them
+        return "unseen"
+    return "seen"
+
+
+def reclaim_tests(path: Path, client: httpx.Client, *, dry_run: bool = False,
+                  now: Callable[[], float] = time.time,
+                  wait: Callable[[float], None] = time.sleep) -> dict[str, Any]:
+    """Ask the coordinator what happened to each issued test whose fate isn't known yet, and
+    put back in the pool the ones that expired before any rig took them.
+
+    Reads only the public `GET /v1/jobs/{id}` page, so the operator token is never sent.
+    A test is put back only when that page says it expired with no lease ever; any other end
+    drops the kept copy, and anything unclear (an odd reply, a job the coordinator doesn't
+    show, still waiting) leaves the record as it is for a later run. The pool file is
+    re-saved after every change. The result has counts and job ids only."""
+    pool = load_pool(path)
+    result: dict[str, Any] = {"rule": RECLAIM_RULE, "dry_run": dry_run, "checked": 0,
+                              "put_back": [], "seen": 0, "waiting": 0, "not_shown": 0,
+                              "unclear": 0, "stopped": None,
+                              "no_copy": sum(u.get("outcome") == "issued"
+                                             and not _has_copy(u) for u in pool["used"]),
+                              "left_for_later": 0}
+    todo = [u for u in pool["used"] if _has_copy(u)]
+    result["left_for_later"] = max(0, len(todo) - MAX_RECLAIM_CHECKS)
+    for record in todo[:MAX_RECLAIM_CHECKS]:
+        job_id = record.get("job_id")
+        if not (isinstance(job_id, str) and JOB_ID_PATTERN.fullmatch(job_id)):
+            result["unclear"] += 1
+            continue
+        response = None
+        try:
+            for _ in range(5):
+                response = client.get(f"/v1/jobs/{job_id}")
+                if response.status_code != 429:
+                    break
+                try:
+                    pause = int(response.headers.get("Retry-After", "5"))
+                except ValueError:
+                    pause = 5
+                wait(max(1, min(pause, 60)))
+        except httpx.HTTPError as exc:
+            result["stopped"] = f"{_lost(exc)}; the tests not checked yet are left as they are"
+            break
+        result["checked"] += 1
+        if response.status_code == 404:
+            # Held back until its own second (`test-spread-v1`), or a coordinator that has
+            # never heard of it (a new ledger?): leave it; nothing is learned.
+            result["not_shown"] += 1
+            continue
+        if response.status_code != 200:
+            result["stopped"] = (f"{response.status_code} from the coordinator"
+                                 + (f" ({_detail(response)})" if _detail(response) else "")
+                                 + "; the tests not checked yet are left as they are")
+            break
+        try:
+            fate = job_fate(response.json())
+        except ValueError:
+            fate = "unclear"
+        if fate in ("waiting", "unclear"):
+            result[fate] += 1
+            continue
+        if fate == "seen":
+            result["seen"] += 1
+            if not dry_run:
+                record.pop(KEPT_COPY, None)  # a rig had it: never send it again
+                save_pool(path, pool)
+            continue
+        copy = record[KEPT_COPY]
+        result["put_back"].append({"job_id": job_id, "task_type": record.get("task_type")})
+        if dry_run:
+            continue
+        record.pop(KEPT_COPY, None)
+        record["outcome"], record["reclaimed_at"] = "reclaimed", _now_iso(now())
+        if not any(e.get("id") == copy.get("id") for e in pool["entries"]):
+            pool["entries"].append(copy)
+        save_pool(path, pool)
+    result["ready"] = len(pool["entries"])
+    return result
+
+
+def reclaim_text(result: dict[str, Any]) -> str:
+    verb = "Would put back" if result["dry_run"] else "Put back"
+    lines = [(f"{verb} {len(result['put_back'])} test(s) that expired before any rig took "
+              f"them ({RECLAIM_RULE}); checked {result['checked']}.")]
+    for item in result["put_back"]:
+        lines.append(f"  {item['job_id']}  {item['task_type']}")
+    if result["seen"]:
+        lines.append(f"{result['seen']} test(s) were taken by a rig (or ended another way); "
+                     "they stay used" + ("." if result["dry_run"] else
+                                         " and their kept copy is deleted."))
+    if result["waiting"]:
+        lines.append(f"{result['waiting']} test(s) are still waiting or being run; check "
+                     "again after their deadline.")
+    if result["not_shown"]:
+        lines.append(f"{result['not_shown']} test(s) aren't shown by the coordinator yet "
+                     "(held until their own second, or a coordinator with another ledger); "
+                     "left as they are.")
+    if result["unclear"]:
+        lines.append(f"{result['unclear']} reply(s) didn't clearly say no rig took the test; "
+                     "left as they are (a test is only put back when that's certain).")
+    if result["no_copy"]:
+        lines.append(f"{result['no_copy']} test(s) were issued before 0.5.100 with no kept "
+                     "copy; they can't be put back.")
+    if result["left_for_later"]:
+        lines.append(f"{result['left_for_later']} more to check; run it again.")
+    if result["stopped"]:
+        lines.append(f"Stopped: {result['stopped']}")
+    lines.append(f"{result['ready']} test(s) ready in the pool.")
     return "\n".join(lines)
 
 
@@ -865,6 +1031,8 @@ def main(argv: list[str] | None = None) -> int:
                                         "made the answers of tests added before 0.5.96 "
                                         "(only if it did)")),
                        ("issue", "send tests to a coordinator as hidden tests"),
+                       ("reclaim", ("put back tests that expired before any rig took them "
+                                    f"({RECLAIM_RULE})")),
                        ("issue-leads", ("aim one test at each unchecked rig the vouch "
                                         "check lists (lead-tests-v1)"))):
         p = sub.add_parser(name, help=text)
@@ -896,6 +1064,15 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--ttl", type=int, default=None,
                            help="seconds, 10-3600; leave out to copy the deadline window of "
                                 "recent normal work, so the window can't give tests away")
+        if name == "reclaim":
+            p.add_argument("--url", required=True,
+                           help="coordinator: https://..., or http://127.0.0.1:8000 on this "
+                                "machine")
+            p.add_argument("--allow-plain-http", action="store_true",
+                           help="allow http:// to another machine (a test lab you control); "
+                                "anyone on the way then sees which jobs are tests")
+            p.add_argument("--dry-run", action="store_true",
+                           help="say what would be put back; change nothing")
         if name in ("issue", "issue-leads"):
             p.add_argument("--no-blend-check", action="store_true",
                            help="send tests even if they would stand out from recent normal "
@@ -956,6 +1133,17 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"The pool has its own copy now; delete {args.file} if nobody else "
                       "should see those answers.")
             return 0 if not skipped else 1
+        if args.command == "reclaim":
+            # No operator token: it reads public job pages only. The job ids still say
+            # which jobs were tests, so the same URL rule as `issue` applies.
+            try:
+                check_operator_url(args.url, args.allow_plain_http)
+            except ValueError as exc:
+                raise PoolError(str(exc)) from None
+            with OperatorClient(args.url, allow_plain_http=args.allow_plain_http) as client:
+                back = reclaim_tests(args.pool, client, dry_run=args.dry_run)
+            print(reclaim_text(back))
+            return 0 if not back["stopped"] else 1
         # issue / issue-leads
         if args.ttl is not None and not 10 <= args.ttl <= 3600:
             raise PoolError("--ttl must be 10-3600 seconds")

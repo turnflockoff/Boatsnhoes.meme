@@ -2279,3 +2279,34 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **Refuse early, while it's cheap.** Saying no before queuing costs nothing and keeps the test. Saying yes and letting it expire costs a real answer and gives you false confidence.
 3. **One fix moves the problem; follow it.** Last hour stopped rigs being handed jobs they can't run. That made an aimed test for such a rig quietly wait forever. Each fix is worth one more "and then what happens?".
 4. **Don't keep knocking on a closed door.** After one "can't run that type", the pool skips the type for the rest of the run and tries something that fits.
+
+## 2026-12-04 (UTC): Hidden tests nobody took go back in the pool (0.5.100)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it waits for your review), and `main` has nothing the drafts branch lacks. Every GPU item left needs the rig or a decision from you. Last hour's honest limit was: "if a rig drops llama-cli *after* its test was queued, the test still waits until its deadline." I followed it to the end: what happens to the test then?
+
+**Shown before the fix (old code, real pool tool and coordinator, in-process):** a test aimed at wk-a was issued while wk-a could run it. wk-a then restarted without llama-cli, so it was never handed the test. At the deadline the public job page said `expired`, `attempts: 0`, and had no "leased" event: **no rig ever saw it**. But the pool counted it as used (`used: {"issued": 1}`, 1 ready instead of 2) and the question and answer were gone from the pool file. A real AI answer needs the rig and the pinned model file to make, so that's a scarce thing to throw away for nothing. The same happens to a first-come test nobody asked for in time.
+
+**Shipped (`reclaim-unseen-v1`)**
+- **`issue` keeps a copy** of each test the coordinator accepted, in the same private pool file, until we know whether a rig took it.
+- **New command `challenge_pool reclaim`** (`--dry-run` to only look). For each issued test it reads the coordinator's public job page:
+  - expired, never leased (attempts exactly 0, no "leased" event, no rig named, every event shown) → **put back** in the pool, ready to send again;
+  - any other end (answered, failed, expired after a rig took it) → **copy deleted**, stays used forever;
+  - still waiting, not shown yet, an error, or a reply that looks odd → **nothing changes**; try again later.
+- **It never sends the operator token** (the pages are public), but still refuses plain `http://` to another computer, because the job ids say which jobs were tests. It prints job ids and counts, never a question or answer.
+- **`status`** now says how many tests were put back and how many issued tests have an unknown fate; put-back tests no longer count as used.
+- **New USER_TODO line:** run `reclaim` now and then.
+- **What didn't change:** the coordinator, the ledger layout and format, points, anything a rig sees. Tests sent before today have no copy and can't be put back.
+
+**Proof**
+- 44 new tests in `tests/test_reclaim_unseen.py`, **all 44 fail on the old code** (the command is new; the replay above also fails on behaviour).
+- I broke the new code 18 ways on purpose; **13 were caught at first**. The misses: accepting `False` as "0 attempts", an unknown status word, stopping at a test the coordinator isn't showing yet, carrying on after losing contact, and adding a test that was already back in the pool. Each got its own test; now **18 of 18**. One check that could never change the answer (`attempts < 0`) was removed instead.
+- Lint (ruff): no findings in the files I touched.
+- **Full suite on the working tree: 3,152 tests, 3,150 passing, 2 skipped** (the root-only test, as designed, and a release test that only runs on a committed tree). That run was before the 11 tests added after the deliberate breaks; see the line below for the committed tree.
+
+**Honest limits:** `reclaim` believes the coordinator about whether a rig took a test (it already trusts the coordinator to hand tests out). If the coordinator has never heard of a job (a fresh ledger), that copy stays in the pool file for good; `status` counts it. Nothing ran on a GPU.
+
+**What you learned**
+1. **"Used" should mean "seen".** A one-time test is spent when someone *sees* it, not when you *send* it. Counting at send time was the safe shortcut; checking the outcome later gets the waste back without losing the safety.
+2. **Only undo on certainty.** The tool puts a test back only when every sign agrees nobody had it. Anything odd means "leave it", because sending a test a rig already saw is worse than losing one.
+3. **Don't send keys you don't need.** These pages are public, so the operator token stays home. Fewer places a secret travels means fewer places it can leak.
+4. **Break your own code on purpose.** Five of my deliberate breaks slipped past the first tests. Each miss showed a case nobody had checked yet.
