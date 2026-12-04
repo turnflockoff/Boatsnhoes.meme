@@ -2151,3 +2151,4 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **Counting what's waiting must match how you send.** Once tests can be aimed at a person, "does this card already have a test waiting?" has to count tests waiting for its owner too, or every run piles on another one.
 3. **Don't let one test answer two questions.** A test passed by the person's *other* card says that card is honest, not the suspect one. So the suspect stays on the list until it passes one itself.
 4. **When the other side is older, do the old safe thing.** If the coordinator can't count person-aimed tests, the tool quietly goes back to aiming by name rather than half-using a new feature.
+- **Full suite on the committed tree (0a8c819): 3,026 tests, 3,025 passing, 1 skipped** (the root-only test, as designed).
