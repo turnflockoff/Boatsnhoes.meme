@@ -2369,3 +2369,4 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **Write down what you didn't fix.** 0.5.79 listed this gap in plain words. That note is exactly how this hour found it, months of commits later.
 3. **Don't over-fold.** Treating `8` as `b` would also have blocked the perfectly normal `rig-8` next to `rig-b`. A good rule catches the confusing cases and leaves the ordinary ones alone, and tests should check both.
 4. **Warn about the past, block the future.** New look-alikes are refused outright, but old rows are only listed for you to decide, because silently merging two "people" in an existing ledger could be wrong too.
+- **Full suite on the committed tree (818dde2): 3,204 tests, 3,203 passing, 1 skipped** (the root-only test, as designed).
