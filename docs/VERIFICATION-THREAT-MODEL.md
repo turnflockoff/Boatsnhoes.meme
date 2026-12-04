@@ -214,6 +214,13 @@ This assumes the auditor is honest. The rest of this document is about when that
   record is what the operator says made the answer; nothing proves how an answer was made.
   Re-checks of work done on the old file still can't run on the new one and expire; operator
   health counts them (`open_jobs_other_model`).
+- **Jobs made for an old model file are held back** (#4, `stale-model-v1`, 0.5.97). After
+  a re-pin the coordinator still handed out jobs signed with the old file's hash; an honest
+  rig on the new file had to refuse them, and a refused re-check counted as a drop against
+  it (shown in-process). Now the coordinator holds back any job whose model hash isn't its
+  own current pin, for every kind of job alike; a pick made before the re-pin is withdrawn
+  without counting. It only knows its own pin: a rig still on the old file gets new jobs
+  it must refuse, so rigs should move soon after a re-pin.
 
 ## Order of the next fixes
 

@@ -23,7 +23,7 @@ from . import (audit_policy, browser_guard, client_address, input_limits, key_ro
                schemas, storage, tasks, vouches, workers)
 from .ledger import (MAX_JOB_EVENTS, MAX_PAGE, PAUSE_VERSION, PUBLIC_EVENTS_RULE,
                      RELEASE_OVERDUE_SECONDS, SIBLING_SHARE_RULE, SIBLING_SPOT_NOTE,
-                     TEST_POINTS_RULE, TEST_SPREAD_RULE, TEST_WINDOW_RULE,
+                     STALE_MODEL_RULE, TEST_POINTS_RULE, WITHDRAWN_EVENTS, TEST_SPREAD_RULE, TEST_WINDOW_RULE,
                      CoordinatorPaused, HiddenTestRevealed, Ledger)
 from .models import (MAX_PAYLOAD_CHARS, ChallengeCreate, EnrollmentCreate, JobCreate,
                      JobEnvelope, PauseRequest, ResultSubmission, WorkerRegistration)
@@ -54,7 +54,9 @@ PRIVATE_EVENTS = {"audit_scheduled", "audit_match", "audit_mismatch", "audit_not
                   # `recheck-release-v1`: a re-check exists and is waiting to come out.
                   "recheck_held",
                   # `test-spread-v1`: the same for a hidden test.
-                  "test_held"}
+                  "test_held",
+                  # `stale-model-v1`: a pick taken back after a re-pin.
+                  *WITHDRAWN_EVENTS.values()}
 
 # `refusal-log-v1`: operator health warns about a rig that has repeated refused
 # submissions this many times since start. One or two repeats are a worker retrying after a
@@ -141,7 +143,10 @@ def create_app(settings: Settings | None = None,
                     # `auditor-pick-v1`: who may be picked to audit or break a tie.
                     auditor_pick=settings.auditor_pick,
                     # `tiebreak-trust-v1`: whether a tie-breaker's majority needs trusted rigs.
-                    tiebreak_decides=settings.tiebreak_decides)
+                    tiebreak_decides=settings.tiebreak_decides,
+                    # `stale-model-v1`: jobs made for a model file that isn't pinned here
+                    # now are held back instead of handed to rigs that must refuse them.
+                    stale_checker=tasks.stale_model_checker)
     # `storage-full-v1`: refuse new work under DISK_RESERVE_MB, warn under DISK_WARN_MB.
     disk = storage.StorageGuard(settings.database_path, settings.disk_reserve_mb,
                                 settings.disk_warn_mb, disk_free)
@@ -368,22 +373,14 @@ def create_app(settings: Settings | None = None,
         """`answer-model-v1`: open jobs whose signed model hash isn't the file pinned now
         (re-pinned or un-pinned since they were made), by kind. Operator-only."""
         counts = {"work": 0, "re_check": 0, "hidden_test": 0}
-        pins: dict[tuple[str, Any], str | None] = {}
+        stale = tasks.stale_model_checker()  # the same check that holds them back
         for job in ledger.open_model_jobs():
-            executor = tasks.EXECUTORS.get(job["task_type"])
-            model_id = (executor.visible_settings(job["payload"]).get("model_id")
-                        if executor is not None else None)
-            key = (job["task_type"], model_id if isinstance(model_id, str) else job["payload"])
-            if key not in pins:
-                try:
-                    pins[key] = tasks.get(job["task_type"]).model_sha256(job["payload"])
-                except tasks.TaskError:
-                    pins[key] = None  # unknown type, model no longer listed or pinned
-            if pins[key] != job["model_sha256"]:
+            if stale(job["task_type"], job["payload"], job["model_sha256"]):
                 kind = {"work": "work", "challenge": "hidden_test"}.get(job["job_kind"],
                                                                        "re_check")
                 counts[kind] += 1
-        return {"rule": ANSWER_MODEL_RULE, "total": sum(counts.values()), **counts}
+        return {"rule": ANSWER_MODEL_RULE, "held_back_by": STALE_MODEL_RULE,
+                "total": sum(counts.values()), **counts}
 
     def job_points(task_type: str, requested: int | None) -> int:
         """app/points.py: the table's number when POINTS_TABLE is set, else the request's."""
@@ -779,10 +776,12 @@ def create_app(settings: Settings | None = None,
                             "isn't the one pinned now (the model was re-pinned or un-pinned "
                             f"after they were made): {other_model['work']} normal, "
                             f"{other_model['re_check']} re-check, {other_model['hidden_test']} "
-                            "hidden test. Rigs that moved to the new file refuse them, so they "
-                            "expire; a re-check that expires leaves its original unchecked, "
-                            "and a hidden test's answer came from the old file. If the re-pin "
-                            "was a mistake, pin the old file back; see open_jobs_other_model")
+                            "hidden test. Queued ones are held back (not handed out, so no "
+                            "rig is marked for refusing them) until they expire; a re-check "
+                            "that expires leaves its original unchecked, and a hidden test's "
+                            "answer came from the old file. If the re-pin was a mistake, pin "
+                            "the old file back and they go out again; see "
+                            "open_jobs_other_model")
         if windows["no_work_to_compare"]:
             warnings.append(f"{windows['no_work_to_compare']} open hidden test(s) are of a "
                             "task type with no normal work queued yet, so every job of that "

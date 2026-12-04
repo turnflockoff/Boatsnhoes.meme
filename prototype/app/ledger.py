@@ -336,6 +336,19 @@ SIBLING_SPOT_NOTE = ("this test waits only for the named rig, so the same owner'
 # the pick's place (`sibling-share-v1`), so none of their cards is passed over.
 OWNER_AIM_RULE = "owner-aim-v1"
 
+# `stale-model-v1` (code audit, forty-third pass): a job whose signed model hash isn't the
+# file pinned on the coordinator now (re-pinned or un-pinned after it was made) is held
+# back: never handed out or assigned. Rigs on the new file refuse it ("model pin
+# mismatch"), so handing it out only let its lease run out, which follow-through counted as
+# a dropped re-check against an honest rig, and jammed the queue for newer work. It stays
+# queued until its deadline, or goes out again if the old file is pinned back. Every kind
+# of job is held the same way, so being held tells a rig nothing about the job.
+STALE_MODEL_RULE = "stale-model-v1"
+# Checks one open job (task type, payload, signed model hash): True if it was made for a
+# model file other than the one pinned now. A fresh checker is made for each pass, so it
+# may remember the pins it looked up during that pass only.
+StaleCheck = Callable[[str, str, str | None], bool]
+
 # `follow-through-v2` (threat model #4 follow-up): an audit/tie-breaker pick whose window ran
 # out (event `e`) while the pick was taking other jobs. Busy means it leased some other job
 # after it was handed this one (its latest `auditor_assigned` for the job before `e`) and
@@ -357,6 +370,10 @@ _EVENTS = {
     "audit": ("auditor_assigned", "auditor_unassigned", "audit_assignment_expired"),
     "challenge": ("test_assigned", "test_unassigned", "test_assignment_expired"),
 }
+# `stale-model-v1`: a pick taken back because its job was made for a model file that isn't
+# pinned any more. Private like every pick; never counted as a drop.
+WITHDRAWN_EVENTS = {"audit": "audit_assignment_withdrawn",
+                    "challenge": "test_assignment_withdrawn"}
 
 
 def parse_target(target: str | None) -> tuple[str, str] | None:
@@ -378,7 +395,8 @@ class Ledger:
                  read_only: bool = False,
                  tier_of: Callable[[dict[str, int]], str] | None = None,
                  auditor_pick: str = "uniform", tiebreak_decides: str = "always",
-                 untrusted: bool = False):
+                 untrusted: bool = False,
+                 stale_checker: Callable[[], StaleCheck] | None = None):
         """`rng` picks auditors; the default uses the OS's secure randomness so workers
         can't predict who gets an audit. A worker counts as active for `active_seconds`
         after it last asked for a job, sent a result, or enrolled. An assigned worker has
@@ -396,7 +414,9 @@ class Ledger:
         `tier_of`, see audit_policy.auditor_pool).
         `tiebreak_decides` is "always" (a tie-breaker's majority settles a dispute) or
         "established-only" (only when both rigs on the winning side are established;
-        needs `tier_of`, see audit_policy.tiebreak_settles)."""
+        needs `tier_of`, see audit_policy.tiebreak_settles).
+        `stale_checker` (`stale-model-v1`) makes a StaleCheck; jobs it calls stale are never
+        handed out or assigned. Without it every job may go out (tools, older tests)."""
         if auditor_pick not in AUDITOR_PICK_RULES:
             raise ValueError(f"unknown auditor_pick {auditor_pick!r}")
         if auditor_pick == "trusted-first" and tier_of is None:
@@ -414,6 +434,7 @@ class Ledger:
         self.auditor_pick = auditor_pick
         self.tiebreak_decides = tiebreak_decides
         self.untrusted = untrusted
+        self.stale_checker = stale_checker
         # `refusal-log-v1`: repeats of a refusal already in the audit trail, per rig, since
         # this process started (memory only, like the request limits).
         self._repeats: Counter[str] = Counter()
@@ -1035,8 +1056,9 @@ class Ledger:
     def open_model_jobs(self) -> list[dict[str, Any]]:
         """Operator-only: kind, task type, payload and signed model hash of every open job
         (queued, leased or held) that carries a model hash. The caller compares each with
-        the file pinned now: after a re-pin, these are jobs rigs on the new file refuse,
-        re-checks that will expire, and hidden tests whose answer came from the old file."""
+        the file pinned now: after a re-pin, these are jobs held back (`stale-model-v1`)
+        because rigs on the new file would refuse them, re-checks that will expire, and
+        hidden tests whose answer came from the old file."""
         with closing(self._connect()) as db:
             rows = db.execute(
                 "SELECT job_kind, task_type, payload, model_sha256 FROM jobs "
@@ -1319,6 +1341,12 @@ class Ledger:
         history = self._audit_history_rows(db)
         return [w for w in active if self.tier_of(history[w]) == value]
 
+    def _stale_check(self) -> StaleCheck:
+        """`stale-model-v1`: a checker for one pass (never stale without a stale_checker)."""
+        if self.stale_checker is None:
+            return lambda _task_type, _payload, _model_sha256: False
+        return self.stale_checker()
+
     def _assign_auditors(self, db: sqlite3.Connection, now: int) -> None:
         """Give every queued audit/tie-breaker (and every aimed hidden test) that has no live
         assignment to one eligible worker picked at random. A live assignment is one that
@@ -1328,10 +1356,11 @@ class Ledger:
         claim its job, and would be counted as not picking it up."""
         if self._pause_row(db) is not None:
             return
+        stale = self._stale_check()
         kinds = ",".join("?" * len(ASSIGNED_KINDS))
         for row in db.execute(
             f"SELECT j.job_id, j.job_kind, j.target, j.expires_at, j.assigned_worker, "
-            f"j.assigned_until, w.revoked_at "
+            f"j.assigned_until, w.revoked_at, j.task_type, j.payload, j.model_sha256 "
             f"FROM jobs j LEFT JOIN workers w "
             f"ON w.worker_id=j.assigned_worker WHERE j.status='queued' "
             f"AND j.release_at IS NULL "
@@ -1341,11 +1370,24 @@ class Ledger:
             f"ORDER BY j.created_at, j.job_id", (*ASSIGNED_KINDS, now)).fetchall():
             target = parse_target(row["target"]) if row["job_kind"] == "challenge" else None
             assigned_ev, unassigned_ev, expired_ev = _EVENTS["challenge" if target else "audit"]
+            previous = row["assigned_worker"]
+            if stale(row["task_type"], row["payload"], row["model_sha256"]):
+                # `stale-model-v1`: made for a model file that isn't pinned now, so no rig
+                # on the current file can run it. Nobody is picked; a pick made before the
+                # re-pin is taken back without counting as a drop (it couldn't claim it).
+                if previous is not None:
+                    db.execute("UPDATE jobs SET assigned_worker=NULL, assigned_until=NULL "
+                               "WHERE job_id=?", (row["job_id"],))
+                    if row["revoked_at"] is None and not self._leased_since_assignment(
+                            db, row["job_id"], previous, assigned_ev):
+                        self._event(db, now,
+                                    WITHDRAWN_EVENTS["challenge" if target else "audit"],
+                                    row["job_id"], previous, detail=STALE_MODEL_RULE)
+                continue
             if target:
                 candidates = self._target_candidates(db, target, now)
             else:
                 candidates = self._eligible_auditors(db, row["job_id"], now)
-            previous = row["assigned_worker"]
             if previous is not None and row["revoked_at"] is None \
                     and not self._leased_since_assignment(db, row["job_id"], previous,
                                                           assigned_ev):
@@ -1421,19 +1463,25 @@ class Ledger:
         # audit or break ties on each other's results.
         owner = db.execute("SELECT owner FROM workers WHERE worker_id=?",
                            (worker_id,)).fetchone()
-        row = db.execute(
-            "SELECT job_id, task_type, payload FROM jobs j WHERE status='queued' "
+        stale = self._stale_check()
+        cursor = db.execute(
+            "SELECT job_id, task_type, payload, model_sha256 FROM jobs j WHERE status='queued' "
             "AND j.release_at IS NULL AND NOT EXISTS ("
             "SELECT 1 FROM job_exclusions x LEFT JOIN workers w ON w.worker_id=x.worker_id "
             "WHERE x.job_id=j.job_id AND (x.worker_id=? OR "
             "(w.owner IS NOT NULL AND lower(w.owner)=lower(?)))) "
             f"AND ((j.job_kind NOT IN ({','.join('?' * len(ASSIGNED_KINDS))}) "
             "AND j.target IS NULL) OR j.assigned_worker=?) "
-            "ORDER BY created_at, job_id LIMIT 1",
-            (worker_id, owner["owner"] if owner else None, *ASSIGNED_KINDS, worker_id)
-        ).fetchone()
+            "ORDER BY created_at, job_id",
+            (worker_id, owner["owner"] if owner else None, *ASSIGNED_KINDS, worker_id))
+        try:
+            # `stale-model-v1`: the oldest job this rig may take that isn't held back.
+            row = next((r for r in cursor
+                        if not stale(r["task_type"], r["payload"], r["model_sha256"])), None)
+        finally:
+            cursor.close()
         shared = self._sibling_share(db, worker_id, owner["owner"] if owner else None, row,
-                                     now)
+                                     now, stale)
         row = shared or row
         if row is None:
             return None
@@ -1482,7 +1530,8 @@ class Ledger:
                 "AND w.last_seen_at>?", (worker_id, now - self.active_seconds)).fetchone()[0])
 
     def _sibling_share(self, db: sqlite3.Connection, worker_id: str, owner: str | None,
-                       row: sqlite3.Row | None, now: int) -> dict[str, Any] | None:
+                       row: sqlite3.Row | None, now: int,
+                       stale: StaleCheck | None = None) -> dict[str, Any] | None:
         """`sibling-share-v1` (code audit, forty-first pass). A re-check or aimed test waits
         for the one rig it was handed to; any other rig asking meanwhile is passed over and
         gets nothing (or a newer job). Normal work never does that: it goes to whoever asks
@@ -1506,13 +1555,16 @@ class Ledger:
         if row is not None:
             args += (row["job_id"], row["job_id"], row["job_id"])
         waiting = db.execute(
-            "SELECT j.job_id, j.job_kind, j.target, j.assigned_worker, j.task_type, j.payload "
-            "FROM jobs j JOIN workers a ON a.worker_id=j.assigned_worker "
+            "SELECT j.job_id, j.job_kind, j.target, j.assigned_worker, j.task_type, j.payload, "
+            "j.model_sha256 FROM jobs j JOIN workers a ON a.worker_id=j.assigned_worker "
             "WHERE j.status='queued' AND j.release_at IS NULL AND j.assigned_worker!=? "
             "AND a.owner IS NOT NULL AND lower(a.owner)=lower(?) "
             f"AND (j.job_kind IN ({kinds}) OR j.target IS NOT NULL) {newer}"
             "ORDER BY j.created_at, j.job_id", args).fetchall()
         for job in waiting:
+            if stale is not None and stale(job["task_type"], job["payload"],
+                                           job["model_sha256"]):
+                continue  # `stale-model-v1`: held back, like everywhere else
             target = parse_target(job["target"]) if job["job_kind"] == "challenge" else None
             if target is not None and target[0] == "worker":
                 continue

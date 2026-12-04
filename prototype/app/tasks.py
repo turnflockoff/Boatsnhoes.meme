@@ -29,6 +29,7 @@ import json
 import os
 import shutil
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -544,3 +545,29 @@ def get(task_type: str) -> TaskExecutor:
         return EXECUTORS[task_type]
     except KeyError as exc:
         raise TaskError(f"unsupported task type {task_type!r}") from exc
+
+
+def stale_model_checker() -> Callable[[str, str, str | None], bool]:
+    """`answer-model-v1` / `stale-model-v1`: a checker that says whether an open job was made
+    for a model file other than the one pinned on *this machine* now (re-pinned with
+    `--replace`, or un-pinned, since the job was made). Unknown task types and payloads that
+    no longer validate count as stale: no rig on the current registry can run them either.
+    Remembers each model's pin for the life of the checker only, so make one per pass:
+    the registry file can change between passes (`model_registry pin`)."""
+    pins: dict[tuple[str, Any], str | None] = {}
+
+    def is_stale(task_type: str, payload: str, model_sha256: str | None) -> bool:
+        executor = EXECUTORS.get(task_type)
+        if executor is None:
+            return True
+        model_id = executor.visible_settings(payload).get("model_id")
+        key = (task_type, model_id if isinstance(model_id, str) else payload)
+        if key not in pins:
+            try:
+                pins[key] = executor.model_sha256(payload)
+            except TaskError:
+                # Not remembered: it may be this one payload, not the model, that fails.
+                return True  # model no longer listed or pinned, or a broken registry
+        return pins[key] != model_sha256
+
+    return is_stale

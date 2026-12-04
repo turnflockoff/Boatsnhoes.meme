@@ -2184,3 +2184,35 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 3. **Check on both ends.** The pool's machine and the coordinator can have different registries; the pool checks locally, and the coordinator checks again before anything is queued.
 4. **Changing a pin is an event with consequences.** Jobs already out there were made for the old file. Health now counts them so a re-pin isn't silent.
 - **Full suite on the committed tree (2e55d6f): 3,051 tests, 3,050 passing, 1 skipped** (the root-only test, as designed).
+
+## 2026-12-04 (UTC): Jobs made for an old model file are held back, not handed out (0.5.97)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it waits for your review), and `main` has nothing the drafts branch lacks. Every GPU item left needs the rig or a decision from you. Last hour's honest limit said re-checks made for an old model file "still expire after a re-pin". I followed that thread to see *how* they expire, and found they hurt honest rigs on the way.
+
+**The problem, in one line.** After you swap the model file (`model_registry pin --replace`), the coordinator kept handing out jobs signed with the *old* file's hash. A rig already on the new file must refuse those, and a refused re-check counted as the rig **dropping** a check.
+
+**Shown before the fix (old code, real coordinator and the real worker check, in-process):** rig A did an AI job; rig B was picked to re-check it; the model was re-pinned; B was handed the re-check, `demo_worker.check_manifest` refused it ("model pin mismatch"), the lease ran out, and B's audit follow-through read `dropped: 1`. That count is what operator health uses to warn about rigs that skip checks they don't like. The next pick would get the same job and the same mark. Old normal work did a smaller version: every rig took the oldest job first, refused it, and waited out the lease before newer work could move.
+
+**Shipped (`stale-model-v1`)**
+- **The coordinator checks its own pin before handing anything out.** Any queued job whose signed model hash isn't the file pinned on the coordinator now (or whose model isn't pinned any more) is **held back**: not handed out, nobody picked for it, newer work goes first.
+- **Picks made before the re-pin are taken back** with a private `audit_assignment_withdrawn` / `test_assignment_withdrawn` event that never counts as a drop.
+- **Nothing is thrown away.** Held jobs stay queued until their own deadline. Pin the old file back and they go out again. A re-check that runs out leaves its original `unaudited`, as before.
+- **Every kind of job is held the same way** (normal work, re-checks, tie-breakers, hidden tests), so being held back tells a rig nothing about what a job was. Jobs with no model (`demo:sha256`) are untouched; a job already leased before the re-pin can still be sent back.
+- **Health** now says `held_back_by: stale-model-v1`, and the warning says the old jobs are held back (no longer "rigs refuse them"). Health and the hold-back use one shared check (`tasks.stale_model_checker`), so they can't disagree.
+- **New USER_TODO line:** if you ever swap the model file, pin the same file on every rig the same day.
+- **What didn't change:** no ledger layout or format change, no points change, no new setting.
+
+**Proof**
+- 14 new tests in `tests/test_stale_model.py`, **9 fail on the old code**. The 5 that pass there check what must not change (the original ends `unaudited`; pinning back lets the re-check run and pass; a job leased before the re-pin still lands; no-model jobs; the same owner's other card doesn't take a held re-check, which the old code met by handing it to the first card instead).
+- Two older tests changed on purpose: one claimed a re-check made after a re-pin (it now reads it from the ledger and checks the claim gets nothing), and the health counts gained `held_back_by`.
+- I broke the new code 12 ways on purpose; **12 of 12 caught**.
+- Lint (ruff): no new findings in the files I touched.
+- **Full suite on the working tree: 3,065 tests, 3,063 passing, 2 skipped** (the root-only test, as designed, and a release test that only runs on a committed tree; see the line below).
+
+**Honest limits:** the coordinator only knows *its own* pin. A rig that hasn't moved to the new file yet still gets new-file jobs it must refuse, and a re-check it refuses still counts as a drop, so move every rig soon after a re-pin. A broken registry file on the coordinator holds back every AI job until fixed (health shows the count). Nothing ran on a GPU.
+
+**What you learned**
+1. **Follow an "honest limit" to the end.** "These jobs just expire" sounded harmless; tracing what happens on the way to expiring showed honest rigs getting marked.
+2. **Don't hand out work you know can't be done.** The coordinator already knew the job was for an old file (health counted it). Knowing and still sending it turned a coordinator problem into a mark on the worker.
+3. **Blame needs a fair test.** A "dropped" count is only fair if the rig had a real chance to do the job. When the system made the job impossible, the drop shouldn't count, so the pick is withdrawn instead.
+4. **Treat every kind of job the same when hiding something.** Holding back only re-checks would have made held jobs a tell. Holding back every old-file job equally keeps them indistinguishable.

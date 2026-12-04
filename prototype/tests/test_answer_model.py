@@ -320,8 +320,8 @@ def test_health_counts_open_jobs_made_for_the_old_file(tmp_path: Path) -> None:
     repin(tmp_path)
     after = health(client)
     counts = after["open_jobs_other_model"]
-    assert counts == {"rule": "answer-model-v1", "total": 2, "work": 1, "re_check": 0,
-                      "hidden_test": 1}
+    assert counts == {"rule": "answer-model-v1", "held_back_by": "stale-model-v1",
+                      "total": 2, "work": 1, "re_check": 0, "hidden_test": 1}
     warning = next(w for w in after["warnings"] if "model file hash" in w)
     assert "1 hidden test" in warning and "Normal work" not in warning
 

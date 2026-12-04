@@ -146,7 +146,13 @@ def test_audit_reruns_keep_the_original_model_hash_after_a_repin(
     other.write_bytes(b"newer weights")
     model_registry.pin(MODEL_ID, other, replace=True)
     assert submit(client, original, "The Salty Hoe").status_code == 200
-    audit = client.post("/v1/jobs/next", params={"worker_id": "wk-b"}).json()
+    # Since 0.5.97 (`stale-model-v1`) a re-check made for a file that isn't pinned now is
+    # held back instead of handed out, so read it from the ledger.
+    assert client.post("/v1/jobs/next", params={"worker_id": "wk-b"}).status_code == 404
+    with sqlite3.connect(ledger.path) as db:
+        db.row_factory = sqlite3.Row
+        audit = dict(db.execute("SELECT * FROM jobs WHERE audit_of=?",
+                                (original["job_id"],)).fetchone())
     assert audit["payload"] == original["payload"]
     assert audit["model_sha256"] == pinned_then != model_registry.file_sha256(other)
     assert ledger.check_consistency() == []
