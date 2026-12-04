@@ -718,8 +718,9 @@ class Ledger:
     # random tokens, so a fast hash is enough: there is nothing to brute-force.
     def create_enrollment(self, code_hash: str, owner: str, now: int, expires_at: int) -> None:
         """`owner-name-v1`: `owner` is saved in lower case, and refused (OwnerLookalike) if it
-        matches a different existing label once `.`, `_` and `-` are dropped. Checked inside
-        the same transaction, so two codes made at once can't both slip past."""
+        matches a different existing label once `.`, `_` and `-` are dropped (and, since
+        `owner-name-v2`, look-alike characters folded). Checked inside the same transaction,
+        so two codes made at once can't both slip past."""
         owner = owners.canonical(owner)
         with self._tx() as db:
             self._refuse_if_paused(db)
@@ -1683,8 +1684,9 @@ class Ledger:
     def owner_rigs(self, owner: str) -> dict[str, Any]:
         """`owner-aim-v1`: before aiming a hidden test at a person, how many rigs they have
         (`rigs`), how many aren't revoked (`unrevoked`), and, when they have none, an
-        existing owner label that reads the same once case and `. _ -` are ignored
-        (`lookalike`), so a typo gets a helpful answer instead of a test nobody can take."""
+        existing owner label that reads the same once case, `. _ -` and look-alike
+        characters are ignored (`lookalike`), so a typo gets a helpful answer instead of a
+        test nobody can take."""
         key = owners.owner_key(owner)
         with closing(self._connect()) as db:
             row = db.execute(
@@ -1699,6 +1701,32 @@ class Ledger:
                         break
         return {"rigs": int(row[0] or 0), "unrevoked": int(row[1] or 0),
                 "lookalike": lookalike}
+
+    LOOKALIKE_SHOWN = 20
+
+    def lookalike_names(self) -> dict[str, Any]:
+        """`owner-name-v2`: owner labels (on rigs and enrollment codes) and rig ids already in
+        the ledger that read as each other (`owners.owner_key` / `worker_key`). New ones are
+        refused, but a ledger written by older code can hold them, and the same-owner rule
+        compares labels (ignoring case) without folding, so `bob` and `b0b` are still two
+        people there. Read-only; nothing is merged or changed. At most `LOOKALIKE_SHOWN`
+        groups of each kind are listed; the `_total` fields count them all."""
+        with closing(self._connect()) as db:
+            owner_names = [row[0] for row in db.execute(
+                "SELECT DISTINCT lower(owner) FROM workers WHERE owner IS NOT NULL "
+                "UNION SELECT lower(owner) FROM enrollments")]
+            worker_ids = [row[0] for row in db.execute("SELECT worker_id FROM workers")]
+        owner_groups, owners_total = owners.lookalike_groups(
+            owner_names, owners.owner_key, self.LOOKALIKE_SHOWN)
+        worker_groups, workers_total = owners.lookalike_groups(
+            worker_ids, owners.worker_key, self.LOOKALIKE_SHOWN)
+        out: dict[str, Any] = {"rule": owners.OWNER_RULE, "owners": owner_groups,
+                               "workers": worker_groups, "shown_at_most": self.LOOKALIKE_SHOWN}
+        if owners_total > len(owner_groups):
+            out["owners_total"] = owners_total
+        if workers_total > len(worker_groups):
+            out["workers_total"] = workers_total
+        return out
 
     def same_owner_active(self, worker_id: str, now: int) -> int:
         """`sibling-share-v1`: how many other active, unrevoked rigs share `worker_id`'s

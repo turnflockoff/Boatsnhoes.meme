@@ -1,5 +1,5 @@
 # YOUR Personal To-Do List (things only you can do)
-**Version:** 0.5.101 | **Last updated:** 2026-12-04
+**Version:** 0.5.102 | **Last updated:** 2026-12-04
 Never share passwords, API keys, or recovery phrases with anyone, including Claude.
 
 ## This week

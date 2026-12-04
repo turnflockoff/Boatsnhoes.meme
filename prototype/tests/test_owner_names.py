@@ -113,7 +113,7 @@ def test_lookalike_message_is_plain_and_short() -> None:
     hostile = "\x1b[2J" + "x" * 300
     message = owners.lookalike_message("worker", hostile)
     assert all(32 <= ord(ch) < 127 for ch in message), message
-    assert len(message) < 200
+    assert len(message) < 260  # was 200; `owner-name-v2` names the look-alike characters too
 
 
 def test_older_ledger_with_mixed_case_owners_is_covered_without_rewriting(
@@ -160,8 +160,9 @@ def test_published_copy_gives_one_label_per_owner_whatever_the_case(tmp_path: Pa
 
 def test_keys() -> None:
     assert owners.canonical("Bob-Smith") == "bob-smith"
-    assert owners.owner_key("Bob.Smith") == owners.owner_key("bob_smith") == "bobsmith"
-    assert owners.worker_key("Wk:A-1") == owners.worker_key("wk_a.1") == "wka1"
+    # `owner-name-v2` folds `i` and `1` to `l` too (see test_owner_lookalike_chars.py).
+    assert owners.owner_key("Bob.Smith") == owners.owner_key("bob_smith") == "bobsmlth"
+    assert owners.worker_key("Wk:A-1") == owners.worker_key("wk_a.1") == "wkal"
     assert owners.owner_key("bob-smith") != owners.owner_key("bob-smyth")
 
 

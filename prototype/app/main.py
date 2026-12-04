@@ -800,6 +800,18 @@ def create_app(settings: Settings | None = None,
                             "model file than the one pinned on the coordinator, so they get no "
                             "AI jobs or AI re-checks made for it (nothing is held against "
                             "them). Pin the same file on those rigs; see rig_fit")
+        # `owner-name-v2`: look-alike owners or rig ids an older ledger already holds.
+        lookalikes = ledger.lookalike_names()
+        owner_groups = lookalikes.get("owners_total", len(lookalikes["owners"]))
+        worker_groups = lookalikes.get("workers_total", len(lookalikes["workers"]))
+        if owner_groups or worker_groups:
+            warnings.append(f"{owner_groups} group(s) of owner labels and {worker_groups} "
+                            "group(s) of rig ids read as each other (letter case, . _ - : or "
+                            "look-alike characters like 0/o, 1/l/I, rn/m), written before "
+                            "this was refused. Look-alike owners still count as different "
+                            "people, so one person's rigs could re-check each other "
+                            "(threat model #2). If they are one person, revoke and re-enroll "
+                            "under one label; see lookalike_names")
         if windows["no_work_to_compare"]:
             warnings.append(f"{windows['no_work_to_compare']} open hidden test(s) are of a "
                             "task type with no normal work queued yet, so every job of that "
@@ -858,6 +870,7 @@ def create_app(settings: Settings | None = None,
                 "hidden_test_lengths": test_lengths,
                 "open_jobs_other_model": other_model,
                 "rig_fit": fit,
+                "lookalike_names": lookalikes,
                 "reward_scoring": settings.reward_scoring,
                 "public_settle_delay_seconds": settings.public_settle_delay_seconds,
                 "public_counts_interval_seconds": settings.public_counts_interval_seconds,

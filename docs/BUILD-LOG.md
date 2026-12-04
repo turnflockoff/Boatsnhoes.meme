@@ -2341,3 +2341,31 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 3. **When you loosen a safety rule, test what must stay locked.** Most of the new tests here check that seen tests are *still* refused, because loosening by accident is the dangerous direction.
 4. **Deliberate breaks find missing tests.** Five of my breaks slipped through at first, including "any lease anywhere counts", which would have quietly made the fix do nothing on a busy coordinator.
 - **Full suite on the committed tree (4c70edc): 3,174 tests, 3,173 passing, 1 skipped** (the root-only test, as designed).
+
+## 2026-12-04 (UTC): `b0b` and `bob` are the same person now (0.5.102)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it waits for your review), and `main` has nothing the drafts branch lacks. Every GPU item left needs the rig or a decision from you. The threat model's Sybil row (#2) still listed one gap that needs neither: when `owner-name-v1` (0.5.79) made `Alice` and `alice` one person, it wrote down that look-alike characters (`0`/`o`, `1`/`l`) weren't caught. I closed that.
+
+**Shown before the fix (old code, in-process coordinator):** I made an enrollment code for owner `bob` and one for owner `b0b` (zero, not o). The coordinator treated them as two people, so the `b0b` rig was handed the hidden re-check of the `bob` rig's AI answer, agreed with it, and the answer was marked **confirmed**. The consistency check saw nothing wrong. The same worked for `alice`/`a1ice`/`AIice`, `mike`/`rnike` and `will`/`vvill`. A new rig could also register as `rig-l` next to `rig-1`, and aiming a hidden test at `b0b` just said "no rig has that owner label" without suggesting `bob`.
+
+**Shipped (`owner-name-v2`)**
+- **Look-alike characters count as the same name.** After lower-casing: `0` reads as `o`; `1` and `i` (so capital `I` too) read as `l`; then `rn` reads as `m` and `vv` as `w`.
+- **New look-alikes are refused, naming the existing one:** an owner label gets `422` ("use exactly that name if it's the same person, or a clearly different one"), a rig id gets `409` at registration and the enrollment code stays unused. Aiming a test at `b0b` now says "did you mean 'bob'?".
+- **Left apart on purpose:** `5`/`s`, `8`/`b`, `2`/`z` (they only look alike in capitals, and `rig-8` beside `rig-b` is a normal pair), and digit order (`rig-10` and `rig-01` stay different). Numbered rigs `rig-1` to `rig-12` still all register.
+- **Older ledgers:** nothing is merged or rewritten. Operator health has a new `lookalike_names` block and a warning listing look-alike owners and rig ids already in the ledger, because those still count as two people. If they're one person, revoke and re-enroll under one label. (No real rigs are enrolled yet, so today it's empty.)
+- **What didn't change:** the ledger layout and format, points, anything a rig sees.
+
+**Proof**
+- 30 new tests in `tests/test_owner_lookalike_chars.py`; **23 fail on the old code**. The other 7 pass on both on purpose: they check that clearly different names (`bob`/`rob`, `alice`/`alicia`, `rig-10`/`rig-01`, numbered rigs) are still allowed.
+- Two older `owner-name-v1` tests updated on purpose: the key value itself changed (`bobsmith` became `bobsmlth`), and the refusal message, which now names the look-alikes, may be up to 260 characters instead of 200 (only reached with an 80-character name).
+- I broke the new code 18 ways on purpose; **17 were caught**. The 18th (mapping `m` to `rn` before `rn` is mapped back to `m`) gives the same answer for every name, so there's nothing to catch.
+- Lint (ruff): no new findings in the files I touched (the test files keep the repo's usual fixture-import pattern).
+- **Full suite on the working tree: 3,202 passing, 2 skipped** (the root-only test, as designed, and a release test that only runs on a committed tree).
+
+**Honest limits:** spelling variants (`bob`/`bobby`) and one person under two genuinely different names are still not caught; owner labels are only as good as your hand-out of codes. A rare honest pair like `rig-l` and `rig-1` now needs a different name. Nothing ran on a GPU.
+
+**What you learned**
+1. **People read names with their eyes, computers compare bytes.** `bob` and `b0b` are different bytes, but on a screen they're the same person. A safety rule built on names has to compare names the way a person would.
+2. **Write down what you didn't fix.** 0.5.79 listed this gap in plain words. That note is exactly how this hour found it, months of commits later.
+3. **Don't over-fold.** Treating `8` as `b` would also have blocked the perfectly normal `rig-8` next to `rig-b`. A good rule catches the confusing cases and leaves the ordinary ones alone, and tests should check both.
+4. **Warn about the past, block the future.** New look-alikes are refused outright, but old rows are only listed for you to decide, because silently merging two "people" in an existing ledger could be wrong too.
