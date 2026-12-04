@@ -2458,3 +2458,31 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 3. **A new check can find old mistakes.** Four of our own tests had hidden tests that a real rig could have spotted. Turning the check on showed them right away, which is a good sign the check works.
 4. **Rare traits make weak, real tells.** If none of the last 20 questions had a digit, a question with a digit is unusual, even if that happened by chance. Comparing against more normal work (200, not 20) makes those chance alarms ten times rarer.
 - **Full suite on the committed tree (aceabd0): 3,261 tests, 3,260 passing, 1 skipped** (the root-only test, as designed).
+
+## 2026-12-04 (UTC): re-checks and hidden tests no longer come out alone between batches of normal work (0.5.106)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it waits for your review), and `main` has nothing the drafts branch lacks. Every GPU item left needs the rig or a decision from you. The threat model still listed a timing gap from 0.5.88: held re-checks and tests "come out at random times rather than when normal work does, so if normal work only ever arrives in big bursts, a lone job between bursts is a hint". It needs neither the rig nor a decision, so I closed it.
+
+**Shown before the fix (old behaviour, in-process coordinator, two rigs taking everything as it comes out):** a submitter's script queues 8 jobs in the same second every 15-30 minutes, 12 times. The rule "a job made with no other job within 2 seconds is a test or a re-check" picked out **10 of 10 hidden tests** sent between batches, and, with AI batches where every result is re-checked, **64 of 72 re-checks** (the other 8 happened to land near each other). No normal job was flagged either time.
+
+**Shipped (`release-with-work-v1`)**
+- **The coordinator notices batches.** If at least 80% of a task type's newest 200 normal jobs (and at least 20 of them) had another normal job of that type within 2 seconds, that type's work "comes in batches".
+- **Then a held job waits for the next batch.** A re-check or hidden test whose random wait is over stays out of sight until the next normal job of its type is queued, and comes out in that same second, with its deadline counted and signed from then. At most one held job per normal job, so a batch of 8 carries at most 8.
+- **A longest wait.** `RELEASE_WITH_WORK_MAX_SECONDS` (default 1 hour, `0` = the old timer-only behaviour). If no normal work comes in that time, the timer releases it alone, and operator health warns that it may stand out.
+- **Operator health:** a new `held_release` section (which task types come in batches, how many held jobs are waiting for work, how many came out alone in the last hour), and jobs that wait on purpose are no longer reported as "past their release time" (that warning still means the release timer is broken).
+- **Work that arrives one job at a time is left alone:** a random second already blends in there.
+- **Docs fix:** the threat model and the prototype README said seeds that "always end in 7" slip past `test-grid-v1`. They don't: numbers that all end in 7 sit on a step of 10, and I checked that the grid check flags a test seed ending in 3. Perfect squares really aren't caught; the docs now say that.
+- **What didn't change:** the ledger layout, points, the signed job format, anything a rig sends.
+
+**Proof**
+- 18 new tests in `tests/test_release_with_work.py`. The two "without it" replays show the leak (they must keep leaking with the setting at 0); the two "with it" replays fail on the old code and pass now: **0 of 10 tests and 0 of 72 re-checks** came out alone, normal work unchanged.
+- I broke the new code 14 ways on purpose (batch share or minimum changed, batch check skipped when normal work arrives, every held job released at once, task type ignored, wait boundary off by one, no warning event, overdue count not corrected, "off" not meaning off, the coordinator not passing the setting or the re-signer, default changed, warning dropped); **14 of 14 are caught**. The first two rounds missed 6: two tests quietly used the number they were testing or checked too early (5 s late instead of past the 60 s warning line), one never made the other task type come in batches, two checks were missing (a single normal job must not carry a held job; "off" must not count as "released alone"), and one break changed nothing (the query only reads one row anyway), so I replaced it with a real one.
+- **Full suite on the working tree: 3,277 passing, 2 skipped** (the root-only test, as designed, and a release test that only runs on a committed tree).
+
+**Honest limits:** the first 20 normal jobs of a type and the time after the last batch still fall back to the timer (health warns when a job comes out alone). If normal work comes as *single* jobs on a fixed schedule (one every minute on the minute), a job in between is still a hint, and joining a job's second would only make a two-job second stand out instead: send tests on the same schedule. If batches are always exactly the same size, one batch coming out one bigger says one of its jobs was held, though not which. Nothing ran on a GPU.
+
+**What you learned**
+1. **When something happens is information too.** Even with the same text, settings, points and deadline, a job that shows up while nothing else does is noticeable. Hiding things means matching the *rhythm* of normal traffic, not just its content.
+2. **Camouflage depends on the crowd.** A random time blends in when normal jobs also arrive at random times. When they arrive in batches, the only safe place to hide is inside a batch. That's why the rule first looks at how normal work arrives, then decides.
+3. **Every hiding place has a cost.** Waiting for the next batch makes re-checks settle later (up to an hour by default). A cap on the wait keeps the system moving, and a warning tells you when the cap was hit.
+4. **Break your own code to test your tests.** Changing the new code on purpose and checking a test fails is how I found 3 tests that looked fine but couldn't actually catch a bug.

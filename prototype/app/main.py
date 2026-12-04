@@ -146,7 +146,9 @@ def create_app(settings: Settings | None = None,
                     tiebreak_decides=settings.tiebreak_decides,
                     # `stale-model-v1`: jobs made for a model file that isn't pinned here
                     # now are held back instead of handed to rigs that must refuse them.
-                    stale_checker=tasks.stale_model_checker)
+                    stale_checker=tasks.stale_model_checker,
+                    # `release-with-work-v1`: held jobs come out with batched normal work.
+                    release_with_work_max=settings.release_with_work_max_seconds)
     # `storage-full-v1`: refuse new work under DISK_RESERVE_MB, warn under DISK_WARN_MB.
     disk = storage.StorageGuard(settings.database_path, settings.disk_reserve_mb,
                                 settings.disk_warn_mb, disk_free)
@@ -800,6 +802,16 @@ def create_app(settings: Settings | None = None,
                             "a rig can pick them out by it (threat model #11). Write test "
                             "questions the way normal work's are written; see "
                             "hidden_test_frames")
+        # `release-with-work-v1`: held jobs that waited for batched normal work in vain.
+        held_release = ledger.held_release(t)
+        if held_release["released_alone_recently"]:
+            warnings.append(f"{held_release['released_alone_recently']} held re-check(s) or "
+                            "hidden test(s) came out in the last hour without normal work, "
+                            f"after waiting {held_release['max_wait_seconds']} s for the next "
+                            "normal job of their type: normal work of that type arrives in "
+                            "batches, so a job made alone between batches stands out "
+                            "(threat model #5, #11). Send normal work more often or raise "
+                            "RELEASE_WITH_WORK_MAX_SECONDS; see held_release")
         # `answer-model-v1`: jobs made for a model file that isn't pinned any more.
         other_model = jobs_on_other_model()
         if other_model["total"]:
@@ -890,6 +902,7 @@ def create_app(settings: Settings | None = None,
                 "hidden_test_grids": test_grids,
                 "hidden_test_lengths": test_lengths,
                 "hidden_test_frames": test_frames,
+                "held_release": held_release,
                 "open_jobs_other_model": other_model,
                 "rig_fit": fit,
                 "lookalike_names": lookalikes,
@@ -1018,7 +1031,10 @@ def create_app(settings: Settings | None = None,
         t = now()
         fields, signature = new_job_fields(body.task_type, payload, reward_points,
                                            t + body.ttl_seconds, model_sha256)
-        ledger.create_job(fields, signature, settings.max_attempts, t)
+        # `release-with-work-v1`: a held re-check or hidden test of this type may come out
+        # in this same second, so it isn't the only job made between batches.
+        ledger.create_job(fields, signature, settings.max_attempts, t,
+                          release_with=prepare_release)
         log.info("job created", extra={"job_id": fields["job_id"], "task_type": body.task_type})
         return JobEnvelope(**fields, signature=signature)
 

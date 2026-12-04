@@ -317,6 +317,21 @@ RECHECK_RELEASE_RULE = "recheck-release-v1"
 # private event is `test_held`; release_due brings re-checks and tests out alike.
 TEST_SPREAD_RULE = "test-spread-v1"
 HELD_KINDS = ("audit", "tiebreak", "challenge")
+# `release-with-work-v1` (code audit, fifty-second pass, threat model #5, #11): the timer
+# brings a held job out at its own random second, which blends in when normal work arrives
+# one job at a time, but not when it arrives in batches (a script queuing 8 jobs every half
+# hour): a job made with no other job near it is then a re-check or a hidden test. When at
+# least BURSTY_SHARE of the newest WORK_WINDOW_SAMPLE normal jobs of a task type (and at
+# least BURST_MIN_WORK of them) had another normal job of that type within
+# BURST_GAP_SECONDS, a held job of that type whose wait is over stays held until the next
+# normal job of its type is made, and comes out in that same second (one per normal job).
+# After `release_with_work_max` seconds without one, the timer releases it alone and
+# writes HELD_RELEASED_ALONE (no job id, so nothing reaches a public job page).
+RELEASE_WITH_WORK_RULE = "release-with-work-v1"
+BURST_GAP_SECONDS = 2
+BURSTY_SHARE = 0.8
+BURST_MIN_WORK = 20
+HELD_RELEASED_ALONE = "held_released_alone"
 HELD_INDEXES = (
     "CREATE INDEX IF NOT EXISTS jobs_held ON jobs(release_at) WHERE release_at IS NOT NULL",
 )
@@ -460,7 +475,8 @@ class Ledger:
                  tier_of: Callable[[dict[str, int]], str] | None = None,
                  auditor_pick: str = "uniform", tiebreak_decides: str = "always",
                  untrusted: bool = False,
-                 stale_checker: Callable[[], StaleCheck] | None = None):
+                 stale_checker: Callable[[], StaleCheck] | None = None,
+                 release_with_work_max: int = 0):
         """`rng` picks auditors; the default uses the OS's secure randomness so workers
         can't predict who gets an audit. A worker counts as active for `active_seconds`
         after it last asked for a job, sent a result, or enrolled. An assigned worker has
@@ -480,7 +496,12 @@ class Ledger:
         "established-only" (only when both rigs on the winning side are established;
         needs `tier_of`, see audit_policy.tiebreak_settles).
         `stale_checker` (`stale-model-v1`) makes a StaleCheck; jobs it calls stale are never
-        handed out or assigned. Without it every job may go out (tools, older tests)."""
+        handed out or assigned. Without it every job may go out (tools, older tests).
+        `release_with_work_max` (`release-with-work-v1`): seconds a held re-check or hidden
+        test of a task type whose normal work arrives in batches may wait, past its release
+        time, for the next normal job of its type; 0 = the timer alone releases them."""
+        if release_with_work_max < 0:
+            raise ValueError("release_with_work_max can't be negative")
         if auditor_pick not in AUDITOR_PICK_RULES:
             raise ValueError(f"unknown auditor_pick {auditor_pick!r}")
         if auditor_pick == "trusted-first" and tier_of is None:
@@ -499,6 +520,7 @@ class Ledger:
         self.tiebreak_decides = tiebreak_decides
         self.untrusted = untrusted
         self.stale_checker = stale_checker
+        self.release_with_work_max = int(release_with_work_max)
         # `rig-fit-v1`: the model files each rig last said it has pinned (memory only; a
         # rig that hasn't said since this process started is not filtered on files).
         self._rig_pins: dict[str, frozenset[str]] = {}
@@ -826,11 +848,15 @@ class Ledger:
     # -- jobs -----------------------------------------------------------------------
     def create_job(self, fields: dict[str, Any], signature: str, max_attempts: int,
                    now: int, job_kind: str = "work", expected_result: str | None = None,
-                   target: str | None = None, release_at: int | None = None) -> None:
+                   target: str | None = None, release_at: int | None = None,
+                   release_with: Prepare | None = None) -> None:
         """`target` (hidden tests only, see parse_target) aims the job at one worker or at
         a trust tier; it is assigned in the same transaction, like an audit, or when it is
         released if it is held. `release_at` (`test-spread-v1`, hidden tests only): store
-        it held until then; `fields["expires_at"]` must already count from then."""
+        it held until then; `fields["expires_at"]` must already count from then.
+        `release_with` (`release-with-work-v1`, normal work only): when normal work of this
+        type arrives in batches, one held job of the same type whose wait is over comes out
+        in this same transaction and second, re-signed by `release_with` like release_due."""
         if target is not None and (job_kind != "challenge" or parse_target(target) is None):
             raise ValueError("only hidden test jobs can have a target")
         with self._tx() as db:
@@ -843,6 +869,16 @@ class Ledger:
                              release_at=release_at)
             if target is not None:
                 self._assign_auditors(db, now)  # a held one waits for its release
+            if (release_with is not None and job_kind == "work"
+                    and self.release_with_work_max > 0
+                    and self._bursty(db, fields["task_type"])):
+                row = db.execute(
+                    "SELECT * FROM jobs WHERE release_at IS NOT NULL AND release_at<=? "
+                    "AND status='queued' AND task_type=? ORDER BY release_at, job_id LIMIT 1",
+                    (now, fields["task_type"])).fetchone()
+                if row is not None:
+                    self._release_one(db, dict(row), now, release_with)
+                    self._assign_auditors(db, now)
 
     def _insert_job(self, db: sqlite3.Connection, fields: dict[str, Any], signature: str,
                     max_attempts: int, now: int, job_kind: str, audit_of: str | None = None,
@@ -893,22 +929,99 @@ class Ledger:
         one's life starts now: `created_at` is now, its public `job_created` is written now,
         and `prepare(job, now)` gives its new deadline (now + the same window) and the
         signature over it, so the signed job matches a job made at this moment. Then it is
-        handed to a random rig like any re-check. Returns how many were released."""
+        handed to a random rig like any re-check. Returns how many were released.
+        `release-with-work-v1`: one of a task type whose normal work arrives in batches
+        waits instead (create_job brings it out with the next normal job), until
+        `release_with_work_max` seconds past its release time; then it comes out here
+        alone and HELD_RELEASED_ALONE is written (no job id)."""
         with self._tx() as db:
             rows = [dict(r) for r in db.execute(
                 "SELECT * FROM jobs WHERE release_at IS NOT NULL AND release_at<=? "
                 "AND status='queued' ORDER BY release_at, job_id", (now,)).fetchall()]
+            bursty: dict[str, bool] = {}
+            released = 0
             for job in rows:
-                expires_at, signature = prepare(job, now)
-                if expires_at <= now:
-                    raise ValueError("a released re-check must have time left to run")
-                db.execute("UPDATE jobs SET release_at=NULL, created_at=?, updated_at=?, "
-                           "expires_at=?, signature=? WHERE job_id=? AND release_at IS NOT NULL",
-                           (now, now, int(expires_at), signature, job["job_id"]))
-                self._event(db, now, "job_created", job_id=job["job_id"])
-            if rows:
+                waits = self._waits_for_work(db, job, now, bursty)
+                if waits is None:
+                    continue
+                self._release_one(db, job, now, prepare)
+                released += 1
+                if waits:
+                    self._event(db, now, HELD_RELEASED_ALONE)
+            if released:
                 self._assign_auditors(db, now)
-            return len(rows)
+            return released
+
+    def _release_one(self, db: sqlite3.Connection, job: dict[str, Any], now: int,
+                     prepare: Prepare) -> None:
+        """Start a held job's life now: re-signed deadline, public `job_created`."""
+        expires_at, signature = prepare(job, now)
+        if expires_at <= now:
+            raise ValueError("a released re-check must have time left to run")
+        db.execute("UPDATE jobs SET release_at=NULL, created_at=?, updated_at=?, "
+                   "expires_at=?, signature=? WHERE job_id=? AND release_at IS NOT NULL",
+                   (now, now, int(expires_at), signature, job["job_id"]))
+        self._event(db, now, "job_created", job_id=job["job_id"])
+
+    def _waits_for_work(self, db: sqlite3.Connection, job: dict[str, Any], now: int,
+                        bursty: dict[str, bool]) -> bool | None:
+        """`release-with-work-v1` for a held job whose release time has come: None = keep
+        it held for the next normal job of its type; False = release it now (its normal
+        work doesn't come in batches, or the rule is off); True = release it now, alone,
+        because it waited `release_with_work_max` seconds and no normal job came."""
+        if self.release_with_work_max <= 0:
+            return False
+        task_type = job["task_type"]
+        if task_type not in bursty:
+            bursty[task_type] = self._bursty(db, task_type)
+        if not bursty[task_type]:
+            return False
+        if now < int(job["release_at"]) + self.release_with_work_max:
+            return None
+        return True
+
+    @staticmethod
+    def _bursty(db: sqlite3.Connection, task_type: str) -> bool:
+        """`release-with-work-v1`: does normal work of this type arrive in batches? True when
+        at least BURST_MIN_WORK of the newest WORK_WINDOW_SAMPLE normal jobs of the type
+        exist and at least BURSTY_SHARE of them had another of them within
+        BURST_GAP_SECONDS. Then a job made with no other job near it stands out."""
+        times = sorted(int(r[0]) for r in db.execute(
+            "SELECT created_at FROM jobs WHERE job_kind='work' AND task_type=? "
+            "ORDER BY created_at DESC, job_id DESC LIMIT ?",
+            (task_type, WORK_WINDOW_SAMPLE)).fetchall())
+        if len(times) < BURST_MIN_WORK:
+            return False
+        company = sum(
+            1 for i, t in enumerate(times)
+            if (i > 0 and t - times[i - 1] <= BURST_GAP_SECONDS)
+            or (i + 1 < len(times) and times[i + 1] - t <= BURST_GAP_SECONDS))
+        return company >= BURSTY_SHARE * len(times)
+
+    def held_release(self, now: int, window_seconds: int = 3600) -> dict[str, Any]:
+        """Operator-only numbers for `release-with-work-v1`: the task types whose normal
+        work arrives in batches, held jobs waiting past their release time for the next
+        normal job of their type, and how many came out alone after the longest wait in the
+        last `window_seconds`."""
+        with closing(self._connect()) as db:
+            types = [r[0] for r in db.execute(
+                "SELECT DISTINCT task_type FROM jobs WHERE job_kind='work' ORDER BY task_type")]
+            bursty = {t: self._bursty(db, t) for t in types}
+            waiting = self._waiting_for_work(db, now, bursty)
+            alone = db.execute("SELECT COUNT(*) FROM events WHERE event=? AND at>? AND at<=?",
+                               (HELD_RELEASED_ALONE, now - window_seconds, now)).fetchone()[0]
+        return {"rule": RELEASE_WITH_WORK_RULE, "max_wait_seconds": self.release_with_work_max,
+                "bursty_task_types": sorted(t for t, b in bursty.items() if b),
+                "waiting_for_work": len(waiting), "released_alone_recently": int(alone)}
+
+    def _waiting_for_work(self, db: sqlite3.Connection, now: int,
+                          bursty: dict[str, bool]) -> dict[str, str]:
+        """Held jobs past their release time that wait for normal work: job id -> kind."""
+        rows = db.execute("SELECT job_id, job_kind, task_type, release_at FROM jobs "
+                          "WHERE release_at IS NOT NULL AND release_at<=? AND status='queued'",
+                          (now,)).fetchall()
+        return {r["job_id"]: r["job_kind"] for r in rows
+                if self._waits_for_work(db, dict(r), now, bursty) is None}
 
     def replace_signature(self, job_id: str, old_signature: str, new_signature: str,
                           now: int, detail: str) -> bool:
@@ -2422,6 +2535,9 @@ class Ledger:
                         f"AND release_at IS NOT NULL AND release_at<=? "
                         f"AND job_kind IN ({kinds})",
                         now - RELEASE_OVERDUE_SECONDS, *ASSIGNED_KINDS),
+                    # `release-with-work-v1`: past their release time on purpose, waiting
+                    # for the next normal job of their type (not counted as overdue).
+                    "waiting_for_work": 0,
                 },
                 # `test-spread-v1`: hidden tests waiting for their random release time.
                 "hidden_tests": {
@@ -2432,6 +2548,7 @@ class Ledger:
                         "SELECT COUNT(*) FROM jobs WHERE status='queued' "
                         "AND release_at IS NOT NULL AND release_at<=? "
                         "AND job_kind='challenge'", now - RELEASE_OVERDUE_SECONDS),
+                    "waiting_for_work": 0,
                 },
                 # Hidden tests aimed at one rig or a trust tier (operator-only numbers).
                 "aimed_tests": {
@@ -2453,6 +2570,17 @@ class Ledger:
                 # `ledger-format-v1`: which format this ledger is (operator-only).
                 "ledger_format": ledger_format.read(db),
             }
+            # `release-with-work-v1`: held jobs waiting for normal work are late on purpose.
+            waiting = self._waiting_for_work(db, now, {})
+            if waiting:
+                overdue = {r[0] for r in db.execute(
+                    "SELECT job_id FROM jobs WHERE status='queued' AND release_at IS NOT NULL "
+                    "AND release_at<=?", (now - RELEASE_OVERDUE_SECONDS,))}
+                for kind, section in (("challenge", "hidden_tests"), ("re-check", "audits")):
+                    mine = {j for j, k in waiting.items()
+                            if (k == "challenge") == (kind == "challenge")}
+                    snapshot[section]["waiting_for_work"] = len(mine)
+                    snapshot[section]["release_overdue"] -= len(mine & overdue)
         return snapshot
 
     def public_job_events(self, job_id: str, hidden: Iterable[str],

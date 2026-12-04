@@ -130,6 +130,13 @@ class Settings:
     # start at 0; get_settings holds tests 60-600 s unless TEST_DELAY_* say otherwise.
     test_delay_min_seconds: int = 0
     test_delay_max_seconds: int = 0
+    # `release-with-work-v1` (code audit, fifty-second pass): when normal work of a task
+    # type arrives in batches, a held re-check or hidden test whose wait is over comes out
+    # with the next normal job of its type instead of alone at its own second; after this
+    # many seconds without one the timer releases it anyway. 0 = timer only (the old
+    # behaviour). Settings built in code start at 0; get_settings uses 3600 unless
+    # RELEASE_WITH_WORK_MAX_SECONDS says otherwise.
+    release_with_work_max_seconds: int = 0
     # `settings-names-v1` (app/settings_names.py): warnings about `.env` and the environment
     # found at start (unknown names, a typo-like name in the environment, a value in `.env`
     # the environment overrides). Shown on the operator health page. Names only, no values.
@@ -142,6 +149,8 @@ class Settings:
         if not 0 <= self.test_delay_min_seconds <= self.test_delay_max_seconds:
             raise ValueError("TEST_DELAY_MIN_SECONDS must be between 0 and "
                              "TEST_DELAY_MAX_SECONDS")
+        if self.release_with_work_max_seconds < 0:
+            raise ValueError("RELEASE_WITH_WORK_MAX_SECONDS can't be negative")
         if self.recheck_release_tick_seconds < 0:
             raise ValueError("RECHECK_RELEASE_TICK_SECONDS can't be negative")
 
@@ -300,5 +309,8 @@ def get_settings() -> Settings:
         recheck_release_tick_seconds=float(_int_env("RECHECK_RELEASE_TICK_SECONDS", 1, 1, 60)),
         test_delay_min_seconds=_int_env("TEST_DELAY_MIN_SECONDS", min(60, test_max), 0, 86400),
         test_delay_max_seconds=test_max,
+        # `release-with-work-v1`: 0 = the timer alone releases held jobs.
+        release_with_work_max_seconds=_int_env("RELEASE_WITH_WORK_MAX_SECONDS", 3600, 0,
+                                               86400),
         settings_warnings=tuple(name_warnings),
     )
