@@ -2486,3 +2486,31 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **Camouflage depends on the crowd.** A random time blends in when normal jobs also arrive at random times. When they arrive in batches, the only safe place to hide is inside a batch. That's why the rule first looks at how normal work arrives, then decides.
 3. **Every hiding place has a cost.** Waiting for the next batch makes re-checks settle later (up to an hour by default). A cap on the wait keeps the system moving, and a warning tells you when the cap was hit.
 4. **Break your own code to test your tests.** Changing the new code on purpose and checking a test fails is how I found 3 tests that looked fine but couldn't actually catch a bug.
+
+## 2026-12-04 (UTC): re-checks and hidden tests no longer come out between the beats of scheduled work (0.5.107)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it waits for your review), and `main` has nothing the drafts branch lacks. Every GPU item left needs the rig or a decision from you. Last hour's entry wrote down its own open gap: "if normal work comes as *single* jobs on a fixed schedule (one every minute on the minute), a job in between is still a hint". It needs neither the rig nor a decision, so I closed as much of it as can be closed.
+
+**Shown before the fix (old code, in-process coordinator, two rigs taking every job as it comes out):** a submitter's script queues one job every 2 minutes, 120 times. The rule "learn the beat from the public job pages, then call any job more than 2 s off it a test or a re-check" picked out **10 of 10 hidden tests**, and, with AI jobs where every result is re-checked, **90 of 94 re-checks** (the other 4 happened to land on the beat). No normal job was flagged either time.
+
+**Shipped (`steady-work-v1`)**
+- **The coordinator notices a schedule, not only batches.** If a task type's newest normal jobs (at least 20) come one at a time, with at least 80% of the gaps between them within 2 s (or 10%, whichever is more) of the middle gap, and that gap is at least 10 s, that type's work "comes on a schedule".
+- **Then a held job waits for the next beat.** Same as for batches since 0.5.106: a re-check or hidden test whose random wait is over stays out of sight until the next normal job of its type is queued, and comes out in that same second. One per normal job, the same longest wait (1 hour by default), the same "came out alone" warning if the schedule stops.
+- **Operator health:** `held_release` now also lists `scheduled_task_types` (type and its gap in seconds) and `released_on_beat_recently`, with a warning that says plainly what's left (below).
+- **Left alone:** work at random moments, work faster than one job every 10 s, and batches (still batches).
+- **What didn't change:** the ledger layout, points, the signed job format, anything a rig sends.
+
+**Proof**
+- 21 new tests in `tests/test_steady_work.py`. The two "without it" replays show the leak (they must keep leaking with the setting at 0); the two "with it" replays fail on the old code and pass now: **0 of 10 tests and 0 of 95 re-checks** came out off the beat, normal work unchanged.
+- I broke the new code 16 ways on purpose. The first round caught 13; the 3 it missed (the 80% line, the 2-second floor, and `<` instead of `<=` at the edge) showed that no test sat right on those lines, so I added three that do. **16 of 16 caught.**
+- One older test changed on purpose: the health test in `tests/test_release_with_work.py` now expects the three new fields.
+- Lint (ruff): the new test file is clean; `app/ledger.py` and `app/main.py` have the same 8 older findings as before.
+- **Full suite on the working tree: 3,300 tests, 3,298 passing, 2 skipped** (the root-only test, as designed, and a release test that only runs on a committed tree).
+
+**Honest limit (operator health says it too):** this can't fully hide a check. A scheduled second that carried a held job has two jobs where normal ones have one, so a rig can tell *one of the two* was held, though not which. In the replay every test shared its second with exactly one normal job. That's better than before (a cheating rig now has to do 2 jobs honestly instead of 1 to dodge each check), but the real fix is on the sending side: have the program that queues work send it at random moments or in batches. Nothing ran on a GPU.
+
+**What you learned**
+1. **A steady rhythm is as revealing as a burst.** Last hour fixed work that arrives in clumps; this hour it's work that arrives like a metronome. Either way, anything that breaks the pattern is noticeable.
+2. **"Middle value" beats "average" for spotting a beat.** The median gap ignores the odd late or early job, so one slow run of a script doesn't hide its schedule.
+3. **Sometimes you can only shrink a leak.** Joining a scheduled job's second turns "this one is a check" into "one of these two is a check". That's a real improvement, and the warning says honestly what's still visible.
+4. **A test that sits right on the line is the one that matters.** Three deliberate bugs slipped past at first because every test was comfortably inside or outside the limits. Tests at exactly 80% and exactly 2 seconds caught them.

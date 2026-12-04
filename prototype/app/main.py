@@ -809,9 +809,21 @@ def create_app(settings: Settings | None = None,
                             "hidden test(s) came out in the last hour without normal work, "
                             f"after waiting {held_release['max_wait_seconds']} s for the next "
                             "normal job of their type: normal work of that type arrives in "
-                            "batches, so a job made alone between batches stands out "
-                            "(threat model #5, #11). Send normal work more often or raise "
-                            "RELEASE_WITH_WORK_MAX_SECONDS; see held_release")
+                            "batches or on a schedule, so a job made alone between them "
+                            "stands out (threat model #5, #11). Send normal work more often "
+                            "or raise RELEASE_WITH_WORK_MAX_SECONDS; see held_release")
+        # `steady-work-v1`: held jobs that shared a scheduled normal job's second.
+        if held_release["released_on_beat_recently"]:
+            beats = ", ".join(f"{t} every ~{g} s" for t, g in
+                              held_release["scheduled_task_types"].items()) or "a schedule"
+            warnings.append(f"{held_release['released_on_beat_recently']} held re-check(s) or "
+                            "hidden test(s) came out in the last hour in the same second as "
+                            "a normal job, because normal work arrives one at a time on a "
+                            f"schedule ({beats}). That keeps them on the beat, but those "
+                            "seconds have two jobs where normal ones have one, so a rig can "
+                            "tell one of the two was held, though not which (threat model "
+                            "#5, #11). To hide tests fully, queue normal work at random "
+                            "moments or in batches; see held_release")
         # `answer-model-v1`: jobs made for a model file that isn't pinned any more.
         other_model = jobs_on_other_model()
         if other_model["total"]:

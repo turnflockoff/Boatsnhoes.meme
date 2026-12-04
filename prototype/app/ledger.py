@@ -64,6 +64,7 @@ import threading
 import time
 from collections import Counter
 from contextlib import closing, contextmanager
+from itertools import pairwise
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 
@@ -332,6 +333,22 @@ BURST_GAP_SECONDS = 2
 BURSTY_SHARE = 0.8
 BURST_MIN_WORK = 20
 HELD_RELEASED_ALONE = "held_released_alone"
+# `steady-work-v1` (code audit, fifty-third pass): the same wait for normal work when it
+# arrives one job at a time on a fixed schedule (a script queuing one job every 2 minutes):
+# then a job made between two beats is a re-check or a hidden test. "On a schedule" = at
+# least BURST_MIN_WORK of the newest WORK_WINDOW_SAMPLE normal jobs of a type, not in
+# batches, with at least STEADY_SHARE of the gaps between them within
+# max(STEADY_MARGIN_SECONDS, STEADY_MARGIN_SHARE of it) of the middle gap, and that gap at
+# least STEADY_MIN_GAP_SECONDS (a faster beat already has a normal job near any second).
+# It can't hide everything: the shared second then has two jobs where normal ones have one,
+# so a rig learns that *one of the two* was held, not which. HELD_RELEASED_ON_BEAT (no job
+# id) counts these for operator health.
+STEADY_WORK_RULE = "steady-work-v1"
+STEADY_SHARE = 0.8
+STEADY_MARGIN_SECONDS = 2
+STEADY_MARGIN_SHARE = 0.1
+STEADY_MIN_GAP_SECONDS = 10
+HELD_RELEASED_ON_BEAT = "held_released_on_beat"
 HELD_INDEXES = (
     "CREATE INDEX IF NOT EXISTS jobs_held ON jobs(release_at) WHERE release_at IS NOT NULL",
 )
@@ -855,7 +872,8 @@ class Ledger:
         released if it is held. `release_at` (`test-spread-v1`, hidden tests only): store
         it held until then; `fields["expires_at"]` must already count from then.
         `release_with` (`release-with-work-v1`, normal work only): when normal work of this
-        type arrives in batches, one held job of the same type whose wait is over comes out
+        type arrives in batches (or, `steady-work-v1`, one job at a time on a fixed
+        schedule), one held job of the same type whose wait is over comes out
         in this same transaction and second, re-signed by `release_with` like release_due."""
         if target is not None and (job_kind != "challenge" or parse_target(target) is None):
             raise ValueError("only hidden test jobs can have a target")
@@ -869,15 +887,16 @@ class Ledger:
                              release_at=release_at)
             if target is not None:
                 self._assign_auditors(db, now)  # a held one waits for its release
-            if (release_with is not None and job_kind == "work"
-                    and self.release_with_work_max > 0
-                    and self._bursty(db, fields["task_type"])):
-                row = db.execute(
+            if release_with is not None and job_kind == "work" and self.release_with_work_max > 0:
+                rhythm = self._rhythm(db, fields["task_type"])[0]
+                row = None if rhythm is None else db.execute(
                     "SELECT * FROM jobs WHERE release_at IS NOT NULL AND release_at<=? "
                     "AND status='queued' AND task_type=? ORDER BY release_at, job_id LIMIT 1",
                     (now, fields["task_type"])).fetchone()
                 if row is not None:
                     self._release_one(db, dict(row), now, release_with)
+                    if rhythm == "schedule":
+                        self._event(db, now, HELD_RELEASED_ON_BEAT)
                     self._assign_auditors(db, now)
 
     def _insert_job(self, db: sqlite3.Connection, fields: dict[str, Any], signature: str,
@@ -931,17 +950,17 @@ class Ledger:
         signature over it, so the signed job matches a job made at this moment. Then it is
         handed to a random rig like any re-check. Returns how many were released.
         `release-with-work-v1`: one of a task type whose normal work arrives in batches
-        waits instead (create_job brings it out with the next normal job), until
+        (or, `steady-work-v1`, on a fixed schedule) waits instead (create_job brings it out with the next normal job), until
         `release_with_work_max` seconds past its release time; then it comes out here
         alone and HELD_RELEASED_ALONE is written (no job id)."""
         with self._tx() as db:
             rows = [dict(r) for r in db.execute(
                 "SELECT * FROM jobs WHERE release_at IS NOT NULL AND release_at<=? "
                 "AND status='queued' ORDER BY release_at, job_id", (now,)).fetchall()]
-            bursty: dict[str, bool] = {}
+            rhythm: dict[str, str | None] = {}
             released = 0
             for job in rows:
-                waits = self._waits_for_work(db, job, now, bursty)
+                waits = self._waits_for_work(db, job, now, rhythm)
                 if waits is None:
                     continue
                 self._release_one(db, job, now, prepare)
@@ -964,64 +983,90 @@ class Ledger:
         self._event(db, now, "job_created", job_id=job["job_id"])
 
     def _waits_for_work(self, db: sqlite3.Connection, job: dict[str, Any], now: int,
-                        bursty: dict[str, bool]) -> bool | None:
+                        rhythm: dict[str, str | None]) -> bool | None:
         """`release-with-work-v1` for a held job whose release time has come: None = keep
         it held for the next normal job of its type; False = release it now (its normal
-        work doesn't come in batches, or the rule is off); True = release it now, alone,
-        because it waited `release_with_work_max` seconds and no normal job came."""
+        work comes neither in batches nor on a schedule, or the rule is off); True =
+        release it now, alone, because it waited `release_with_work_max` seconds and no
+        normal job came. `rhythm` caches _rhythm's answer per task type."""
         if self.release_with_work_max <= 0:
             return False
         task_type = job["task_type"]
-        if task_type not in bursty:
-            bursty[task_type] = self._bursty(db, task_type)
-        if not bursty[task_type]:
+        if task_type not in rhythm:
+            rhythm[task_type] = self._rhythm(db, task_type)[0]
+        if rhythm[task_type] is None:
             return False
         if now < int(job["release_at"]) + self.release_with_work_max:
             return None
         return True
 
     @staticmethod
-    def _bursty(db: sqlite3.Connection, task_type: str) -> bool:
-        """`release-with-work-v1`: does normal work of this type arrive in batches? True when
-        at least BURST_MIN_WORK of the newest WORK_WINDOW_SAMPLE normal jobs of the type
-        exist and at least BURSTY_SHARE of them had another of them within
-        BURST_GAP_SECONDS. Then a job made with no other job near it stands out."""
+    def _rhythm(db: sqlite3.Connection, task_type: str) -> tuple[str | None, int | None]:
+        """How normal work of this type arrives, judged from the newest WORK_WINDOW_SAMPLE
+        normal jobs of the type (at least BURST_MIN_WORK, else (None, None)):
+        - ("batches", None) (`release-with-work-v1`): at least BURSTY_SHARE of them had
+          another of them within BURST_GAP_SECONDS. A job made alone stands out.
+        - ("schedule", gap) (`steady-work-v1`): one at a time, at least STEADY_SHARE of the
+          gaps between them within max(STEADY_MARGIN_SECONDS, STEADY_MARGIN_SHARE * gap) of
+          the middle gap, and that gap at least STEADY_MIN_GAP_SECONDS. A job made between
+          two beats stands out.
+        - (None, None): neither, so a random second blends in."""
         times = sorted(int(r[0]) for r in db.execute(
             "SELECT created_at FROM jobs WHERE job_kind='work' AND task_type=? "
             "ORDER BY created_at DESC, job_id DESC LIMIT ?",
             (task_type, WORK_WINDOW_SAMPLE)).fetchall())
         if len(times) < BURST_MIN_WORK:
-            return False
+            return None, None
         company = sum(
             1 for i, t in enumerate(times)
             if (i > 0 and t - times[i - 1] <= BURST_GAP_SECONDS)
             or (i + 1 < len(times) and times[i + 1] - t <= BURST_GAP_SECONDS))
-        return company >= BURSTY_SHARE * len(times)
+        if company >= BURSTY_SHARE * len(times):
+            return "batches", None
+        gaps = sorted(b - a for a, b in pairwise(times))
+        middle = gaps[len(gaps) // 2]
+        if middle < STEADY_MIN_GAP_SECONDS:
+            return None, None
+        margin = max(STEADY_MARGIN_SECONDS, STEADY_MARGIN_SHARE * middle)
+        on_beat = sum(1 for g in gaps if abs(g - middle) <= margin)
+        if on_beat >= STEADY_SHARE * len(gaps):
+            return "schedule", middle
+        return None, None
 
     def held_release(self, now: int, window_seconds: int = 3600) -> dict[str, Any]:
-        """Operator-only numbers for `release-with-work-v1`: the task types whose normal
-        work arrives in batches, held jobs waiting past their release time for the next
-        normal job of their type, and how many came out alone after the longest wait in the
-        last `window_seconds`."""
+        """Operator-only numbers for `release-with-work-v1` and `steady-work-v1`: the task
+        types whose normal work arrives in batches, those whose normal work arrives one job
+        at a time on a schedule (with its gap in seconds), held jobs waiting past their
+        release time for the next normal job of their type, and, in the last
+        `window_seconds`, how many came out alone after the longest wait and how many came
+        out sharing a scheduled job's second."""
         with closing(self._connect()) as db:
             types = [r[0] for r in db.execute(
                 "SELECT DISTINCT task_type FROM jobs WHERE job_kind='work' ORDER BY task_type")]
-            bursty = {t: self._bursty(db, t) for t in types}
-            waiting = self._waiting_for_work(db, now, bursty)
-            alone = db.execute("SELECT COUNT(*) FROM events WHERE event=? AND at>? AND at<=?",
-                               (HELD_RELEASED_ALONE, now - window_seconds, now)).fetchone()[0]
-        return {"rule": RELEASE_WITH_WORK_RULE, "max_wait_seconds": self.release_with_work_max,
-                "bursty_task_types": sorted(t for t, b in bursty.items() if b),
-                "waiting_for_work": len(waiting), "released_alone_recently": int(alone)}
+            rhythms = {t: self._rhythm(db, t) for t in types}
+            waiting = self._waiting_for_work(db, now, {t: r[0] for t, r in rhythms.items()})
+
+            def recent(event: str) -> int:
+                return int(db.execute(
+                    "SELECT COUNT(*) FROM events WHERE event=? AND at>? AND at<=?",
+                    (event, now - window_seconds, now)).fetchone()[0])
+            alone, on_beat = recent(HELD_RELEASED_ALONE), recent(HELD_RELEASED_ON_BEAT)
+        return {"rule": RELEASE_WITH_WORK_RULE, "schedule_rule": STEADY_WORK_RULE,
+                "max_wait_seconds": self.release_with_work_max,
+                "bursty_task_types": sorted(t for t, r in rhythms.items() if r[0] == "batches"),
+                "scheduled_task_types": {t: r[1] for t, r in sorted(rhythms.items())
+                                         if r[0] == "schedule"},
+                "waiting_for_work": len(waiting), "released_alone_recently": alone,
+                "released_on_beat_recently": on_beat}
 
     def _waiting_for_work(self, db: sqlite3.Connection, now: int,
-                          bursty: dict[str, bool]) -> dict[str, str]:
+                          rhythm: dict[str, str | None]) -> dict[str, str]:
         """Held jobs past their release time that wait for normal work: job id -> kind."""
         rows = db.execute("SELECT job_id, job_kind, task_type, release_at FROM jobs "
                           "WHERE release_at IS NOT NULL AND release_at<=? AND status='queued'",
                           (now,)).fetchall()
         return {r["job_id"]: r["job_kind"] for r in rows
-                if self._waits_for_work(db, dict(r), now, bursty) is None}
+                if self._waits_for_work(db, dict(r), now, rhythm) is None}
 
     def replace_signature(self, job_id: str, old_signature: str, new_signature: str,
                           now: int, detail: str) -> bool:

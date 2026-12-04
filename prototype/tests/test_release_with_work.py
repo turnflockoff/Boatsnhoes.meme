@@ -324,9 +324,10 @@ def test_health_lists_bursty_task_types(tmp_path: Path) -> None:
     client, clock, _app = make(tmp_path)
     warm_up(client, clock)
     h = health(client)["held_release"]
-    assert h == {"rule": RELEASE_WITH_WORK_RULE, "max_wait_seconds": MAX_WAIT,
-                 "bursty_task_types": ["demo:sha256"], "waiting_for_work": 0,
-                 "released_alone_recently": 0}
+    assert h == {"rule": RELEASE_WITH_WORK_RULE, "schedule_rule": "steady-work-v1",
+                 "max_wait_seconds": MAX_WAIT, "bursty_task_types": ["demo:sha256"],
+                 "scheduled_task_types": {}, "waiting_for_work": 0,
+                 "released_alone_recently": 0, "released_on_beat_recently": 0}
 
 
 def test_the_public_page_of_a_released_test_shows_nothing_new(tmp_path: Path) -> None:
