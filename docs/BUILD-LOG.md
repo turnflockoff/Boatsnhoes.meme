@@ -2249,3 +2249,4 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **A fair mark needs a fair chance.** Counting a refused re-check as a "drop" is only fair if the rig could have run it. Matching jobs to rigs first means every mark that's left is earned.
 3. **Ask before, not after.** The rig says what it has *before* seeing a job. That ordering is what stops a cheater from using "I can't run that" to skip only the checks.
 4. **New fields need a polite fallback.** Older workers don't send the list, so the coordinator treats "not said" as "unknown", not "nothing". Mixing old and new software keeps working.
+- **Full suite on the committed tree (69c907c): 3,099 tests, 3,098 passing, 1 skipped** (the root-only test, as designed). The two timing failures from the working-tree run did not come back.
