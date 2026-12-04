@@ -811,7 +811,9 @@ def create_app(settings: Settings | None = None,
                             "normal job of their type: normal work of that type arrives in "
                             "batches or on a schedule, so a job made alone between them "
                             "stands out (threat model #5, #11). Send normal work more often "
-                            "or raise RELEASE_WITH_WORK_MAX_SECONDS; see held_release")
+                            "or raise RELEASE_WITH_WORK_MAX_SECONDS, or queue it with "
+                            "`python -m app.submit` (random moments, submit-pace-v1); see "
+                            "held_release")
         # `steady-work-v1`: held jobs that shared a scheduled normal job's second.
         if held_release["released_on_beat_recently"]:
             beats = ", ".join(f"{t} every ~{g} s" for t, g in
@@ -823,7 +825,8 @@ def create_app(settings: Settings | None = None,
                             "seconds have two jobs where normal ones have one, so a rig can "
                             "tell one of the two was held, though not which (threat model "
                             "#5, #11). To hide tests fully, queue normal work at random "
-                            "moments or in batches; see held_release")
+                            "moments or in batches of random size: `python -m app.submit` "
+                            "does that (submit-pace-v1); see held_release")
         # `answer-model-v1`: jobs made for a model file that isn't pinned any more.
         other_model = jobs_on_other_model()
         if other_model["total"]:

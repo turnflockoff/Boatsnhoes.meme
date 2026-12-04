@@ -2514,3 +2514,34 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **"Middle value" beats "average" for spotting a beat.** The median gap ignores the odd late or early job, so one slow run of a script doesn't hide its schedule.
 3. **Sometimes you can only shrink a leak.** Joining a scheduled job's second turns "this one is a check" into "one of these two is a check". That's a real improvement, and the warning says honestly what's still visible.
 4. **A test that sits right on the line is the one that matters.** Three deliberate bugs slipped past at first because every test was comfortably inside or outside the limits. Tests at exactly 80% and exactly 2 seconds caught them.
+
+## 2026-12-04 (UTC): a tool that queues normal work at random moments, so its rhythm can't give checks away (0.5.108)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it waits for your review), and `main` has nothing the drafts branch lacks. Every GPU item left needs the rig or a decision from you. The last two entries both ended on the same open limit that the coordinator can't fix alone: when a submitter's script queues work on a fixed beat or in fixed-size batches, a held re-check or hidden test still leaves a trace ("one of these two jobs was held", "this batch is one bigger than usual"), and the fix is "have the program that queues work send it at random moments or in batches". The project had no program for that side. Now it does.
+
+**Shown before (same replay harness as last hour, in-process coordinator, two rigs taking everything):**
+- A cron-style script, one job every 120 s, 200 jobs, 20 hidden tests at random moments: **every test came out in a second with exactly two jobs, and every two-job second held a test.**
+- A script sending 6 jobs every 12 minutes, 360 jobs: **every batch with a test had 7 or more jobs; no batch without one did.**
+
+**Shipped (`submit-pace-v1`): `python -m app.submit send`**
+- **Reads a file of normal jobs** (one JSON object per line, the same fields `POST /v1/jobs` takes) and **checks every line before sending anything**: unknown fields (like a hidden test's `expected_result`, so a test can't go out as normal work by mistake), wrong types, sizes and ranges, broken or tricky JSON. Up to 10 bad lines are named; nothing is sent.
+- **`--pace random` (default):** one job at a time, gaps drawn from an exponential distribution around `--mean-gap`. No beat for a rig to learn.
+- **`--pace batches`:** groups of jobs sent together, with group sizes drawn from a geometric distribution (`--batch-mean`, default 6), so one extra job never makes a batch look unusual.
+- **Safe by default:** the token is read from the environment only (`SUBMITTER_TOKEN`, which can only queue jobs, is preferred), the same URL and reply limits as the operator tools (https or this machine only), `--dry-run` shows the plan without sending, a request limit or pause (`429`/`503`) waits and retries the same line, anything else stops and says "resume with `--start-at N`".
+- **Operator health's** two rhythm warnings now name the tool.
+- **What didn't change:** the coordinator's rules, the ledger, points, anything a rig sees.
+
+**Proof**
+- **After, same harness:** with random pace, no test was put in a normal job's second on purpose, the "no other job within 2 s" rule flags over 90% of normal work too, and a test's distance to its neighbours spots it no better than a coin toss (score 0.47 where 0.5 is a coin and 1.0 catches all; 0.39-0.62 over four more seeds). With geometric batches, every test came out inside a batch and at most 1 of 20 sat in a batch bigger than every batch without one (0, 0 and 1 over three more seeds).
+- 46 new tests in `tests/test_submit_pace.py`, including the two "before" replays (they must keep showing the leak) and the two "after" ones.
+- I broke the new code 17 ways on purpose (fixed gaps, capped-uniform batch sizes, unknown fields let through, `true` accepted as a number, no cap on the retry wait, endless retries, lost contact reported as "not queued", resume ignored, the operator token preferred, a fixed seed, skipped jobs' waits still slept, bad lines not stopping the run, `llm:generate` keys not checked, a non-text job id accepted, raw coordinator text printed, the health hint dropped, two jobs per "random" send); **17 of 17 caught**.
+- Lint (ruff): the new files are clean; `app/main.py` has the same 4 older findings as before.
+- **Full suite on the working tree: 3,346 tests, 3,340 passed, 2 skipped, 4 failed only because I started it under `nohup`** (it sets "ignore hang-up", and `tests/test_child_stop.py` checks the hang-up handler starts at the default; I reproduced that: the same file fails 3 under `nohup` and passes 16 of 16 without it). A clean count on the committed tree follows below.
+
+**Honest limits:** it only helps if the program that queues normal work uses it (or does the same itself): the coordinator can't make a submitter's timing random. Random pacing spreads work out, so results come back at random times too. It doesn't choose *what* to send and never sends hidden tests. Nothing ran on a GPU.
+
+**What you learned**
+1. **"Memoryless" is the word for timing that gives nothing away.** With exponential gaps, how long it's been since the last job says nothing about when the next one comes. There's no beat to fall off, so a check released at a random moment looks like any other arrival.
+2. **The same idea works for batch sizes.** With geometric sizes, a batch of 8 is about as common compared to 7 as 7 is to 6. So "one bigger than usual" means nothing. With "always 6", or "anything from 1 to 12", the biggest batches would be the suspicious ones.
+3. **Some leaks are fixed where the data comes from, not where it lands.** The coordinator spent two hours making held jobs match normal work's rhythm, and could only shrink the leak. Making the rhythm itself random removes it.
+4. **Your test tools can change the result.** Running the suite under `nohup` made 4 signal tests fail, because `nohup` changes how the program reacts to a hang-up. Same code, different surroundings: always check a failure in a clean run before blaming the code.
