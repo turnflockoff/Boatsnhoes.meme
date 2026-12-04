@@ -22,8 +22,8 @@ from . import (audit_policy, browser_guard, client_address, input_limits, key_ro
                observability, owners, points, public_counts, rate_limit, review, rewards,
                schemas, storage, tasks, vouches, workers)
 from .ledger import (MAX_JOB_EVENTS, MAX_PAGE, PAUSE_VERSION, PUBLIC_EVENTS_RULE,
-                     RELEASE_OVERDUE_SECONDS, TEST_POINTS_RULE, TEST_SPREAD_RULE,
-                     TEST_WINDOW_RULE,
+                     RELEASE_OVERDUE_SECONDS, SIBLING_SHARE_RULE, SIBLING_SPOT_NOTE,
+                     TEST_POINTS_RULE, TEST_SPREAD_RULE, TEST_WINDOW_RULE,
                      CoordinatorPaused, HiddenTestRevealed, Ledger)
 from .models import (MAX_PAYLOAD_CHARS, ChallengeCreate, EnrollmentCreate, JobCreate,
                      JobEnvelope, PauseRequest, ResultSubmission, WorkerRegistration)
@@ -352,6 +352,16 @@ def create_app(settings: Settings | None = None,
         }
         assert set(fields) == set(SIGNED_FIELDS)
         return fields, signer.sign(fields)
+
+    def aimed_siblings(target_worker: str | None, t: int) -> dict[str, Any] | None:
+        """`sibling-share-v1`: a test aimed at one named rig waits only for that rig, so the
+        owner's other active rigs can see themselves passed over and tell it's a test.
+        Re-checks and tier-aimed tests are shared with those rigs; a named aim can't be."""
+        if target_worker is None:
+            return None
+        n = ledger.same_owner_active(target_worker, t)
+        return {"rule": SIBLING_SHARE_RULE, "other_active_rigs_of_owner": n,
+                "note": (SIBLING_SPOT_NOTE if n else None)}
 
     def job_points(task_type: str, requested: int | None) -> int:
         """app/points.py: the table's number when POINTS_TABLE is set, else the request's."""
@@ -987,7 +997,8 @@ def create_app(settings: Settings | None = None,
                 "points": {"rule": TEST_POINTS_RULE, "points": reward_points,
                            "source": points_source},
                 "release":{"rule": TEST_SPREAD_RULE, "held_seconds": release - t},
-                "blend_check": {"rule": BLEND_CHECK_RULE, "checked": body.blend_check}}
+                "blend_check": {"rule": BLEND_CHECK_RULE, "checked": body.blend_check},
+                "siblings": aimed_siblings(body.target_worker, t)}
 
     @app.get("/v1/audits")
     def list_audits(x_operator_token: str | None = Header(default=None)) -> dict[str, Any]:

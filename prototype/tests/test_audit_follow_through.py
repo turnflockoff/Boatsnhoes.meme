@@ -31,9 +31,9 @@ def test_unclaimed_assignment_counts_against_the_silent_pick_only(tmp_path: Path
     clock.t += 61  # the first pick never showed up
     audit = claim(client, second).json()
     assert submit(client, audit["job_id"], second, "The Salty Hoe").status_code == 200
-    assert follow(client, first) == {"assigned": 1, "completed": 0, "not_claimed": 1,
+    assert follow(client, first) == {"assigned": 1, "completed": 0, "shared": 0, "not_claimed": 1,
                                      "not_reached": 0, "lease_expired": 0, "refused": 0, "dropped": 1}
-    assert follow(client, second) == {"assigned": 1, "completed": 1, "not_claimed": 0,
+    assert follow(client, second) == {"assigned": 1, "completed": 1, "shared": 0, "not_claimed": 0,
                                       "not_reached": 0, "lease_expired": 0, "refused": 0, "dropped": 0}
     assert follow(client, "wk-a")["assigned"] == 0  # the original worker is never a pick
     assert ledger.check_consistency() == []
@@ -75,7 +75,7 @@ def test_picked_again_for_the_same_audit_is_judged_on_the_latest_pick(tmp_path: 
     clock.t += 61
     audit = claim(client, "wk-b").json()  # re-picked (nobody else) and claims this time
     assert submit(client, audit["job_id"], "wk-b", "The Salty Hoe").status_code == 200
-    assert follow(client, "wk-b") == {"assigned": 2, "completed": 1, "not_claimed": 1,
+    assert follow(client, "wk-b") == {"assigned": 2, "completed": 1, "shared": 0, "not_claimed": 1,
                                       "not_reached": 0, "lease_expired": 0, "refused": 0, "dropped": 1}
 
 
@@ -166,7 +166,7 @@ def test_busy_pick_working_through_older_jobs_is_not_counted_as_a_drop(tmp_path:
         assert submit(client, job["job_id"], "wk-b", "The Salty Hoe").status_code == 200
     assert took[-1] in audits and not set(took[:-1]) & audits
     f = follow(client, "wk-b")
-    assert f == {"assigned": 2, "completed": 1, "not_claimed": 0, "not_reached": 1,
+    assert f == {"assigned": 2, "completed": 1, "shared": 0, "not_claimed": 0, "not_reached": 1,
                  "lease_expired": 0, "refused": 0, "dropped": 0}
     # wk-a never came back for the audits it was handed: those still count.
     fa = follow(client, "wk-a")

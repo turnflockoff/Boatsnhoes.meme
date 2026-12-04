@@ -26,7 +26,12 @@ coordinator hands it, as soon as it is queued, to one eligible worker chosen at 
 the workers seen in the last `active_seconds` (`assigned_worker`). Only that worker can claim it, so polling faster
 does not win more audits. If the chosen worker doesn't claim it within `assign_seconds`, is
 revoked, or gives it back (lease timeout, rejected result), it is re-assigned at random,
-avoiding the previous pick when anyone else is eligible. Each accepted submission carries an
+avoiding the previous pick when anyone else is eligible. `sibling-share-v1` (code audit,
+forty-first pass): another rig of the pick's owner that is itself eligible for the job (same
+exclusions, same trusted-first pool, same aimed tier) may take it in the pick's place when
+the job is next in line for it, so one person's own cards are never seen being passed over
+for a job that waits for one of them. A test aimed at one named rig stays with that rig.
+Each accepted submission carries an
 `audit_status`:
     not-needed        the coordinator checked the answer exactly
     unaudited         unproven and not re-run (not sampled, or the re-run never happened)
@@ -320,6 +325,12 @@ LATEST_TIME_SQL = (
 
 # Job kinds that go to a randomly chosen worker instead of whoever asks first.
 ASSIGNED_KINDS = ("audit", "tiebreak")
+# `sibling-share-v1`: the detail of an assignment taken over by a rig of the same owner.
+SIBLING_SHARE_RULE = "sibling-share-v1"
+SIBLING_SPOT_NOTE = ("this test waits only for the named rig, so the same owner's "
+                     "other active rigs can see themselves passed over while it "
+                     "waits and tell it is a test; aim at a tier, or send it "
+                     "first-come, to avoid that")
 
 # `follow-through-v2` (threat model #4 follow-up): an audit/tie-breaker pick whose window ran
 # out (event `e`) while the pick was taking other jobs. Busy means it leased some other job
@@ -1394,6 +1405,9 @@ class Ledger:
             "ORDER BY created_at, job_id LIMIT 1",
             (worker_id, owner["owner"] if owner else None, *ASSIGNED_KINDS, worker_id)
         ).fetchone()
+        shared = self._sibling_share(db, worker_id, owner["owner"] if owner else None, row,
+                                     now)
+        row = shared or row
         if row is None:
             return None
         if lease_for is not None:
@@ -1407,6 +1421,74 @@ class Ledger:
         self._event(db, now, "job_leased", row["job_id"], worker_id)
         job = db.execute("SELECT * FROM jobs WHERE job_id=?", (row["job_id"],)).fetchone()
         return dict(job)
+
+    def same_owner_active(self, worker_id: str, now: int) -> int:
+        """`sibling-share-v1`: how many other active, unrevoked rigs share `worker_id`'s
+        owner. A test aimed at `worker_id` by name waits only for it, so those rigs can see
+        themselves passed over and tell it's a test."""
+        with closing(self._connect()) as db:
+            return int(db.execute(
+                "SELECT COUNT(*) FROM workers w JOIN workers t ON t.worker_id=? "
+                "WHERE w.worker_id!=t.worker_id AND t.owner IS NOT NULL "
+                "AND w.owner IS NOT NULL AND lower(w.owner)=lower(t.owner) "
+                "AND w.revoked_at IS NULL AND w.last_seen_at IS NOT NULL "
+                "AND w.last_seen_at>?", (worker_id, now - self.active_seconds)).fetchone()[0])
+
+    def _sibling_share(self, db: sqlite3.Connection, worker_id: str, owner: str | None,
+                       row: sqlite3.Row | None, now: int) -> dict[str, Any] | None:
+        """`sibling-share-v1` (code audit, forty-first pass). A re-check or aimed test waits
+        for the one rig it was handed to; any other rig asking meanwhile is passed over and
+        gets nothing (or a newer job). Normal work never does that: it goes to whoever asks
+        first. A person with two cards saw it from their own two rigs: the job's public
+        page shows when it was made, so "my other card asked after that and got nothing"
+        marks it as a re-check or aimed test, with no false alarm on normal work.
+
+        So when `worker_id` asks and the oldest job it could take is newer than a waiting
+        job handed to another rig *of the same owner*, and `worker_id` is itself eligible
+        for that job by the same rule that picked the first rig, it takes it instead. The
+        owner's chance of getting each job is unchanged (the random pick already chose this
+        owner), so racing still wins nothing (threat model #4). A test aimed at one named rig
+        isn't shared: the operator chose that rig. Returns the job to lease, or None."""
+        if not owner:
+            return None
+        kinds = ",".join("?" * len(ASSIGNED_KINDS))
+        newer = ("" if row is None else
+                 "AND (j.created_at<(SELECT created_at FROM jobs WHERE job_id=?) OR "
+                 "(j.created_at=(SELECT created_at FROM jobs WHERE job_id=?) AND j.job_id<?)) ")
+        args: tuple[Any, ...] = (worker_id, owner, *ASSIGNED_KINDS)
+        if row is not None:
+            args += (row["job_id"], row["job_id"], row["job_id"])
+        waiting = db.execute(
+            "SELECT j.job_id, j.job_kind, j.target, j.assigned_worker, j.task_type, j.payload "
+            "FROM jobs j JOIN workers a ON a.worker_id=j.assigned_worker "
+            "WHERE j.status='queued' AND j.release_at IS NULL AND j.assigned_worker!=? "
+            "AND a.owner IS NOT NULL AND lower(a.owner)=lower(?) "
+            f"AND (j.job_kind IN ({kinds}) OR j.target IS NOT NULL) {newer}"
+            "ORDER BY j.created_at, j.job_id", args).fetchall()
+        for job in waiting:
+            target = parse_target(job["target"]) if job["job_kind"] == "challenge" else None
+            if target is not None and target[0] == "worker":
+                continue
+            if target is not None:
+                candidates = self._target_candidates(db, target, now)
+            else:
+                candidates = self._eligible_auditors(db, job["job_id"], now)
+                if self.auditor_pick == "trusted-first" and candidates:
+                    history = self._audit_history_rows(db)
+                    assert self.tier_of is not None
+                    candidates, _ = auditor_pool(candidates,
+                                                 lambda w: self.tier_of(history[w]))
+            if worker_id not in candidates:
+                continue
+            assigned_ev = _EVENTS["challenge" if target else "audit"][0]
+            db.execute("UPDATE jobs SET assigned_worker=?, assigned_until=? WHERE job_id=?",
+                       (worker_id, now + self.assign_seconds, job["job_id"]))
+            # Private, like every assignment: it names who was handed a re-check or a test.
+            self._event(db, now, assigned_ev, job["job_id"], worker_id,
+                        detail=f"{SIBLING_SHARE_RULE} from={job['assigned_worker']}")
+            return {"job_id": job["job_id"], "task_type": job["task_type"],
+                    "payload": job["payload"]}
+        return None
 
     @staticmethod
     def _job_deadline(db: sqlite3.Connection, job_id: str) -> int:
@@ -1809,6 +1891,8 @@ class Ledger:
             completed     audit/tie-breaker results it got accepted
             not_claimed   picks it never took up before `assign_seconds` ran out, and it
                           took no other job in that window either (silent)
+            shared        picks another eligible rig of the same owner took first
+                          (`sibling-share-v1`): the owner did the job, so not a drop
             not_reached   picks it never took up because it was busy: it took other jobs
                           in that window. Jobs go out oldest first, so work queued before
                           the audit comes first; the rig never saw the audit and had no
@@ -1827,6 +1911,8 @@ class Ledger:
             " AND e.event='auditor_assigned') AS assigned, "
             f"(SELECT COUNT(*) FROM submissions s JOIN jobs j USING(job_id) "
             f" WHERE s.worker_id=w.worker_id AND j.job_kind IN ({kinds})) AS completed, "
+            "(SELECT COUNT(*) FROM events e WHERE e.event='auditor_assigned' "
+            " AND e.detail=? || w.worker_id) AS shared, "
             "(SELECT COUNT(*) FROM events e WHERE e.worker_id=w.worker_id "
             " AND e.event='audit_assignment_expired' AND NOT " + _BUSY_IN_WINDOW + ") "
             " AS not_claimed, "
@@ -1842,20 +1928,21 @@ class Ledger:
             f" AND e.event IN ('result_rejected_requeued','result_rejected_final')) AS refused "
             f"FROM workers w {'WHERE w.worker_id=? ' if worker_id else ''}"
             "ORDER BY w.worker_id")
-        args = (*ASSIGNED_KINDS, *ASSIGNED_KINDS, *ASSIGNED_KINDS,
-                *((worker_id,) if worker_id else ()))
+        args = (*ASSIGNED_KINDS, f"{SIBLING_SHARE_RULE} from=", *ASSIGNED_KINDS,
+                *ASSIGNED_KINDS, *((worker_id,) if worker_id else ()))
         with closing(self._connect()) as db:
             rows = {}
             for r in db.execute(sql, args).fetchall():
-                counts = {k: int(r[k]) for k in ("assigned", "completed", "not_claimed",
-                                                  "not_reached", "lease_expired", "refused")}
+                counts = {k: int(r[k]) for k in ("assigned", "completed", "shared",
+                                                  "not_claimed", "not_reached",
+                                                  "lease_expired", "refused")}
                 counts["dropped"] = (counts["not_claimed"] + counts["lease_expired"]
                                      + counts["refused"])
                 rows[r["worker_id"]] = counts
         if worker_id:
             return rows.get(worker_id, dict.fromkeys(
-                ("assigned", "completed", "not_claimed", "not_reached", "lease_expired",
-                 "refused", "dropped"), 0))
+                ("assigned", "completed", "shared", "not_claimed", "not_reached",
+                 "lease_expired", "refused", "dropped"), 0))
         return rows
 
     def reward_rows(self, since: int, until: int) -> list[dict[str, Any]]:

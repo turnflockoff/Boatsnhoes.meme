@@ -379,6 +379,12 @@ def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: in
         if status == 200:
             record["outcome"], record["job_id"] = "issued", job_id
             result["issued"].append({"job_id": record["job_id"], "task_type": entry["task_type"]})
+            siblings = reply.get("siblings") if isinstance(reply, dict) else None
+            siblings = siblings if isinstance(siblings, dict) else {}
+            if type(siblings.get("other_active_rigs_of_owner")) is int \
+                    and siblings["other_active_rigs_of_owner"] > 0:
+                # `sibling-share-v1`: the owner's other rigs can spot a test aimed by name.
+                result["spottable"] = result.get("spottable", 0) + 1
             if blend_check and not confirmed:
                 # An older coordinator ignores `blend_check`: the test is queued unchecked.
                 result["not_confirmed"] += 1
@@ -433,6 +439,11 @@ def issue_text(result: dict[str, Any]) -> str:
                      "stand out from recent normal work (blend-check-v1):")
         for item in result["stood_out"]:
             lines.append(f"  {item['id']}  {item['task_type']}  by: {item['by'] or '?'}")
+    if result.get("spottable"):
+        lines.append(f"{result['spottable']} test(s) aimed at a rig whose owner runs other "
+                     "active rigs: those rigs can see themselves passed over while it waits "
+                     "and tell it's a test (sibling-share-v1). Aim at a tier, or send it "
+                     "first-come, to avoid that.")
     if result.get("not_confirmed"):
         lines.append(f"{result['not_confirmed']} test(s) were queued but the coordinator didn't "
                      "say it checked them (older coordinator?); see operator health.")

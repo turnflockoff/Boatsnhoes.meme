@@ -2051,3 +2051,39 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 3. **Defaults leak.** Nobody chose "tests pay 1 point". It happened because one tool left the field out and the server filled in its default. Look at what a default *says* about who sent the request.
 4. **Comments aren't proof.** The code said "same points as normal work" and was right only in one setup. A test is what turned the comment into a fact.
 - **Full suite on the committed tree (cc26915): 2,955 tests, 2,954 passing, 1 skipped** (the root-only test, as designed).
+
+## 2026-12-04 (UTC): One person's cards could spot re-checks by being passed over (0.5.93)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it's waiting for your review), and `main` has nothing the drafts branch is missing. Every GPU item left needs the rig or a decision from you, so this session did the forty-first "code audit" pass. The last seven passes made hidden tests look like normal work *inside the job* (deadline, text, settings, numbers, length, timing, points). This hour asked: **what can a rig learn from how a job is handed out?**
+
+**Found (old tree, in-process coordinator)**
+1. **Normal work goes to whoever asks first.** Re-checks and aimed tests don't: each waits for the one rig it was handed to, and any other rig asking meanwhile gets "no queued jobs" or a newer job.
+2. **The public page shows when a job was made.** So a person with two cards (like your two RX 470s) can compare notes afterwards: "card B asked *after* this job existed and got nothing, then card A got it." That never happens to normal work.
+3. **Replay** (four rigs, two of them one person's; normal work every 5-40 s; rigs busy 5-50 s; idle rigs ask every 5 s):
+   - tests aimed at one of the two cards by name: flagged **14 of 39** and **14 of 35**;
+   - tests aimed at the `new` tier: **3 of 8** and **2 of 13**;
+   - normal work: **0 of about 550**. When the tell fires, it is never wrong.
+
+**Things I tried and threw away (worth knowing)**
+- *Make the job public only when its rig asks.* Then every reserved job is made and taken in the same second, which normal work rarely is. Worse: "not same-second" would prove a job is *not* a test, so a cheater could cheat safely on most work.
+- *Back-date the job's start.* The ledger-clock rule (0.5.65) forbids writing a time earlier than one already written, and `ledger_copy compare` would read it as you back-dating a job.
+
+**Shipped (`sibling-share-v1`)**
+- **Share within one owner.** When a rig asks and a job waiting for another rig *of the same owner* is next in line for it, and the asking rig is eligible by the same rule that made the first pick (not excluded, same `trusted-first` pool, same aimed tier), it takes the job, just as it would take normal work.
+- **Nothing else moves.** The random pick already chose that owner, so their chance of getting each job is unchanged and polling faster still wins nothing. Older work still comes first; newer work never jumps ahead.
+- **Bookkeeping.** A private event records `sibling-share-v1 from=<first pick>`. Audit follow-through gets a `shared` count, so the first pick isn't blamed for a job its owner did.
+- **Named aims stay put.** A test you aim at one rig by name still waits for that rig (you chose it). The reply now says how many other active rigs that owner runs, and `challenge_pool issue` prints a warning when it's more than zero.
+
+**Proof**
+- The same tier-aimed replay after the fix: **0 of 10** and **0 of 13**; normal work still 0.
+- 13 new tests in `tests/test_sibling_share.py`, **8 fail on the old code** (the other 5 check what must not change: another owner's rig still can't take it, your own work's re-check never reaches you, older work first, a struck card can't stand in under `trusted-first`, a card outside the aimed tier can't).
+- I broke the new code 13 ways on purpose. **12 were caught.** The miss was deleting the "never share a named aim" line, which changes nothing because a named aim lists only that rig as eligible anyway (a second lock on the same door).
+- **Full suite on the working tree: 2,966 passing, 2 skipped** (the root-only test, and the release test that only runs on a clean tree); see the line below for the committed tree.
+
+**Honest limits:** rigs of *different* owners who compare notes can still see it (a ring under several names). A card outside the aimed tier or the `trusted-first` pool is still passed over (it showed up in the replay once a card passed 5 checks and left `new`). Aiming at a *person* instead of one rig would fix named aims, but older code would crash on the new kind of target, so it needs a ledger format change: it's the next item in TASKS. No ledger layout change, no new setting. Nothing ran on a GPU.
+
+**What you learned**
+1. **Silence is information.** A "nothing for you" answer tells a rig something when it can later see that there *was* something. What a system refuses to give can leak as much as what it gives.
+2. **A fix can create a tell in the other direction.** The first idea made reserved jobs look odd in a new way, and that oddness would have told cheaters which jobs were *safe* to fake. Always ask what the fix makes visible, not only what it hides.
+3. **Your own two cards are the realistic case.** You don't need a criminal ring to compare notes; one person with two rigs on one desk already can. Design for the setup you actually have.
+4. **Share inside the boundary you already trust.** Same-owner rigs were already treated as one person for re-checks. Letting them share a waiting job changes nobody's odds, so it closes the leak at no cost.
