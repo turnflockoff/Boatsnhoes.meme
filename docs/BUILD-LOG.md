@@ -2087,3 +2087,4 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **A fix can create a tell in the other direction.** The first idea made reserved jobs look odd in a new way, and that oddness would have told cheaters which jobs were *safe* to fake. Always ask what the fix makes visible, not only what it hides.
 3. **Your own two cards are the realistic case.** You don't need a criminal ring to compare notes; one person with two rigs on one desk already can. Design for the setup you actually have.
 4. **Share inside the boundary you already trust.** Same-owner rigs were already treated as one person for re-checks. Letting them share a waiting job changes nobody's odds, so it closes the leak at no cost.
+- **Full suite on the committed tree (e72d1fd): 2,968 tests, 2,967 passing, 1 skipped** (the root-only test, as designed).
