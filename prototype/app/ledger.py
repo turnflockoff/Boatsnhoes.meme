@@ -96,7 +96,9 @@ MAX_PAUSE_REASON = 200
 # the same recognisable text once case, spacing, punctuation and invisible characters are
 # ignored, and for `llm:generate` whatever the seed, max_tokens, timeout or model (see
 # `tasks.input_fingerprint`). A rig that remembers "Name a ship." as a test recognises
-# "name a ship" with seed 8 just as well. Rewording is still not caught.
+# "name a ship" with seed 8 just as well. Rewording is still not caught. Since 0.5.103
+# (`input-fingerprint-v2`) look-alike letters from other alphabets count too: the
+# fingerprint is worked out again from every stored payload, so older tests are covered.
 TEST_REUSE_RULE = "test-reuse-v2"
 # `unseen-not-revealed-v1` (0.5.101, code audit forty-seventh pass): "burned" means some rig
 # ran it. A hidden test that ended `expired` with `attempts = 0`, no rig on it and no

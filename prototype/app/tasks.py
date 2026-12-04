@@ -522,34 +522,80 @@ class LlmGenerateTask(TaskExecutor):
 EXECUTORS: dict[str, TaskExecutor] = {t.task_type: t for t in (Sha256Task(), LlmGenerateTask())}
 
 
-# Input fingerprint (`input-fingerprint-v1`, threat model #11). Used to tell whether a new
+# Input fingerprint (`input-fingerprint-v1`/`-v2`, threat model #11). Used to tell whether a new
 # hidden test is a near copy of one the rigs have already seen as a test. Two inputs get the
 # same fingerprint when their recognisable text differs only in letter case, spacing,
 # punctuation or symbols, invisible characters, or Unicode look-alike forms that NFKC folds
 # (full-width letters, ligatures). It is deliberately broad: refusing a test that merely
 # looks like an old one costs the operator a rewrite, while letting a recognisable one
 # through tells a cheating rig which job to answer honestly. It does not catch rewording
-# ("Name a ship" vs "Give a ship's name") or look-alike letters from other alphabets.
-FINGERPRINT_RULE = "input-fingerprint-v1"
+# ("Name a ship" vs "Give a ship's name").
+# `input-fingerprint-v2` (0.5.103): also folds letters from other alphabets that look like
+# Latin ones (Cyrillic small a U+0430 for "a", Greek capital omicron for "O", Latin dotless
+# i for "i") to that Latin letter. Before, "SECRET-CHALLENGE-name-a-ship" with two Cyrillic
+# a's in it was a "new" input although it reads as the revealed test. The fold runs *after*
+# case folding, so every letter folds the same way in capitals and small letters, and a
+# Greek or Russian question still matches itself in capitals. Latin letters are never
+# folded into each other and digits stay digits (corn/com, lid/iid, 10/lO are different
+# questions), and accented letters are other letters (n with tilde is not n). v1 is kept
+# only to compare with old pool records, which store a fingerprint without its input.
+FINGERPRINT_RULE = "input-fingerprint-v2"
+FINGERPRINT_RULES = ("input-fingerprint-v1", FINGERPRINT_RULE)
+
+# Small (case-folded, NFKC) letters of other alphabets -> the Latin letter they look like.
+# Where a letter's capital and small forms look like different Latin letters (Greek nu:
+# N and v; Cyrillic en: H and a small-caps H), the capital wins, because capitals of these
+# alphabets are exact twins of Latin capitals. Only clear look-alikes are listed; any other
+# letter is compared as it is.
+LOOKALIKE_LETTERS: dict[str, str] = {
+    # Cyrillic
+    "\u0430": "a", "\u0432": "b", "\u0441": "c", "\u0501": "d", "\u0435": "e",
+    "\u04bb": "h", "\u043d": "h", "\u0456": "i", "\u0458": "j", "\u043a": "k",
+    "\u04cf": "l", "\u043c": "m", "\u043e": "o", "\u0440": "p", "\u051b": "q",
+    "\u0455": "s", "\u0442": "t", "\u0443": "y", "\u051d": "w", "\u0445": "x",
+    "\u0475": "v",
+    # Greek
+    "\u03b1": "a", "\u03b2": "b", "\u03b5": "e", "\u03b7": "h",
+    "\u03b9": "i", "\u03f3": "j", "\u03ba": "k", "\u03bc": "m", "\u03bd": "n",
+    "\u03bf": "o", "\u03c1": "p", "\u03c4": "t", "\u03c5": "y", "\u03c7": "x",
+    "\u03b6": "z",
+    # Latin letters outside ASCII that are drawn like an ASCII one
+    "\u0131": "i", "\u0237": "j", "\u0251": "a", "\u0261": "g", "\u0269": "i",
+    "\u028b": "v",
+    # Armenian
+    "\u0585": "o", "\u057d": "u", "\u0570": "h", "\u0578": "n", "\u0566": "q",
+}
+_LOOKALIKE_TABLE = str.maketrans(LOOKALIKE_LETTERS)
 
 
-def normalise_text(text: str) -> str:
-    """Letters and digits only, after NFKC and case folding. Spaces go too, so "2+2",
-    "2 + 2" and "don't"/"dont" fold together; zero-width and other invisible characters
-    are not letters, so they can't split a word into a "new" input."""
+def normalise_text(text: str, rule: str = FINGERPRINT_RULE) -> str:
+    """Letters and digits only, after NFKC and case folding (and, from v2, look-alike
+    letters of other alphabets as their Latin twin). Spaces go too, so "2+2", "2 + 2" and
+    "don't"/"dont" fold together; zero-width and other invisible characters are not
+    letters, so they can't split a word into a "new" input."""
+    if rule not in FINGERPRINT_RULES:
+        raise ValueError(f"unknown fingerprint rule {rule!r}")
     folded = unicodedata.normalize("NFKC", text).casefold()
+    if rule != "input-fingerprint-v1":
+        folded = folded.translate(_LOOKALIKE_TABLE)
     return "".join(ch for ch in folded if ch.isalnum())
 
 
-def input_fingerprint(task_type: str, payload: str) -> str:
-    """sha256 of the task type plus the normalised recognisable text. Unknown task types
-    and text with no letters or digits fall back to the raw text, so they only ever match
-    themselves exactly."""
+def input_fingerprint(task_type: str, payload: str, rule: str = FINGERPRINT_RULE) -> str:
+    """sha256 of the rule, the task type and the normalised recognisable text. Unknown
+    task types and text with no letters or digits fall back to the raw text, so they only
+    ever match themselves exactly. An unknown rule raises ValueError (`normalise_text`)."""
     executor = EXECUTORS.get(task_type)
     text = executor.recognisable_text(payload) if executor is not None else payload
-    normal = normalise_text(text)
+    normal = normalise_text(text, rule)
     key = f"n:{normal}" if normal else f"r:{text}"
-    return _sha(f"{FINGERPRINT_RULE}\n{task_type}\n{key}")
+    return _sha(f"{rule}\n{task_type}\n{key}")
+
+
+def input_fingerprints(task_type: str, payload: str) -> set[str]:
+    """The input's fingerprint under every rule, to compare with fingerprints that were
+    stored without their input (old `challenge_pool` used records hold a v1 one)."""
+    return {input_fingerprint(task_type, payload, rule) for rule in FINGERPRINT_RULES}
 
 
 def get(task_type: str) -> TaskExecutor:

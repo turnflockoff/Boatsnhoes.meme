@@ -1087,7 +1087,8 @@ def create_app(settings: Settings | None = None,
             # it's a test. Says how it matched, never which old test or what it contained.
             what = ("this exact input" if exc.match == "exact" else
                     "this input differs only in case, spacing, punctuation or settings "
-                    "(seed, max_tokens, timeout, model) from one that")
+                    "(seed, max_tokens, timeout, model), or in look-alike letters from "
+                    "another alphabet, from one that")
             raise HTTPException(status_code=409, detail=(
                 f"{what} was already a hidden test in a period a ledger copy covers "
                 f"(up to {exc.revealed_until}), so the rigs that ran it can recognise it; "

@@ -22,7 +22,8 @@ Rules it keeps:
   the task's own payload check, and the answer passes the task's own verifier. An input
   that is already in the pool, or was used before, is skipped, and so is a near copy of
   one (same words once case, spacing, punctuation and settings like the seed are ignored;
-  `tasks.input_fingerprint`, since 0.5.39).
+  `tasks.input_fingerprint`, since 0.5.39; look-alike letters from other alphabets, such
+  as a Cyrillic "a", count as the Latin letter since 0.5.103, `input-fingerprint-v2`).
 - `issue` uses each test at most once. A test is crossed off *before* it is sent, so a crash
   or a lost connection can never send it twice; it is put back only when the coordinator
   clearly refused it without creating anything. A test the coordinator refuses because a
@@ -228,11 +229,12 @@ def usable_now(entry: dict[str, Any]) -> bool:
 def known_inputs(pool: dict[str, Any]) -> set[str]:
     """Exact input hashes and near-copy fingerprints (`tasks.input_fingerprint`) of every
     test in the pool or used before. Used tests recorded before 0.5.39 have no fingerprint,
-    so only their exact input is known."""
+    so only their exact input is known; those recorded before 0.5.103 hold a v1 fingerprint
+    (no look-alike letters folded), which `add_tests` still compares under v1."""
     known = set()
     for e in pool["entries"]:
-        known |= {input_hash(e["task_type"], e["payload"]),
-                  tasks.input_fingerprint(e["task_type"], e["payload"])}
+        known |= {input_hash(e["task_type"], e["payload"])}
+        known |= tasks.input_fingerprints(e["task_type"], e["payload"])
     for u in pool["used"]:
         known |= {u["input_sha256"]} | ({u["input_fingerprint"]}
                                         if isinstance(u.get("input_fingerprint"), str) else set())
@@ -268,14 +270,17 @@ def add_tests(pool: dict[str, Any], items: Iterable[tuple[str, Any]], source: st
                           f"the pinned file ({ANSWER_MODEL_RULE})")
         if reason is None and input_hash(task_type, payload) in seen:
             reason = "this input is already in the pool or was used before"
-        if reason is None and tasks.input_fingerprint(task_type, payload) in seen:
+        # `input-fingerprint-v2`: compared under every rule, because old used records keep
+        # a v1 fingerprint without the input it came from.
+        prints = tasks.input_fingerprints(task_type, payload) if reason is None else set()
+        if reason is None and prints & seen:
             reason = ("a near copy of this input (same words, ignoring case, spacing, "
-                      "punctuation and settings like the seed) is already in the pool or "
-                      "was used before")
+                      "punctuation, look-alike letters from other alphabets and settings "
+                      "like the seed) is already in the pool or was used before")
         if reason is not None:
             skipped.append(f"{label}: {reason}")
             continue
-        seen |= {input_hash(task_type, payload), tasks.input_fingerprint(task_type, payload)}
+        seen |= {input_hash(task_type, payload)} | prints
         pool["entries"].append({"id": secrets.token_hex(6), "task_type": task_type,
                                 "payload": payload, "expected_result": expected,
                                 "answer_model_sha256": pin,

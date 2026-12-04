@@ -243,4 +243,4 @@ def test_pool_retires_a_near_copy_the_coordinator_refuses(tmp_path: Path) -> Non
 def test_ledger_class_exposes_the_rule_names(tmp_path: Path) -> None:
     ledger = Ledger(tmp_path / "l.sqlite3")
     reuse = ledger.test_reuse()
-    assert reuse["rule"] == "test-reuse-v2" and reuse["fingerprint"] == "input-fingerprint-v1"
+    assert reuse["rule"] == "test-reuse-v2" and reuse["fingerprint"] == "input-fingerprint-v2"

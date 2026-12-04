@@ -2370,3 +2370,32 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 3. **Don't over-fold.** Treating `8` as `b` would also have blocked the perfectly normal `rig-8` next to `rig-b`. A good rule catches the confusing cases and leaves the ordinary ones alone, and tests should check both.
 4. **Warn about the past, block the future.** New look-alikes are refused outright, but old rows are only listed for you to decide, because silently merging two "people" in an existing ledger could be wrong too.
 - **Full suite on the committed tree (818dde2): 3,204 tests, 3,203 passing, 1 skipped** (the root-only test, as designed).
+
+## 2026-12-04 (UTC): a Cyrillic "а" no longer disguises a used hidden test (0.5.103)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it waits for your review), and `main` has nothing the drafts branch lacks. Every GPU item left needs the rig or a decision from you. Last hour closed look-alike characters in owner names; the threat model's row #11 still listed the matching gap for hidden tests themselves: "look-alike letters from another alphabet aren't caught" (written down in 0.5.39). It needs neither the rig nor a decision, so I closed it.
+
+**Shown before the fix (old code, in-process coordinator):** a ledger copy revealed the hidden test `SECRET-CHALLENGE-name-a-ship`. I then sent the same text with a Cyrillic `а` and `е` swapped in. They look identical on screen, but they're different letters to a computer, and the coordinator queued it as a fresh hidden test (**`200`**). A rig that remembers the question would know it's a test and answer it honestly. Cyrillic or Greek capitals, "ship" spelled entirely in Cyrillic, Greek small letters and a dotless `ı` all got through too. Operator health counted a question and its Cyrillic twin as two inputs, and the private pool happily stored a test plus its Cyrillic and Greek twins (3 added, should be 1).
+
+**Shipped (`input-fingerprint-v2`)**
+- **Look-alike letters become the Latin letter they look like** before the near-copy comparison: 47 clear ones from Cyrillic, Greek, Armenian, and Latin letters outside plain ASCII (dotless `ı`, script `ɡ`).
+- **Case still doesn't matter.** The fold runs after case folding, so a Russian or Greek question still matches itself in capitals.
+- **Left apart on purpose:** Latin letters are never folded into each other and digits stay digits (`corn`/`com`, `10`/`lO` are real, different questions), and accented letters are other letters (`año` isn't `ano`).
+- **Where it applies:** the coordinator's `409` (now mentions "look-alike letters from another alphabet", still never says which test or what it held), operator health (`fingerprint: input-fingerprint-v2`), and `challenge_pool add`.
+- **Old pool files keep working:** a used record stores only a fingerprint, not the question, so old ones hold the v1 fingerprint. New tests are checked under both rules, so plain near copies of old used tests are still skipped.
+- **What didn't change:** the ledger layout and format, points, anything a rig sees.
+
+**Proof**
+- 18 new tests in `tests/test_lookalike_alphabets.py`; **16 fail on the old code**. The other 2 pass on both on purpose: they check that different Russian, Greek and Latin questions stay different.
+- Two older tests updated on purpose: they compared the health block, whose `fingerprint` label changed from v1 to v2.
+- I broke the new code 16 ways on purpose; **15 were caught**. The 16th removed a check that another line already made, so it changed nothing; I deleted that duplicate line instead.
+- Lint (ruff): no new findings in the files I touched (same 8 older findings before and after).
+- **Full suite on the working tree: 3,220 passing, 2 skipped** (the root-only test, as designed, and a release test that only runs on a committed tree).
+
+**Honest limits:** rewording, translation and same-alphabet tricks (`0` for `O`, `rn` for `m`) still aren't caught; the table lists clear look-alikes only. A look-alike copy of a test the pool used *before* this version is only caught by the coordinator, because the pool never kept those questions. Nothing ran on a GPU.
+
+**What you learned**
+1. **Text that looks the same can be different bytes.** Unicode has several "a"s: Latin, Cyrillic, Greek alpha. People (and cheating rigs reading a prompt) see one letter; a byte compare sees three. Phishing sites use the same trick in web addresses.
+2. **Order of steps matters.** Folding look-alikes *before* lower-casing would have split one Greek word into two "different" inputs (capital Ν looks like N, small ν like v). Lower-case first, then fold, and every letter behaves the same either way.
+3. **When you change how a fingerprint is made, old stored fingerprints don't change with it.** The pool only kept fingerprints, not the questions, so it now checks new tests under the old rule too. Keeping the raw input where it's safe makes future rule changes easier.
+4. **A "missed" deliberate break can mean dead code.** One break changed nothing because another line already did the same check. That's a hint to simplify, not a missing test.
