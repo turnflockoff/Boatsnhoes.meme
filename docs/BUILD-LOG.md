@@ -2269,7 +2269,8 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 - One older test changed on purpose: a `rig-fit-v1` test aimed a test at a rig *already* on another file to check that it waits. That is now refused up front, so the test queues first and then moves the rig.
 - I broke the new code 14 ways on purpose; **14 of 14 caught**.
 - Lint (ruff): no new findings in the files I touched.
-- **Full suite on the working tree: 3,119 tests, 3,117 passing, 2 skipped** (the root-only test, as designed, and a release test that only runs on a committed tree; see the line below).
+- First full run on the working tree found the one older `rig-fit-v1` test above (3,116 passing, 1 failed, 2 skipped); after changing it, the two test files pass together (54 of 54).
+- **Full suite on the committed tree (6b30ea7): 3,119 tests, 3,118 passing, 1 skipped** (the root-only test, as designed).
 
 **Honest limits:** the coordinator judges the rigs at the moment the test is sent. If a rig drops llama-cli or moves to another model file *after* its test was queued, the test still waits until its deadline (health now says why). The task types and files are each rig's own claim. Nothing ran on a GPU.
 
