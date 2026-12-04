@@ -2399,3 +2399,4 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **Order of steps matters.** Folding look-alikes *before* lower-casing would have split one Greek word into two "different" inputs (capital Ν looks like N, small ν like v). Lower-case first, then fold, and every letter behaves the same either way.
 3. **When you change how a fingerprint is made, old stored fingerprints don't change with it.** The pool only kept fingerprints, not the questions, so it now checks new tests under the old rule too. Keeping the raw input where it's safe makes future rule changes easier.
 4. **A "missed" deliberate break can mean dead code.** One break changed nothing because another line already did the same check. That's a hint to simplify, not a missing test.
+- **Full suite on the committed tree (b2810b6): 3,222 tests, 3,221 passing, 1 skipped** (the root-only test, as designed).
