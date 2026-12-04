@@ -98,6 +98,18 @@ MAX_PAUSE_REASON = 200
 # `tasks.input_fingerprint`). A rig that remembers "Name a ship." as a test recognises
 # "name a ship" with seed 8 just as well. Rewording is still not caught.
 TEST_REUSE_RULE = "test-reuse-v2"
+# `unseen-not-revealed-v1` (0.5.101, code audit forty-seventh pass): "burned" means some rig
+# ran it. A hidden test that ended `expired` with `attempts = 0`, no rig on it and no
+# `job_leased` event in its trail was never handed to anyone, and a copy blanks every
+# payload and masks its hash, so a copy reveals nothing about its input. Before, such a test
+# put back in the pool by `challenge_pool reclaim` (`reclaim-unseen-v1`) was refused (409)
+# and retired the moment its period was shared. Any other end (answered, failed, expired
+# after a lease, still open) still counts as seen.
+UNSEEN_RULE = "unseen-not-revealed-v1"
+SEEN_CHALLENGE_SQL = (
+    "job_kind='challenge' AND NOT (status='expired' AND attempts=0 AND worker_id IS NULL "
+    "AND NOT EXISTS (SELECT 1 FROM events v WHERE v.job_id=jobs.job_id "
+    "AND v.event='job_leased'))")
 
 # `test-window-v1` (0.5.86, threat model #11): a hidden test's deadline window
 # (`expires_at - created_at`, public on the job page and in the signed job) is copied from
@@ -1010,7 +1022,8 @@ class Ledger:
         until = self._revealed_until(db)
         if until is None:
             return
-        if db.execute("SELECT 1 FROM jobs WHERE job_kind='challenge' AND payload_hash=? "
+        # `unseen-not-revealed-v1`: only tests some rig could have seen are burned.
+        if db.execute(f"SELECT 1 FROM jobs WHERE {SEEN_CHALLENGE_SQL} AND payload_hash=? "
                       "AND created_at<? LIMIT 1", (payload_hash, until)).fetchone():
             raise HiddenTestRevealed(until, "exact")
         # `test-reuse-v2`: near copies. Hidden tests are few, so a scan is fine here; the
@@ -1018,7 +1031,7 @@ class Ledger:
         # so tests created before this rule are covered too.
         mine = tasks.input_fingerprint(task_type, payload)
         for (old_type, old_payload) in db.execute(
-                "SELECT task_type, payload FROM jobs WHERE job_kind='challenge' "
+                f"SELECT task_type, payload FROM jobs WHERE {SEEN_CHALLENGE_SQL} "
                 "AND created_at<?", (until,)):
             if tasks.input_fingerprint(old_type, old_payload) == mine:
                 raise HiddenTestRevealed(until, "near-copy")
@@ -1056,17 +1069,22 @@ class Ledger:
         (`tasks.input_fingerprint`), so near copies count as the same input."""
         with closing(self._connect()) as db:
             until = self._revealed_until(db)
-            rows = db.execute("SELECT task_type, payload, status, created_at FROM jobs "
+            rows = db.execute(f"SELECT task_type, payload, status, created_at, "
+                              f"({SEEN_CHALLENGE_SQL}) AS seen FROM jobs "
                               "WHERE job_kind='challenge'").fetchall()
         prints = [(tasks.input_fingerprint(r["task_type"], r["payload"]), r) for r in rows]
         uses = Counter(fp for fp, _ in prints)
         open_sharing = sum(1 for fp, r in prints
                            if r["status"] in ("queued", "leased") and uses[fp] > 1)
-        revealed = 0 if until is None else len(
-            {fp for fp, r in prints if int(r["created_at"]) < until})
+        covered = [] if until is None else [(fp, r) for fp, r in prints
+                                            if int(r["created_at"]) < until]
+        revealed = {fp for fp, r in covered if r["seen"]}
+        # `unseen-not-revealed-v1`: inputs in a shared period that no rig ever saw.
+        unseen = {fp for fp, r in covered if not r["seen"]} - revealed
         return {"rule": TEST_REUSE_RULE, "fingerprint": tasks.FINGERPRINT_RULE,
-                "revealed_until": until, "retired_inputs": revealed,
-                "open_sharing_input": open_sharing}
+                "revealed_until": until, "retired_inputs": len(revealed),
+                "open_sharing_input": open_sharing,
+                "unseen_rule": UNSEEN_RULE, "unseen_not_retired": len(unseen)}
 
     # -- hidden tests' deadline windows (`test-window-v1`) ---------------------------
     def work_windows(self, task_type: str, limit: int = WORK_WINDOW_SAMPLE) -> list[int]:

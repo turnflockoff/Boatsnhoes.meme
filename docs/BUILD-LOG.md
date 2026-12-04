@@ -2311,3 +2311,32 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 3. **Don't send keys you don't need.** These pages are public, so the operator token stays home. Fewer places a secret travels means fewer places it can leak.
 4. **Break your own code on purpose.** Five of my deliberate breaks slipped past the first tests. Each miss showed a case nobody had checked yet.
 - **Full suite on the committed tree (f647f9e): 3,163 tests, 3,162 passing, 1 skipped** (the root-only test, as designed).
+
+## 2026-12-04 (UTC): A put-back hidden test survives its period being published (0.5.101)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it waits for your review), and `main` has nothing the drafts branch lacks. Every GPU item left needs the rig or a decision from you. Last hour, `challenge_pool reclaim` started putting back hidden tests that expired before any rig took them. I asked the usual "and then what happens?": what happens to that put-back test when you publish the period it was first sent in?
+
+**Shown before the fix (old code, real pool tool, coordinator and ledger-copy export, in-process):** a test aimed at wk-a expired unseen (wk-a had lost llama-cli), and `reclaim` put it back. Then the period was shared as a ledger copy, which is exactly the 7-day logbook routine. The next `challenge_pool issue` got **`409` "this exact input was already a hidden test in a period a ledger copy covers"**, and the pool **retired the test for good**. So last hour's rescue was undone by the normal publishing step, and the real AI answer was lost after all. Operator health also counted it as a "retired input".
+
+**Why the old rule was too strict.** A ledger copy shows *which* jobs were tests, and every rig remembers the questions it ran, so after a copy, a test question a rig ran is "burned". But nobody ran this one: it was never handed out (0 attempts, no lease). And the copy blanks every question and scrambles its fingerprint with a key that's thrown away. So the copy gave nothing away about it.
+
+**Shipped (`unseen-not-revealed-v1`)**
+- **Only tests a rig could have seen count as revealed.** A hidden test that ended `expired` with 0 attempts, no rig on it and no "leased" event in its trail is now left out of the coordinator's exact-question check, its near-copy check and the health count.
+- **Everything else stays refused:** answered, rejected, failed, expired after a rig took it, or an odd trail (attempts above 0, or a rig named). If the same question was sent again and a rig took it in a shared period, it's retired as before.
+- **Operator health** shows two new fields: `unseen_rule` and `unseen_not_retired` (questions in a shared period that nobody ever saw, still usable).
+- **What didn't change:** the ledger layout and format, the copy itself, points, the pool tool, anything a rig sees.
+
+**Proof**
+- 11 new tests in `tests/test_unseen_not_revealed.py`. **4 fail on the old code** (the replay above: `issued: []`, `retired: 1`; the coordinator's direct `409`; the health counts). The other 7 pass on both, on purpose: they check what must *stay* refused.
+- One older test updated on purpose: it compared the whole health block, which now has the two new fields.
+- I broke the new code 14 ways on purpose; **9 were caught at first**. The misses: dropping the attempts check, dropping the "no rig named" check, allowing 1 attempt, counting a lease of *another* job as a lease of this one, and counting tests made after the copy. Each got its own test; now **14 of 14**.
+- Lint (ruff): no new findings in the files I touched.
+- **Full suite on the working tree: 3,170 passing, 2 skipped** (the root-only test, as designed, and a release test that only runs on a committed tree). That run was before the 3 tests added after the deliberate breaks; see the line below for the committed tree.
+
+**Honest limits:** the coordinator trusts its own record of who leased what (it writes that record). A copy still shows that the unseen job *was* a test, as before; it just no longer costs you the question. Nothing ran on a GPU.
+
+**What you learned**
+1. **A secret is only spent once someone has seen it.** "This was in a published period" was a stand-in for "a rig saw this". Usually they're the same; for a test nobody took, they aren't.
+2. **Two good rules can cancel each other out.** Last hour's put-back and an older safety rule were each right alone, but together the second quietly undid the first. Testing the *whole routine* (send, expire, reclaim, publish, send again) is what showed it.
+3. **When you loosen a safety rule, test what must stay locked.** Most of the new tests here check that seen tests are *still* refused, because loosening by accident is the dangerous direction.
+4. **Deliberate breaks find missing tests.** Five of my breaks slipped through at first, including "any lease anywhere counts", which would have quietly made the fix do nothing on a busy coordinator.
