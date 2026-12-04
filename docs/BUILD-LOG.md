@@ -2122,3 +2122,4 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **A new value can be as breaking as a new column.** No table changed, yet old code crashed on the new text. "Did the data's meaning change?" deserves a version bump just like "did the layout change?".
 3. **Fail loudly at the door, not quietly in the middle.** Old code refusing to open the file is annoying; old code crashing on every rig's request mid-shift is an outage. The format number turns the second into the first.
 4. **Old servers ignore what they don't understand.** An unknown field was silently dropped, which would have turned an aimed test into an unaimed one. When you send something new, check the reply echoes it back.
+- **Full suite on the committed tree (7080ccc): 2,997 tests, 2,996 passing, 1 skipped** (the root-only test, as designed).
