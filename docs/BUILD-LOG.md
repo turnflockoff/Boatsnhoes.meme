@@ -2310,3 +2310,4 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **Only undo on certainty.** The tool puts a test back only when every sign agrees nobody had it. Anything odd means "leave it", because sending a test a rig already saw is worse than losing one.
 3. **Don't send keys you don't need.** These pages are public, so the operator token stays home. Fewer places a secret travels means fewer places it can leak.
 4. **Break your own code on purpose.** Five of my deliberate breaks slipped past the first tests. Each miss showed a case nobody had checked yet.
+- **Full suite on the committed tree (f647f9e): 3,163 tests, 3,162 passing, 1 skipped** (the root-only test, as designed).
