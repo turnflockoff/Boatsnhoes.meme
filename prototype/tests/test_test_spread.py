@@ -176,7 +176,11 @@ def test_it_comes_out_at_its_own_second_with_a_fresh_signed_deadline(tmp_path: P
     client, clock, app = make(tmp_path)
     ledger, signer = app.state.ledger, app.state.signer
     work(client, "normal work first")  # gives the test a window to copy
-    assert claim(client, "wk-b").status_code == 200
+    first = claim(client, "wk-b")
+    assert first.status_code == 200
+    # Answered, so its lease can't run out (and requeue it) before the test comes out:
+    # the hold is a random 60-600 s and a lease is 60 s.
+    do(client, clock, first.json(), "wk-b")
     made_at = int(clock())
     job_id = hidden(client, "a test")["job_id"]
     release_at = ledger.get_job(job_id)["release_at"]

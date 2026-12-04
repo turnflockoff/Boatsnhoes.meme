@@ -2021,3 +2021,32 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **One rule, one place.** The warning and the check use the same code, so they can't disagree. If they had separate copies, one would eventually be fixed and the other forgotten.
 3. **"No" shouldn't cost you a test.** A test refused for standing out wasn't seen by anyone, so it goes back in the pool. A test that may have been sent is crossed off for good; that rule hasn't changed.
 4. **Old and new versions should notice each other.** An older coordinator ignores the new field silently, so the reply now says "checked", and the tool reports when that's missing.
+
+## 2026-12-04 (UTC): Hidden tests gave themselves away by their points (0.5.92)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it's waiting for your review), and `main` has nothing the drafts branch is missing. Every GPU item left needs the rig or a decision from you, so this session did the fortieth "code audit" pass. The last six passes made hidden tests look like normal work in every way a rig can measure (deadline, text form, settings, number ranges, question length, arrival time). This hour asked: **what else is in the signed job a rig gets before it runs anything?** Answer: its points.
+
+**Found (old tree, in-process coordinator, real `challenge_pool` code)**
+1. **Points are in every signed job.** A rig sees `reward_points` the moment it takes a job.
+2. **No table, no match.** `POINTS_TABLE` fixes one number per job type, but it's off by default (it's on your decision list). Without it, whoever queues a job picks its points, and your private pool tool never sends any, so **every hidden test paid the default 1 point**. The code even had a comment saying tests get "the same points as normal work"; that was only true with a table.
+3. **Replay:** 30 normal jobs at 10 points, 10 tests from the pool mixed in, one rig doing everything. Tests paid 1, work paid 10. A rig calling "test" whenever a job paid an unusual number was **right 40 of 40** (10 of 10 tests, no false alarm). No warning fired, and last session's "check before sending" didn't look at points.
+
+**Shipped (`test-points-v1`)**
+- **Copy, don't guess.** With no table, a test sent without points now copies them from a random one of the newest 200 normal jobs of the same type (the same trick the deadline uses since 0.5.86). Common numbers come up as often as normal work pays them. Other tests and re-checks are never copied, so tests can't drift off together.
+- **The operator's own number still works,** and a table still decides when it's set. The reply says where the number came from (`copied-from-normal-work`, `as-asked`, `points-table`, `default-no-normal-work`).
+- **Health warns** (`hidden_test_points`) when an open test pays a number no recent normal job of its type pays, without naming the number or the test. **The blend check refuses** such a test before it's queued (`by: reward_points`).
+
+**Proof**
+- The same replay after the fix: every job the rig saw paid 10, tests included; no warning.
+- 15 new tests in `tests/test_test_points.py`, **all 15 fail on the old code**.
+- I broke the new code 14 ways on purpose (copying off, always the newest job, your number ignored, table bypassed, blend check not told the points, warning off, table ignored, tests and re-checks copied, oldest jobs copied, finished tests counted, types with no work counted, blend check ignoring points two ways, other job types copied). **All 14 were caught.**
+- One older test failed after the change. It wasn't a bug in the new code: it relied on the order of random numbers, and a normal job's 60 s lease could run out during a test's 60-600 s hold. It now finishes that job first.
+- **Full suite on the committed tree:** see the line below this entry.
+
+**Honest limits:** a test sent before any normal work of its type pays the default 1 (health already warns that every job of such a type is a test). Normal work's points can change after a test is queued, so the warning stays. Setting `POINTS_TABLE` is still the cleaner fix and also stops a submitter from picking points. No ledger layout change, no new setting. Nothing ran on a GPU.
+
+**What you learned**
+1. **Everything in the envelope is a clue.** A cheater doesn't need to read the question; any field that differs between tests and real work (deadline, points, spacing) is enough.
+2. **Copying beats choosing.** Picking a "normal-looking" number by hand is a guess; copying one from real recent work matches it by construction, including how often each number shows up.
+3. **Defaults leak.** Nobody chose "tests pay 1 point". It happened because one tool left the field out and the server filled in its default. Look at what a default *says* about who sent the request.
+4. **Comments aren't proof.** The code said "same points as normal work" and was right only in one setup. A test is what turned the comment into a fact.

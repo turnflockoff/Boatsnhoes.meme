@@ -100,6 +100,11 @@ TEST_REUSE_RULE = "test-reuse-v2"
 # the submitter sent (300 s by default), so every hidden test stood out.
 TEST_WINDOW_RULE = "test-window-v1"
 WORK_WINDOW_SAMPLE = 200
+# `test-points-v1` (0.5.92, threat model #11): the same for a hidden test's simulated
+# points, which are in the signed job too. Without POINTS_TABLE, whoever queues a job
+# picks its points, and the private pool never sent any, so every hidden test paid the
+# default 1 while normal work paid whatever the submitter's script sent.
+TEST_POINTS_RULE = "test-points-v1"
 COPY_MADE_EVENT = "ledger_copy_made"
 # `ledger-clock-v1` (app/ledger_clock.py): a reward report was signed; its time is at or
 # after the report's `until`, so nothing is written into a signed period afterwards.
@@ -1009,6 +1014,38 @@ class Ledger:
         return {"rule": TEST_WINDOW_RULE, "open": len(rows), "unlike_work": unlike,
                 "no_work_to_compare": alone, "work_jobs_compared": WORK_WINDOW_SAMPLE}
 
+    # -- hidden tests' points (`test-points-v1`) ---------------------------------------
+    def work_points(self, task_type: str, limit: int = WORK_WINDOW_SAMPLE) -> list[int]:
+        """`test-points-v1` (code audit, fortieth pass): the simulated points of the newest
+        `limit` normal jobs of `task_type`, newest first, repeats kept. Without a points
+        table a hidden test copies one of these, so its points (in the signed job every rig
+        gets) can't give it away. Only `work` jobs, like `work_windows`."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT reward_points FROM jobs WHERE job_kind='work' AND task_type=? "
+                "ORDER BY created_at DESC, job_id DESC LIMIT ?", (task_type, limit)).fetchall()
+        return [int(r[0]) for r in rows]
+
+    def test_points(self) -> dict[str, Any]:
+        """Operator-only numbers for `test-points-v1`: open hidden tests (queued or leased,
+        held ones too) whose points none of the newest normal jobs of the same type pays.
+        A type with no normal work isn't counted here: `test_windows` already warns that
+        every job of that type is a test. Never says which tests or what numbers."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT task_type, reward_points FROM jobs WHERE job_kind='challenge' "
+                "AND status IN ('queued','leased')").fetchall()
+        known: dict[str, set[int]] = {}
+        unlike = 0
+        for r in rows:
+            if r["task_type"] not in known:
+                known[r["task_type"]] = set(self.work_points(r["task_type"]))
+            paid = known[r["task_type"]]
+            if paid and int(r["reward_points"]) not in paid:
+                unlike += 1
+        return {"rule": TEST_POINTS_RULE, "open": len(rows), "unlike_work": unlike,
+                "work_jobs_compared": WORK_WINDOW_SAMPLE}
+
     # -- one profile of normal work, three ways a test can stand out ---------------------
     def work_profile(self, task_type: str,
                      limit: int = WORK_WINDOW_SAMPLE) -> dict[str, Any] | None:
@@ -1060,16 +1097,24 @@ class Ledger:
                         and tasks.unlike_work_length(profile["lengths"][name], value)},
         }
 
-    def blend_check(self, task_type: str, payload: str) -> list[str]:
-        """`blend-check-v1`: the same three checks operator health runs on open hidden
-        tests, run on a new one *before* it is queued, so a test that would stand out never
+    def blend_check(self, task_type: str, payload: str,
+                    reward_points: int | None = None) -> list[str]:
+        """`blend-check-v1`: the same checks operator health runs on open hidden tests,
+        run on a new one *before* it is queued, so a test that would stand out never
         reaches a rig. Returns the setting/measure names that stand out (empty: it blends
-        in, or there's too little normal work to tell, the same as the warnings)."""
+        in, or there's too little normal work to tell, the same as the warnings).
+        `reward_points` (`test-points-v1`): also `reward_points` when recent normal work
+        of this type exists and none of it pays that number, like `test_points`."""
         profile = self.work_profile(task_type)
         if profile is None:
             return []
         found = self.stands_out(task_type, payload, profile)
-        return sorted(found["settings"] | found["ranges"] | found["lengths"])
+        odd = found["settings"] | found["ranges"] | found["lengths"]
+        if reward_points is not None:
+            paid = set(self.work_points(task_type))
+            if paid and int(reward_points) not in paid:
+                odd = odd | {"reward_points"}
+        return sorted(odd)
 
     def _open_tests_standing_out(self, rule: str) -> tuple[int, int, set[str]]:
         """Open hidden tests (queued or leased, held ones too): how many, how many stand

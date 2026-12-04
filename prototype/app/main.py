@@ -22,7 +22,8 @@ from . import (audit_policy, browser_guard, client_address, input_limits, key_ro
                observability, owners, points, public_counts, rate_limit, review, rewards,
                schemas, storage, tasks, vouches, workers)
 from .ledger import (MAX_JOB_EVENTS, MAX_PAGE, PAUSE_VERSION, PUBLIC_EVENTS_RULE,
-                     RELEASE_OVERDUE_SECONDS, TEST_SPREAD_RULE, TEST_WINDOW_RULE,
+                     RELEASE_OVERDUE_SECONDS, TEST_POINTS_RULE, TEST_SPREAD_RULE,
+                     TEST_WINDOW_RULE,
                      CoordinatorPaused, HiddenTestRevealed, Ledger)
 from .models import (MAX_PAYLOAD_CHARS, ChallengeCreate, EnrollmentCreate, JobCreate,
                      JobEnvelope, PauseRequest, ResultSubmission, WorkerRegistration)
@@ -478,6 +479,25 @@ def create_app(settings: Settings | None = None,
             return int(rng.choice(fits)), "copied-from-normal-work"
         return max(DEFAULT_JOB_TTL, needed), "default-no-normal-work"
 
+    def challenge_points(task_type: str, asked: int | None) -> tuple[int, str]:
+        """`test-points-v1` (code audit, fortieth pass): a hidden test's simulated points.
+        They are in the signed job every rig gets, before it runs anything. With
+        POINTS_TABLE set, the table's number (as for normal work; any other number is
+        refused). Without a table, whoever queues a job picks its points, and the private
+        pool never sent any, so every test paid the default 1 while normal work paid what
+        the submitter sent: a rig could pick out every test by its points. Left out, they
+        are now copied from a random one of the newest normal jobs of the same type
+        (repeats kept, so common numbers are picked as often as normal work pays them);
+        with no such job, the default. A number the operator sends is used as is."""
+        if settings.points_table:
+            return job_points(task_type, asked), "points-table"
+        if asked is not None:
+            return job_points(task_type, asked), "as-asked"
+        paid = ledger.work_points(task_type)
+        if paid:
+            return int(rng.choice(paid)), "copied-from-normal-work"
+        return job_points(task_type, None), "default-no-normal-work"
+
     def require_operator(token: str | None) -> None:
         expected = settings.operator_token
         if not expected:
@@ -683,6 +703,15 @@ def create_app(settings: Settings | None = None,
                             "type has, so a rig can pick them out by it (threat model #11). "
                             "Leave ttl_seconds out (challenge_pool: leave --ttl out) to copy "
                             "one from normal work")
+        # `test-points-v1`: hidden tests whose points give them away.
+        test_points = ledger.test_points()
+        if test_points["unlike_work"]:
+            warnings.append(f"{test_points['unlike_work']} open hidden test(s) pay a number of "
+                            "points that none of the newest "
+                            f"{test_points['work_jobs_compared']} normal jobs of the same type "
+                            "pays, so a rig can pick them out by it (threat model #11). Leave "
+                            "reward_points out to copy them from normal work, or set "
+                            "POINTS_TABLE")
         # `test-settings-v1`: hidden tests whose settings normal work never uses.
         test_settings = ledger.test_settings()
         if test_settings["unlike_work"]:
@@ -762,6 +791,7 @@ def create_app(settings: Settings | None = None,
                 "auditor_pick": settings.auditor_pick,
                 "tiebreak_decides": settings.tiebreak_decides, "hidden_test_reuse": reuse,
                 "hidden_test_windows": windows,
+                "hidden_test_points": test_points,
                 "hidden_test_settings": test_settings,
                 "hidden_test_ranges": test_ranges,
                 "hidden_test_lengths": test_lengths,
@@ -907,8 +937,9 @@ def create_app(settings: Settings | None = None,
                 raise HTTPException(status_code=404, detail="no such worker")
             if aimed.get("revoked_at") is not None:
                 raise HTTPException(status_code=409, detail="that worker is revoked")
-        # Same points as normal work of this type, so a test can't be spotted by them.
-        reward_points = job_points(body.task_type, body.reward_points)
+        # Same points as normal work of this type, so a test can't be spotted by them:
+        # the table's number, or (`test-points-v1`) copied from recent normal work.
+        reward_points, points_source = challenge_points(body.task_type, body.reward_points)
         model_sha256 = validated_model_hash(body.task_type, body.payload)
         # `payload-form-v1`: the same rewrite as normal work, so a test written by the
         # operator's own tools looks like a job from any submitter's script.
@@ -921,7 +952,7 @@ def create_app(settings: Settings | None = None,
         if body.blend_check:
             # `blend-check-v1`: the health warnings' checks, before the test reaches a rig.
             # Operator-only answer, so it may name what stands out (never values).
-            odd = ledger.blend_check(body.task_type, payload)
+            odd = ledger.blend_check(body.task_type, payload, reward_points)
             if odd:
                 raise HTTPException(status_code=409, detail=(
                     f"{BLEND_CHECK_STANDS_OUT} from recent normal work of this type by: "
@@ -953,7 +984,9 @@ def create_app(settings: Settings | None = None,
                 "target": body.target(), "assigned_worker": job.get("assigned_worker"),
                 "deadline_window": {"rule": TEST_WINDOW_RULE, "seconds": ttl_seconds,
                                     "source": window_source},
-                "release": {"rule": TEST_SPREAD_RULE, "held_seconds": release - t},
+                "points": {"rule": TEST_POINTS_RULE, "points": reward_points,
+                           "source": points_source},
+                "release":{"rule": TEST_SPREAD_RULE, "held_seconds": release - t},
                 "blend_check": {"rule": BLEND_CHECK_RULE, "checked": body.blend_check}}
 
     @app.get("/v1/audits")
