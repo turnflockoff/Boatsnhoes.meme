@@ -2183,3 +2183,4 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **A check that fails honest people is worse than no check.** A strike on an honest rig erodes trust in the whole system. Guarding the tests themselves matters as much as guarding against cheaters.
 3. **Check on both ends.** The pool's machine and the coordinator can have different registries; the pool checks locally, and the coordinator checks again before anything is queued.
 4. **Changing a pin is an event with consequences.** Jobs already out there were made for the old file. Health now counts them so a re-pin isn't silent.
+- **Full suite on the committed tree (2e55d6f): 3,051 tests, 3,050 passing, 1 skipped** (the root-only test, as designed).
