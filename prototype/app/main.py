@@ -669,7 +669,8 @@ def create_app(settings: Settings | None = None,
                             f"was later caught and never passed a hidden test of their own: "
                             f"{', '.join(vouch['unchecked_leads'])}. Could be honest, could "
                             "be a friend confirming fakes; aim a hidden test at each "
-                            "(target_worker, or `python -m app.challenge_pool issue-leads`)"
+                            "(target_worker, or target_owner when its owner runs other "
+                            "cards, or `python -m app.challenge_pool issue-leads`)"
                             + (f"; {waiting} already have one waiting" if waiting else "")
                             + ". See /v1/operator/vouches")
         # app/rate_limit.py: someone keeps sending wrong keys/tokens/codes.

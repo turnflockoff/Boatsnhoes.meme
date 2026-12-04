@@ -2123,3 +2123,31 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 3. **Fail loudly at the door, not quietly in the middle.** Old code refusing to open the file is annoying; old code crashing on every rig's request mid-shift is an outage. The format number turns the second into the first.
 4. **Old servers ignore what they don't understand.** An unknown field was silently dropped, which would have turned an aimed test into an unaimed one. When you send something new, check the reply echoes it back.
 - **Full suite on the committed tree (7080ccc): 2,997 tests, 2,996 passing, 1 skipped** (the root-only test, as designed).
+
+## 2026-12-04 (UTC): The vouch-check follow-up aims at the person, not one card (0.5.95)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it waits for your review), and `main` has nothing the drafts branch lacks. Every GPU item left needs the rig or a decision from you. Last hour left one item on the list: `issue-leads`, the one-command follow-up to the vouch check, still aimed each test at the suspect card *by name*. So that card's sibling (same person, second card) could still see itself passed over and know a test was waiting.
+
+**The problem, in one line.** The vouch check says "card B agreed with a card that was later caught, test it". The tool reserved a test for card B. If the same person also runs card B2, B2 asks for work, gets nothing, and later sees on the public page that a job already existed. That's the tell 0.5.93 and 0.5.94 closed everywhere else.
+
+**Shipped (`lead-owner-v1`)**
+- **The vouch check knows about the person.** Each lead now says how many other active cards its owner runs, how many hidden tests are already waiting for that *person*, and how to aim its test: at the owner when they run other cards, else at the card by name. A lead with a test waiting for its owner is no longer listed "to test", so running the command twice never sends that person a second test.
+- **`issue-leads` aims at the person.** `target_owner` instead of `target_worker` when the vouch check says so. If two leads belong to one person, they get **one** test between them this run (the output says the second is covered by it). `--by-name` keeps the old behaviour, with a warning that the other cards can spot it.
+- **Safe with an older coordinator.** A coordinator from before today doesn't count tests waiting for a person, so aiming at owners there would pile a new test onto the same person every run. The tool sees the missing `lead_aim` marker and aims by name there.
+- **Careful with what the coordinator says.** An owner label that isn't a plain label (letters, digits, `. _ -`, up to 64) means "aim by name"; it's never sent or printed. A card count that isn't a sensible whole number stops the run before anything is sent. If the coordinator doesn't echo the aim back, the tool says so.
+- **What didn't change:** a lead is only "checked" once *it* passes a test. If the person's other card takes the test, the lead stays on the list and the next run aims another at the person. No ledger format change, no points change, nothing automatic: you still run the command.
+
+**Proof**
+- 29 new tests in `tests/test_lead_owner.py`, **25 fail on the old code** (the ones that pass there check refusals and the by-name fallback, which the old tool met by never aiming at owners).
+- Through the real app: the lead card can take the person-aimed test and pass it (cleared); the other card can take it instead (lead stays unchecked, next run aims again); two leads of one person get one test; a second run adds nothing; a dry run sends nothing; nothing printed contains a prompt or an answer.
+- I broke the new code 13 ways on purpose. **12 were caught at first.** The miss: a *revoked* sibling card still counted as "another card", which would have aimed at a person with only one usable card. It got its own test (revoked and long-quiet siblings), now **13 of 13**.
+- Lint (ruff) is clean on the files I touched.
+- **Full suite:** see the line below.
+
+**Honest limits:** rigs of *different* people comparing notes can still spot any reserved job (a ring under several names). Leads only exist once rigs run real AI jobs that get re-checked, so this has only run in software. Nothing ran on a GPU.
+
+**What you learned**
+1. **A fix has to reach every door.** 0.5.94 added "aim at the person" to the main tool, but the follow-up command still used the old door. After a fix, search for every other place that does the same thing.
+2. **Counting what's waiting must match how you send.** Once tests can be aimed at a person, "does this card already have a test waiting?" has to count tests waiting for its owner too, or every run piles on another one.
+3. **Don't let one test answer two questions.** A test passed by the person's *other* card says that card is honest, not the suspect one. So the suspect stays on the list until it passes one itself.
+4. **When the other side is older, do the old safe thing.** If the coordinator can't count person-aimed tests, the tool quietly goes back to aiming by name rather than half-using a new feature.

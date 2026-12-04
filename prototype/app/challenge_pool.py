@@ -37,6 +37,9 @@ Rules it keeps:
   have one waiting are left out, running it again doesn't pile tests onto the same rig.
   At most `--max` rigs per run (most agreements with caught rigs first); `--dry-run` reads
   the list and the pool and sends nothing.
+- Since 0.5.95 (`lead-owner-v1`) `issue-leads` aims at a lead's *owner* (`target_owner`)
+  when the vouch check says they run other active cards, so none of those cards sees itself
+  passed over (0.5.93/0.5.94); one test per person per run. `--by-name` keeps the old aim.
 
 What it does not do: write good tests for you. For `llm:generate` the known answer has to
 come from running the pinned model yourself (on the rig, Phase 3); nothing here has been run
@@ -75,6 +78,8 @@ MAX_PAYLOAD = 4096
 MAX_EXPECTED = 8192
 MAX_ISSUE = 50
 LEADS_POLICY = "lead-tests-v1"
+# `lead-owner-v1` (0.5.95): issue-leads aims at a lead's owner when they run other cards.
+LEAD_AIM_RULE = "lead-owner-v1"
 MAX_LEADS = 20
 RETIRED_RETRIES = 3
 # `blend-check-v1`: a run stops trying after this many tests that would stand out.
@@ -488,13 +493,20 @@ def _ready_by_type(path: Path) -> Counter[str]:
 def issue_to_leads(path: Path, client: httpx.Client, operator_token: str, *,
                    task_type: str | None = None, max_leads: int = 10,
                    ttl_seconds: int | None = None, dry_run: bool = False,
-                   blend_check: bool = True,
+                   blend_check: bool = True, by_name: bool = False,
                    now: Callable[[], float] = time.time,
                    wait: Callable[[float], None] = time.sleep) -> dict[str, Any]:
     """Aim one hidden test from the pool at each rig the vouch check lists in
     `leads_to_test`. Each test goes through `issue_tests`, so every pool rule (crossed off
     before sending, put back only on a clear refusal, revealed tests retired) still holds.
-    The result names rigs and job ids only."""
+    The result names rigs, owner labels and job ids only.
+
+    `lead-owner-v1` (0.5.95): when the coordinator's vouch check says a lead's owner runs
+    other active cards (`aim` = `owner:<label>`), the test is aimed at the owner, so none of
+    their cards sees itself passed over; one test per person per run (their other leads are
+    listed in `covered`). `by_name` keeps the old aim at each rig by name. A coordinator
+    whose vouch check doesn't count owner-aimed tests (before 0.5.95) always gets the
+    by-name aim: it would list the lead again on every run and pile tests onto the person."""
     if not 1 <= max_leads <= MAX_LEADS:
         raise PoolError(f"--max must be 1-{MAX_LEADS}")
     if task_type is not None and task_type not in tasks.EXECUTORS:
@@ -514,25 +526,51 @@ def issue_to_leads(path: Path, client: httpx.Client, operator_token: str, *,
         report = response.json()
         leads = {x["worker_id"]: x for x in report["leads"]}
         to_test, unchecked = list(report["leads_to_test"]), list(report["unchecked_leads"])
-    except (ValueError, KeyError, TypeError):
+        owner_aim_known = report.get("lead_aim") == LEAD_AIM_RULE
+    except (ValueError, KeyError, TypeError, AttributeError):
         raise PoolError("the coordinator's vouch check has no `leads_to_test` list; update "
                         f"it to {LEADS_POLICY} or later first, otherwise a rig that already "
                         "has a test waiting would get another one. Nothing was sent") from None
     leads = _vet_leads(leads, to_test, unchecked)
+    use_owner = owner_aim_known and not by_name
+
+    def aim_of(worker: str) -> tuple[str, str | None]:
+        """("owner", label) or ("worker", None) for this lead."""
+        lead = leads.get(worker) or {}
+        if use_owner and lead.get("owner") and lead.get("other_active", 0) > 0:
+            return "owner", lead["owner"]
+        return "worker", None
 
     result: dict[str, Any] = {
-        "policy": LEADS_POLICY, "dry_run": dry_run, "unchecked_leads": len(unchecked),
+        "policy": LEADS_POLICY, "aim_policy": LEAD_AIM_RULE if use_owner else None,
+        "dry_run": dry_run, "unchecked_leads": len(unchecked),
         "already_waiting": [w for w in unchecked if w not in to_test],
-        "aimed": [], "skipped": [], "not_reached": [], "retired": 0, "unknown": 0,
-        "stopped": None, "stood_out": 0}
+        "aimed": [], "covered": [], "skipped": [], "not_reached": [], "retired": 0,
+        "unknown": 0, "stopped": None, "stood_out": 0, "aim_not_confirmed": 0,
+        "spottable": 0}
+    owners_done: set[str] = set()
+    attempted = 0
     for position, worker in enumerate(to_test):
-        if position >= max_leads:
-            result["not_reached"] = to_test[position:]
+        _, owner = aim_of(worker)
+        if owner is not None and owner in owners_done:
+            # `lead-owner-v1`: this person already got a test this run.
+            result["covered"].append({"worker_id": worker, "owner": owner})
+            continue
+        if attempted >= max_leads:
+            for rest in to_test[position:]:
+                _, rest_owner = aim_of(rest)
+                if rest_owner is not None and rest_owner in owners_done:
+                    result["covered"].append({"worker_id": rest, "owner": rest_owner})
+                else:
+                    result["not_reached"].append(rest)
             break
+        attempted += 1
         lead = leads.get(worker)
         if lead is None:  # listed to test but missing from leads: don't guess
             result["skipped"].append({"worker_id": worker, "reason": "not in the leads list"})
             continue
+        target = {"target_owner": owner} if owner else {"target_worker": worker}
+        aim_label = f"owner:{owner}" if owner else f"worker:{worker}"
         types = [task_type] if task_type else sorted(lead.get("task_types") or [])
         aimed = None
         stood_out = 0
@@ -542,18 +580,21 @@ def issue_to_leads(path: Path, client: httpx.Client, operator_token: str, *,
                 break
             if dry_run:
                 ready[pick] -= 1
-                aimed = {"worker_id": worker, "task_type": pick, "job_id": None}
+                aimed = {"worker_id": worker, "task_type": pick, "job_id": None,
+                         "aim": aim_label}
                 break
             one = issue_tests(path, client, operator_token, 1, task_type=pick,
-                              target_worker=worker, ttl_seconds=ttl_seconds,
-                              blend_check=blend_check, now=now, wait=wait)
+                              ttl_seconds=ttl_seconds, blend_check=blend_check,
+                              now=now, wait=wait, **target)
             ready = _ready_by_type(path)
             stood_out += len(one["stood_out"])
             result["retired"] += one["retired"]
             result["unknown"] += one["unknown"]
+            result["aim_not_confirmed"] += one.get("aim_not_confirmed", 0)
+            result["spottable"] += one.get("spottable", 0)
             if one["issued"]:
                 aimed = {"worker_id": worker, "task_type": pick,
-                         "job_id": one["issued"][0]["job_id"]}
+                         "job_id": one["issued"][0]["job_id"], "aim": aim_label}
             if one["stopped"]:
                 result["stopped"] = one["stopped"]
             if aimed or one["stopped"] or not one["retired"]:
@@ -562,6 +603,8 @@ def issue_to_leads(path: Path, client: httpx.Client, operator_token: str, *,
         result["stood_out"] += stood_out
         if aimed:
             result["aimed"].append(aimed)
+            if owner is not None:
+                owners_done.add(owner)
         elif result["stopped"] is None:
             reason = (f"no ready {' or '.join(types)} test blends in with recent normal work "
                       "(blend-check-v1)" if types and stood_out else
@@ -579,7 +622,12 @@ def _vet_leads(leads: dict[Any, Any], to_test: list[Any],
                unchecked: list[Any]) -> dict[str, dict[str, Any]]:
     """`operator-client-v1`: every rig name the tool will aim a test at or print must be a
     real rig name, and each lead's task types a list of names. Unknown task types are
-    dropped (there are no tests for them). Anything else: refuse, nothing sent."""
+    dropped (there are no tests for them). Anything else: refuse, nothing sent.
+
+    `lead-owner-v1`: a lead's `other_active_rigs_of_owner` must be a whole number 0-10,000
+    when present. Its `owner` is used only when it is an owner label (1-64 letters, digits,
+    `. _ -`; saved in lower case); any other value means "aim at the rig by name", so an
+    odd label from the coordinator is never sent or printed."""
     def bad(what: str) -> PoolError:
         return PoolError(f"the coordinator's vouch check has {what}; nothing was sent")
 
@@ -598,17 +646,31 @@ def _vet_leads(leads: dict[Any, Any], to_test: list[Any],
         if not isinstance(types, list) or len(types) > 64 or \
                 not all(isinstance(t, str) for t in types):
             raise bad(f"task types in the wrong shape for {name}")
-        vetted[name] = {"task_types": sorted({t for t in types if t in tasks.EXECUTORS})}
+        others = lead.get("other_active_rigs_of_owner", 0) if isinstance(lead, dict) else 0
+        if type(others) is not int or not 0 <= others <= 10_000:
+            raise bad(f"a card count in the wrong shape for {name}")
+        owner = lead.get("owner") if isinstance(lead, dict) else None
+        owner = owner.lower() if isinstance(owner, str) and OWNER_LABEL.fullmatch(owner) \
+            else None
+        vetted[name] = {"task_types": sorted({t for t in types if t in tasks.EXECUTORS}),
+                        "owner": owner, "other_active": others}
     return vetted
 
 
 def leads_text(result: dict[str, Any]) -> str:
     verb = "Would aim" if result["dry_run"] else "Aimed"
     lines = [(f"Vouch-check follow-up ({result['policy']}): {result['unchecked_leads']} "
-              f"unchecked lead(s). {verb} a hidden test at {len(result['aimed'])} rig(s).")]
+              f"unchecked lead(s). {verb} a hidden test at {len(result['aimed'])} lead(s).")]
     for item in result["aimed"]:
         job = f"  job {item['job_id']}" if item["job_id"] else ""
-        lines.append(f"  {item['worker_id']}  {item['task_type']}{job}")
+        aim = item.get("aim") or ""
+        via = (f"  via its owner {aim.removeprefix('owner:')} (any of their cards may take "
+               "it)" if aim.startswith("owner:") else "")
+        lines.append(f"  {item['worker_id']}  {item['task_type']}{via}{job}")
+    if result.get("covered"):
+        names = ", ".join(f"{c['worker_id']} ({c['owner']})" for c in result["covered"])
+        lines.append(f"Same person as a lead above, so their one test covers them this run: "
+                     f"{names}.")
     if result["already_waiting"]:
         lines.append(f"Already have an aimed test waiting (left alone): "
                      f"{', '.join(result['already_waiting'])}.")
@@ -619,6 +681,13 @@ def leads_text(result: dict[str, Any]) -> str:
     if result.get("stood_out"):
         lines.append(f"Kept {result['stood_out']} test(s) in the pool because they would stand "
                      "out from recent normal work (blend-check-v1).")
+    if result.get("spottable"):
+        lines.append(f"{result['spottable']} test(s) aimed by name at a rig whose owner runs "
+                     "other active cards: those cards can see themselves passed over while "
+                     "it waits and tell it's a test. Leave out --by-name to aim at the owner.")
+    if result.get("aim_not_confirmed"):
+        lines.append(f"{result['aim_not_confirmed']} test(s) were queued but the coordinator "
+                     "didn't confirm the aim (older coordinator?); they may go to any rig.")
     if result["unknown"]:
         lines.append(f"{result['unknown']} test(s) may or may not have been queued; they are "
                      "crossed off so they can't be sent twice.")
@@ -693,6 +762,10 @@ def main(argv: list[str] | None = None) -> int:
                                 "recent normal work, so the window can't give tests away")
             p.add_argument("--dry-run", action="store_true",
                            help="show who would get a test; send nothing")
+            p.add_argument("--by-name", action="store_true",
+                           help="aim at each lead rig by name even when its owner runs other "
+                                "cards (those cards can then spot the test); default: aim at "
+                                "the owner (lead-owner-v1)")
     args = parser.parse_args(argv)
 
     try:
@@ -741,7 +814,8 @@ def main(argv: list[str] | None = None) -> int:
                 leads = issue_to_leads(args.pool, client, token, task_type=args.task,
                                        max_leads=args.max, ttl_seconds=args.ttl,
                                        dry_run=args.dry_run,
-                                       blend_check=not args.no_blend_check)
+                                       blend_check=not args.no_blend_check,
+                                       by_name=args.by_name)
             print(leads_text(leads))
             clean = not (leads["stopped"] or leads["unknown"] or leads["skipped"]
                          or leads["not_reached"])

@@ -1861,6 +1861,34 @@ class Ledger:
                 "GROUP BY target", (now,)).fetchall()
         return {r["target"].removeprefix("worker:"): int(r["n"]) for r in rows}
 
+    def open_owner_tests(self, now: int) -> dict[str, int]:
+        """`lead-owner-v1`: per owner label (lower case), hidden tests aimed at that person
+        (`target_owner`, `owner-aim-v1`) that one of their rigs can still take (queued or
+        leased, before their deadline). The vouch check counts them for every lead of that
+        owner, so `issue-leads` never sends a person a second test while one waits."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT lower(substr(target, 7)) AS person, COUNT(*) AS n FROM jobs "
+                "WHERE job_kind='challenge' AND target LIKE 'owner:%' "
+                "AND status IN ('queued','leased') AND expires_at>? "
+                "GROUP BY person", (now,)).fetchall()
+        return {r["person"]: int(r["n"]) for r in rows}
+
+    def other_active_rigs(self, now: int) -> dict[str, int]:
+        """`lead-owner-v1`: per rig, how many *other* active, unrevoked rigs share its owner
+        label (only rigs that have some). Same rule as `same_owner_active`, for every rig
+        at once: those are the cards that would see themselves passed over by a test aimed
+        at this rig by name."""
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT t.worker_id AS rig, COUNT(*) AS n FROM workers t JOIN workers w "
+                "ON w.worker_id!=t.worker_id AND w.owner IS NOT NULL "
+                "AND lower(w.owner)=lower(t.owner) "
+                "WHERE t.owner IS NOT NULL AND w.revoked_at IS NULL "
+                "AND w.last_seen_at IS NOT NULL AND w.last_seen_at>? "
+                "GROUP BY t.worker_id", (now - self.active_seconds,)).fetchall()
+        return {r["rig"]: int(r["n"]) for r in rows}
+
     def check_record(self) -> dict[str, dict[str, Any]]:
         """Per worker: owner label, revoked or not, strikes, when the first result that
         became a strike was submitted, and how many hidden known-answer tests it passed."""

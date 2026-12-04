@@ -27,6 +27,15 @@ it by name that it can still take) and the `task_types` it agreed on, and the re
 issue-leads` reads that list and aims one test from the private pool at each, of a task type
 the lead agreed on, so running it twice doesn't pile tests onto the same rig.
 
+Since 0.5.95 (`lead-owner-v1`) each lead also shows `other_active_rigs_of_owner` (the same
+person's other active cards) and `owner_tests_waiting` (hidden tests aimed at that person,
+`target_owner`, that one of their cards can still take), and `aim` says how to aim its
+test: at the owner (`owner:<label>`) when they run other cards, because a test aimed at one
+card by name makes the other cards see themselves passed over (0.5.93/0.5.94); else at the
+rig by name (`worker:<id>`). A lead with either kind of test waiting is left out of
+`leads_to_test`. A lead still counts as checked only once *it* passes a test: if the
+owner's other card takes the one aimed at the owner, the lead stays unchecked.
+
 What this is not:
   - Read-only. No points, statuses, tiers or auditor picks change. What should happen to
     weakly confirmed points is part of scoring v2 (owner decision).
@@ -41,6 +50,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -50,10 +60,30 @@ from .ledger import Ledger
 from .screen import say_lines
 
 VOUCH_RULE = "vouch-check-v1"
+# `lead-owner-v1` (0.5.95): leads say how to aim their test and count owner-aimed tests.
+LEAD_AIM_RULE = "lead-owner-v1"
 ROLE_BY_KIND = {"work": "original", "audit": "audit", "tiebreak": "tie-breaker"}
+OWNER_LABEL = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
 
-def _next_step(worker_id: str) -> str:
+def lead_aim(worker_id: str, owner: str | None, other_active: int) -> str:
+    """`lead-owner-v1`: at the owner when they run other active cards (so none is passed
+    over), else at the rig by name."""
+    if owner and OWNER_LABEL.fullmatch(owner) and other_active > 0:
+        return f"owner:{owner.lower()}"
+    return f"worker:{worker_id}"
+
+
+def _next_step(worker_id: str, aim: str) -> str:
+    if aim.startswith("owner:"):
+        owner = aim.removeprefix("owner:")
+        return (f"Aim a hidden known-answer test at its owner (they run other active cards, "
+                f"which would see themselves passed over by a test aimed at this one by "
+                f"name): POST /v1/challenges with target_owner={owner}, or `python -m "
+                f"app.challenge_pool issue --pool <file> --url <coordinator> --count 1 "
+                f"--owner {owner}` (or `issue-leads` for every unchecked lead at once). "
+                f"The lead counts as checked once it passes one itself; if another of the "
+                f"owner's cards takes it, aim another.")
     return (f"Aim a hidden known-answer test at it: POST /v1/challenges with "
             f"target_worker={worker_id}, or `python -m app.challenge_pool issue --pool <file> "
             f"--url <coordinator> --count 1 --worker {worker_id}` (or `issue-leads` for every "
@@ -62,10 +92,14 @@ def _next_step(worker_id: str) -> str:
 
 
 def build_report(groups: list[dict[str, Any]], record: dict[str, dict[str, Any]],
-                 now: int, open_aimed: dict[str, int] | None = None) -> dict[str, Any]:
-    """Pure function over Ledger.agreement_groups(), Ledger.check_record() and
-    Ledger.open_aimed_tests()."""
+                 now: int, open_aimed: dict[str, int] | None = None,
+                 open_owner: dict[str, int] | None = None,
+                 other_active: dict[str, int] | None = None) -> dict[str, Any]:
+    """Pure function over Ledger.agreement_groups(), Ledger.check_record(),
+    Ledger.open_aimed_tests(), Ledger.open_owner_tests() and Ledger.other_active_rigs()."""
     open_aimed = open_aimed or {}
+    open_owner = open_owner or {}
+    other_active = other_active or {}
     caught = {w for w, r in record.items() if r["strikes"] > 0}
     cases: list[dict[str, Any]] = []
     leads: dict[str, dict[str, Any]] = {}
@@ -101,6 +135,9 @@ def build_report(groups: list[dict[str, Any]], record: dict[str, dict[str, Any]]
     lead_rows = []
     for worker_id, lead in leads.items():
         r = record.get(worker_id, {})
+        owner = r.get("owner")
+        siblings = int(other_active.get(worker_id, 0))
+        aim = lead_aim(worker_id, owner, siblings)
         lead_rows.append({
             "worker_id": worker_id, "owner": r.get("owner"),
             "revoked": bool(r.get("revoked")),
@@ -109,8 +146,11 @@ def build_report(groups: list[dict[str, Any]], record: dict[str, dict[str, Any]]
             "caught_partners": dict(sorted(lead["caught_partners"].items())),
             "hidden_tests_passed": int(r.get("hidden_tests_passed", 0)),
             "open_aimed_tests": int(open_aimed.get(worker_id, 0)),
+            "owner_tests_waiting": int(open_owner.get(owner.lower(), 0)) if owner else 0,
+            "other_active_rigs_of_owner": siblings,
+            "aim": aim,
             "task_types": sorted(lead["task_types"]),
-            "next_step": _next_step(worker_id),
+            "next_step": _next_step(worker_id, aim),
         })
     lead_rows.sort(key=lambda x: (not x["also_caught"], -x["agreed_with_caught"],
                                   x["worker_id"]))
@@ -126,8 +166,11 @@ def build_report(groups: list[dict[str, Any]], record: dict[str, dict[str, Any]]
         "weak_confirmations": {"results": sum(len(c["weak_confirmations"]) for c in cases),
                                "points": sum(c["weak_points"] for c in cases)},
         "unchecked_leads": [x["worker_id"] for x in unchecked],
-        # `lead-tests-v1`: the unchecked leads that don't already have an aimed test waiting.
-        "leads_to_test": [x["worker_id"] for x in unchecked if x["open_aimed_tests"] == 0],
+        # `lead-tests-v1`: the unchecked leads that don't already have an aimed test waiting
+        # (`lead-owner-v1`: aimed at them by name or at their owner).
+        "leads_to_test": [x["worker_id"] for x in unchecked
+                          if x["open_aimed_tests"] == 0 and x["owner_tests_waiting"] == 0],
+        "lead_aim": LEAD_AIM_RULE,
         "note": "Read-only. A lead agreed with a rig that was later caught; honest rigs "
                 "show up too, so it is a reason to aim a hidden test, not proof.",
     }
@@ -135,7 +178,8 @@ def build_report(groups: list[dict[str, Any]], record: dict[str, dict[str, Any]]
 
 def vouch_report(ledger: Ledger, now: int) -> dict[str, Any]:
     return build_report(ledger.agreement_groups(), ledger.check_record(), now,
-                        ledger.open_aimed_tests(now))
+                        ledger.open_aimed_tests(now), ledger.open_owner_tests(now),
+                        ledger.other_active_rigs(now))
 
 
 def render_text(report: dict[str, Any]) -> str:
@@ -159,6 +203,12 @@ def render_text(report: dict[str, Any]) -> str:
                   f"  hidden tests passed: {lead['hidden_tests_passed']}"]
         if lead["open_aimed_tests"]:
             lines.append(f"  aimed hidden test(s) waiting for it: {lead['open_aimed_tests']}")
+        if lead.get("owner_tests_waiting"):
+            lines.append(f"  aimed hidden test(s) waiting for its owner: "
+                         f"{lead['owner_tests_waiting']}")
+        if lead.get("other_active_rigs_of_owner"):
+            lines.append(f"  its owner runs {lead['other_active_rigs_of_owner']} other active "
+                         f"card(s)")
         if not lead["revoked"]:
             lines.append(f"  next: {lead['next_step']}")
     lines += ["", report["note"]]
