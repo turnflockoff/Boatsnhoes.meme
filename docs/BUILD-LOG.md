@@ -2050,3 +2050,4 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **Copying beats choosing.** Picking a "normal-looking" number by hand is a guess; copying one from real recent work matches it by construction, including how often each number shows up.
 3. **Defaults leak.** Nobody chose "tests pay 1 point". It happened because one tool left the field out and the server filled in its default. Look at what a default *says* about who sent the request.
 4. **Comments aren't proof.** The code said "same points as normal work" and was right only in one setup. A test is what turned the comment into a fact.
+- **Full suite on the committed tree (cc26915): 2,955 tests, 2,954 passing, 1 skipped** (the root-only test, as designed).
