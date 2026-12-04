@@ -229,6 +229,13 @@ This assumes the auditor is honest. The rest of this document is about when that
   all skip a rig that can't run the job; a pick made before the rig said so is withdrawn
   without counting. Closes 0.5.97's limit. The list is the rig's own claim: one that claims
   a file it lacks is refused by its own worker and marked as before.
+- **An aimed hidden test none of its rigs can run is refused** (#1, #8, `aim-fit-v1`,
+  0.5.99). After `rig-fit-v1` an AI test aimed at a rig without llama-cli (or on another
+  model file) was still queued, waited unseen until its deadline and expired, while the
+  pool had crossed it off and the operator believed the rig was tested (shown in-process).
+  Now `POST /v1/challenges` refuses such a test (409, nothing queued) and the pool tool
+  keeps it and tries another task type. It judges rigs when the test is sent; a rig that
+  changes afterwards still leaves it waiting (health warns).
 
 ## Order of the next fixes
 

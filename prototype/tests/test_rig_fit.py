@@ -252,12 +252,14 @@ def test_a_hidden_test_is_matched_the_same_way(tmp_path: Path) -> None:
 
 def test_a_test_aimed_by_name_waits_until_the_rig_can_run_it(tmp_path: Path) -> None:
     client, _clock, ledger = make_fit(tmp_path)
-    ask(client, "wk-b", [OTHER])
+    # Queued while wk-b could run it: since 0.5.99 (`aim-fit-v1`, tests/test_aim_fit.py) a
+    # test aimed at a rig already on another file is refused before it is queued.
     r = client.post("/v1/challenges", headers=OP, json={
         "task_type": "llm:generate", "payload": llm_payload("Name a ship."),
         "expected_result": "The Salty Hoe", "ttl_seconds": 600, "target_worker": "wk-b"})
     assert r.status_code == 200, r.text
     test_id = r.json()["job_id"]
+    ask(client, "wk-b", [OTHER])  # then it moved to another file
     assert ask(client, "wk-b", [OTHER]).status_code == 404
     assert ask(client, "wk-b", [current_pin()]).json()["job_id"] == test_id
     assert all(e != "test_assignment_expired" for e, _ in events(ledger, test_id))

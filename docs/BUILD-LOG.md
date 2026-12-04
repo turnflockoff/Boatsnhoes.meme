@@ -2250,3 +2250,31 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 3. **Ask before, not after.** The rig says what it has *before* seeing a job. That ordering is what stops a cheater from using "I can't run that" to skip only the checks.
 4. **New fields need a polite fallback.** Older workers don't send the list, so the coordinator treats "not said" as "unknown", not "nothing". Mixing old and new software keeps working.
 - **Full suite on the committed tree (69c907c): 3,099 tests, 3,098 passing, 1 skipped** (the root-only test, as designed). The two timing failures from the working-tree run did not come back.
+
+## 2026-12-04 (UTC): An aimed hidden test nobody it's aimed at can run is refused (0.5.99)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it waits for your review), and `main` has nothing the drafts branch lacks. Every GPU item left needs the rig or a decision from you. Last hour's change (`rig-fit-v1`) stopped handing rigs work they can't run. I followed it one step further: what happens to a hidden test that is *aimed* at a rig that can't run it?
+
+**Shown before the fix (old code, real pool tool and coordinator, in-process):** a pool with two AI tests; rig wk-a registered without llama-cli. `challenge_pool issue --worker wk-a` printed **"Issued 1"**. wk-a asked for work five times and got nothing (correctly, since 0.5.98). The test expired at its deadline; the ledger shows only `job_created` and `job_expired`, nobody named. The pool had crossed the test off, so that answer was gone. A real AI answer needs the rig and the pinned model file to make, so that's a scarce thing to lose, and you would have believed wk-a had been tested. The same happens for a test aimed at a person or a trust tier whose rigs are all demo-only, or at rigs that last reported another model file.
+
+**Shipped (`aim-fit-v1`)**
+- **The coordinator checks before queuing an aimed test.** It counts the rigs the aim can reach (a named rig that isn't revoked; all of a person's rigs that aren't revoked, quiet ones too, since one may come back; a tier's active rigs right now) and how many can run the test (task type registered, model file among the files they last reported). A rig whose files aren't known yet counts as able.
+- **If some rigs are aimed at but none can run it: `409`, nothing queued, no event.** The reply gives counts only ("of 1 rig(s), 1 didn't list llm:generate when it registered"), never a rig name or the test itself. Accepted aimed tests now reply with `aim_fit` counts.
+- **The pool tool keeps the test.** `issue` puts it back, skips that task type for the rest of the run (one refusal per type, so it doesn't knock on the same door five times) and tries the other types: aiming at a demo-only rig sends a demo test instead. `issue-leads` tries the lead's next task type, or lists the lead as skipped with the reason and moves on.
+- **Operator health:** the "aimed hidden test(s) waiting for a rig" warning now also names this cause, for a test queued while the rig could run it and then the rig changed.
+- **What didn't change:** first-come tests (they wait for any rig, like normal work), the ledger layout and format, points, settings, anything a rig sees.
+
+**Proof**
+- 20 new tests in `tests/test_aim_fit.py`, **19 fail on the old code** (a few only because the reply's `aim_fit` field is new; the replay above, the refusals, the pool keeping the test and the lead follow-up fail on behaviour). The one that passes there checks what must not change: a rig whose files aren't known yet still gets its aimed test.
+- One older test changed on purpose: a `rig-fit-v1` test aimed a test at a rig *already* on another file to check that it waits. That is now refused up front, so the test queues first and then moves the rig.
+- I broke the new code 14 ways on purpose; **14 of 14 caught**.
+- Lint (ruff): no new findings in the files I touched.
+- **Full suite on the working tree: 3,119 tests, 3,117 passing, 2 skipped** (the root-only test, as designed, and a release test that only runs on a committed tree; see the line below).
+
+**Honest limits:** the coordinator judges the rigs at the moment the test is sent. If a rig drops llama-cli or moves to another model file *after* its test was queued, the test still waits until its deadline (health now says why). The task types and files are each rig's own claim. Nothing ran on a GPU.
+
+**What you learned**
+1. **"Sent" isn't "received".** The tool said "Issued 1" and was telling the truth about the coordinator, but not about the rig. A report should say whether the thing can actually happen, not just whether the request was accepted.
+2. **Refuse early, while it's cheap.** Saying no before queuing costs nothing and keeps the test. Saying yes and letting it expire costs a real answer and gives you false confidence.
+3. **One fix moves the problem; follow it.** Last hour stopped rigs being handed jobs they can't run. That made an aimed test for such a rig quietly wait forever. Each fix is worth one more "and then what happens?".
+4. **Don't keep knocking on a closed door.** After one "can't run that type", the pool skips the type for the rest of the run and tries something that fits.

@@ -429,12 +429,14 @@ def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: in
                               "not_confirmed": 0, "aim_not_confirmed": 0,
                               "other_model": states["other"],
                               "no_model_record": states["no_record"],
-                              "model_not_confirmed": 0}
+                              "model_not_confirmed": 0, "no_fit": []}
     tried = 0  # tests used up or retired; one that stood out goes back and doesn't count
 
     for entry in order:
         if tried >= count or len(result["stood_out"]) >= MAX_STOOD_OUT:
             break
+        if entry["task_type"] in result["no_fit"]:
+            continue  # `aim-fit-v1`: none of the aimed rigs can run this type; don't send
         # Cross it off first: if anything below goes wrong, the test is never sent twice.
         pool["entries"] = [e for e in pool["entries"] if e["id"] != entry["id"]]
         record = {"id": entry["id"], "task_type": entry["task_type"],
@@ -517,6 +519,14 @@ def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: in
                                         "by": why})
             save_pool(path, pool)
             continue
+        elif status == 409 and tasks.AIM_FIT_NONE in detail:
+            # `aim-fit-v1`: nothing was queued; no rig it's aimed at can run this task type
+            # (or this model file) now. Back in the pool; skip this type, try the others.
+            pool["used"].remove(record)
+            pool["entries"].append(entry)
+            result["no_fit"].append(entry["task_type"])
+            save_pool(path, pool)
+            continue
         elif status == 409 and tasks.ANSWER_MODEL_STALE in detail:
             # `answer-model-v1`: this machine's registry and the coordinator's disagree on
             # the pinned file; every other test for that model would be refused too.
@@ -569,6 +579,11 @@ def issue_text(result: dict[str, Any]) -> str:
                      "stand out from recent normal work (blend-check-v1):")
         for item in result["stood_out"]:
             lines.append(f"  {item['id']}  {item['task_type']}  by: {item['by'] or '?'}")
+    if result.get("no_fit"):
+        lines.append(f"Kept the {' and '.join(result['no_fit'])} test(s) in the pool: none of "
+                     f"the rigs {result['target']} reaches can run that now (task type not "
+                     "registered, or another model file pinned there), so it would only "
+                     f"have waited and expired ({tasks.AIM_FIT_RULE}).")
     if result.get("spottable"):
         lines.append(f"{result['spottable']} test(s) aimed at a rig whose owner runs other "
                      "active rigs: those rigs can see themselves passed over while it waits "
@@ -596,7 +611,9 @@ def issue_text(result: dict[str, Any]) -> str:
     if result["stopped"]:
         lines.append(f"Stopped: {result['stopped']}")
     if len(result["issued"]) < result["asked"] and not result["stopped"]:
-        if result.get("stood_out"):
+        if result.get("no_fit") and not result.get("stood_out"):
+            lines.append("No other ready test is of a task type those rigs can run.")
+        elif result.get("stood_out"):
             lines.append("No other ready test blends in; add tests that look like normal work "
                          "(same settings, numbers and question lengths), or wait for more "
                          "normal work.")
@@ -699,8 +716,9 @@ def issue_to_leads(path: Path, client: httpx.Client, operator_token: str, *,
         types = [task_type] if task_type else sorted(lead.get("task_types") or [])
         aimed = None
         stood_out = 0
-        for _ in range(1 + RETIRED_RETRIES):
-            pick = next((t for t in types if ready[t] > 0), None)
+        no_fit: list[str] = []  # `aim-fit-v1`: types the coordinator says it can't run
+        for _ in range(1 + RETIRED_RETRIES + len(types)):
+            pick = next((t for t in types if ready[t] > 0 and t not in no_fit), None)
             if pick is None:
                 break
             if dry_run:
@@ -722,6 +740,9 @@ def issue_to_leads(path: Path, client: httpx.Client, operator_token: str, *,
                          "job_id": one["issued"][0]["job_id"], "aim": aim_label}
             if one["stopped"]:
                 result["stopped"] = one["stopped"]
+            if one.get("no_fit") and not (aimed or one["stopped"] or one["retired"]):
+                no_fit.extend(t for t in one["no_fit"] if t not in no_fit)
+                continue  # nothing was queued; try the lead's next task type, if any
             if aimed or one["stopped"] or not one["retired"]:
                 break
             # The test picked had been revealed by a ledger copy and was retired: try another.
@@ -731,7 +752,10 @@ def issue_to_leads(path: Path, client: httpx.Client, operator_token: str, *,
             if owner is not None:
                 owners_done.add(owner)
         elif result["stopped"] is None:
-            reason = (f"no ready {' or '.join(types)} test blends in with recent normal work "
+            reason = (f"none of its rigs can run {' or '.join(no_fit)} now (task type not "
+                      f"registered, or another model file pinned there; {tasks.AIM_FIT_RULE})"
+                      if no_fit and not stood_out else
+                      f"no ready {' or '.join(types)} test blends in with recent normal work "
                       "(blend-check-v1)" if types and stood_out else
                       f"no ready {' or '.join(types)} test left in the pool" if types
                       else "no task type to test it on")

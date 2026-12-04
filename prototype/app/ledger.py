@@ -1460,6 +1460,40 @@ class Ledger:
                 out["on_other_model_file"].append(r["worker_id"])
         return out
 
+    def aim_fit(self, target: str, task_type: str, model_sha256: str | None,
+                now: int) -> dict[str, int]:
+        """`aim-fit-v1`, before an aimed hidden test is queued: of the rigs it could ever go
+        to (`aimed`), how many could run it (`can_run`, by `rig_fits`, so a rig whose files
+        aren't known yet counts as able), how many didn't list its task type
+        (`no_task_type`) and how many last reported other model files (`other_model_file`).
+        A named rig counts while it isn't revoked; a person's rigs count while they aren't
+        revoked, active or not (one may come back); a tier counts its active rigs now, like
+        the pick does. Operator-only numbers, never rig names."""
+        parsed = parse_target(target)
+        out = {"aimed": 0, "can_run": 0, "no_task_type": 0, "other_model_file": 0}
+        if parsed is None:
+            return out
+        kind, value = parsed
+        with closing(self._connect()) as db:
+            if kind == "owner":
+                rigs = [r["worker_id"] for r in db.execute(
+                    "SELECT worker_id FROM workers WHERE revoked_at IS NULL "
+                    "AND owner IS NOT NULL AND lower(owner)=lower(?) ORDER BY worker_id",
+                    (value,))]
+            else:
+                rigs = self._target_candidates(db, parsed, now)
+            caps = self._worker_caps(db, rigs)
+        for w in rigs:
+            out["aimed"] += 1
+            c, pins = caps.get(w), self._rig_pins.get(w)
+            if rig_fits(c, pins, task_type, model_sha256):
+                out["can_run"] += 1
+            elif c is not None and task_type not in c:
+                out["no_task_type"] += 1
+            else:
+                out["other_model_file"] += 1
+        return out
+
     def _stale_check(self) -> StaleCheck:
         """`stale-model-v1`: a checker for one pass (never stale without a stale_checker)."""
         if self.stale_checker is None:

@@ -28,8 +28,8 @@ from .ledger import (MAX_JOB_EVENTS, MAX_PAGE, PAUSE_VERSION, PUBLIC_EVENTS_RULE
 from .models import (MAX_PAYLOAD_CHARS, ChallengeCreate, EnrollmentCreate, JobCreate,
                      JobEnvelope, PauseRequest, ResultSubmission, WorkerRegistration)
 from .ledger_clock import LedgerClock, default_steady
-from .tasks import (ANSWER_MODEL_RULE, ANSWER_MODEL_STALE, BLEND_CHECK_RULE,
-                    BLEND_CHECK_STANDS_OUT)
+from .tasks import (AIM_FIT_NONE, AIM_FIT_RULE, ANSWER_MODEL_RULE, ANSWER_MODEL_STALE,
+                    BLEND_CHECK_RULE, BLEND_CHECK_STANDS_OUT)
 from .security import sha256_text
 from .signing import ManifestSigner, SigningKeyError, fingerprint, verify_manifest
 
@@ -644,7 +644,9 @@ def create_app(settings: Settings | None = None,
         aimed_waiting = snap["aimed_tests"]["waiting_for_rig"]
         if aimed_waiting:
             warnings.append(f"{aimed_waiting} aimed hidden test(s) waiting for a rig: no "
-                            "active rig in that trust tier, or the named rig is revoked")
+                            "active rig in that trust tier, the named rig is revoked, or no "
+                            "rig it is aimed at can run it now (task type or model file; "
+                            "see rig_fit)")
         if snap["queue"]["overdue_leases"]:
             warnings.append(f"{snap['queue']['overdue_leases']} lease(s) past due; they are "
                             "requeued on the next worker request")
@@ -1042,6 +1044,22 @@ def create_app(settings: Settings | None = None,
                     f"{BLEND_CHECK_STANDS_OUT} from recent normal work of this type by: "
                     f"{', '.join(odd)}; nothing was queued ({BLEND_CHECK_RULE})"))
         t = now()
+        aim_fit = None
+        if body.target() is not None:
+            # `aim-fit-v1`: an aimed test none of its rigs can run would wait unseen until
+            # its deadline and expire, and the pool would lose it. Refuse it instead.
+            aim_fit = ledger.aim_fit(body.target(), body.task_type, model_sha256, int(t))
+            if aim_fit["aimed"] and not aim_fit["can_run"]:
+                why = []
+                if aim_fit["no_task_type"]:
+                    why.append(f"{aim_fit['no_task_type']} didn't list {body.task_type} when "
+                               "it registered (no llama-cli there?)")
+                if aim_fit["other_model_file"]:
+                    why.append(f"{aim_fit['other_model_file']} last reported other model "
+                               "files than this test's (pin the same file there)")
+                raise HTTPException(status_code=409, detail=(
+                    f"{AIM_FIT_NONE}: of {aim_fit['aimed']} rig(s), {'; '.join(why)}. Nothing "
+                    f"was queued; aim it elsewhere or send another task type ({AIM_FIT_RULE})"))
         # `test-spread-v1`: held until its own random second; the deadline counts from then
         # (and is signed again when it is released, like a re-check).
         release = test_release_time(t)
@@ -1074,7 +1092,8 @@ def create_app(settings: Settings | None = None,
                 "blend_check": {"rule": BLEND_CHECK_RULE, "checked": body.blend_check},
                 "answer_model": {"rule": ANSWER_MODEL_RULE,
                                  "checked": body.answer_model_sha256 is not None},
-                "siblings": aimed_siblings(body.target_worker, t)}
+                "siblings": aimed_siblings(body.target_worker, t),
+                "aim_fit": (None if aim_fit is None else {"rule": AIM_FIT_RULE, **aim_fit})}
 
     @app.get("/v1/audits")
     def list_audits(x_operator_token: str | None = Header(default=None)) -> dict[str, Any]:

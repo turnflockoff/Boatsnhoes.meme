@@ -248,6 +248,18 @@ BLEND_CHECK_STANDS_OUT = "this hidden test would stand out"
 ANSWER_MODEL_RULE = "answer-model-v1"
 ANSWER_MODEL_STALE = "its answer was made with another model file"
 
+# `aim-fit-v1` (0.5.99, code audit, forty-fifth pass): since `rig-fit-v1` (0.5.98) a rig is
+# only handed work it said it can run, but an *aimed* hidden test was still queued when none
+# of the rigs it was aimed at could run it (shown before the fix, in-process with the real
+# pool tool: an AI test aimed at a rig without llama-cli was reported "Issued 1", waited
+# unseen until its deadline and expired; the pool had crossed it off, so one real model
+# answer was lost and the operator believed that rig had been tested). `POST /v1/challenges`
+# now refuses (409, nothing queued) an aimed test that none of its rigs can run, by task
+# type or by the model files they last reported; the pool tool puts it back and tries
+# another task type. A rig whose files aren't known yet still counts as able.
+AIM_FIT_RULE = "aim-fit-v1"
+AIM_FIT_NONE = "none of the rigs this test is aimed at can run it"
+
 
 class _RepeatedKey(ValueError):
     pass
