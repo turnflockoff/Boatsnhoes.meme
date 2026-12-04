@@ -2340,3 +2340,4 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **Two good rules can cancel each other out.** Last hour's put-back and an older safety rule were each right alone, but together the second quietly undid the first. Testing the *whole routine* (send, expire, reclaim, publish, send again) is what showed it.
 3. **When you loosen a safety rule, test what must stay locked.** Most of the new tests here check that seen tests are *still* refused, because loosening by accident is the dangerous direction.
 4. **Deliberate breaks find missing tests.** Five of my breaks slipped through at first, including "any lease anywhere counts", which would have quietly made the fix do nothing on a busy coordinator.
+- **Full suite on the committed tree (4c70edc): 3,174 tests, 3,173 passing, 1 skipped** (the root-only test, as designed).
