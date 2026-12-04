@@ -119,7 +119,8 @@ def test_the_form_no_longer_picks_out_tests_from_the_pool(tmp_path: Path) -> Non
     p = challenge_pool.load_pool(pool)
     added, skipped = challenge_pool.add_tests(p, [(f"t{i}", {
         "task_type": "llm:generate",
-        "payload": json.dumps(llm(f"Name ship number {i} in the harbour."),
+        # Worded like the normal work below (`test-frame-v1`); only the JSON form differs.
+        "payload": json.dumps(llm(f"Write a boat name about {100 + i} gulls."),
                               separators=(",", ":")),
         "expected_result": "The Salty Hoe"}) for i in range(10)], "file", clock())
     assert (added, skipped) == (10, [])

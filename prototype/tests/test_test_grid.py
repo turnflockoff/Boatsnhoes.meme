@@ -204,13 +204,13 @@ def test_the_blend_check_refuses_an_off_grid_test(tmp_path: Path) -> None:
     client, clock, _ = make(tmp_path)
     even_seed_work(client, clock)
     before = health(client)["hidden_test_grids"]["open"]
-    out = checked(client, llm("hidden job 1", seed=1001))  # as long as normal questions
+    out = checked(client, llm("normal job 41", seed=1001))  # worded like normal work
     assert out.status_code == 409
     detail = out.json()["detail"]
     assert tasks.BLEND_CHECK_STANDS_OUT in detail and detail.endswith(
         "by: seed; nothing was queued (blend-check-v1)") and "1001" not in detail
     assert health(client)["hidden_test_grids"]["open"] == before  # nothing queued
-    assert checked(client, llm("hidden job 1", seed=1002)).status_code == 200
+    assert checked(client, llm("normal job 41", seed=1002)).status_code == 200
 
 
 def test_the_check_and_the_warning_always_agree(tmp_path: Path) -> None:

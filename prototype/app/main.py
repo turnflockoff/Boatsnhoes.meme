@@ -789,6 +789,17 @@ def create_app(settings: Settings | None = None,
                             "jobs of the same type use, so a rig can pick them out by it "
                             "(threat model #11). Write test questions about as long as normal "
                             "work's, on as many lines; see hidden_test_lengths")
+        # `test-frame-v1`: hidden tests whose question isn't wrapped like normal work's.
+        test_frames = ledger.test_frames()
+        if test_frames["unlike_work"]:
+            warnings.append(f"{test_frames['unlike_work']} open hidden test(s) differ by "
+                            f"{', '.join(test_frames['traits'])} from what every one of the "
+                            f"newest {test_frames['work_jobs_compared']} normal questions of "
+                            "the same type shares (the same opening or ending words, or all "
+                            "with or all without other alphabets, digits or outer spaces), so "
+                            "a rig can pick them out by it (threat model #11). Write test "
+                            "questions the way normal work's are written; see "
+                            "hidden_test_frames")
         # `answer-model-v1`: jobs made for a model file that isn't pinned any more.
         other_model = jobs_on_other_model()
         if other_model["total"]:
@@ -878,6 +889,7 @@ def create_app(settings: Settings | None = None,
                 "hidden_test_ranges": test_ranges,
                 "hidden_test_grids": test_grids,
                 "hidden_test_lengths": test_lengths,
+                "hidden_test_frames": test_frames,
                 "open_jobs_other_model": other_model,
                 "rig_fit": fit,
                 "lookalike_names": lookalikes,

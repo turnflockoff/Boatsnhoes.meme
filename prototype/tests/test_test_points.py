@@ -15,6 +15,7 @@ no recent normal job of their type pays; and `blend_check` refuses such a test u
 from __future__ import annotations
 
 import random
+import secrets
 from collections import Counter
 from pathlib import Path
 
@@ -95,7 +96,9 @@ def test_pool_tests_no_longer_stand_out_by_their_points(tmp_path: Path) -> None:
     for i in range(40):
         clock.t += 3
         if i % 4 != 3:  # normal work first: a test sent before any pays the default
-            kinds[work(client, f"work {i}")] = "work"
+            # Random hex like the pool's demo tests (`test-frame-v1`: "work 3" beside
+            # "9f2c..." would give the tests away by their wording).
+            kinds[work(client, secrets.token_hex(16))] = "work"
         else:
             out = challenge_pool.issue_tests(pool, client, OPERATOR, 1, now=clock,
                                              wait=lambda s: None)

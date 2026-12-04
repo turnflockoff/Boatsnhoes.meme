@@ -1176,10 +1176,11 @@ class Ledger:
     def work_profile(self, task_type: str,
                      limit: int = WORK_WINDOW_SAMPLE) -> dict[str, Any] | None:
         """What the newest `limit` normal jobs of `task_type` look like to a rig, for the
-        three warnings below and for `blend-check-v1`: `few` (settings normal work keeps to
+        warnings below and for `blend-check-v1`: `few` (settings normal work keeps to
         a few values, each used twice on average or more: `test-settings-v1`), `ranges`
-        (every number setting's values: `test-range-v1`) and `lengths` (question length
-        and line count: `test-length-v1`). None for an unknown task type."""
+        (every number setting's values: `test-range-v1`), `lengths` (question length
+        and line count: `test-length-v1`) and `frame` (the opening, ending and yes/no
+        traits every question shares: `test-frame-v1`). None for an unknown task type."""
         executor = tasks.EXECUTORS.get(task_type)
         if executor is None:
             return None
@@ -1190,7 +1191,9 @@ class Ledger:
         seen: dict[str, list[Any]] = {}
         ranges: dict[str, list[int]] = {}
         lengths: dict[str, list[int]] = {}
+        texts: list[str] = []
         for r in rows:
+            texts.append(executor.recognisable_text(r[0]))
             for name, value in executor.visible_settings(r[0]).items():
                 seen.setdefault(name, []).append(value)
                 if isinstance(value, int):  # visible_settings drops booleans
@@ -1200,7 +1203,8 @@ class Ledger:
         # Only settings normal work keeps to a few values can single a test out by value.
         few = {name: set(values) for name, values in seen.items()
                if 2 * len(set(values)) <= len(values)}
-        return {"few": few, "ranges": ranges, "lengths": lengths, "work_jobs": len(rows)}
+        return {"few": few, "ranges": ranges, "lengths": lengths,
+                "frame": tasks.work_frame(texts), "work_jobs": len(rows)}
 
     @staticmethod
     def stands_out(task_type: str, payload: str,
@@ -1209,8 +1213,10 @@ class Ledger:
         out from `profile`, per rule: `settings` (a value normal work never uses, for a
         setting it keeps to a few values), `ranges` (a number well outside normal work's
         spread, `tasks.outside_work_range`), `lengths` (question length or line count
-        well outside, `tasks.unlike_work_length`) and `grids` (a number off the step every
-        normal value sits on, `tasks.off_work_grid`). Names only, never values."""
+        well outside, `tasks.unlike_work_length`), `grids` (a number off the step every
+        normal value sits on, `tasks.off_work_grid`) and `frames` (the question lacks an
+        opening, ending or trait every normal question shares, `tasks.unlike_work_frame`).
+        Names only, never values."""
         executor = tasks.EXECUTORS[task_type]
         visible = executor.visible_settings(payload)
         return {
@@ -1225,6 +1231,8 @@ class Ledger:
             "grids": {name for name, value in visible.items()
                       if isinstance(value, int) and name in profile["ranges"]
                       and tasks.off_work_grid(profile["ranges"][name], value)},
+            "frames": tasks.unlike_work_frame(profile["frame"],
+                                              executor.recognisable_text(payload)),
         }
 
     def blend_check(self, task_type: str, payload: str,
@@ -1239,7 +1247,8 @@ class Ledger:
         if profile is None:
             return []
         found = self.stands_out(task_type, payload, profile)
-        odd = found["settings"] | found["ranges"] | found["lengths"] | found["grids"]
+        odd = (found["settings"] | found["ranges"] | found["lengths"] | found["grids"]
+               | found["frames"])
         if reward_points is not None:
             paid = set(self.work_points(task_type))
             if paid and int(reward_points) not in paid:
@@ -1312,6 +1321,19 @@ class Ledger:
         open_tests, unlike, names = self._open_tests_standing_out("lengths")
         return {"rule": tasks.TEST_LENGTH_RULE, "open": open_tests, "unlike_work": unlike,
                 "measures": sorted(names), "work_jobs_compared": WORK_WINDOW_SAMPLE,
+                "min_work_jobs": tasks.RANGE_MIN_WORK}
+
+    # -- hidden tests' question wording (`test-frame-v1`) --------------------------------
+    def test_frames(self) -> dict[str, Any]:
+        """Operator-only numbers for `test-frame-v1` (code audit, fifty-first pass): open
+        hidden tests (queued or leased, held ones too) whose question lacks the opening or
+        ending every one of the newest normal questions of the same type shares, or differs
+        on a yes/no trait they all agree on (`tasks.unlike_work_frame`: no plain-ASCII,
+        digits, outer spaces). `traits` names what gave tests away; never the text, the
+        opening or which tests."""
+        open_tests, unlike, names = self._open_tests_standing_out("frames")
+        return {"rule": tasks.TEST_FRAME_RULE, "open": open_tests, "unlike_work": unlike,
+                "traits": sorted(names), "work_jobs_compared": WORK_WINDOW_SAMPLE,
                 "min_work_jobs": tasks.RANGE_MIN_WORK}
 
     def note(self, now: int, event: str, job_id: str | None = None,

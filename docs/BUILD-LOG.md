@@ -2427,3 +2427,33 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **The greatest common divisor finds hidden grids.** Take the distance from the smallest value to every other one; the biggest number that divides all those distances is the grid's step. Using distances (not the values themselves) also finds grids that don't start at zero, like "odd numbers only".
 3. **Check how often a rule is wrong before trusting it.** Twenty random seeds all being even (or all odd) is like twenty coins all landing the same way up: about 1 in 500,000. That's why this warning practically never fires on honest, random work.
 4. **One rule, two places.** The same code decides the health warning and the before-sending refusal, and a test checks they always agree, so the warning and the refusal can never drift apart.
+
+## 2026-12-04 (UTC): a test that skips normal work's usual opening words no longer gives itself away (0.5.105)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it waits for your review), and `main` has nothing the drafts branch lacks. Every GPU item left needs the rig or a decision from you. The last two passes both wrote down the same open gap in threat model row #11: "the prompt's wording, language and topic still aren't checked". It needs neither the rig nor a decision, so I closed the part of it that can be measured: the template around the question.
+
+**Shown before the fix (old code, in-process coordinator, one rig taking every job):** 30 normal AI questions from a script that starts every one with `Answer in one short line: ` and ends it with `?`, then 10 hidden tests written by hand without that opening, just as long, with seeds from the same range. The rig's rule "no opening = test" picked out **10 of 10 tests, with no normal job flagged**, before running any of them. Operator health said nothing: settings, number ranges, number steps and question lengths all fit.
+
+**Shipped (`test-frame-v1`)**
+- **What every normal question shares.** From the newest 200 normal questions of a type (at least 20), the coordinator takes the longest opening they all have, the longest ending they all have, and three yes/no traits they might all agree on: letters outside plain ASCII (accents, other alphabets, emoji), digits, and a space or line break at either end.
+- **A warning when an open hidden test doesn't fit** (`hidden_test_frames` in operator health), naming only what differs (`text_start`, `text_end`, `text_non_ascii`, `text_digits`, `text_outer_space`), never the words.
+- **Refused before it is sent.** The blend check (on by default in `challenge_pool issue` and `issue-leads`) refuses such a test with `409`; nothing is queued and the pool keeps it.
+- **Varied normal work is left alone:** hand-typed questions with different openings and endings share nothing, so nothing is compared.
+- **What didn't change:** the ledger layout, points, anything a rig sees.
+
+**Proof**
+- 20 new tests in `tests/test_test_frame.py`; **19 fail on the old code**. The 20th passes on both on purpose: it checks that varied normal work gives no warning.
+- I also re-ran the leak replay on the old code with only the new warning check taken out: 10 of 10 tests spotted, no older warning fired.
+- **Four older test files had exactly this tell**, and the new check caught it: their normal work read `normal job 3` while their hidden tests read `hidden job 1`, or normal work was `work 3` while the pool's demo tests were random hex. I re-worded those hidden tests like their own normal work; what each of those tests checks is unchanged.
+- False alarms: an opening or ending shared by chance practically never happens. A trait only some questions have (a digit in 1 of 10) can be missing from all 20 newest by chance, and then a test with a digit really is the odd one out. Worst case about 1 test in 57 with only 20 normal questions to compare, 1 in 550 with 200. A flagged test isn't lost, it waits in the pool.
+- I broke the new code 13 ways on purpose; **13 of 13 were caught**.
+- Lint (ruff): the new test file is clean; the files I touched have the same older findings as before.
+- **Full suite on the working tree: 3,259 passing, 2 skipped** (the root-only test, as designed, and a release test that only runs on a committed tree).
+
+**Honest limits:** a warning and a pre-send check, not a fix: the coordinator can't reword a test without changing its right answer, so tests have to be written the way normal work is. A test that keeps the template but has a different topic or style in the middle isn't caught, nor is French among English (same alphabet). Nothing ran on a GPU.
+
+**What you learned**
+1. **Templates are fingerprints.** Scripts wrap every question the same way. Anything written by a different hand, even if it's the right length and has the right numbers, can be spotted by what's missing around it.
+2. **"Longest common prefix" is a simple, strong tool.** Line up every normal question and keep the letters they all start with; do the same backwards for the endings. If 200 questions share it and one doesn't, that one stands out.
+3. **A new check can find old mistakes.** Four of our own tests had hidden tests that a real rig could have spotted. Turning the check on showed them right away, which is a good sign the check works.
+4. **Rare traits make weak, real tells.** If none of the last 20 questions had a digit, a question with a digit is unusual, even if that happened by chance. Comparing against more normal work (200, not 20) makes those chance alarms ten times rarer.

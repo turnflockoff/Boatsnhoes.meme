@@ -30,7 +30,7 @@ from tests.test_audits import MODEL_ID, Clock, pinned  # noqa: F401  (pytest fix
 from tests.test_challenge_pool import mock_client
 from tests.test_lead_tests import coordinator, pool_with
 from tests.test_payload_form import job, llm
-from tests.test_test_length import length_warnings, normal_questions, question
+from tests.test_test_length import WORDS, length_warnings, normal_questions, question
 from tests.test_test_range import health, make, range_warnings
 
 pytestmark = pytest.mark.usefixtures("pinned")
@@ -49,12 +49,14 @@ def open_tests(client: WorkerClient) -> int:
 
 def one_liners(tmp_path: Path, count: int = 30, rng_seed: int = 39):
     """A coordinator with `count` one-line normal questions of 20-90 characters, random
-    seeds 1-1000 and max_tokens always 16."""
+    seeds 1-1000 and max_tokens always 16. Each starts with a word and a number
+    (`test-frame-v1`: no opening shared by all, and every one has a digit), so the tests
+    below are written the same way: a tag with a digit in it."""
     client, clock, app = make(tmp_path)
     rng = random.Random(rng_seed)
     for i in range(count):
         clock.t += 1
-        q = question(rng, f"n{i}", rng.randint(20, 90))
+        q = question(rng, f"{WORDS[i % len(WORDS)]}{i}", rng.randint(20, 90))
         assert job(client, json.dumps(llm(q, seed=rng.randint(1, 1000)))).status_code == 200
     return client, clock, rng
 
@@ -83,7 +85,7 @@ def test_without_the_check_a_test_that_stands_out_is_queued_and_only_then_warned
     """The old behaviour (still what `--no-blend-check` does): the pool tool sends a long
     test among one-liners; it is queued, rigs can take it, and health warns afterwards."""
     client, clock, rng = one_liners(tmp_path)
-    path = pool_of(tmp_path, [question(rng, "long", 450)])
+    path = pool_of(tmp_path, [question(rng, "long1", 450)])
     out = challenge_pool.issue_tests(path, client, OPERATOR, 1, blend_check=False,
                                      now=clock, wait=lambda s: None)
     assert len(out["issued"]) == 1 and out["stood_out"] == []
@@ -96,7 +98,7 @@ def test_without_the_check_a_test_that_stands_out_is_queued_and_only_then_warned
 
 def test_a_long_test_is_refused_before_it_is_queued(tmp_path: Path) -> None:
     client, clock, rng = one_liners(tmp_path)
-    out = checked(client, llm(question(rng, "long", 450), seed=500))
+    out = checked(client, llm(question(rng, "long1", 450), seed=500))
     assert out.status_code == 409
     detail = out.json()["detail"]
     assert tasks.BLEND_CHECK_STANDS_OUT in detail and "by: prompt_chars;" in detail
@@ -108,7 +110,7 @@ def test_a_long_test_is_refused_before_it_is_queued(tmp_path: Path) -> None:
 def test_a_test_that_blends_in_is_queued_and_the_reply_says_it_was_checked(
         tmp_path: Path) -> None:
     client, clock, rng = one_liners(tmp_path)
-    out = checked(client, llm(question(rng, "ok", 55), seed=500))
+    out = checked(client, llm(question(rng, "ok1", 55), seed=500))
     assert out.status_code == 200, out.text
     assert out.json()["blend_check"] == {"rule": "blend-check-v1", "checked": True}
     assert open_tests(client) == 1 and length_warnings(client) == []
@@ -118,7 +120,7 @@ def test_off_by_default_on_the_api_so_older_scripts_still_work(tmp_path: Path) -
     client, clock, rng = one_liners(tmp_path)
     out = client.post("/v1/challenges", headers=OP, json={
         "task_type": "llm:generate", "expected_result": ANSWER,
-        "payload": json.dumps(llm(question(rng, "long", 450), seed=500))})
+        "payload": json.dumps(llm(question(rng, "long1", 450), seed=500))})
     assert out.status_code == 200
     assert out.json()["blend_check"] == {"rule": "blend-check-v1", "checked": False}
 
@@ -129,14 +131,14 @@ def test_off_by_default_on_the_api_so_older_scripts_still_work(tmp_path: Path) -
 ])
 def test_settings_and_numbers_are_checked_too(tmp_path: Path, settings, name) -> None:
     client, clock, rng = one_liners(tmp_path)
-    out = checked(client, llm(question(rng, "x", 55)) | {"seed": 500} | settings)
+    out = checked(client, llm(question(rng, "x1", 55)) | {"seed": 500} | settings)
     assert out.status_code == 409
     assert out.json()["detail"].split(" by: ")[1].split(";")[0] == name
 
 
 def test_several_things_are_all_named(tmp_path: Path) -> None:
     client, clock, rng = one_liners(tmp_path)
-    out = checked(client, llm(question(rng, "x", 450, lines=3), seed=90_000, max_tokens=64))
+    out = checked(client, llm(question(rng, "x1", 450, lines=3), seed=90_000, max_tokens=64))
     assert out.status_code == 409
     assert out.json()["detail"].split(" by: ")[1].split(";")[0] == (
         "max_tokens, prompt_chars, prompt_lines, seed")
@@ -146,7 +148,7 @@ def test_too_little_normal_work_to_tell_lets_the_test_through(tmp_path: Path) ->
     """Same as the warnings: under RANGE_MIN_WORK normal jobs they say nothing, so neither
     does the check (operator health still warns when every job of a type is a test)."""
     client, clock, rng = one_liners(tmp_path, count=tasks.RANGE_MIN_WORK - 1)
-    assert checked(client, llm(question(rng, "long", 450), seed=500)).status_code == 200
+    assert checked(client, llm(question(rng, "long1", 450), seed=500)).status_code == 200
 
 
 def test_the_wrong_answer_is_still_refused_first(tmp_path: Path) -> None:
@@ -161,7 +163,7 @@ def test_needs_the_operator(tmp_path: Path) -> None:
     client, clock, rng = one_liners(tmp_path)
     out = client.post("/v1/challenges", json={
         "task_type": "llm:generate", "expected_result": ANSWER, "blend_check": True,
-        "payload": json.dumps(llm(question(rng, "long", 450)))})
+        "payload": json.dumps(llm(question(rng, "long1", 450)))})
     assert out.status_code in (401, 403)
 
 
@@ -179,7 +181,8 @@ def test_the_check_and_the_warnings_always_agree(tmp_path: Path) -> None:
         assert out.status_code == 200
         warned = bool(length_warnings(client) or range_warnings(client)
                       or [w for w in health(client)["warnings"]
-                          if "normal work keeps to a few values" in w])
+                          if "normal work keeps to a few values" in w
+                          or "hidden_test_frames" in w])
         with ledger._connect() as db:
             stored = db.execute("SELECT payload FROM jobs WHERE job_id=?",
                                 (out.json()["job_id"],)).fetchone()[0]

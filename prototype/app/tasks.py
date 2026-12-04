@@ -266,6 +266,61 @@ def unlike_work_length(work_values: list[int], value: int) -> bool:
     return value < lo - RANGE_GAPS * gap or value > hi + RANGE_GAPS * gap
 
 
+# `test-frame-v1` (code audit, fifty-first pass): what the length warning can't see. The
+# question reaches the rig as typed, and a submitter's script wraps every question the same
+# way: the same opening ("Answer in one short line: "), the same ending ("?" or "\nAnswer:"),
+# plain ASCII only, no digits. A test written by hand that leaves the wrapper out stands out
+# to a rig that has seen enough normal jobs, however long it is (shown before the fix: 30
+# templated normal questions and 10 tests without the opening, "no opening = test" picked
+# out 10 of 10, no normal job flagged, no warning). Operator health now warns when every one
+# of at least RANGE_MIN_WORK newest normal questions shares an opening or an ending and an
+# open test doesn't, or when they all agree on a yes/no trait (TEXT_TRAITS) and the test
+# doesn't. Normal questions that vary there (half with digits, endings of all kinds) give
+# no frame, so nothing is compared.
+TEST_FRAME_RULE = "test-frame-v1"
+TEXT_TRAITS: dict[str, Callable[[str], bool]] = {
+    # Any letter or sign outside plain ASCII (accents, other alphabets, emoji, curly quotes).
+    "text_non_ascii": lambda text: any(ord(c) > 127 for c in text),
+    "text_digits": lambda text: any(c.isdigit() for c in text),
+    # Starts or ends with a space, tab or line break.
+    "text_outer_space": lambda text: text != text.strip(),
+}
+
+
+def work_frame(texts: list[str]) -> dict[str, Any]:
+    """`test-frame-v1`: what every one of `texts` (normal questions) shares: `start` (the
+    longest opening all of them have), `end` (the longest ending) and `traits` (each
+    TEXT_TRAITS name all of them agree on -> that value). {} with fewer than RANGE_MIN_WORK
+    texts. Never raises."""
+    if len(texts) < RANGE_MIN_WORK:
+        return {}
+    traits = {}
+    for name, has in TEXT_TRAITS.items():
+        values = {has(text) for text in texts}
+        if len(values) == 1:
+            traits[name] = values.pop()
+    return {"start": os.path.commonprefix(texts),
+            "end": os.path.commonprefix([text[::-1] for text in texts])[::-1],
+            "traits": traits}
+
+
+def unlike_work_frame(frame: dict[str, Any], text: str) -> set[str]:
+    """`test-frame-v1`: names of what `text` (one hidden test's question) doesn't share
+    with every normal question in `frame` (`work_frame`): `text_start`, `text_end`, or a
+    TEXT_TRAITS name. Empty when it fits, or when `frame` is {}. Names only, never text."""
+    if not frame:
+        return set()
+    odd = set()
+    if frame["start"] and not text.startswith(frame["start"]):
+        odd.add("text_start")
+    if frame["end"] and not text.endswith(frame["end"]):
+        odd.add("text_end")
+    for name, value in frame["traits"].items():
+        if TEXT_TRAITS[name](text) != value:
+            odd.add(name)
+    return odd
+
+
 # `blend-check-v1` (code audit, thirty-ninth pass): the three warnings above only fire once a
 # test is already queued, i.e. once rigs can already see it; and the pool tool sent tests
 # without asking, so a test that stood out went out anyway (shown before the fix: a
