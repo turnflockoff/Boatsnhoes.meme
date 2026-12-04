@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import shutil
 import unicodedata
@@ -197,6 +198,43 @@ def outside_work_range(work_values: list[int], value: int) -> bool:
     lo, hi = min(work_values), max(work_values)
     gap = (hi - lo) / (n - 1)
     return value < lo - RANGE_GAPS * gap or value > hi + RANGE_GAPS * gap
+
+
+# `test-grid-v1` (code audit, fiftieth pass): what `test-range-v1` left open. A submitter's
+# script that draws `2 * randint(...)`, or rounds max_tokens to a multiple of 8 or a timeout
+# to 5 seconds, puts every normal value on one grid; a hand-written test inside the range
+# but off that grid (an odd seed among even ones) still stands out to a rig that has seen
+# enough normal jobs (shown before the fix: 10 of 10 tests spotted, no normal job flagged,
+# no warning). The grid's step is the largest whole number that divides the distance
+# between every pair of normal values, so it also finds grids that don't start at 0 (odd
+# seeds only: step 2). Operator health now warns when an open test's value is off a step
+# of 2 or more that at least RANGE_MIN_WORK spread-out normal values share. Random normal
+# values almost never share one (20 random seeds all even or all odd: about 1 in 500,000),
+# so a test drawn the way normal work draws its values is practically never flagged.
+TEST_GRID_RULE = "test-grid-v1"
+
+
+def work_step(work_values: list[int]) -> int:
+    """`test-grid-v1`: the largest whole number dividing the distance between every pair of
+    `work_values` (1: no grid), or 0 when there are fewer than two different values."""
+    if not work_values:
+        return 0
+    lo = min(work_values)
+    step = 0
+    for v in work_values:
+        step = math.gcd(step, v - lo)
+    return step
+
+
+def off_work_grid(work_values: list[int], value: int) -> bool:
+    """`test-grid-v1`: True when every one of `work_values` sits on one step of 2 or more
+    (`work_step`) and `value` doesn't. Same conditions as `outside_work_range`: only for
+    settings normal work spreads out and with at least RANGE_MIN_WORK values. Never raises."""
+    n = len(work_values)
+    if n < RANGE_MIN_WORK or 2 * len(set(work_values)) <= n:
+        return False
+    step = work_step(work_values)
+    return step >= 2 and (value - min(work_values)) % step != 0
 
 
 # `test-length-v1` (code audit, thirty-eighth pass): what neither the standard form nor the

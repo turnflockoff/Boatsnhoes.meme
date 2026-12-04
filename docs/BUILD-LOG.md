@@ -2400,3 +2400,30 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 3. **When you change how a fingerprint is made, old stored fingerprints don't change with it.** The pool only kept fingerprints, not the questions, so it now checks new tests under the old rule too. Keeping the raw input where it's safe makes future rule changes easier.
 4. **A "missed" deliberate break can mean dead code.** One break changed nothing because another line already did the same check. That's a hint to simplify, not a missing test.
 - **Full suite on the committed tree (b2810b6): 3,222 tests, 3,221 passing, 1 skipped** (the root-only test, as designed).
+
+## 2026-12-04 (UTC): an odd seed among even ones no longer gives a hidden test away (0.5.104)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it waits for your review), and `main` has nothing the drafts branch lacks. Every GPU item left needs the rig or a decision from you. The threat model's row #11 still listed a gap that needs neither, written down in 0.5.89: "a value inside the range but where normal work never puts one, e.g. odd seeds when normal work uses even ones, still isn't caught". I closed it.
+
+**Shown before the fix (old code, in-process coordinator, one rig taking every job):** 30 normal AI jobs from a script that only picks even seeds (2-2000), then 10 hidden tests with odd seeds inside that same range. The rig's rule "odd seed = test" picked out **10 of 10 tests, with no normal job flagged**, before running any of them. Operator health said nothing: every seed was different, so the "a value normal work never uses" warning stayed quiet, and every seed was inside the range, so the "well outside the range" warning did too.
+
+**Shipped (`test-grid-v1`)**
+- **The step of normal work.** The coordinator finds the largest whole number that divides the distance between every pair of normal values: even seeds give 2, odd-only seeds also give 2 (the distances between odd numbers are even), `max_tokens` rounded to 8 gives 8, seeds 7, 1007, 2007... give 1000. Random values give 1, meaning no grid.
+- **A warning when an open hidden test is off that step** (`hidden_test_grids` in operator health), naming only the setting. Same conditions as the range warning: at least 20 of the newest 200 normal jobs of that type, and only for settings normal work spreads out.
+- **Refused before it is sent.** The blend check (`blend_check: true`, on by default in `challenge_pool issue` and `issue-leads`) now refuses such a test with `409`; nothing is queued and the pool keeps it.
+- **What didn't change:** the ledger layout, points, anything a rig sees.
+
+**Proof**
+- 19 new tests in `tests/test_test_grid.py`; **16 fail on the old code**. The other 3 pass on both on purpose: the leak replay (it must still leak, to prove the gap was real), a few-values setting (the older warning's job), and the "check and warning agree" property (trivially true when neither exists).
+- False alarms: in 4,000 simulated trials with random normal seeds, a test drawn the same way was never flagged (20 random seeds all even, or all odd, happens about 1 in 500,000 times); with even normal seeds, every odd test seed was caught.
+- I broke the new code 10 ways on purpose (wrong minimum step, grid measured from 0 instead of the lowest value, missing "enough work" or "spread out" condition, wrong step maths, check not wired into the blend check or health); **10 of 10 were caught**.
+- Lint (ruff): no new findings in the files I touched (same 8 older findings before and after).
+- **Full suite on the working tree: 3,239 passing, 2 skipped** (the root-only test, as designed, and a release test that only runs on a committed tree).
+
+**Honest limits:** a warning and a pre-send check, not a fix: the coordinator can't change a test's seed without changing its right answer, so tests have to be written the way normal work picks its numbers. Patterns other than a fixed step (seeds that always end in 7, or are always perfect squares) still aren't caught, nor is the wording or topic of a question. Nothing ran on a GPU.
+
+**What you learned**
+1. **A pattern is a fingerprint.** Even if every number is different and inside the normal range, "always even" is a habit, and anything that breaks the habit stands out. Cheaters look for habits, not single values.
+2. **The greatest common divisor finds hidden grids.** Take the distance from the smallest value to every other one; the biggest number that divides all those distances is the grid's step. Using distances (not the values themselves) also finds grids that don't start at zero, like "odd numbers only".
+3. **Check how often a rule is wrong before trusting it.** Twenty random seeds all being even (or all odd) is like twenty coins all landing the same way up: about 1 in 500,000. That's why this warning practically never fires on honest, random work.
+4. **One rule, two places.** The same code decides the health warning and the before-sending refusal, and a test checks they always agree, so the warning and the refusal can never drift apart.

@@ -1208,8 +1208,9 @@ class Ledger:
         """Which settings or measures of one hidden test's (standard-form) payload stand
         out from `profile`, per rule: `settings` (a value normal work never uses, for a
         setting it keeps to a few values), `ranges` (a number well outside normal work's
-        spread, `tasks.outside_work_range`) and `lengths` (question length or line count
-        well outside, `tasks.unlike_work_length`). Names only, never values."""
+        spread, `tasks.outside_work_range`), `lengths` (question length or line count
+        well outside, `tasks.unlike_work_length`) and `grids` (a number off the step every
+        normal value sits on, `tasks.off_work_grid`). Names only, never values."""
         executor = tasks.EXECUTORS[task_type]
         visible = executor.visible_settings(payload)
         return {
@@ -1221,6 +1222,9 @@ class Ledger:
             "lengths": {name for name, value in executor.visible_measures(payload).items()
                         if name in profile["lengths"]
                         and tasks.unlike_work_length(profile["lengths"][name], value)},
+            "grids": {name for name, value in visible.items()
+                      if isinstance(value, int) and name in profile["ranges"]
+                      and tasks.off_work_grid(profile["ranges"][name], value)},
         }
 
     def blend_check(self, task_type: str, payload: str,
@@ -1235,7 +1239,7 @@ class Ledger:
         if profile is None:
             return []
         found = self.stands_out(task_type, payload, profile)
-        odd = found["settings"] | found["ranges"] | found["lengths"]
+        odd = found["settings"] | found["ranges"] | found["lengths"] | found["grids"]
         if reward_points is not None:
             paid = set(self.work_points(task_type))
             if paid and int(reward_points) not in paid:
@@ -1284,6 +1288,17 @@ class Ledger:
         `settings` names which settings gave tests away; never their values or which tests."""
         open_tests, outside, names = self._open_tests_standing_out("ranges")
         return {"rule": tasks.TEST_RANGE_RULE, "open": open_tests, "outside_work_range": outside,
+                "settings": sorted(names), "work_jobs_compared": WORK_WINDOW_SAMPLE,
+                "min_work_jobs": tasks.RANGE_MIN_WORK}
+
+    def test_grids(self) -> dict[str, Any]:
+        """Operator-only numbers for `test-grid-v1` (code audit, fiftieth pass): open hidden
+        tests (queued or leased, held ones too) with a number setting inside or outside
+        normal work's range but off the step every one of the newest normal jobs of the same
+        type sits on (`tasks.off_work_grid`: odd seeds among even ones). `settings` names
+        which settings gave tests away; never their values, the step or which tests."""
+        open_tests, off_grid, names = self._open_tests_standing_out("grids")
+        return {"rule": tasks.TEST_GRID_RULE, "open": open_tests, "off_work_grid": off_grid,
                 "settings": sorted(names), "work_jobs_compared": WORK_WINDOW_SAMPLE,
                 "min_work_jobs": tasks.RANGE_MIN_WORK}
 

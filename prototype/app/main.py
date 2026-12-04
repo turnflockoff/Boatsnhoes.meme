@@ -771,6 +771,15 @@ def create_app(settings: Settings | None = None,
                             "of the same type spread it over, so a rig can pick them out by it "
                             "(threat model #11). Pick test values from the same range normal "
                             "work uses; see hidden_test_ranges")
+        # `test-grid-v1`: hidden tests whose number settings are off the step normal work uses.
+        test_grids = ledger.test_grids()
+        if test_grids["off_work_grid"]:
+            warnings.append(f"{test_grids['off_work_grid']} open hidden test(s) use a value "
+                            f"for {', '.join(test_grids['settings'])} that is off the step "
+                            f"every one of the newest {test_grids['work_jobs_compared']} "
+                            "normal jobs of the same type sits on, so a rig can pick them out "
+                            "by it (threat model #11). Pick test values the way normal work "
+                            "does; see hidden_test_grids")
         # `test-length-v1`: hidden tests whose question is much longer or shorter than normal work's.
         test_lengths = ledger.test_lengths()
         if test_lengths["unlike_work"]:
@@ -867,6 +876,7 @@ def create_app(settings: Settings | None = None,
                 "hidden_test_points": test_points,
                 "hidden_test_settings": test_settings,
                 "hidden_test_ranges": test_ranges,
+                "hidden_test_grids": test_grids,
                 "hidden_test_lengths": test_lengths,
                 "open_jobs_other_model": other_model,
                 "rig_fit": fit,
