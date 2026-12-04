@@ -2457,3 +2457,4 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **"Longest common prefix" is a simple, strong tool.** Line up every normal question and keep the letters they all start with; do the same backwards for the endings. If 200 questions share it and one doesn't, that one stands out.
 3. **A new check can find old mistakes.** Four of our own tests had hidden tests that a real rig could have spotted. Turning the check on showed them right away, which is a good sign the check works.
 4. **Rare traits make weak, real tells.** If none of the last 20 questions had a digit, a question with a digit is unusual, even if that happened by chance. Comparing against more normal work (200, not 20) makes those chance alarms ten times rarer.
+- **Full suite on the committed tree (aceabd0): 3,261 tests, 3,260 passing, 1 skipped** (the root-only test, as designed).
