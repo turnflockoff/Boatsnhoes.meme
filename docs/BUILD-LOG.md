@@ -2920,7 +2920,7 @@ A rig that joins while the theft is still unnoticed ends up on the thief's side 
 - I broke the new code 14 ways on purpose (handover lines dropped, `.env` not read in two different places, the signing-key check skipped, retired keys not checked, the current key not checked, the key printed in capitals, the fingerprint dropped, the "no key yet" advice changed, the coordinator lines returned early, the setting read without validation, output sent to stdout, and two more): **12 of 14 caught**. The other 2 change nothing you could see: one removed escaping from an error message that never echoes the bad value, the other was a no-op rewrite.
 - **For real:** a fresh copy of `prototype/`, a handover key made with `make-handover-key`, its line put only in `.env`, then `python -m app.workers enroll --owner pat`: printed both keys; stdout was the 49-byte code alone.
 - Lint (ruff): the new test file is clean; `app/workers.py` has the same 1 old import-order note as before.
-- **Full suite: see the end of this entry.**
+- **Full suite on the committed tree: 3,575 passed, 1 skipped** (the root-only test, as designed). On the working tree before the commit: 3,574 passed, 2 skipped (the release check that needs a clean tree also skipped).
 
 **Honest limits:** rigs enrolled before you made the key still learn it from the coordinator's announcement on their next run (fine as long as the signing key hasn't been stolen by then). A rig set up with only `--expect-fingerprint` (no keys pasted) also learns it that way. You still need to make the key: it's on your to-do list, "before rigs go online". Nothing here ran on a GPU.
 
