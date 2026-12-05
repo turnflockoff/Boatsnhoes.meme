@@ -4,6 +4,10 @@ hash, model pin or deadline is wrong.
 
 Workers hold no shared secret. They check signatures with the coordinator's PUBLIC key,
 pinned on the first run (or given up front with --coordinator-key / BNH_COORDINATOR_KEY).
+Since 0.5.118 (`first-contact-v1`) a first run against a coordinator on ANOTHER machine needs
+that key, or its fingerprint read out by the operator (--expect-fingerprint), or an explicit
+--trust-first-contact: before, the worker trusted whatever key the first server served and
+sent that server its one-time enrollment code.
 
 First run (the operator gives you a one-time code; see `python -m app.workers enroll`):
     python demo_worker.py --worker-id rig-gpu0 --enrollment-code bnhe_...
@@ -25,6 +29,7 @@ import sys
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 from dotenv import find_dotenv, load_dotenv
@@ -34,7 +39,7 @@ from app.key_rotation import RotationError, check_announcement, follow_chain
 from app.security import sha256_text
 from app.signing import fingerprint, parse_public_key, verify_manifest
 from app.worker_guard import (CoordinatorError, Reply, check_job_id, check_url,
-                              check_worker_key, refusal_wait, request_json, say)
+                              check_worker_key, is_loopback, refusal_wait, request_json, say)
 
 SIGNED_FIELDS = schemas.SIGNED_FIELDS
 
@@ -216,9 +221,64 @@ def maybe_pin_handover_key(info: dict[str, Any], trusted: str, pin_file: Path,
           f"{handover_pin_path(pin_file)}. Key changes now also need this key's signature.")
 
 
+# `first-contact-v1` (0.5.118, threat model #9): how a rig with nothing pinned may meet a
+# coordinator for the first time.
+#   local   the coordinator is on this machine (127.0.0.1, ::1, localhost): trust on first
+#           use, as before (the Quick start).
+#   trust   another machine, and the rig owner passed --trust-first-contact: trust on first
+#           use, with a louder note.
+#   refuse  another machine, no key, no fingerprint: stop before sending anything.
+FIRST_CONTACT_RULE = "first-contact-v1"
+FIRST_CONTACT_LOCAL, FIRST_CONTACT_TRUST, FIRST_CONTACT_REFUSE = "local", "trust", "refuse"
+FINGERPRINT_HEX_LEN = 16
+
+
+def parse_fingerprint(text: str | None) -> str:
+    """A fingerprint typed by a person (`0c74-ea31-24dd-92f4`, any case, with dashes, spaces
+    or neither) in the form `fingerprint()` prints. Raises ValueError, never echoing the
+    input (it may hold terminal control codes)."""
+    compact = "".join(str(text or "").split()).replace("-", "").lower()
+    if len(compact) != FINGERPRINT_HEX_LEN or any(c not in "0123456789abcdef" for c in compact):
+        raise ValueError("--expect-fingerprint must be 16 hex characters, like "
+                         "0c74-ea31-24dd-92f4 (as `python -m app.signing` prints it on the "
+                         "coordinator)")
+    return "-".join(compact[i:i + 4] for i in range(0, FINGERPRINT_HEX_LEN, 4))
+
+
+def check_fingerprint(key: str, expected: str | None, whose: str) -> None:
+    """Stop unless `key`'s fingerprint is `expected` (when one was given)."""
+    if expected is not None and fingerprint(key) != expected:
+        raise SystemExit(
+            f"Stopped ({FIRST_CONTACT_RULE}): {whose} {fingerprint(key)} does NOT match the "
+            f"fingerprint you gave ({expected}). Nothing was pinned and no code or key was "
+            "sent. Check the address and read the fingerprint again with the operator.")
+
+
+def first_contact_refused(url: str) -> SystemExit:
+    host = urlsplit(url).hostname or url
+    return SystemExit(
+        f"Stopped ({FIRST_CONTACT_RULE}): this rig has no coordinator key pinned yet and "
+        f"{say(host, 120)} is another machine, so the key it serves can't be trusted on its "
+        "own: a wrong address or someone in the middle would be pinned, and would get your "
+        "enrollment code. Nothing was sent. Ask the operator for the coordinator key and run "
+        "again with --coordinator-key <64 hex characters> (or BNH_COORDINATOR_KEY in .env), "
+        "or with --expect-fingerprint <xxxx-xxxx-xxxx-xxxx> if they read you its fingerprint. "
+        "Only for a test lab you control: --trust-first-contact.")
+
+
+def first_contact_mode(url: str, trust_first_contact: bool) -> str:
+    """`first-contact-v1`: local, trust or refuse (see FIRST_CONTACT_RULE above)."""
+    if is_loopback(urlsplit(url).hostname or ""):
+        return FIRST_CONTACT_LOCAL
+    return FIRST_CONTACT_TRUST if trust_first_contact else FIRST_CONTACT_REFUSE
+
+
 def load_or_pin_coordinator_key(client: httpx.Client, pin_file: Path,
                                 given: str | None = None,
-                                handover_given: str | None = None) -> str:
+                                handover_given: str | None = None,
+                                expect_fingerprint: str | None = None,
+                                first_contact: str = FIRST_CONTACT_LOCAL,
+                                url: str = "") -> str:
     """Return the coordinator public key this worker trusts.
 
     - `given` (from the operator, out of band) is the strongest option: used, and pinned
@@ -233,7 +293,13 @@ def load_or_pin_coordinator_key(client: httpx.Client, pin_file: Path,
     - A key given by the operator (--coordinator-key / BNH_COORDINATOR_KEY) is pinned if
       nothing is pinned yet, and must match the pin otherwise (`given-key-pin-v1`).
     - First run with neither: trust on first use. Fetch, print the fingerprint so the owner
-      can compare it with the operator's, and save it (readable by this user only).
+      can compare it with the operator's, and save it (readable by this user only). Since
+      `first-contact-v1` only when `first_contact` allows it (a coordinator on this machine,
+      or --trust-first-contact); otherwise the worker stops before any request.
+    - `expect_fingerprint` (already parsed, from --expect-fingerprint): the key the worker
+      ends up trusting (given, served on first contact, or reached by a signed handover)
+      must have that fingerprint, or the worker stops before pinning or sending anything.
+      It also counts as "from the operator" for a first contact with another machine.
     - Either way, once the worker trusts the served key, it pins the offline handover key
       the coordinator announces (signed by that key), if it has none yet.
     """
@@ -243,6 +309,7 @@ def load_or_pin_coordinator_key(client: httpx.Client, pin_file: Path,
         except ValueError as exc:
             raise SystemExit(f"Bad coordinator key: {exc}") from exc
         given = given.strip().lower()
+        check_fingerprint(given, expect_fingerprint, "the coordinator key you gave")
         # `given-key-pin-v1`: the operator's key is pinned, so later runs without
         # --coordinator-key keep trusting it instead of whatever a server sends first.
         # Before 0.5.109 it was used for this run only and a later run fell back to
@@ -262,6 +329,9 @@ def load_or_pin_coordinator_key(client: httpx.Client, pin_file: Path,
                 f"the key without one.")
         return given
     handover = load_handover_pin(pin_file, handover_given)
+    if (first_contact == FIRST_CONTACT_REFUSE and expect_fingerprint is None
+            and read_pin(pin_file, "pinned coordinator key") is None):
+        raise first_contact_refused(url)
     try:
         response = request_json(client, "GET", "/v1/coordinator/key")
     except CoordinatorError as exc:
@@ -288,15 +358,27 @@ def load_or_pin_coordinator_key(client: httpx.Client, pin_file: Path,
                     f"({say(str(exc))}). "
                     f"Refusing to run jobs. If the operator really replaced the key, confirm "
                     f"the new fingerprint with them and delete {pin_file}.") from exc
+            check_fingerprint(served, expect_fingerprint, "the coordinator's current key")
             replace_key_file(pin_file, served)
             signed_by = "both keys" + (" and the offline handover key" if handover else "")
             print(f"Coordinator key rotated: {' -> '.join(fingerprint(k) for k in path)} "
                   f"(each step signed by {signed_by}). Pin updated in {pin_file}.")
+        else:
+            check_fingerprint(pinned, expect_fingerprint, "the coordinator key pinned here")
         maybe_pin_handover_key(info, served, pin_file, handover)
         return served
+    check_fingerprint(served, expect_fingerprint, "the coordinator's key")
     save_key(pin_file, served)
-    print(f"First contact: pinned coordinator key {fingerprint(served)} in {pin_file}. "
-          "Check this fingerprint with the operator.")
+    if expect_fingerprint is not None:
+        print(f"First contact: the coordinator's key {fingerprint(served)} matches the "
+              f"fingerprint you gave; pinned in {pin_file}.")
+    elif first_contact == FIRST_CONTACT_TRUST:
+        print(f"First contact: pinned coordinator key {fingerprint(served)} in {pin_file} "
+              f"because you passed --trust-first-contact ({FIRST_CONTACT_RULE}). Compare this "
+              "fingerprint with the operator's before relying on it.")
+    else:
+        print(f"First contact: pinned coordinator key {fingerprint(served)} in {pin_file}. "
+              "Check this fingerprint with the operator.")
     maybe_pin_handover_key(info, served, pin_file, handover)
     return served
 
@@ -436,6 +518,13 @@ def _main(argv: list[str] | None = None) -> None:
     parser.add_argument("--handover-key", default=os.getenv("BNH_HANDOVER_KEY"),
                         help="coordinator's offline handover public key (hex) from the "
                              "operator; default: pin the one the coordinator announces")
+    parser.add_argument("--expect-fingerprint", default=None,
+                        help="the coordinator key's fingerprint as the operator read it to "
+                             "you (xxxx-xxxx-xxxx-xxxx); the first run pins the served key "
+                             "only if it matches")
+    parser.add_argument("--trust-first-contact", action="store_true",
+                        help="test labs only: pin whatever key a coordinator on another "
+                             "machine serves first (first-contact-v1 refuses that by default)")
     parser.add_argument("--allow-plain-http", action="store_true",
                         help="allow http:// to another machine (test labs only: the worker "
                              "key travels unencrypted)")
@@ -448,10 +537,18 @@ def _main(argv: list[str] | None = None) -> None:
         check_url(args.url, args.allow_plain_http)
     except CoordinatorError as exc:
         raise SystemExit(f"Stopped: {exc}") from exc
+    expect = None
+    if args.expect_fingerprint is not None:
+        try:
+            expect = parse_fingerprint(args.expect_fingerprint)
+        except ValueError as exc:
+            raise SystemExit(f"Stopped: {exc}") from None
+    first_contact = first_contact_mode(args.url, args.trust_first_contact)
 
     with httpx.Client(base_url=args.url, timeout=10) as client:
         coordinator_key = load_or_pin_coordinator_key(client, args.coordinator_key_file,
-                                                      args.coordinator_key, args.handover_key)
+                                                      args.coordinator_key, args.handover_key,
+                                                      expect, first_contact, args.url)
         key = load_or_enroll(client, args.worker_id, key_file, args.enrollment_code,
                              sorted(supported_tasks()))
         client.headers["Authorization"] = f"Bearer {key}"

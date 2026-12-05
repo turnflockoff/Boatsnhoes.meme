@@ -1,5 +1,5 @@
 # BOATS N HOES: Project Task List (Claude + dev work)
-**Version:** 0.5.117 | **Last updated:** 2026-12-05 | Personal to-dos live in USER_TODO.md.
+**Version:** 0.5.118 | **Last updated:** 2026-12-05 | Personal to-dos live in USER_TODO.md.
 
 ## Phase 0: Foundation
 - [x] Buy boatsnhoes.meme
@@ -48,6 +48,7 @@
 - [x] Read-only rig inventory tool for Phase 3: `python -m app.hw_inventory` (OS, kernel, PCI IDs, bound driver, Vulkan devices/Mesa version, /dev/dri access, redacted JSON; 151 tests, format samples only)
 - [x] Trust-based audit rate (threat model #1, `audit-tier-v1`): new rigs and rigs caught once (failed hidden test or outvoted) are re-checked more often; operator-only, changes checks not points (158 tests)
 - [x] Trust earned again after a long gap (threat model #1, `audit-tier-v2`, 0.5.117): only checks on results from the last `AUDIT_TRUST_DAYS` (default 30) count towards leaving `new`, so a rig back after months of silence, or doing very little work, is re-checked at the new-rig rate until it has recent checks; strikes still count for life; `0` = v1 exactly. Operator trust view shows both counts and why. 10 tests, 13 of 13 deliberate breaks caught; software only
+- [x] A rig's first contact with a coordinator on another machine needs the key from the operator (threat model #9, `first-contact-v1`, 0.5.118): shown before with a fake coordinator, a rig with nothing pinned pinned the impostor's key and sent it the one-time enrollment code. Now it stops before sending anything unless given `--coordinator-key`, `--expect-fingerprint` (read out by the operator; must match) or an explicit `--trust-first-contact`; this machine (`127.0.0.1`/`localhost`, the Quick start) unchanged; `workers enroll` prints the public key and fingerprint next to the code. 27 tests, 23 fail on the old code; 16 of 17 deliberate breaks caught (the 17th changes nothing); real uvicorn run over the network; software only
 - [x] Planned coordinator key rotation (threat model #9 follow-up): `python -m app.key_rotation rotate`, handover signed by old and new key, pinned workers follow a valid chain, queued jobs re-signed on claim, crash-safe (168 tests)
 - [x] Audit follow-through (threat model #4 follow-up): per-rig count of assigned audits/tie-breakers it never picked up, let time out, or had refused; operator health warns at `AUDIT_DROP_WARN`; operator-only, changes nothing about points (177 tests)
 - [x] Busy rigs aren't counted as dropping audits (`follow-through-v2`): a pick that took other, older jobs during its window counts as `not_reached`, not a drop, so the health warning only flags rigs that went silent or let a taken audit go (562 tests)

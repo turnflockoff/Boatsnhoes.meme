@@ -1,5 +1,5 @@
 # YOUR Personal To-Do List (things only you can do)
-**Version:** 0.5.117 | **Last updated:** 2026-12-05
+**Version:** 0.5.118 | **Last updated:** 2026-12-05
 Never share passwords, API keys, or recovery phrases with anyone, including Claude.
 
 ## This week
@@ -36,6 +36,7 @@ Never share passwords, API keys, or recovery phrases with anyone, including Clau
 - [ ] Decide: chain path, final supply, fair launch (no premine)
 - [ ] Decide: should a rig caught cheating lose its other unchecked points for that period? (simulated scoring v2; see TASKS.md). It's built and switched off: putting `REWARD_SCORING=sim-points-v2-forfeit` in `prototype/.env` turns it on. Upside: one caught fake costs all of that period's unchecked work, so faking stops paying. Downside: until the RX 470s show how much honest cards disagree, an honest rig could lose points over a GPU quirk. Simulated points only
 - [ ] When the RX 470 rig is ready: set your own `OPERATOR_TOKEN` in `prototype/.env` (never share it; you now also need it, or a `SUBMITTER_TOKEN`, to queue jobs), then make one enrollment code per card with `python -m app.workers enroll --owner owner-gpu0` (and `owner-gpu1`). Keep the codes and the saved `.key` files private
+- [ ] Good to know when you hand out enrollment codes (0.5.118): `python -m app.workers enroll --owner ...` now also prints a line `BNH_COORDINATOR_KEY=...` and a short fingerprint under the code. That key is public (safe to share): send it to the rig together with the code, and the rig owner puts it in their `.env` or passes `--coordinator-key`. If the rig talks to your coordinator from another computer and has neither the key nor `--expect-fingerprint <the fingerprint>` (handy to read out over the phone), it now stops on its first run instead of trusting whatever answers, so a fake server can't steal the code. Rigs on the same computer as the coordinator (both RX 470s in one box) work as before.
 - [ ] FYI, nothing to do (0.5.117): only checks from the last 30 days now count towards a rig leaving "new", so a rig that comes back after a month or more of silence is checked more often again until it has fresh checks. Strikes still count forever. If you'd rather keep the old lifetime rule, put `AUDIT_TRUST_DAYS=0` in `prototype/.env`; any other number of days (1-3650) also works. It changes how often rigs are checked, never their points
 - [ ] Decide: if a rig keeps dropping audits it was picked for (the operator health page warns after 3), should anything happen automatically, like checking its own work more often? Today it's only a warning, because a rig that went offline looks the same as one dodging checks
 - [ ] Optional, when rigs are running: `python -m app.review` lists held results that need a person (side by side). It changes nothing. Decide, together with the scoring v2 question above, what your verdict on a case should do to its points

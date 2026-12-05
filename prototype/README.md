@@ -126,12 +126,12 @@ Tested in software only (0.5.9).
 
 - **Only the coordinator can sign jobs.** It holds an Ed25519 private key in `./data/coordinator-signing.key` (or `COORDINATOR_SIGNING_KEY_FILE`), created on first start with owner-only permissions. The coordinator refuses to start if other users on the machine can read the file. Signatures look like `ed25519:<128 hex>`.
 - **Workers hold no secret.** They check signatures with the coordinator's public key from `GET /v1/coordinator/key` (public key + a short fingerprint like `0c74-ea31-24dd-92f4`). Before, every worker had the same HMAC secret, so any worker could sign fake jobs for the others.
-- **Pinning.** The demo worker saves the public key on first contact (`./data/coordinator.pub`, owner-only) and prints its fingerprint so the rig owner can compare it with the operator's. If the coordinator ever serves a different key, the worker stops instead of trusting it. For a stronger first run, the operator gives the key out of band: `--coordinator-key` or `BNH_COORDINATOR_KEY`.
+- **Pinning.** The demo worker saves the public key on first contact (`./data/coordinator.pub`, owner-only) and prints its fingerprint so the rig owner can compare it with the operator's. If the coordinator ever serves a different key, the worker stops instead of trusting it. For a stronger first run, the operator gives the key out of band: `--coordinator-key` or `BNH_COORDINATOR_KEY`. Since 0.5.118 (`first-contact-v1`) that out-of-band step is required for a coordinator on another machine (or `--expect-fingerprint`, or an explicit `--trust-first-contact`); see "First contact with a coordinator on another machine" below.
 - `python -m app.signing` prints the public key and fingerprint for the operator to share.
 - `PROTOTYPE_SECRET` is no longer used; the coordinator logs a warning if it is still set.
 - 7 new tests (89 in total), including a worker that tries to sign a job with its own key, a genuine signature copied onto another job, legacy HMAC signatures, and an impostor coordinator. Also run end to end: coordinator + demo worker (first-contact pin, job accepted), then a second coordinator with a new key on the same address (worker refused to run).
 
-**Limits:** jobs created before 0.5.9 carry the old HMAC signature and are refused by new workers, so start with a fresh database. Replacing the key file by hand breaks every worker's pin; use the rotation tool below instead (0.5.16). First-contact pinning trusts whatever answers the first time, so on a real network give workers the key directly. The same key also signs closed-period reward reports since 0.5.11 (see below); it still does not sign the raw ledger.
+**Limits:** jobs created before 0.5.9 carry the old HMAC signature and are refused by new workers, so start with a fresh database. Replacing the key file by hand breaks every worker's pin; use the rotation tool below instead (0.5.16). First-contact pinning trusts whatever answers the first time; since 0.5.118 it only happens on its own for a coordinator on this machine. The same key also signs closed-period reward reports since 0.5.11 (see below); it still does not sign the raw ledger.
 
 ## Implemented: planned key rotation (threat model #9 follow-up)
 
@@ -1368,6 +1368,25 @@ Now only checks on results accepted in the last `AUDIT_TRUST_DAYS` days (default
 - `AUDIT_TRUST_DAYS=0` gives back `audit-tier-v1` exactly, name included (a policy name never changes meaning); `1`-`3650` otherwise.
 
 Like v1 it changes how often a rig is checked, never its points, though more re-checks do mean more audit jobs for other rigs. 10 tests in `tests/test_trust_window.py` (9 fail on the old code; the 10th checks a rig with recent checks is unchanged); 3 older tests in `tests/test_audit_policy.py` updated on purpose (the policy is now called `audit-tier-v2` and the counts include `checks_passed_recent`). 13 of 13 deliberate breakages caught. Software only.
+
+## First contact with a coordinator on another machine (0.5.118, `first-contact-v1`)
+
+Threat model #9, "first-contact pinning trusts the first answer". Shown on the old code, with the real worker against a fake coordinator at `https://coord.example.org` and at `http://192.168.1.20:8000 --allow-plain-http`: a rig with nothing pinned and no `--coordinator-key` pinned the impostor's key, then **sent it the one-time enrollment code** (which the impostor could redeem on the real coordinator) and asked it for work.
+
+Now, on a rig's **first** run against a coordinator that isn't on this machine:
+
+- **With the key** (`--coordinator-key` or `BNH_COORDINATOR_KEY`): as before, pinned.
+- **With the fingerprint** the operator read out (`--expect-fingerprint c2fd-5b3e-f154-38bc`; any case, with or without dashes or spaces): the served key is pinned only if its fingerprint matches; otherwise the worker stops before pinning or sending anything else.
+- **With `--trust-first-contact`** (test labs only): the old trust-on-first-use, with a louder note to compare the fingerprint.
+- **With none of these:** the worker stops before sending a single request and says how to get the key.
+
+A coordinator on this machine (`127.0.0.1`, `::1`, `localhost`) keeps trust on first use, so the Quick start is unchanged. Later runs use the pin and need nothing extra; a pin still wins over a new key without a signed handover. `--expect-fingerprint` always has to agree with the key the rig ends up trusting: a key given alongside, an earlier pin, or the new key after a signed rotation.
+
+The operator side: `python -m app.workers enroll` now prints, on stderr under the code, `BNH_COORDINATOR_KEY=<public key>` and its fingerprint, so the code and the key go to the rig in the same private message. It reads the signing key only if it exists (`COORDINATOR_SIGNING_KEY_FILE`, else next to `--db`), never creates one, and prints only the public half; stdout is still just the code, so `CODE=$(python -m app.workers enroll ...)` works as before.
+
+Proof: 27 tests in `tests/test_first_contact.py`, 23 failing on the old code (the other 4 check what must not change: a coordinator on this machine, the given key, a pin against a new key). 17 deliberate breaks, 16 caught; the 17th (`load` swapped for `load_or_create` after the file is known to exist) changes nothing. Also run for real: coordinator under uvicorn on `0.0.0.0`, worker on this container's network address over plain http: no key → stopped, nothing pinned; wrong fingerprint → stopped; right fingerprint (typed `C2FD5B3EF15438BC`) → pinned, enrolled, demo job accepted; second run with nothing extra → used the pin.
+
+Limits: a 16-hex fingerprint is 64 bits; making a key that matches one takes about 2^64 tries, far beyond a casual attacker but not a reason to skip the full key when you can paste it. On this machine trust on first use stays (another local account could start a fake coordinator on the port first; `secret-file-v1` already keeps the pin itself owner-only). Software only.
 
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 

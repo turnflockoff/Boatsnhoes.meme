@@ -2857,3 +2857,37 @@ A rig back after months away is the one most likely to have been sold, had its k
 2. **Forgive slowly, forget good news faster than bad.** Good checks now expire after 30 days; strikes never do. Losing trust is cheap for an honest rig (it's just checked more); keeping a strike off the books would help a cheater.
 3. **A setting of 0 should mean "the old way", by name too.** With `AUDIT_TRUST_DAYS=0` the coordinator reports `audit-tier-v1`, so anyone reading a trust report knows exactly which rule produced it.
 4. **Test the edges, literally.** One test puts a check exactly 30 days old (counts) next to one 30 days and 1 second old (doesn't). Moving that edge by one second was one of the deliberate breaks, and it was caught.
+
+## 2026-12-05 (UTC): a rig's first contact needs the key from you (0.5.118)
+
+**Why this, this hour.** CI on the open PR is green, it merges cleanly, and `main` has nothing the drafts branch lacks. Every remaining unchecked item needs the rig or a decision from you, so I went back to the threat model's open risks that need neither. Row #9 (forged jobs) has said "first-contact pinning trusts the first answer" since November.
+
+**Found (on 0.5.117, the real worker against a fake coordinator).** A rig with nothing pinned and no `--coordinator-key`, pointed at another machine (`https://coord.example.org`, or a LAN address with `--allow-plain-http`), did this:
+
+```
+First contact: pinned coordinator key 014f-29ea-0b64-fd3d in data/coordinator.pub. Check this fingerprint with the operator.
+No queued jobs.
+```
+
+That key was the impostor's. Worse, before asking for work it had already sent the impostor its **one-time enrollment code**, which the impostor could then use on your real coordinator to enroll a rig under your volunteer's name.
+
+**Shipped (`first-contact-v1`)**
+- **Another machine, first run: the rig needs something from you.** Either the key (`--coordinator-key`, or `BNH_COORDINATOR_KEY` in its `.env`), or its short fingerprint (`--expect-fingerprint c2fd-5b3e-f154-38bc`, typed any way: capitals, no dashes, spaces), or an explicit `--trust-first-contact` for a test lab. With none of them it stops **before sending a single request** and says how to get the key.
+- **A fingerprint has to match.** The served key is pinned only if its fingerprint is the one you read out. It must also agree with a key given alongside it, with an earlier pin, and, after a signed key rotation, with the new key.
+- **Same computer, nothing changes.** `127.0.0.1`, `::1` and `localhost` still pin on first contact, so the Quick start and your two RX 470s in one box work as before.
+- **You hand the key out with the code.** `python -m app.workers enroll --owner ...` now prints `BNH_COORDINATOR_KEY=...` and the fingerprint under the code (on stderr; the code alone still goes to stdout, so scripts that capture it are unaffected). It only reads the signing key if it exists, never makes one, and only shows the public half.
+
+**Proof**
+- 27 tests in `tests/test_first_contact.py`; **23 fail on the old code**. The 4 that pass on it check what must not change: a coordinator on this machine (by number and by name), a key given up front, and a pin beating a new key without a signed handover.
+- I broke the new code 17 ways on purpose (every rig treated as local, the stop removed, the fingerprint check skipped in each of the four places it runs, short or non-hex fingerprints accepted, spaces and capitals not tidied, the trust flag ignored, the louder note dropped, the stop printed but not acted on, `enroll` not printing the key, ignoring `COORDINATOR_SIGNING_KEY_FILE`, or trying to read a key that isn't there): **16 of 17 caught**. The 17th (reading the key with "load or create" after already checking the file exists) changes nothing.
+- **For real, over the network:** coordinator under uvicorn on `0.0.0.0`, worker pointed at this container's network address over plain http. No key: stopped, nothing pinned. Wrong fingerprint: stopped. Right fingerprint typed as `C2FD5B3EF15438BC`: pinned, enrolled, demo job accepted (`200`, 1 point). Next run with nothing extra: used the pin.
+- Lint (ruff): the new test file is clean; the two changed files have the same 2 old import-order notes as before, nothing new.
+- **Full suite on the working tree: 3,563 passed, 2 skipped** (the root-only test, as designed, and `test_release`'s "uncommitted changes" check, which skips until the commit).
+
+**Honest limits:** a fingerprint is 64 bits. Making a key that matches a given one takes about 2^64 tries, far out of reach for a casual attacker, but pasting the full key is stronger still. On the coordinator's own machine, first contact is still trusted (another account on that machine could start a fake coordinator on the port first). Once a rig has a pin, nothing changed: a different key without a signed handover still stops it. Nothing here ran on a GPU.
+
+**What you learned**
+1. **"Trust on first use" is only as good as the first use.** Pinning stops a key from changing later, but it can't tell you whether the first key was right. That first moment needs something from outside: the key, or a fingerprint read out by a person.
+2. **Check before you send secrets, not after.** The old worker asked for the key, then sent the enrollment code. The new one decides whether it trusts the server before anything secret leaves the rig.
+3. **Make the safe path the easy path.** Requiring the key would just be annoying if you had to dig it up. Now `enroll` prints it next to the code, so you send one message with both.
+4. **A fingerprint is a short, checkable name for a long key.** 16 characters you can read over the phone stand in for 64; the rig checks the long key against them itself.

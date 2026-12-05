@@ -13,6 +13,11 @@ real person their own owner label. For a test where your own two RX 470s should 
 other, enroll them under two labels (for example `owner-gpu0` and `owner-gpu1`) and
 remember that agreement between them proves less.
 
+Hand the rig the coordinator's PUBLIC key together with the code (`first-contact-v1`,
+0.5.118): `enroll` prints it (`BNH_COORDINATOR_KEY=...`) and its fingerprint on stderr when
+the signing key file exists. A rig on another machine won't trust the key a server serves on
+first contact without it (or the fingerprint, or an explicit --trust-first-contact).
+
 CLI (needs the database file, not the API):
     python -m app.workers enroll --owner alice [--ttl 86400] [--db ./data/prototype.sqlite3]
     python -m app.workers revoke <worker_id>
@@ -21,6 +26,7 @@ CLI (needs the database file, not the API):
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import secrets
 import sys
@@ -31,6 +37,7 @@ from . import ledger_clock, ledger_role, owners
 from .ledger import CoordinatorPaused, Ledger
 from .security import sha256_text
 from .screen import say
+from .signing import ManifestSigner, SigningKeyError
 
 OWNER_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}\Z")
 MIN_TTL, MAX_TTL = 60, 7 * 86400
@@ -56,6 +63,35 @@ def issue_code(ledger: Ledger, owner: str, ttl_seconds: int, now: int) -> tuple[
     # reads as a different existing owner (`owner-name-v1`).
     ledger.create_enrollment(sha256_text(code), owner, now, now + ttl_seconds)
     return code, now + ttl_seconds
+
+
+def signing_key_path(db: Path) -> Path:
+    """Where the coordinator using `db` keeps its signing key: COORDINATOR_SIGNING_KEY_FILE,
+    else next to the database (as `Settings.resolved_signing_key_path`)."""
+    raw = os.getenv("COORDINATOR_SIGNING_KEY_FILE")
+    return Path(raw) if raw else db.parent / "coordinator-signing.key"
+
+
+def key_handout_lines(db: Path) -> list[str]:
+    """`first-contact-v1`: what to give the rig with its code, so its first run doesn't have
+    to trust whatever key a server serves. Reads the signing key only if it exists (never
+    creates one: that's the coordinator's first start or `python -m app.signing`) and
+    prints only its PUBLIC half."""
+    path = signing_key_path(db)
+    if not path.exists():
+        return [("No coordinator signing key yet: start the coordinator once (or run "
+                 "`python -m app.signing`), then give the rig the public key it prints "
+                 "(BNH_COORDINATOR_KEY) with this code.")]
+    try:
+        signer = ManifestSigner.load(path)
+    except SigningKeyError as exc:
+        return [(f"Couldn't read the signing key to show its public half "
+                 f"({say(str(exc), 200)}). Give the rig the public key "
+                 "`python -m app.signing` prints.")]
+    return ["Give the rig this too (the PUBLIC key, safe to share; first-contact-v1):",
+            f"BNH_COORDINATOR_KEY={signer.public_key_hex}",
+            (f"fingerprint {signer.fingerprint} (to read out over the phone: the rig can "
+             "pass --expect-fingerprint instead)")]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -101,6 +137,8 @@ def main(argv: list[str] | None = None) -> int:
         print(code)
         print(f"owner={owners.canonical(args.owner)} expires_at={expires_at} (single use; share it privately)",
               file=sys.stderr)
+        for line in key_handout_lines(args.db):
+            print(line, file=sys.stderr)
         return 0
     if args.cmd == "revoke":
         if not ledger.has_worker(args.worker_id):
