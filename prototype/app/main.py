@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
 from . import (audit_policy, browser_guard, client_address, coordinator_lock, input_limits,
-               key_rotation, model_registry, observability, owners, points, public_counts,
+               key_lock, key_rotation, model_registry, observability, owners, points, public_counts,
                rate_limit, review, rewards, schemas, secret_file, storage, tasks, vouches,
                workers)
 from .ledger import (MAX_JOB_EVENTS, MAX_PAGE, PAUSE_VERSION, PUBLIC_EVENTS_RULE,
@@ -174,6 +174,34 @@ def create_app(settings: Settings | None = None,
                                                         "rule": coordinator_lock.RULE})
             raise
         app.state.coordinator_lock = held
+        # `key-lock-v1` (app/key_lock.py): a shared lock on the signing key while serving,
+        # so `key_rotation rotate` refuses until this coordinator stops (it would go on
+        # serving and signing with the retired key in memory). A rotation that ran between
+        # loading the key above and this point is caught by comparing the file again.
+        try:
+            key_held = key_lock.serving(settings.resolved_signing_key_path())
+        except (key_lock.KeyBusy, secret_file.UnsafeFileError) as exc:
+            held.release()
+            log.error("coordinator not started", extra={"reason": str(exc),
+                                                        "rule": key_lock.RULE})
+            raise
+        try:
+            on_disk = ManifestSigner.load(settings.resolved_signing_key_path())
+            if (on_disk.public_key_hex != signer.public_key_hex
+                    or len(key_rotation.check_current_key(
+                        settings.resolved_signing_key_path(), signer.public_key_hex))
+                    != len(rotations)):
+                raise key_lock.KeyBusy(
+                    "the signing key changed while the coordinator was starting (a key "
+                    "rotation ran in between); start the coordinator again to load the new "
+                    "key")
+        except (SigningKeyError, OSError, ValueError) as exc:
+            key_held.release()
+            held.release()
+            log.error("coordinator not started", extra={"reason": str(exc),
+                                                        "rule": key_lock.RULE})
+            raise
+        app.state.signing_key_lock = key_held
         stop = threading.Event()
         tick = settings.recheck_release_tick_seconds
 
@@ -194,6 +222,7 @@ def create_app(settings: Settings | None = None,
             stop.set()
             if thread is not None:
                 thread.join(timeout=max(5.0, 2 * tick))
+            key_held.release()
             held.release()
 
     app = FastAPI(title="Boats N Hoes Useful-Compute MVP", version="0.5.0", lifespan=lifespan)
@@ -956,6 +985,9 @@ def create_app(settings: Settings | None = None,
                 "one_coordinator": (app.state.coordinator_lock.describe()
                                     if getattr(app.state, "coordinator_lock", None)
                                     else coordinator_lock.not_started()),
+                "signing_key_lock": (app.state.signing_key_lock.describe()
+                                     if getattr(app.state, "signing_key_lock", None)
+                                     else key_lock.not_started()),
                 "consistency_problems": problems, "warnings": warnings}
 
     @app.get("/v1/operator/review")

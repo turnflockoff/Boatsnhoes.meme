@@ -47,6 +47,7 @@ permissions differently; there only the regular-file and size checks apply.
 from __future__ import annotations
 
 import os
+import secrets
 import stat
 from pathlib import Path
 
@@ -212,13 +213,21 @@ def write_new(path: str | os.PathLike[str], data: bytes, what: str, *,
 
 def replace(path: str | os.PathLike[str], data: bytes, what: str) -> None:
     """Swap `path` for a new owner-only file holding `data` in one step (a crash leaves
-    the old or the new file whole). The temporary file is never a planted link."""
+    the old or the new file whole). The temporary file is never a planted link.
+    `key-lock-v1` (0.5.123): it has a name of its own and is removed if the swap fails.
+    Before, every caller used `<file>.tmp`, so two workers on one rig (one per card, sharing
+    the pinned coordinator key) that followed the same key handover at the same moment
+    deleted or moved each other's temporary file: 260 of 600 overlapping swaps crashed
+    with a traceback (`FileNotFoundError`, `FileExistsError`)."""
     path = Path(path)
     make_private_folder(path.parent, what)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.unlink(missing_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp")
     write_new(tmp, data, what, folder=False)
-    os.replace(tmp, path)
+    try:
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def create_empty(path: str | os.PathLike[str], what: str) -> bool:

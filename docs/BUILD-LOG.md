@@ -3038,3 +3038,54 @@ Three separate problems: the same hidden test (and its answer) went out twice, t
 2. **The worst bugs report success.** `add` said "Added 5 test(s)". Nothing looked wrong until you counted. That's why the fix stops the second command *loudly* instead of letting both "succeed".
 3. **Temporary files need unique names.** Writing to a temporary file and then swapping it in is the right way to save safely, but only if no one else uses the same temporary name at the same time.
 4. **Test the timing on purpose.** Races happen "sometimes". The tests don't wait for luck: they start the second command at the exact moment the first one is in the middle, every time.
+
+## 2026-12-05 (UTC): one key rotation at a time, never while the coordinator runs (0.5.123)
+
+**Why this, this hour.** The open PR's CI is green, it merges cleanly, and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so this is another pass of the "code audit" item. Last hour's bug was two programs saving the same file at once. So I looked for the other files the tools read, change and save in place. The most important one is the **coordinator's signing key and its handover history** (`python -m app.key_rotation rotate`), and next to it the **pinned key on each rig**.
+
+**Found (on 0.5.122, real processes).**
+
+```
+coordinator serving 14df-e02f...
+rotate (coordinator still running)   ->  exit 0  "rotated 14df-e02f... -> 984d-1ba0..."
+coordinator still serving            ->  14df-e02f..., 0 handovers
+new job queued right after           ->  200, signed with 14df-e02f... (the key just retired)
+
+two rotate runs overlapping:
+  A: "rotated b2e4... -> 1855..."    B: "rotated 1855... -> aaaf..."
+  history afterwards: [1855 -> aaaf]  <- handover #1 (b2e4 -> 1855) is gone
+
+another overlap:
+  A: "rotated 23c5... -> bb43..."    B: Traceback ... FileNotFoundError ... .tmp
+  key file afterwards: 1892...       <- the key A printed for you to hand out exists nowhere
+
+two workers on one rig swapping the same pinned key, 300 times each:
+  138 + 122 of 600 crashed           (FileNotFoundError / FileExistsError)
+```
+
+What those mean in plain words:
+- **Rotating while the coordinator runs** looked like it worked. But the running coordinator still had the old key in memory, kept handing it out and kept signing jobs with it. If you rotated *because* the old key might be stolen, the thief's key stayed in use until the next restart.
+- **Two rotations overlapping** (two terminals, or a scheduled one plus a manual one) could throw away a handover. The old private key is deleted during a rotation, so nobody could ever sign that handover again. Every rig pinned to the old key would stop with "key CHANGED without a valid signed handover", and each one would need the new key typed in by hand. That's exactly what rotation exists to avoid.
+- **Your two-card rig** runs one worker per card, and both keep the coordinator's key in the same file. If both followed a rotation at the same moment, one could crash on start-up because both used one temporary file name.
+
+**Shipped (`key-lock-v1`)**
+- **A lock file next to the signing key** (`coordinator-signing.key.lock`). A running coordinator holds a *shared* lock on it (several coordinators may share one key, as some test setups do). `rotate` needs it *exclusively*.
+- **`rotate` refuses while a coordinator is running or another rotation runs**, says which (with its process number), and changes nothing: "a coordinator is running with this signing key (process 626, ...). Stop it first, then rotate, then start it again ... Nothing was changed."
+- **A coordinator won't start during a rotation**, and won't start if its key file changed between reading it and taking the lock (a rotation slipped in while it was starting).
+- **Temporary files with names of their own** for the history file and for the rig's pinned key, removed if a write fails.
+- **Operator health** shows `signing_key_lock`. Nothing to clean up after a crash: the operating system drops the lock, even after `kill -9`. The lock file is owner-only, a planted link is refused, and only a strict `pid=... since=... role=...` note is ever printed.
+
+**Proof**
+- The same runs after the fix: rotate under a running coordinator → exit 2 with the message, coordinator still serving the one key on disk; overlapping rotations → one handover, one clean refusal, and the key printed is the key on disk; pin swaps → 0 of 600 fail.
+- 18 tests in `tests/test_key_lock.py`: one starts a real uvicorn, several start a real second process at the exact moment the first is between reading and writing. **16 fail on the old code.** The other 2 check things that must stay true (the lock is free after `kill -9`, and the note pattern is strict).
+- I broke the new code 20 ways on purpose (shared lock for rotate, exclusive for the coordinator, no lock on either side, no re-check at start-up, lock not released at shutdown or after a refusal, wrong message picked, links followed, file checks skipped, lock file open to all, any note printed, no note, the shared temp names back, temps not cleaned up, the command line showing a traceback, health always "held"): **20 of 20 caught**. The first run missed the last one, so I added a check that a released lock says so.
+- Lint (ruff): the new files are clean. `app/main.py` and `app/key_rotation.py` show the same old import-order notes as before.
+- **Full suite on the working tree: 3,670 passed, 2 skipped** (the root-only test, and the release check that needs a clean tree), run in the foreground in two halves. A first run started in the background showed 4 failures, all in `tests/test_child_stop.py`, all about SIGHUP and Ctrl-C: a background job starts with those signals switched off, which is exactly what those tests check. They pass in the foreground. Before this change: 3,653 passed.
+
+**Honest limits:** the lock only works on one machine. There's no lock on Windows or for a key on a network drive, and `uvicorn --lifespan off` skips the coordinator's side. A tool that reads the key without this lock (`python -m app.rewards report --sign`, or your own script) isn't stopped, and neither is replacing the key file by hand. Nothing here ran on a GPU.
+
+**What you learned**
+1. **A rule written only in the instructions isn't a rule yet.** "Stop the coordinator first" was in the README for weeks. The code now checks it, which is the same lesson as `--workers 4` two hours ago.
+2. **A program keeps its own copy of a key in memory.** Changing the file on disk doesn't change what a running program uses. That's why the coordinator has to be stopped, and why it now re-checks the file as it starts.
+3. **Shared vs. exclusive locks.** Many readers can hold a *shared* lock together (several coordinators using one key); one writer needs it *exclusively* (the rotation). It's the same idea as a library book that many people can read in the room but only one can take home to rewrite.
+4. **Some mistakes can't be undone, so stop them up front.** A lost handover can't be signed again because the old private key is already gone. When there's no undo, the only safe fix is to refuse the second run before it changes anything.

@@ -37,7 +37,10 @@ that have no handover key pinned need the new key out of band: delete the rig's 
 pins it (`given-key-pin-v1`; a given key that differs from the pin stops the worker).
 
 Stop the coordinator before rotating: a running coordinator keeps signing with the key it
-loaded at start-up until it restarts.
+loaded at start-up until it restarts. Since 0.5.123 (`key-lock-v1`, app/key_lock.py) this is
+enforced: `rotate` holds an exclusive lock on `<key>.lock` and refuses while a coordinator
+serves with the key or another `rotate` runs, and a coordinator refuses to start during a
+rotation.
 
     python -m app.key_rotation rotate  [--key-file ./data/coordinator-signing.key]
                                        [--handover-key-file /media/usb/bnh-handover.key]
@@ -49,13 +52,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import secrets
 from pathlib import Path
 from typing import Any
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from . import secret_file
+from . import key_lock, secret_file
 from .signing import ManifestSigner, SigningKeyError, fingerprint, parse_public_key, \
     verify_manifest
 
@@ -243,17 +247,24 @@ def _write_private_key(path: Path, key: Ed25519PrivateKey) -> None:
 
 
 def _write_history(path: Path, rotations: list[dict[str, Any]]) -> None:
-    """Replace the history file in one step (write a temporary file, then rename)."""
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.unlink(missing_ok=True)
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
-    with os.fdopen(fd, "w") as fh:
-        json.dump({"format": HISTORY_FORMAT, "rotations": rotations}, fh, indent=2,
-                  sort_keys=True)
-        fh.write("\n")
-        fh.flush()
-        os.fsync(fh.fileno())
-    os.replace(tmp, path)
+    """Replace the history file in one step (write a temporary file, then rename).
+    `key-lock-v1`: the temporary file has a name of its own (before 0.5.123 every run used
+    `<history>.tmp`, so two overlapping runs moved each other's file) and is removed if
+    the write fails."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+                 0o644)
+    try:
+        with os.fdopen(fd, "w") as fh:
+            json.dump({"format": HISTORY_FORMAT, "rotations": rotations}, fh, indent=2,
+                      sort_keys=True)
+            fh.write("\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def rotate(key_path: Path, now: int, handover: ManifestSigner | None = None,
@@ -270,6 +281,15 @@ def rotate(key_path: Path, now: int, handover: ManifestSigner | None = None,
     if not key_path.exists():
         raise SigningKeyError(f"{key_path} does not exist; start the coordinator once (or run "
                               "`python -m app.signing`) to create the first key")
+    # `key-lock-v1`: the whole read-change-write runs under the key's exclusive lock, so
+    # it refuses (changing nothing) while a coordinator serves with this key or another
+    # rotation runs.
+    with key_lock.rotating(key_path):
+        return _rotate_locked(key_path, now, handover, required_handover_key)
+
+
+def _rotate_locked(key_path: Path, now: int, handover: ManifestSigner | None,
+                   required_handover_key: str | None) -> dict[str, Any]:
     if required_handover_key:
         if handover is None:
             raise SigningKeyError(
@@ -395,7 +415,7 @@ def main(argv: list[str] | None = None) -> int:
         if not rotations:
             print("no rotations yet")
         return 0
-    except SigningKeyError as exc:
+    except (SigningKeyError, secret_file.UnsafeFileError) as exc:
         print(f"error: {exc}")
         return 2
 
