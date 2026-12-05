@@ -2795,3 +2795,30 @@ The `audit` and `challenge` rows (a re-check that disagreed, a failed hidden tes
 2. **Sometimes the right fix for a gap is to close half of it.** The public gets the part that's the same for everyone (which rules are in force); the private part (which row was judged how) goes to the operator now and to the public later, in the per-period report.
 3. **Say what you hold back.** The public reply lists `agree_rule` under `hidden_fields`. Hiding something silently looks like a bug; hiding it out loud is a policy anyone can check.
 4. **A test that passes for a lucky reason isn't proof.** One deliberate break survived because the test data happened to line up. Adding one realistic event afterwards made the test honest.
+
+## 2026-12-05 (UTC): the public logbook page says which "do two answers agree?" rule judged each period (0.5.116)
+
+**Why this, this hour.** CI on the open PR is green, it merges cleanly, and `main` has nothing the drafts branch lacks. Every remaining unchecked item needs the rig or a decision from you. The last three hours put the tolerance rule's name into the private log (0.5.113), the signed reports (0.5.114) and the live ledger (0.5.115). One public place was still blind to it: the logbook page at `/reports/`, which is what a visitor actually reads.
+
+**Found (on 0.5.115).** `reports/index.json`, the file the page reads, listed each period's rigs, results, points and scoring version, nothing about rules. To learn which rule judged a period you had to download the signed report and count `agree_rule` fields by hand. When the rule changes after the RX 470s are measured, the page would have shown nothing at all.
+
+**Shipped (`reports-rules-v1`)**
+- **`publish_report add`** writes `agree_rules` for each period, taken from the signed report: each rule it names, how many results it judged, and what it means in plain words, e.g. `collapse-whitespace-v1`, 38 results, "equal after collapsing whitespace". A period where nothing was compared gets an empty list. It prints the same line when you publish.
+- **A rule the code can't describe is refused.** If a report names a rule this copy of the code doesn't know (say, one added by a newer version), `add` says "update the code" instead of putting a name on the page that nobody can look up. `check` flags the same thing on something already published.
+- **CI vouches for it like every other number.** `check` requires the field, refuses a malformed one (not sorted, a rule twice, a strange name, a count that isn't a whole number of at least 1, a meaning over 80 characters or with control codes) and re-derives the list from the signed report, so an edited count or a reworded meaning fails.
+- **The page** shows "Answers compared under: collapse-whitespace-v1 (equal after collapsing whitespace), 38 results" in each period's card, built with `textContent` and only for names that look like real rule names, plus one new FAQ answer explaining what a rule is. Nothing else on the page changed; the homepage is untouched.
+
+**Proof**
+- 24 new tests in `tests/test_reports_rules.py`; **22 fail on the old code**. The 2 that pass on it: the repo's own (empty) logbook still checks out, and "the rules list left out" (the old code already refused an unexpected field, for a different reason).
+- I broke the new code 12 ways on purpose (rules left out, meaning set to the rule's name, unchecked results counted, list unsorted, unknown rules let through in `add`, ignored in `check`, shape check always passing, extra keys allowed, zero or negative counts allowed, no length cap on the meaning, any text accepted as a rule name, the field made optional): **12 of 12 caught.**
+- The page, in Chromium at 390 px and 1440 px, with a made-up index of three periods (one rule, two rules, none) plus one hostile entry whose "rule name" was an HTML tag with a script: the three lines read correctly, the hostile entry was dropped, no script ran, no sideways scroll.
+- Site and accessibility checkers pass on every page. Lint (ruff): the new test file is clean; `publish_report.py` has the same 2 old findings as before, nothing new.
+- **Full suite on the working tree: 3,526 passed, 2 skipped** (the root-only test, as designed, and `test_release`'s "working tree has uncommitted changes" check, which skips until the commit).
+
+**Honest limits:** nothing is published yet, so this only shows once the first period goes up. An index entry written by 0.5.115's `add` would now count as incomplete; none exists. The rule itself is still the unmeasured guess; it should only change with real numbers from the rig. Nothing here ran on a GPU.
+
+**What you learned**
+1. **Follow a fact all the way to where people read it.** The rule name was recorded, signed and served, but the one page a visitor opens didn't show it. A fact that's only in a JSON file is, for most readers, not there.
+2. **Show the meaning next to the name.** `collapse-whitespace-v1` means nothing to a visitor; "equal after collapsing whitespace" does. Because a name never changes meaning, the words can be checked against the code in CI.
+3. **Refuse what you can't explain.** If the code doesn't know a rule, it can't say what it means, so it won't publish it. Better a clear "update first" than a mystery word on a public page.
+4. **Every number on a public page needs a checker behind it.** The page shows what `index.json` says; CI makes sure `index.json` says what the signed report says. Add a field without that link and anyone with commit access could edit the page's story.

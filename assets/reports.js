@@ -38,6 +38,19 @@
       const li = el('li'); li.appendChild(document.createTextNode(k + ': ')); li.appendChild(el('b', '', v)); stats.appendChild(li);
     });
     box.appendChild(stats);
+    // reports-rules-v1: which "do two answers agree?" rule judged this period's checked results.
+    if (Array.isArray(p.agree_rules)) {
+      const rules = p.agree_rules.filter((r) => r && typeof r.rule === 'string' && /^[a-z0-9][a-z0-9.-]{0,63}$/.test(r.rule));
+      const line = el('p', 'fine', rules.length ? 'Answers compared under: '
+        : 'No result in this period was settled by comparing two answers.');
+      rules.forEach((r, i) => {
+        if (i) line.appendChild(document.createTextNode('; '));
+        line.appendChild(el('b', '', r.rule));
+        const n = Number(r.results) || 0;
+        line.appendChild(document.createTextNode(' (' + String(r.means || '').slice(0, 80) + '), ' + num(n) + (n === 1 ? ' result' : ' results')));
+      });
+      box.appendChild(line);
+    }
     if (p.previous && p.previous.history_unchanged) {
       box.appendChild(el('p', 'fine ok', '✓ Earlier history unchanged since the previous period'));
     }

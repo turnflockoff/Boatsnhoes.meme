@@ -55,6 +55,13 @@ With `reports/key-history.json` in place:
 What it can't catch: the old key signing a fake period that ended *before* the handover and
 wasn't published yet. The next genuine copy then fails `ledger_copy compare` against it.
 
+Tolerance rules (`reports-rules-v1`). Every index entry lists `agree_rules`: each "do two
+answers agree?" rule the signed report names (`report-rule-v1`), how many of the period's
+results it judged, and what it means in plain words (`tasks.AGREE_RULE_TEXT`), so the page
+shows which rule judged each period and when it changed. `add` refuses, and `check` flags, a
+rule this code can't describe: update the code first, so the page never shows a rule name
+nobody can look up. Like every number on the page, CI re-derives it from the signed report.
+
 Simulated, off-chain points only.
 """
 from __future__ import annotations
@@ -71,7 +78,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import json_file, rewards
+from . import json_file, rewards, tasks
 from .ledger import Ledger
 from .ledger_compare import CompareError, compare_copies
 from .key_rotation import HISTORY_FORMAT, RotationError, check_history
@@ -91,6 +98,9 @@ KEY_RULE = "reports-key-v1"
 DEFAULT_DIR = Path(__file__).resolve().parents[2] / "reports"
 DEFAULT_MIN_WAIT_HOURS = 168
 SITE_URL = "https://boatsnhoes.meme/reports/"
+# Same shape as a rule name in the ledger (`ledger._RULE_TAIL`); the page shows these.
+RULE_NAME_RE = re.compile(r"[a-z0-9][a-z0-9.-]{0,63}\Z")
+MAX_MEANS_CHARS = 80
 NOTICE = ("Simulated, off-chain points from a test network. Not tokens, not money, and no "
           "promise of either.")
 
@@ -369,6 +379,9 @@ def plan(report_path: Path, copy_path: Path, folder: Path, public_key: str | Non
     gap = _unreported(copy_path, start, since)
     if gap:
         raise PublishError(_gap_problem(gap, start, since, first=not index["periods"]))
+    unknown = _unknown_rules(report)
+    if unknown:
+        raise PublishError(_unknown_rules_problem(unknown))
 
     return {
         "id": pid, "since": since, "until": until, "published_at": now,
@@ -398,7 +411,58 @@ def _summary(report: dict[str, Any]) -> dict[str, Any]:
     return {"scoring_version": scoring.get("version") if isinstance(scoring, dict) else None,
             "rigs": len(workers) if isinstance(workers, list) else 0,
             "accepted_results": whole(totals.get("accepted_results", 0)),
-            "payable_points": whole(totals.get("payable_points", 0))}
+            "payable_points": whole(totals.get("payable_points", 0)),
+            "agree_rules": _rules_summary(report)}
+
+
+def _rule_counts(report: dict[str, Any]) -> dict[str, int]:
+    """How many of the report's entries name each tolerance rule (`report-rule-v1`)."""
+    entries = report.get("entries")
+    counts: dict[str, int] = {}
+    for e in entries if isinstance(entries, list) else []:
+        rule = e.get("agree_rule") if isinstance(e, dict) else None
+        if isinstance(rule, str):
+            counts[rule] = counts.get(rule, 0) + 1
+    return counts
+
+
+def _rules_summary(report: dict[str, Any]) -> list[dict[str, Any]]:
+    """`reports-rules-v1`: the `agree_rules` list the page shows for a period, sorted by
+    rule name. `means` is None for a rule this code can't describe (see `_unknown_rules`)."""
+    return [{"rule": rule, "results": n, "means": tasks.AGREE_RULE_TEXT.get(rule)}
+            for rule, n in sorted(_rule_counts(report).items())]
+
+
+def _unknown_rules(report: dict[str, Any]) -> list[str]:
+    return [r for r in sorted(_rule_counts(report))
+            if not RULE_NAME_RE.fullmatch(r) or r not in tasks.AGREE_RULE_TEXT]
+
+
+def _unknown_rules_problem(unknown: list[str]) -> str:
+    names = say(", ".join(unknown), 120)
+    return (f"the report names a tolerance rule this code doesn't know ({names}), so the "
+            "page couldn't say what it means; update the code (git pull) and try again")
+
+
+def _rules_shape_ok(value: Any) -> bool:
+    """An index entry's `agree_rules` is exactly what `add` writes: a list of
+    {rule, results, means}, each well-formed, sorted by rule, no rule twice."""
+    if not isinstance(value, list):
+        return False
+    names = []
+    for item in value:
+        if not isinstance(item, dict) or set(item) != {"rule", "results", "means"}:
+            return False
+        rule, results, means = item["rule"], item["results"], item["means"]
+        if not isinstance(rule, str) or not RULE_NAME_RE.fullmatch(rule):
+            return False
+        if not _is_int(results) or results < 1:
+            return False
+        if not isinstance(means, str) or not 0 < len(means) <= MAX_MEANS_CHARS \
+                or not means.isprintable():
+            return False
+        names.append(rule)
+    return names == sorted(set(names))
 
 
 def _write_json(path: Path, data: Any) -> None:
@@ -444,7 +508,8 @@ def publish(report_path: Path, copy_path: Path, folder: Path, public_key: str | 
 # visitors and CI must vouch for every value on it (`json-file-v1`).
 INDEX_KEYS = {"format", "rule", "notice", "site", "coordinator", "periods"}
 ENTRY_KEYS = {"id", "since", "until", "published_at", "scoring_version", "report_sha256",
-              "signed_by", "rigs", "accepted_results", "payable_points", "files", "previous"}
+              "signed_by", "rigs", "accepted_results", "payable_points", "files", "previous",
+              "agree_rules"}
 PERIOD_ID_RE = re.compile(r"\d{4}-\d{2}-\d{2}T\d{4}Z_\d{4}-\d{2}-\d{2}T\d{4}Z")
 
 
@@ -481,6 +546,9 @@ def _entry_shape(p: Any) -> tuple[str, str | None]:
     if not all(_is_int(p[k]) for k in ("since", "until", "published_at", "rigs",
                                          "accepted_results", "payable_points")):
         return label, "index entry has a number that isn't a whole number"
+    if not _rules_shape_ok(p["agree_rules"]):
+        return label, ("index entry's agree_rules is malformed (a sorted list of "
+                       "{rule, results, means})")
     files = p["files"]
     if not isinstance(files, dict) or set(files) != {"report", "ledger_copy"} or not all(
             isinstance(files[k], dict) and set(files[k]) == {"path", "sha256", "bytes"}
@@ -612,6 +680,10 @@ def check_folder(folder: Path, public_keys: list[str] | str | None = None) -> li
         if report.get("report_sha256") != p.get("report_sha256"):
             problems.append(f"{pid}: report_sha256 doesn't match the index")
         shown = _summary(report)
+        unknown = _unknown_rules(report)
+        if unknown:
+            problems.append(f"{pid}: {_unknown_rules_problem(unknown)}")
+            shown.pop("agree_rules")  # can't vouch for the words; said so just above
         for name, value in shown.items():
             if p[name] != value:
                 problems.append(f"{pid}: the index shows {name} {say(p[name], 40)}, the "
@@ -715,6 +787,9 @@ def main(argv: list[str] | None = None) -> int:
           f"{entry['rigs']} rig(s), {entry['accepted_results']} result(s), "
           f"{entry['payable_points']} simulated points, signed by "
           f"{entry['signed_by']['fingerprint']}")
+    rules = "; ".join(f"{r['rule']} ({r['means']}): {r['results']} result(s)"
+                      for r in entry["agree_rules"]) or "none (no results were compared)"
+    print(f"answers compared under: {rules}")
     if entry["previous"]:
         print(f"history of {entry['previous']['id']} is unchanged in the new copy")
     if not args.dry_run:

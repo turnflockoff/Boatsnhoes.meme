@@ -1339,6 +1339,22 @@ Now:
 
 14 tests in `tests/test_live_rule.py`, 9 failing on the old code (the other 5 check what must not change); one older test updated (`test_public_hashes.py`: `hidden_fields` now also lists `agree_rule`). 11 of 12 deliberate breakages caught at first; the 12th (counting any later event on the job, not just comparisons) is caught now, after adding a test for it. Software only.
 
+## The public logbook names the rules per period (0.5.116, `reports-rules-v1`)
+
+Signed reports name the rule behind each checked result (0.5.114), but the /reports/ page only showed rig, result and point counts, so a visitor couldn't see which rule judged a period, or that the rule changed between two periods, without downloading the report.
+
+Now `python -m app.publish_report add` writes `agree_rules` into each `reports/index.json` entry and prints it:
+
+    "agree_rules": [{"rule": "collapse-whitespace-v1", "results": 38,
+                     "means": "equal after collapsing whitespace"}]
+
+- One item per rule the signed report names, sorted by name; `results` is how many of the period's report entries name it; `means` comes from `tasks.AGREE_RULE_TEXT`. A period where nothing was compared (only exact SHA-256 jobs, or AI answers nobody re-checked) gets `[]`.
+- `add` refuses a report naming a rule this code can't describe ("update the code"), so the page never shows a name nobody can look up.
+- `check` (CI) requires the field, refuses a malformed one (unsorted, a rule twice, a name unlike the ledger's, a count that isn't a whole number ≥ 1, a meaning longer than 80 characters or with control codes), and re-derives it from the signed report like every other number on the page; a published rule this code doesn't know is flagged instead of vouched for.
+- The page shows "Answers compared under: collapse-whitespace-v1 (equal after collapsing whitespace), 38 results", built with `textContent` and only for rule names matching the same pattern, plus an FAQ answer on what a rule is.
+
+Nothing is published yet, so there are no older index entries to carry over. Reports, copies and the ledger are unchanged. 24 tests in `tests/test_reports_rules.py`, 22 failing on the old code; 12 of 12 deliberate breakages caught. Software only.
+
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 
 Track F asks to show dispatch to two workers, accepted and rejected receipts, and how the coordinator handles duplicate, malformed, expired and replayed submissions. `python -m app.rehearsal` does that list from the outside, over HTTP, acting as two workers (`<run id>-gpu0`, `<run id>-gpu1`) that each get a one-time enrollment code:

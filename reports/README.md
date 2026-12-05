@@ -56,6 +56,12 @@ Reports and `index.json` are read the same careful way (`json-file-v1`): oversiz
 nested or ambiguous JSON (a key written twice) is refused, and the fingerprint the tools
 print is computed from the key that signed, never copied from the file. CI checks that
 every number shown on the page matches the signed report.
+Each period in `index.json` also lists `agree_rules` (`reports-rules-v1`): every "do two
+answers agree?" rule the signed report names, how many of the period's results it judged,
+and what it means in plain words (e.g. `collapse-whitespace-v1`, "equal after collapsing
+whitespace"). A rule's name never changes meaning, so a new name on the page means the
+comparison changed. `check` re-derives the list from the signed report and refuses a rule
+the code can't describe.
 Checking proves who issued a report, that its numbers come from the posted ledger, and that
 later copies didn't rewrite earlier history. It can't prove the coordinator recorded
 everything honestly to begin with (see `docs/VERIFICATION-THREAT-MODEL.md`).
