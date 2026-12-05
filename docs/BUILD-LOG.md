@@ -3432,3 +3432,49 @@ In plain words:
 2. **A lock tells you who's still alive.** When a program is killed, the operating system drops its lock. So "can I lock this file?" is a reliable way to ask "is its owner gone?", and only then is it safe to delete.
 3. **Give every run its own scratch space.** Two runs sharing one temporary name is the root of three bugs fixed in the last week (key rotation, `compare`, and now backups).
 4. **The worst failure is the quiet one.** "Both backups failed" at least printed an error. "Your file was replaced, exit 0" printed nothing, and you'd only find out when you needed that file.
+
+## 2026-12-05 (UTC): the ledger copy's working file is private, and never left lying around (0.5.132)
+
+**Why this, this hour.** The open PR (#5) has green CI and merges cleanly, and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so this is another "code audit" pass. Last hour fixed how `backup make` builds its file under a temporary name. I asked the same question of the only other tool that does that: `python -m app.ledger_copy export`, which makes the redacted copy of the ledger that strangers will download. It turned out to matter more there, because until redaction is finished, that temporary file **is the whole, unredacted ledger**.
+
+**Found (on 0.5.131, real processes, a ledger with a hidden test whose answer is `SECRET-EXPECTED-...`):**
+
+```
+during an export:  -rw-r--r--  copy.sqlite3.partial   (live ledger: -rw-------)
+                   SECRET-PROMPT 1 / SECRET-EXPECTED 1 / SECRET-ANSWER 1 found in it
+after kill -9:     -rw-r--r--  copy.sqlite3.partial   still there
+git check-ignore prototype/ledger-copy.sqlite3.partial -> NOT ignored
+two exports to one name, A paused, B runs:  A exit 1 Traceback | B exit 0
+two exports to one name, both paused:       A exit 1 Traceback | B exit 1 Traceback | no copy
+file saved at the name mid-export:          exit 0, "keep me" replaced by the copy
+--out in a folder that doesn't exist:       Traceback (sqlite3.OperationalError)
+```
+
+In plain words:
+- **For a few seconds every export put a full copy of the ledger where any user on the machine could read it.** The ledger itself has been owner-only since 0.5.59, but SQLite makes new files readable by everyone unless told otherwise, and the export never told it.
+- **If the export was killed in those seconds, that file stayed.** It sat next to where the redacted copy goes, and git didn't ignore its name. Following the README's own example (export inside `prototype/`), one routine `git add -A` would have published every hidden-test answer to the public repo, which Netlify serves.
+- **Two exports to the same name broke each other**, exactly like last hour's backups (same shared temporary name, same "clean up first").
+- **A file saved at the name meanwhile was silently replaced.**
+
+**Shipped (`copy-export-v2`)**
+- **The name is checked first**: it must not exist in any form (a link to nothing counts) and its folder must exist. One line, exit 2: "... already exists; pick a new file name. Nothing was written or recorded."
+- **A private, locked working file for every run**: `.<out>.<random>.partial`, owner-only from the first byte (SQLite gives its `-journal` the same mode, and I checked that the journal holds the secrets too before the commit). Last hour's helpers moved into `app/scratch_file.py`, so backups and copies now share one implementation instead of two copies of it.
+- **Readable by others only once it's safe**: the file switches to `0644` (it's meant to be published) only after redaction and both checks passed.
+- **Never replaces a file**: the finished copy gets its name with a hard link (same `out_file.place` as the last three hours), and only then is the export recorded in the ledger. If a file appeared meanwhile, it's kept and nothing is recorded.
+- **Leftovers of a killed run** are removed by the next export to the same name, but only if no running export holds their lock. The old `<out>.partial` name is still removed too, as before.
+- **Safety net in `.gitignore`**: every working-file name (`*.partial` plus its `-journal`/`-wal`/`-shm`, `.*.staging`) is now ignored everywhere in the repo, for all tools that make them.
+
+**Proof**
+- The same runs after the fix: the working file is `-rw-------` during the export and after `kill -9`; the next export removes it and succeeds. Both race orders: one copy (exit 0) and one plain refusal (exit 2), no traceback. Ten more rounds of two real processes started together: always one `0`, one `2`, one file, no traceback. The file saved mid-export is still `keep me`. The link to nothing and the missing folder are one-line refusals.
+- 20 tests in `tests/test_copy_export.py`. **17 fail on the old code.** The other 3 check things that must stay true (an old-style leftover is still removed, a scratch name under `data/` was already ignored, and the copy itself must stay committable for `reports/`).
+- I broke the new code 14 ways on purpose (no switch to 0644, 0644 from the start, a replacing rename, no cleanup, cleanup ignoring the lock, `exists` instead of `lexists`, no folder check, database or placing errors left as tracebacks, no old-name cleanup, side files kept, no lock taken, working file made public, recording before placing): **14 of 14 caught.**
+- Lint (ruff): the new files are clean; `ledger_copy.py` and `backup.py` show the same one old note each as before.
+- **Full suite on the working tree: 3,859 passed, 2 skipped** (the root-only test, and the release check that needs a clean tree), run in the foreground in two halves. Before this change: 3,839.
+
+**Honest limits:** the lock is advisory `flock`, same machine only; on Windows a killed run's leftover isn't cleaned up. Someone who is already logged in as you can read the ledger anyway; this closes the gap for *other* users on the machine and for leftovers reaching git. A copy exported under a strict umask used to stay owner-only and is now always `0644`, on purpose (it's redacted and made for sharing). No real copy has been published yet. Nothing ran on a GPU.
+
+**What you learned**
+1. **A file's permissions are decided when it's created.** Making a file private *after* writing secrets into it is too late: anyone who opened it in between keeps their open handle. That's why the working file is created owner-only before a single byte goes in, and only made public once the secrets are gone.
+2. **"Redacted at the end" means "unredacted until the end".** The finished copy was always clean. The danger was the minutes before, and what happens if the program dies in them.
+3. **`.gitignore` is a seatbelt, not the brakes.** The real fix is not leaving the file behind (the next run cleans it up). Ignoring the names in git is the second layer, for the time between a crash and the next run.
+4. **Shared code beats copied code.** Last hour's fix lived inside `backup.py`. Instead of pasting it into a second tool, it's now one module both use, so the next fix to it fixes both.

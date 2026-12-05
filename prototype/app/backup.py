@@ -70,7 +70,6 @@ import argparse
 import hashlib
 import json
 import os
-import secrets
 import sqlite3
 import sys
 import time
@@ -78,14 +77,18 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-from . import copy_guard, ledger_clock, ledger_format, ledger_role, out_file, run_lock, secret_file
+from . import (
+    copy_guard,
+    ledger_clock,
+    ledger_format,
+    ledger_role,
+    out_file,
+    run_lock,
+    scratch_file,
+    secret_file,
+)
 from .ledger import COPY_MADE_EVENT, PAUSE_EVENTS, REPORT_SIGNED_EVENT, Ledger
 from .screen import say
-
-try:
-    import fcntl
-except ImportError:  # pragma: no cover - Windows: no advisory locks
-    fcntl = None  # type: ignore[assignment]
 
 RULE = run_lock.RULE
 BACKUP_FORMAT = "bnh-ledger-backup/1"
@@ -239,80 +242,13 @@ def vet(path: Path) -> dict[str, Any]:
 # file nobody holds is removed by the next `make` to the same name; one a live run holds
 # is left alone.
 
-PARTIAL_SUFFIX = ".partial"
-_PARTIAL_TOKEN = 16  # hex characters
-_O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
-_O_CLOEXEC = getattr(os, "O_CLOEXEC", 0)
-
-
-def _is_partial_of(dest: Path, name: str) -> bool:
-    head, tail = f".{dest.name}.", PARTIAL_SUFFIX
-    if not (name.startswith(head) and name.endswith(tail)):
-        return False
-    token = name[len(head):len(name) - len(tail)]
-    return len(token) == _PARTIAL_TOKEN and all(c in "0123456789abcdef" for c in token)
-
-
-def _remove_with_side_files(path: Path) -> None:
-    for leftover in [path, *(Path(f"{path}{s}") for s in Ledger.SIDE_FILES)]:
-        leftover.unlink(missing_ok=True)
-
-
-def sweep_leftovers(dest: Path) -> int:
-    """Remove the partial files (and their SQLite side files) that killed `make` runs to
-    `dest` left behind. A partial file is only removed when nobody holds its lock, so a
-    backup still running is never touched. Returns how many were removed."""
-    if fcntl is None:  # pragma: no cover - Windows: can't tell a live run from a dead one
-        return 0
-    dest = Path(dest)
-    removed = 0
-    try:
-        names = os.listdir(dest.parent)
-    except OSError:
-        return 0
-    for name in names:
-        if not _is_partial_of(dest, name):
-            continue
-        path = dest.parent / name
-        try:
-            fd = os.open(path, os.O_RDONLY | _O_NOFOLLOW | _O_CLOEXEC)
-        except OSError:  # gone already, or a link someone planted: leave it
-            continue
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:  # a live run holds it
-            os.close(fd)
-            continue
-        try:
-            # Still the same file? (Not swapped between listing and locking.)
-            if os.path.samestat(os.fstat(fd), os.lstat(path)):
-                _remove_with_side_files(path)
-                removed += 1
-        except OSError:
-            pass
-        finally:
-            os.close(fd)
-    return removed
-
-
-def _new_partial(dest: Path) -> tuple[Path, int]:
-    """An owner-only empty file named `.<dest>.<random>.partial`, locked by the returned
-    descriptor until it is closed. It is made and locked under a name the sweep never
-    matches, then renamed, so no other run can ever see it unlocked."""
-    token = secrets.token_hex(_PARTIAL_TOKEN // 2)
-    staging = dest.with_name(f".{dest.name}.{token}.staging")
-    partial = dest.with_name(f".{dest.name}.{token}{PARTIAL_SUFFIX}")
-    fd = os.open(staging, os.O_RDWR | os.O_CREAT | os.O_EXCL | _O_NOFOLLOW | _O_CLOEXEC,
-                 0o600)
-    try:
-        if fcntl is not None:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        os.rename(staging, partial)  # owner-only before SQLite writes a byte
-    except BaseException:
-        os.close(fd)
-        staging.unlink(missing_ok=True)
-        raise
-    return partial, fd
+# The scratch-file helpers moved to app/scratch_file.py in 0.5.132 (`copy-export-v2`), so
+# `ledger_copy export` builds its copy the same way. These names stay for older callers.
+PARTIAL_SUFFIX = scratch_file.PARTIAL_SUFFIX
+_is_partial_of = scratch_file.is_partial_of
+_remove_with_side_files = scratch_file.remove_with_side_files
+sweep_leftovers = scratch_file.sweep_leftovers
+_new_partial = scratch_file.new_partial
 
 
 def make_backup(source: Path, dest: Path) -> dict[str, Any]:

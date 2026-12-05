@@ -9,3 +9,14 @@
 # Lock file `release sign` holds while it changes a signature file
 # (release-lock-v1). Never commit it.
 *.sigs.json.lock
+
+# Scratch files a tool is still writing, or left behind when it was killed
+# (copy-export-v2): `ledger_copy export` and `backup make` build in
+# `.<out>.<random>.partial` (+ SQLite's -journal/-wal/-shm), the `--out` writers in
+# `.<out>.<random>.partial`, versions before 0.5.132 in `<out>.partial`. Before redaction
+# finishes, an export's scratch file is the WHOLE ledger. Never commit or publish one.
+*.partial
+*.partial-journal
+*.partial-wal
+*.partial-shm
+.*.staging

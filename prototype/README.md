@@ -1667,6 +1667,27 @@ Same six rounds after: every round one backup (exit 0, printed sha256 = the file
 
 Proof: 12 tests in `tests/test_backup_make.py` (two real processes at once, a real `kill -9`, a live run's lock, the FAT fallback), **8 fail on the old code**; 14 deliberate breaks of the new code, **13 caught** (the 14th, dropping the "same file?" check between listing and locking a leftover, changes nothing without a deliberate race). **Limits:** advisory `flock`, same machine only; not on Windows (no leftover cleanup there) and not reliable on a network drive. A partial left by a version before 0.5.131 (`<out>.partial`, no dot in front) isn't removed: delete it by hand. Software only.
 
+## `ledger_copy export` keeps its unredacted working file private, never replaces a file (0.5.132, `copy-export-v2`)
+
+Code audit, sixty-eighth pass: the backup fix of 0.5.131, asked of the only other tool that builds a SQLite file under a temporary name. It mattered more here, because until redaction finishes, export's working file **is the whole ledger**. Shown on 0.5.131 with real processes (`docs/BUILD-LOG.md`):
+
+- The working file, `<out>.partial`, was made by SQLite with the usual permissions: **readable by every user on the machine (`0644`)**, while the ledger itself has been owner-only (`0600`) since `secret-file-v1`. It held the hidden-test answer, the job prompt and the AI answer.
+- A `kill -9` (or a power cut) mid-export **left it behind**, in the folder you publish copies from. Git didn't ignore that name, so in `prototype/` (the README's own example) a routine `git add -A` would have committed the full ledger to the public repo, which Netlify serves.
+- Every run used that one name and deleted it first: two exports to the same `--out` at once crashed each other (in one order **both** crashed and no copy was made), with tracebacks.
+- The copy got its real name with a replace, so **a file saved at the name meanwhile was silently replaced** (exit 0). A missing folder was a traceback.
+
+Now:
+
+- The name is checked first: it must not exist in any form (a link to nothing counts) and its folder must exist. Otherwise one line, exit 2, ending `Nothing was written or recorded.`
+- Each run builds in a private, locked working file of its own, `.<out>.<random>.partial` (`0600`; SQLite gives its `-journal` the same mode). The helpers moved from `backup.py` into `app/scratch_file.py`, so backups and copies share one implementation.
+- The copy becomes readable by others (`0644`, it is meant to be published) **only after** redaction and both checks passed. It gets its real name through `app/out_file.py` `place` (a hard link, never replaces), and only then is the export recorded in the ledger. A file that appeared meanwhile is kept: `... appeared while the copy was being made (another program saved a file there); it was kept as it is. Nothing was recorded; run again with another name`.
+- Leftovers of a killed run are removed by the next export to the same name, but only when no live run holds their lock. The old `<out>.partial` name is still removed too, as older versions did.
+- `.gitignore` now ignores every working-file name (`*.partial`, its `-journal`/`-wal`/`-shm`, `.*.staging`) anywhere in the repo, as a safety net for all tools that use them.
+
+Same runs after: one copy and one plain refusal in every race (3 paused rounds, 10 unpaused rounds of two real processes started together, no traceback), the file saved mid-export kept as `keep me`, a `kill -9` leftover owner-only and removed by the next export.
+
+Proof: 20 tests in `tests/test_copy_export.py` (the working file and its journal owner-only while they hold the secrets, two real processes at once, a real `kill -9`, git ignoring the names), **17 fail on the old code**; 14 of 14 deliberate breaks of the new code caught. **Limits:** advisory `flock`, same machine only; on Windows a killed run's leftover isn't removed. A copy exported under a strict umask used to stay owner-only and is now always `0644` (it's redacted and meant for sharing). Software only.
+
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 
 Track F asks to show dispatch to two workers, accepted and rejected receipts, and how the coordinator handles duplicate, malformed, expired and replayed submissions. `python -m app.rehearsal` does that list from the outside, over HTTP, acting as two workers (`<run id>-gpu0`, `<run id>-gpu1`) that each get a one-time enrollment code:

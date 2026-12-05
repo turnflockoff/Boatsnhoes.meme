@@ -34,6 +34,21 @@ jobs, no re-check still waiting), and the source ledger must pass its own consis
 check. Deleted data is wiped (`secure_delete` + `VACUUM`), and the file is written to a
 temporary name first, so a failed export never leaves a half-redacted copy behind.
 
+Writing the file (`copy-export-v2`, code audit sixty-eighth pass, 0.5.132). Before, every
+export built its copy under one fixed name, `<out>.partial`, made by SQLite with the usual
+permissions, deleted whatever was there first, and moved it into place with a replace.
+Shown on 0.5.131 with real processes (docs/BUILD-LOG.md): until redaction finished that
+file was the *whole* ledger (hidden-test answers, prompts, AI answers) readable by every
+user while the ledger itself is owner-only, and a `kill -9` left it in the folder copies
+are published from, where git didn't ignore it; two exports to the same name at once
+crashed each other (once both, so no copy at all); and a file saved at the name meanwhile
+was replaced (exit 0). Now the name is checked first (any form, folder must exist), each
+run builds in a private, locked scratch file of its own (app/scratch_file.py, shared with
+`backup make`), the copy becomes readable by others only after redaction passed its
+checks, and it gets its real name with a hard link, which never replaces anything
+(app/out_file.py `place`). Leftovers of killed runs are removed by the next export to the
+same name, but only when no live run holds them.
+
 Trade-off (be honest about it): for the closed period, the copy shows which jobs were
 hidden re-runs and hidden tests and how they came out. Not their prompts or answers, but
 the fact that they were tests. Outsiders need that to check that no worker audited itself.
@@ -58,11 +73,13 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-from . import copy_guard, ledger_clock, ledger_role, out_file
+from . import copy_guard, ledger_clock, ledger_role, out_file, scratch_file
 from .ledger import DECISION_EVENTS, Ledger, rule_in_detail, rule_note
 from .screen import MAX_SCREEN_LINE_CHARS, say, say_lines
 
 COPY_FORMAT = "bnh-ledger-copy/1"
+EXPORT_RULE = "copy-export-v2"
+NOTHING_SHARED = "Nothing was written or recorded."
 OPEN_STATES = ("queued", "leased")
 
 
@@ -185,8 +202,14 @@ def export_copy(source: Path, dest: Path, until: int, now: int,
         raise CopyError(f"database not found: {source}")
     if dest.resolve() == source.resolve():
         raise CopyError("the copy must be a different file from the ledger")
-    if dest.exists():
-        raise CopyError(f"{dest} already exists; pick a new file name")
+    # `copy-export-v2`: the name is checked before anything is copied. Any form counts
+    # (a link to nothing too), and a missing folder is a plain refusal, not a traceback.
+    if os.path.lexists(dest):
+        raise CopyError(f"{say(str(dest), 160)} already exists; pick a new file name. "
+                        f"{NOTHING_SHARED}")
+    if not dest.parent.is_dir():
+        raise CopyError(f"folder {say(str(dest.parent), 160)} does not exist; make it first "
+                        f"or pick another --out. {NOTHING_SHARED}")
     try:
         source_info = copy_info(source)
     except sqlite3.DatabaseError as exc:
@@ -200,11 +223,22 @@ def export_copy(source: Path, dest: Path, until: int, now: int,
         raise CopyError("ledger fails its own consistency check; fix it before sharing: "
                         + "; ".join(problems[:3]))
 
-    partial = dest.with_name(dest.name + ".partial")
-    for leftover in (partial, Path(f"{partial}-journal")):
-        leftover.unlink(missing_ok=True)
+    # A version before 0.5.132 left `<out>.partial` behind when it was killed: a full,
+    # unredacted ledger readable by every user. Those versions removed it at every start;
+    # so does this one (it never makes that name itself any more).
+    for legacy in (dest.with_name(dest.name + ".partial"),
+                   dest.with_name(dest.name + ".partial-journal")):
+        legacy.unlink(missing_ok=True)
+    scratch_file.sweep_leftovers(dest)  # only files no live run holds
+    try:
+        partial, hold = scratch_file.new_partial(dest)
+    except OSError as exc:
+        raise CopyError(f"can't write in {say(str(dest.parent), 160)}: "
+                        f"{exc.strerror or exc}. {NOTHING_SHARED}") from None
     try:
         # The backup API gives a consistent snapshot even while the coordinator is running.
+        # Until redaction is done this file is the whole ledger: it stays owner-only (0600,
+        # and SQLite gives its side files the same mode) and locked by `hold`.
         with closing(sqlite3.connect(source)) as src, closing(sqlite3.connect(partial)) as out:
             src.backup(out)
         with closing(sqlite3.connect(partial, isolation_level=None)) as db:
@@ -227,8 +261,12 @@ def export_copy(source: Path, dest: Path, until: int, now: int,
             raise CopyError(f"redacted copy fails the copy check: {exc}") from None
         if after:
             raise CopyError("redacted copy fails the consistency check: " + "; ".join(after[:3]))
-        partial.replace(dest)
-        file_sha256 = _file_sha256(dest)
+        os.fsync(hold)  # same file: the descriptor that holds the lock
+        file_sha256 = _file_sha256(partial)
+        # Redacted and checked: only now may others read it (it is meant to be published).
+        os.fchmod(hold, out_file.PUBLIC_MODE)
+        # Never replaces: a file that appeared at `dest` meanwhile is kept as it is.
+        out_file.place(partial, dest, mode=out_file.PUBLIC_MODE, what="the copy")
         # `test-reuse-v2`: from now on the hidden tests in this period are known to the rigs
         # that ran them. If this can't be written down, don't leave the copy around either.
         try:
@@ -237,10 +275,18 @@ def export_copy(source: Path, dest: Path, until: int, now: int,
             dest.unlink(missing_ok=True)
             raise CopyError("could not record the copy in the ledger, so it was deleted "
                             f"({type(exc).__name__}); nothing was shared") from None
+    except CopyError:
+        raise
+    except out_file.OutFileError as exc:
+        raise CopyError(f"{exc}. Nothing was recorded; run again with another name") \
+            from None
+    except sqlite3.DatabaseError as exc:
+        raise CopyError(f"export failed: {exc}. {NOTHING_SHARED}") from None
+    except OSError as exc:
+        raise CopyError(f"export failed: {exc.strerror or exc}. {NOTHING_SHARED}") from None
     finally:
-        for leftover in (partial, Path(f"{partial}-wal"), Path(f"{partial}-shm"),
-                         Path(f"{partial}-journal")):
-            leftover.unlink(missing_ok=True)
+        scratch_file.remove_with_side_files(partial)  # still holding the lock
+        os.close(hold)
     return {"format": COPY_FORMAT, "until": until, "created_at": now, **counts,
             "file_sha256": file_sha256}
 
