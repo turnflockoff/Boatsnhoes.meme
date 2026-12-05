@@ -26,6 +26,15 @@ The rules here:
     a power cut in that one case can leave a short file, which `rewards verify` refuses.
   * `discard` removes a staged file; safe to call twice.
 
+Since 0.5.130 (`out-file-v2`, code audit sixty-sixth pass) the checkers' `--out` uses it
+too: `site_check`, `a11y_check`, `deps_check`, `vuln_check`, `workflow_check` and
+`ledger_copy compare` call `check_new(..., CHECKED_NOTHING)` before they check anything and
+`write_new` at the end. Before, the site and accessibility checkers replaced or wrote
+through whatever had the name (shown: a stand-in ledger), a missing folder crashed after
+the whole check, `compare` shared one `<out>.partial` name between runs, and the other
+three left a short file behind on a write error. This module imports only the standard
+library and `screen`: the live site check runs on GitHub with no packages installed.
+
 Honest limits: this guards against mistakes and races on one machine, not against someone
 who can already write to the folder (they could edit the report afterwards anyway; the
 signature is what protects it).
@@ -37,7 +46,9 @@ import os
 import tempfile
 from pathlib import Path
 
-from .worker_guard import say
+# `screen` only, not `worker_guard` (httpx): the site checker runs in CI with no packages
+# installed (`.github/workflows/site-check.yml`) and writes its --out through here.
+from .screen import say
 
 PUBLIC_MODE = 0o644
 PARTIAL_SUFFIX = ".partial"
@@ -47,18 +58,25 @@ class OutFileError(ValueError):
     """A plain-language reason the file was not written."""
 
 
-def check_new(path: Path) -> Path:
-    """Refuse a name that exists in any form, or whose folder doesn't exist."""
+SIGNED_NOTHING = "Nothing was signed or changed."
+CHECKED_NOTHING = "Nothing was checked or written."
+
+
+def check_new(path: Path, nothing: str = SIGNED_NOTHING) -> Path:
+    """Refuse a name that exists in any form, or whose folder doesn't exist.
+
+    `nothing` ends the message: what the refusal left undone (a report tool says nothing
+    was signed; a checker, called before it checks, says nothing was checked)."""
     path = Path(path)
     if os.path.lexists(path):
         kind = ("a link" if path.is_symlink() else "a folder" if path.is_dir()
                 else "a file")
         raise OutFileError(f"{say(str(path))} already exists ({kind}); pick another --out "
-                           "name or move the old one away. Nothing was signed or changed.")
+                           f"name or move the old one away. {nothing}")
     folder = path.parent
     if not folder.is_dir():
         raise OutFileError(f"folder {say(str(folder))} does not exist; make it first or "
-                           "pick another --out. Nothing was signed or changed.")
+                           f"pick another --out. {nothing}")
     return path
 
 
@@ -153,6 +171,14 @@ def _copy_exclusive(staged: Path, path: Path) -> None:
             raise OutFileError(f"couldn't write {say(str(path))}: "
                                f"{exc.strerror or exc}") from exc
         raise
+
+
+def write_new(path: Path, data: bytes) -> None:
+    """`stage` then `place`: the whole of `data` under `path`, never replacing anything.
+
+    For the checkers' `--out` (`out-file-v2`), which have nothing to record between the two
+    steps. Raises OutFileError (nothing left behind) or leaves the complete file."""
+    place(stage(path, data), path)
 
 
 def discard(staged: Path | None) -> None:

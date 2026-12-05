@@ -50,6 +50,7 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
 
+from app import out_file
 from app.site_check import _list_pages, hidden_prefixes, resolve_local
 
 RULE = "a11y-check-v1"
@@ -878,6 +879,12 @@ def main(argv: list[str] | None = None) -> int:
         args = ap.parse_args(argv)
     except SystemExit as e:
         return 2 if e.code else 0
+    if args.out is not None:  # `out-file-v2`: refuse a used or impossible name before checking
+        try:
+            out_file.check_new(args.out, out_file.CHECKED_NOTHING)
+        except out_file.OutFileError as e:
+            print(f"not written: {e}", file=sys.stderr)
+            return 2
     try:
         result = check_site(args.root, tuple(args.owner_page) if args.owner_page else DEFAULT_OWNER_PAGES)
     except (ValueError, OSError) as e:
@@ -887,8 +894,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{c['status'].upper():5} {c['name']:12} {c['detail']}")
     counts = result["counts"]
     print(f"\n{'OK' if result['ok'] else 'PROBLEMS FOUND'}: " + ", ".join(f"{v} {k}" for k, v in sorted(counts.items())))
-    if args.out:
-        args.out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    if args.out is not None:
+        try:  # whole or not at all, never over or through anything (`out-file-v2`)
+            out_file.write_new(args.out, (json.dumps(result, indent=2) + "\n").encode("utf-8"))
+        except out_file.OutFileError as e:
+            print(f"not written: {e}", file=sys.stderr)
+            return 2
     return 0 if result["ok"] else 1
 
 

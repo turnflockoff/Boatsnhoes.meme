@@ -50,7 +50,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
 
-from app import netlify_forms
+from app import netlify_forms, out_file
 from app.screen import say_lines
 
 RULE = "site-check-v1"
@@ -717,6 +717,12 @@ def main(argv: list[str] | None = None) -> int:
         args = ap.parse_args(argv)
     except SystemExit as e:
         return 2 if e.code else 0
+    if args.out is not None:  # `out-file-v2`: refuse a used or impossible name before checking
+        try:
+            out_file.check_new(args.out, out_file.CHECKED_NOTHING)
+        except out_file.OutFileError as e:
+            print(f"not written: {e}", file=sys.stderr)
+            return 2
     try:
         if args.cmd == "static":
             result = static_check(args.root, args.origin)
@@ -727,8 +733,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 2
     _print(result)
-    if args.out:
-        args.out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    if args.out is not None:
+        try:  # whole or not at all, never over or through anything (`out-file-v2`)
+            out_file.write_new(args.out, (json.dumps(result, indent=2) + "\n").encode("utf-8"))
+        except out_file.OutFileError as e:
+            print(f"not written: {e}", file=sys.stderr)
+            return 2
     return 0 if result["ok"] else 1
 
 

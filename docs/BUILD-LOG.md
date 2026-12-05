@@ -3349,3 +3349,44 @@ In plain words:
 2. **Check the cheap things before the expensive, permanent ones.** The folder and name are checked before the report is signed, so a typo now costs nothing instead of a recorded-but-lost signature.
 3. **Order the steps so a crash leaves the safe state.** File written in full, then signature recorded, then the name given. If anything fails partway, the worst case is "the ledger thinks the period is signed and you sign again", never "a report exists that the ledger doesn't know about".
 4. **A hard link is a "save only if the name is free" button.** Renaming a file over a name replaces it; linking a file to a name fails if the name is taken. That one choice is what makes "never overwrite" hold even in a race.
+
+## 2026-12-05 (UTC): the checkers' `--out` never overwrites either (0.5.130)
+
+**Why this, this hour.** The open PR (#5) has green CI and merges cleanly, and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so this is another "code audit" pass. Last hour's entry ended with a named follow-up: three other tools still replaced an existing `--out` file. I looked at all six tools that save a check result with `--out`, not just those three.
+
+**Found (on 0.5.129, real runs):**
+
+```
+a11y_check --out ledger.sqlite3        -> exit 0, file now starts with '{ "format": "bnh-a11y-check/1"'
+site_check static --out link.json      -> exit 0, notes.txt (what the link points at) now holds the JSON
+site_check static --out typo/x.json    -> Traceback: FileNotFoundError (after the whole check ran)
+workflow_check --out dangle.json       -> ran the whole check, then "[Errno 17] File exists"
+```
+
+In plain words:
+- **The site and accessibility checkers replaced whatever had the name.** A ledger was my stand-in: one tab-completion slip and every rig, job and hidden-test answer is gone.
+- **A link was followed**, so the result landed in some other file.
+- **A typo in the folder crashed** after all the work was done. For the live site check, that's after every request to the site.
+- **`ledger_copy compare` wrote through one fixed temporary name** (`compare.json.partial`), so two runs at once trampled each other, and it renamed over a file that appeared meanwhile.
+- **The other three checkers refused an existing file already**, but a link to nothing slipped through until after the check, and a full disk left a short, broken JSON file behind.
+
+**Shipped (`out-file-v2`)**
+- **All six now check the name before doing any checking.** Must not exist in any form; folder must exist. Otherwise one line, exit 2: "not written: ... already exists (a file); pick another --out name or move the old one away. Nothing was checked or written."
+- **Whole or not at all.** Same helper as last hour (`app/out_file.py`): written under a temporary name of its own, then given its real name with a hard link (which can never replace anything), readable by others (0644).
+- **One catch I nearly missed.** The helper got `say` (safe printing) from `worker_guard`, which needs the `httpx` package. The live site check runs on GitHub **with no packages installed**. I checked with a bare Python: the old helper fails to import there. Wiring the site checker through it unchanged would have broken that workflow the next time you clicked it. The helper now imports only the standard library and `screen`, and a test keeps it that way.
+- Printing to the screen (no `--out`) is unchanged.
+
+**Proof**
+- The same runs after the fix: refused with one line, exit 2. The stand-in ledger and notes file were unchanged, and nothing was created. A fresh name writes a 0644 file with no temporary file left over.
+- 40 tests in `tests/test_check_out.py` (6 tools x 6 cases: success, existing file, link, link to nothing, missing folder, full disk; plus compare's temporary name, a file appearing mid-compare, printing without `--out`, and the "no packages" import check). **39 fail on the old code.** Each tool's real check is replaced by a stub, so the tests are only about `--out` and run in 0.3 s.
+- I broke the new code 16 ways on purpose (old import back, plain write in the helper, wrong message, each of the six with no early check, plain writes in four tools, write errors swallowed or not turned into exit 2, compare's fixed temporary name back): **16 of 16 caught.**
+- Lint (ruff): the new test file and the helper are clean; the six tools show the same old notes as before.
+- **Full suite: 3,827 passed, 2 skipped** (the root-only test, and the release check that needs a clean tree). Before this change: 3,787.
+
+**Honest limits:** same as last hour. This stops slips and races on one machine, not someone who can already write to the folder. On a FAT-formatted USB stick the tool falls back to "create only if the name is free", where a power cut mid-write can leave a short file. These are check results anyone can re-make in seconds, so the real risk was always the *other* file the name pointed at. Nothing ran on a GPU.
+
+**What you learned**
+1. **A fix is only finished when you've looked for its siblings.** Last hour fixed one tool. The same plain "write to this name" sat in five more, and two of them were worse than the one fixed first.
+2. **The danger of a careless save is to the file that was already there, not the new one.** A lost check result costs seconds. A replaced ledger costs everything.
+3. **Know where your code runs.** The same Python file runs on your machine (all packages installed) and on GitHub's machine for the live check (none installed). A helper that's fine in one place can crash in the other, so there's now a test for that.
+4. **Do the cheap checks before the slow work.** Checking the file name takes microseconds. The live site check makes dozens of network requests. Now a typo is caught first.

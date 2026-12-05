@@ -1631,6 +1631,24 @@ Now (`app/out_file.py`):
 
 Proof: 16 tests in `tests/test_report_out.py`, **10 fail on the old code**; the other 6 check what must stay true (a successful file matches what's printed, is 0644 with no temp name left; the no-hard-link fallback also never overwrites; the helper's edge cases). 16 deliberate breaks of the new code, **16 caught** (three were missed at first, so tests were tightened: a dangling link or folder must be refused *before* signing, the fallback must give 0644 under a strict umask, a plain refusal after writing must leave no temp file). One older test (`test_scoring_v2.py`) re-used one `--out` name four times; it now uses four names. **Limits:** guards against slips and races on one machine, not against someone who can already write to the folder (the signature is what protects a report's content). Software only.
 
+## The checkers' `--out` never overwrites either (0.5.130, `out-file-v2`)
+
+Code audit, sixty-sixth pass, the follow-up named in 0.5.129's limits. Six read-only checkers can save their result as JSON with `--out`: `site_check`, `a11y_check`, `deps_check`, `vuln_check`, `workflow_check` and `ledger_copy compare`. Shown on 0.5.129 with real runs:
+
+- `a11y_check --out ledger.sqlite3` and `site_check static --out ...` **replaced an existing file** with JSON, exit 0 (one tab-completion slip from the ledger), and an `--out` link **wrote into the file it pointed at**.
+- A **typo'd folder crashed with a traceback** after the whole check had run (for `site_check live`, after every request to the site).
+- `ledger_copy compare --out x.json` always wrote through **`x.json.partial`**, so a second run (or anything with that name) was overwritten and renamed away, and the result was renamed over a file that appeared meanwhile.
+- `deps_check`, `vuln_check` and `workflow_check` already refused an existing name, but a link to nothing got through until after the check, and a write error left a short, broken JSON file.
+
+Now all six check the name **before checking anything** (`out_file.check_new`) and write with `out_file.write_new`: whole under a temporary name of its own, then a hard link that never replaces a name, readable by others (0644). One line, exit 2, when refused:
+
+    not written: site-check.json already exists (a file); pick another --out name or move the
+    old one away. Nothing was checked or written.
+
+`app/out_file.py` now imports only the standard library and `app/screen.py`, because the live site check runs on GitHub with **no packages installed** (`site-check.yml`); a test keeps it that way. Printing to the screen without `--out` is unchanged.
+
+Proof: 40 tests in `tests/test_check_out.py` (each checker's real work stubbed, so they're about `--out` only), **39 fail on the old code**; 16 of 16 deliberate breaks caught. **Limits:** same as 0.5.129: guards against slips and races on one machine, not someone who can already write to the folder. FAT folders fall back to an exclusive create, where a power cut can leave a short file. Software only.
+
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 
 Track F asks to show dispatch to two workers, accepted and rejected receipts, and how the coordinator handles duplicate, malformed, expired and replayed submissions. `python -m app.rehearsal` does that list from the outside, over HTTP, acting as two workers (`<run id>-gpu0`, `<run id>-gpu1`) that each get a one-time enrollment code:

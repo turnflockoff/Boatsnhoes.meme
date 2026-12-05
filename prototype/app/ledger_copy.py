@@ -58,7 +58,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-from . import copy_guard, ledger_clock, ledger_role
+from . import copy_guard, ledger_clock, ledger_role, out_file
 from .ledger import DECISION_EVENTS, Ledger, rule_in_detail, rule_note
 from .screen import MAX_SCREEN_LINE_CHARS, say, say_lines
 
@@ -261,9 +261,12 @@ def copy_info(path: Path) -> dict[str, Any] | None:
 def _compare_cli(older: Path, newer: Path, out: Path | None) -> int:
     from .ledger_compare import CompareError, compare_copies  # it imports this module
 
-    if out is not None and out.exists():
-        print(f"{out} already exists; pick a new file name", file=sys.stderr)
-        return 2
+    if out is not None:  # `out-file-v2`: refuse a used or impossible name before comparing
+        try:
+            out_file.check_new(out, out_file.CHECKED_NOTHING)
+        except out_file.OutFileError as exc:
+            print(f"not written: {exc}", file=sys.stderr)
+            return 2
     try:
         result = compare_copies(older, newer)
     except CompareError as exc:
@@ -290,9 +293,15 @@ def _compare_cli(older: Path, newer: Path, out: Path | None) -> int:
     lines.append(result["note"])
     sys.stdout.write(say_lines(lines))
     if out is not None:
-        tmp = out.with_name(out.name + ".partial")
-        tmp.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
-        tmp.replace(out)
+        # Before 0.5.130: one fixed `<out>.partial` name for every run, renamed over `out`
+        # even if a file had appeared there. Now a temporary name of its own and a link
+        # that never replaces anything (`out-file-v2`).
+        try:
+            out_file.write_new(out, (json.dumps(result, indent=2, sort_keys=True)
+                                     + "\n").encode("utf-8"))
+        except out_file.OutFileError as exc:
+            print(f"not written: {exc}", file=sys.stderr)
+            return 2
     return 0 if result["ok"] else 1
 
 
