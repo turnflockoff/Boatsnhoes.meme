@@ -183,7 +183,9 @@ def test_hidden_tests_record_the_rule(tmp_path: Path) -> None:
     assert decision_details(ledger, exact) == {"passed_challenge": ["[rule=byte-exact-v1]"]}
 
 
-def test_the_rule_stays_private(tmp_path: Path) -> None:
+def test_the_rule_stays_off_job_pages_and_copies_keep_only_its_name(tmp_path: Path) -> None:
+    """Job pages never show it. Since `report-rule-v1` (0.5.114) a ledger copy keeps the bare
+    name on comparison events so reward reports can name it; nothing else from the detail."""
     client, clock, ledger = make(tmp_path)
     original, audit = make_dispute(client)
     tb = claim(client, "wk-c").json()["job_id"]
@@ -194,7 +196,9 @@ def test_the_rule_stays_private(tmp_path: Path) -> None:
     clock.t += 10
     out = tmp_path / "copy.sqlite3"
     export_copy(ledger.path, out, until, int(clock()))
-    assert b"rule=" not in out.read_bytes()
+    raw = out.read_bytes()
+    assert f"[rule={WS}]".encode() in raw
+    assert b"tie-breaker" not in raw and b"held for review" not in raw
 
 
 # -- the review queue --------------------------------------------------------------------------

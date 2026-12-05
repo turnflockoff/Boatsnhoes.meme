@@ -2521,14 +2521,28 @@ class Ledger:
 
     def reward_rows(self, since: int, until: int) -> list[dict[str, Any]]:
         """Phase 5: accepted results with `since <= accepted_at < until`, in a fixed order.
-        Only the fields a reward report needs: never results, payloads or job kinds."""
+        Only the fields a reward report needs: never results, payloads or job kinds.
+
+        `agree_rule` (`report-rule-v1`): the tolerance rule named by the job's latest
+        comparison event (`agree-rule-v1`), or None when it was never compared or the
+        ledger is from before rule names were recorded. Ledger copies keep exactly that
+        name on comparison events (app/ledger_copy.py), so a copy gives the same value."""
+        decided = ",".join("?" * len(DECISION_EVENTS))
         with closing(self._connect()) as db:
             rows = db.execute(
                 "SELECT s.job_id, s.worker_id, j.task_type, s.reward_points, s.accepted_at, "
-                "s.verifier_method, s.confidence, s.audit_status FROM submissions s "
+                "s.verifier_method, s.confidence, s.audit_status, "
+                "(SELECT e.detail FROM events e WHERE e.job_id=s.job_id "
+                f"AND e.event IN ({decided}) ORDER BY e.id DESC LIMIT 1) AS decision_detail "
+                "FROM submissions s "
                 "JOIN jobs j USING(job_id) WHERE s.accepted_at>=? AND s.accepted_at<? "
-                "ORDER BY s.accepted_at, s.job_id", (since, until)).fetchall()
-            return [dict(r) for r in rows]
+                "ORDER BY s.accepted_at, s.job_id", (*DECISION_EVENTS, since, until)).fetchall()
+            out = []
+            for r in rows:
+                row = dict(r)
+                row["agree_rule"] = rule_in_detail(row.pop("decision_detail"))
+                out.append(row)
+            return out
 
     def activity_counts(self, since: int, until: int) -> dict[str, dict[str, int]]:
         """Phase 5: per-worker counts of public lifecycle events with `since <= at < until`."""

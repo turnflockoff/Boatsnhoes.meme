@@ -1,5 +1,5 @@
 # BOATS N HOES: Project Task List (Claude + dev work)
-**Version:** 0.5.113 | **Last updated:** 2026-12-05 | Personal to-dos live in USER_TODO.md.
+**Version:** 0.5.114 | **Last updated:** 2026-12-05 | Personal to-dos live in USER_TODO.md.
 
 ## Phase 0: Foundation
 - [x] Buy boatsnhoes.meme
@@ -75,6 +75,7 @@
 - [x] Phase 3 evidence check: `python -m app.phase3_check --inventory inventory.json run-card0.json run-card1.json` reads the rig's reports and marks each Track B item evidenced/partial/missing/problem; a smoke test counts only with a clean exit, a matched answer and the right card busy, and "repeat on GPU 1" needs the same test in a second PCI slot (434 tests)
 - [x] Repeat check for AI answers (`repeat-check-v1`, 0.5.112, threat model #13): `python -m app.repeat_check collect` runs one `llm:generate` job N times per card through the worker's own code; `compare` says how much the answers differ (spacing, capitals, words, where) and whether the current tolerance rule holds, within one card and between cards. Report has no answer text. 54 tests, fake llama-cli only
 - [x] Tolerance rules have names and are recorded with every decision (`agree-rule-v1`, 0.5.113, threat model #13): `byte-exact-v1`, `collapse-whitespace-v1`; a rule name never changes meaning (frozen in tests); every audit, tie-breaker and hidden-test comparison writes `[rule=...]` in its private event; the review queue shows `decided_under` vs `current_rule`, flags `rule_changed` cases with who agreed under each rule, and operator health warns; repeat check reports `current_rule_id`. 24 tests, 16 of 16 deliberate breaks caught; software only
+- [x] Signed reward reports name the tolerance rule (`report-rule-v1`, 0.5.114, threat model #10, #13): each entry settled by a comparison carries `agree_rule`; ledger copies keep just `[rule=name]` on comparison events so the report still re-checks; `compare` accepts older copies made without names (`rule_names_checked: false`), strict otherwise; older ledgers give byte-identical reports (14 new tests)
 - [ ] Run the repeat check on both RX 470s and set the tolerance rule from what it shows (needs the rig and the pinned model; see USER_TODO.md)
 - [x] Emergency pause for incidents (`pause-v1`): `POST /v1/operator/pause` or `python -m app.incident pause`; resume only from the server CLI; no new leases, jobs, hidden tests or enrollments while paused, in-flight results still accepted, interrupted audit picks get a fresh window; survives restarts (455 tests)
 - [ ] GPU worker Phase 3: RX 470 hardware validation (needs the real rig; start by running the inventory tool there)

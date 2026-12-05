@@ -2722,3 +2722,40 @@ warnings: ["1 held case(s) were judged under a tolerance rule that has since cha
 2. **Never edit a rule in place.** Give a changed rule a new name and keep the old one. Then any old decision can be re-checked exactly as it was made, and old and new can be compared side by side.
 3. **"Changed" is not "wrong".** A case judged under the old rule may still be right. The software's job is to point it out; a person decides. That's why nothing is re-judged automatically.
 4. **Unknown means unknown.** When the tool meets a rule name it has never heard of (say, from a newer version), it says so instead of quietly using today's rule. A confident wrong answer is worse than an honest "I don't know".
+
+## 2026-12-05 (UTC): signed reward reports now say which "do two answers agree?" rule judged each result (0.5.114)
+
+**Why this, this hour.** CI on the open PR is green and nothing is in conflict, and every remaining unchecked item is either your decision or needs the rig. Last hour's entry ended with an honest limit: "Signed reward reports and public ledger copies don't name the rule yet." That's the gap this closes. The rule *will* change once the RX 470s are measured, and a published report that only says "confirmed" can't tell anyone outside whether that meant "confirmed under the old rule" or "under the new one".
+
+**Shipped (`report-rule-v1`)**
+- **Each report entry settled by comparing two answers names the rule.** Re-checks, tie-breakers and hidden tests get `"agree_rule": "collapse-whitespace-v1"` (taken from that result's latest comparison). Entries that were never compared (exact SHA-256 checks, unverified, still pending) don't get the key at all.
+- **Old reports don't change.** A ledger from before 0.5.113 has no rule names, so its reports come out byte for byte the same, same `report_sha256`. A test pins this.
+- **Ledger copies keep the name, and only the name.** On comparison events a copy now keeps exactly `[rule=collapse-whitespace-v1]`: no job ids, no trust tiers, none of the rest of the private text. Copies also keep the comparison events of in-period results that settled after the period ended (common: a re-check finishes a minute after the cut-off), so a signed report that names the rule still re-checks against its copy. That timing was already in the copy, via the re-check's own result.
+- **`compare` works across the change.** A copy made before today names no rules. Comparing it with a newer copy that does is accepted, with `rule_names_checked: false`, so you can see the names weren't checked. Everything else (every column, every number) is still compared exactly, and once the older copy names rules, they must match exactly and no other text can be slipped in.
+
+What a signed report looks like now (in-process, the busy test period: one exact job, one AI dispute settled by a tie-breaker, one failed hidden test):
+
+```
+exact     {"settlement": "confirmed", "confidence": "exact"}                       (no rule: recomputed, not compared)
+llm       {"settlement": "confirmed", "confidence": "replicated", "agree_rule": "collapse-whitespace-v1"}
+audit     {"settlement": "held",      "confidence": "schema-only", "agree_rule": "collapse-whitespace-v1"}
+challenge {"settlement": "held",      "confidence": "schema-only", "agree_rule": "collapse-whitespace-v1"}
+copy details: ['[rule=collapse-whitespace-v1]']
+verify against copy: OK
+```
+
+**Checked for leaks.** A test already guarantees reports never reveal which result was a hidden test. The rule name doesn't break that: every held result got there through a comparison, and so did every confirmed AI result, so the name adds no new information. That test used to compare every entry's fields with the *first* entry's, which no longer works when some entries have the rule and some don't; it now compares entry by entry with the v1 report and checks that every held entry names a rule.
+
+**Proof**
+- 14 new tests in `tests/test_report_rule.py`; before the change, 10 of them failed (the other 3 at that point were the "old things stay the same" checks, which should pass either way). 4 older tests updated, each because it pinned the old promise "a copy holds no event details at all" or "every entry has the same fields".
+- I broke the new code 12 ways on purpose (rule key always added, the oldest comparison used instead of the latest, full private detail kept in the copy, late comparisons dropped, every late event kept, names wiped from the copy, `compare` always lenient, never lenient, lenient about any text, skipping the number check, a fake `rule_names_checked`): **11 of 12 caught.** The 12th turned out to make no difference at all (the lenient path only runs when the older report has no names), so the code now uses that simpler form.
+- Lint (ruff): the new test file is clean; the changed app files have no new findings.
+- **Full suite on the working tree: 3,488 passed, 2 skipped** (the root-only test, as designed, and `test_release`'s "working tree has uncommitted changes" check, which skips until the commit; it was re-run on the committed tree below).
+
+**Honest limits:** the public live ledger (`GET /v1/ledger`) still doesn't show the rule; only signed reports and copies do. Checking a report signed by 0.5.114 needs 0.5.114 or newer code (older code builds it without the names and says "differs"). A report signed under 0.5.113 from 0.5.113 decisions won't re-check any more; that window was one hour and nothing has been published. The rule itself is unchanged.
+
+**What you learned**
+1. **A verdict without its rule is half a fact.** "Confirmed" only means something next to "confirmed under which rule". Last hour that pairing went into the private log; now it travels with the public numbers too.
+2. **Add fields as "absent", not "empty".** Older reports had no `agree_rule`. If new code wrote `"agree_rule": null` on them, every old report's fingerprint would change and every old signature would stop checking out. Leaving the key out when there's nothing to say keeps old reports byte-identical.
+3. **Redaction is a whitelist, not a blacklist.** The copy doesn't "remove the secret bits" of a detail; it throws the whole detail away and writes back only the one thing allowed (`[rule=name]`). Then nothing new can sneak through when someone adds more text to the private log later.
+4. **Be lenient only where you have to, and say so.** A copy from before today can't have rule names, so the comparison forgives exactly that, nothing else, and prints `rule_names_checked: false` so a reader knows what wasn't checked.

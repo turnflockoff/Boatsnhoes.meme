@@ -19,11 +19,15 @@ everything that is secret or not needed:
                 test was aimed at (a rig or a trust tier; trust tiers are operator-only),
                 event details
                 (they can contain owner names), worker capabilities and last-seen times
+    kept        on comparison events (re-check, tie-breaker, hidden test), only the name
+                of the tolerance rule used, e.g. `[rule=collapse-whitespace-v1]`
+                (`report-rule-v1`, 0.5.114), so a report naming the rule re-checks
     replaced    owner labels -> owner-1, owner-2, ... (same owner = same label)
                 payload hashes -> HMAC with a random key that is thrown away, so equal
                 inputs still look equal inside the copy but can't be matched to live jobs
     left out    jobs created at or after `until` (except re-checks of earlier jobs),
-                events at or after `until`, workers that joined later
+                events at or after `until` (except comparison events of kept jobs),
+                workers that joined later
 
 Rules: the period must be over, every job in it must be finished (no queued or leased
 jobs, no re-check still waiting), and the source ledger must pass its own consistency
@@ -55,7 +59,7 @@ from pathlib import Path
 from typing import Any
 
 from . import copy_guard, ledger_clock, ledger_role
-from .ledger import Ledger
+from .ledger import DECISION_EVENTS, Ledger, rule_in_detail, rule_note
 from .screen import MAX_SCREEN_LINE_CHARS, say, say_lines
 
 COPY_FORMAT = "bnh-ledger-copy/1"
@@ -99,10 +103,24 @@ def _redact(db: sqlite3.Connection, until: int, now: int, salt: bytes) -> dict[s
     db.execute(f"DELETE FROM job_exclusions WHERE job_id {not_kept}")
     db.execute(f"DELETE FROM submissions WHERE job_id {not_kept}")
     db.execute(f"DELETE FROM jobs WHERE job_id {not_kept}")
-    db.execute(f"DELETE FROM events WHERE at >= ? OR (job_id IS NOT NULL AND job_id {not_kept})",
-               (until,))
+    # `report-rule-v1`: comparison events of kept jobs stay even when they happened at or
+    # after `until` (a re-check of an in-period result often settles after the period ends,
+    # and the report names the rule its latest comparison used). They add no timing that
+    # isn't already here: the re-check's own result, with its accepted time, is kept.
+    decided = ",".join("?" * len(DECISION_EVENTS))
+    db.execute(f"DELETE FROM events WHERE (job_id IS NOT NULL AND job_id {not_kept}) OR "
+               f"(at >= ? AND NOT (job_id IS NOT NULL AND event IN ({decided})))",
+               (until, *DECISION_EVENTS))
     db.execute("DELETE FROM events WHERE event LIKE 'enrollment%'")
+    # Every detail is dropped, except that a comparison event keeps the bare name of the
+    # tolerance rule it used (`[rule=collapse-whitespace-v1]`), nothing else from its text
+    # (job ids, trust tiers). Rule names come from the code, so this reveals nothing new.
+    named = [(rule_note(None, rule_in_detail(detail)), event_id) for event_id, detail in
+             db.execute(f"SELECT id, detail FROM events WHERE event IN ({decided})",
+                        DECISION_EVENTS).fetchall()]
     db.execute("UPDATE events SET detail = NULL")
+    db.executemany("UPDATE events SET detail = ? WHERE id = ?",
+                   [(d, i) for d, i in named if d is not None])
     db.execute("DELETE FROM enrollments")
 
     # Workers: keep anyone who joined before `until` or shows up in what we kept.

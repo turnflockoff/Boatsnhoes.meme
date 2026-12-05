@@ -33,6 +33,13 @@ Scoring rule `sim-points-v2-forfeit` (opt-in, threat model #15; `REWARD_SCORING`
     The report shows only `struck` and `forfeited_points` per worker, never which result
     caused the strike or whether it was a hidden test.
 
+Tolerance rule per entry (`report-rule-v1`, 0.5.114): an entry settled by comparing two
+answers (a re-check, a tie-breaker or a hidden test) carries `agree_rule`, the name of the
+rule its latest comparison used (`agree-rule-v1`, e.g. `collapse-whitespace-v1`). Entries
+never compared (exact checks, unverified, pending) have no such key, and neither does any
+entry from a ledger written before 0.5.113, so those reports keep their exact hashes. When
+the rule changes, a reader can see which results were judged under which rule.
+
 Statuses are read as they are when the report is built. A pending re-run that settles
 later changes the report for the same period, and `verify` will say so.
 
@@ -135,6 +142,8 @@ def build_report(ledger: Ledger, since: int, until: int,
             "task_type": row["task_type"], "accepted_at": row["accepted_at"],
             "reward_points": row["reward_points"], "settlement": bucket,
             "verifier_method": row["verifier_method"], "confidence": row["confidence"]})
+        if row.get("agree_rule"):  # absent, not null: older ledgers keep their exact hashes
+            entries[-1]["agree_rule"] = row["agree_rule"]
         w = worker(row["worker_id"])
         w["accepted_results"] += 1
         w["points"][bucket] += row["reward_points"]
