@@ -87,7 +87,7 @@ Build and check a report:
 - **Rings with many enrolled rigs.** Audits now go to a random eligible rig (fixed in 0.5.8), but a ring that keeps more rigs active still gets more of the draws.
 - **Repeated payloads.** An audit has the same payload as the original. Colluding workers who compare notes could spot it.
 - **Trusted coordinator.** The coordinator picks auditors, stores expected answers, and could lie about all of it. Signed reward reports (0.5.11) stop anyone from editing a report after it's issued, but the coordinator can still sign wrong numbers.
-- **Real GPU nondeterminism is unknown.** The whitespace-only tolerance is a guess until two real rigs produce output for the same job. It may need loosening (or a different check) after Phase 3.
+- **Real GPU nondeterminism is unknown.** The whitespace-only tolerance is a guess until two real rigs produce output for the same job. It may need loosening (or a different check) after Phase 3. Since 0.5.112 the measuring tool is ready (`python -m app.repeat_check`, see "Repeat check for AI answers" below); nothing has been measured yet.
 - **Two rigs aren't enough for a tie-breaker.** With only two workers online, a dispute stays held until a person looks at it.
 
 **Not done yet:** `llm:generate` has **never run** on project hardware: no llama.cpp build, no downloaded model and no RX 470 test yet (Phase 3). Inference results are only checked for shape (`schema-only`). Phase 4 re-run audits are needed before they mean anything.
@@ -1283,6 +1283,25 @@ Once the inventory and one `gpu_run` report per card exist, `python -m app.phase
 Each item gets `evidenced`, `partial`, `missing` or `problem` with a one-line reason (wrong driver, CPU-only Vulkan, a render node your user can't open, counts that disagree between lspci, Vulkan and `/dev/dri`, cards that aren't PCI device `1002:67df`). A run only counts as a smoke test if it exited cleanly, matched a known-good answer (`--expect-file`/`--expect-sha256`), kept the card it was aimed at busy and no other card, the card is on `amdgpu`, and its PCI slot is one the inventory saw. Cards are matched by PCI slot, not by `cardN`, because names can change after a reboot. "Repeat on GPU 1" needs the same test (same program hash, same argument-file hashes, same expected answer) passing in a second slot; the command line itself may differ, since device flags do. Sensors and versions are never more than `partial`: stability and the runtime's own version (for llama.cpp, the commit) are yours to judge and write down.
 
 The result lists each input by file name and sha256 (never full paths). A run file saying `proves_inference: true` is treated as edited. Exit code 0 = the eight required items are evidenced, 1 = not yet, 2 = a file is missing, not plain JSON, the wrong kind of report, has a field of the wrong type (`rig-report-v1`, see above), or `--out` exists. The files are unsigned, so this catches mistakes and mismatches, not a forger; `proves_inference` stays false. Tested with inventories built from format samples and runs recorded against fake sysfs trees (`tests/test_phase3_check.py`); never run on rig output yet.
+
+## Repeat check for AI answers (0.5.112, `repeat-check-v1`)
+
+Phase 4 asks for "nondeterministic-output tolerance rules". The coordinator already has one: two `llm:generate` answers agree when they're equal after collapsing whitespace. Nobody has measured whether honest RX 470s repeat themselves that closely. If they don't, every honest re-check turns into a "disagreement", tie-breakers pile up and honest rigs get strikes; if the rule is looser than needed, a cheating rig gets room to fake. This tool measures it on the rig, so the rule can be set from evidence:
+
+    # on the rig, once per card, each with its own card setting (as the workers will run)
+    LLM_VK_DEVICE=0 python -m app.repeat_check collect --payload job.json --runs 10 --label card0 --out-dir repeat-card0
+    LLM_VK_DEVICE=1 python -m app.repeat_check collect --payload job.json --runs 10 --label card1 --out-dir repeat-card1
+
+    # anywhere, files only
+    python -m app.repeat_check compare repeat-card0 repeat-card1 --out repeat-check.json
+
+`job.json` is one `llm:generate` payload, written as you'd queue it (`{"model_id": "...", "prompt": "...", "max_tokens": 64, "seed": 0}`). Don't use a hidden test's prompt: the answers are saved as plain files.
+
+- **`collect`** runs the job `--runs` times (1-100) through the worker's own code (`LlmGenerateTask.execute`: the pinned model file is re-hashed, the prompt goes to llama-cli in a private file, the same fixed settings), so each answer is exactly what a worker would send. It writes `run-001.txt`, `run-002.txt`... and `repeat-runs.json` (`bnh-repeat-runs/1`) into a new owner-only folder: each answer's sha256 and time, the job's sha256 (model, prompt, `max_tokens` and seed; never the prompt itself, and `timeout_s` is left out because it doesn't change the answer), the pinned model's sha256, the card settings, and any failed run's reason. It refuses (exit 2) a job the worker would refuse, a machine that can't run `llm:generate`, a bad card setting, and a folder that already exists. Exit 1 if any run failed.
+- **`compare`** reads those folders (no GPU needed) and reports (`bnh-repeat-check/1`): per folder, answers, failed runs, and how many different answers byte for byte and under the current rule; every different answer ("variant") with its count, which folders it came from and how it differs from the most common one: `spacing` (the current rule already accepts that), `letter-case` (only capitals differ) or `words` (with the word where it first differs, counted from 1, and how much of the answer came before it); whether each pair of folders' usual answers agree (can card0 re-check card1?); and `current_rule_holds`. The report has hashes, counts and positions, never answer text, so it can be shared. `--show` prints a few words around each first difference on your screen only (terminal codes defused).
+- **Refuses (exit 2):** folders for different jobs or made with different model files, two folders with the same label, an answer file that doesn't match its recorded sha256 (edited or swapped), a record that says `proves_inference` isn't `false`, file names other than `run-NNN.txt`, and anything the safe JSON reader refuses (pipes, huge files, keys written twice). Exit 0 = at least two answers, all agreeing under the current rule, no failed runs; 1 = not yet.
+- **What it can't tell:** whether the card did the work (that is what `gpu_run` records), or whether an answer is *right*. Agreement on one machine says nothing about another machine's runtime build. `proves_inference` is always false.
+- **Tested with a fake llama-cli only** (`tests/test_repeat_check.py`, 54 tests); never run with a real model or on a GPU.
 
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 

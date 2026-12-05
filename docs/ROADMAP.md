@@ -37,7 +37,7 @@ This roadmap separates implemented repository assets from proposed work. A check
 - [ ] Build or obtain a compatible llama.cpp Vulkan runtime (only after hardware validation).
 - [ ] Run inference separately on each GPU. *(Worker side ready, untested on hardware: `LLM_VK_DEVICE=N` pins a worker to one card via `GGML_VK_VISIBLE_DEVICES`; prompts go to llama-cli in a private file and it gets no secrets (`llm-run-v1`). 26 tests with a fake llama-cli only.)*
 - [ ] Record model, quantization, prompt/input, output, timing, and resource use.
-- [ ] Define expected output and task-specific acceptance criteria.
+- [ ] Define expected output and task-specific acceptance criteria. *(Tool ready, 0.5.112: `python -m app.repeat_check` runs the chosen job repeatedly on each card and reports whether the answers agree under the current rule, so the acceptance rule can be set from real output. Needs the rig and a pinned model.)*
 
 ## Track D — Coordinator and workers
 - [x] Define job and receipt schemas. *(Pydantic models, versioned `bnh-job/1` / `bnh-receipt/1` since 0.5.10.)*
@@ -75,7 +75,7 @@ This roadmap separates implemented repository assets from proposed work. A check
 ## Track E — Verification and accounting
 - [x] Implement schema, input hash, model hash, and job-version checks. *(Signed `schema_version` and `model_sha256` on jobs; receipts must echo matching versions, input hash and model hash or get `422`. Catches mistakes, not liars. 8 tests, software only.)*
 - [x] Reject duplicate and expired submissions.
-- [x] Define deterministic task checks and tolerances for nondeterministic tasks. *(`exact` recompute for SHA; AI text must match after collapsing whitespace. Tolerance not yet tested against real GPU output.)*
+- [x] Define deterministic task checks and tolerances for nondeterministic tasks. *(`exact` recompute for SHA; AI text must match after collapsing whitespace. Tolerance not yet tested against real GPU output. Since 0.5.112 `python -m app.repeat_check` measures it: run one AI job N times per card, then `compare` says whether honest repeats agree under the rule and how they differ. Fake llama-cli only so far.)*
 - [x] Add independent re-run / spot-audit flow. *(Hidden re-runs by a different worker at `AUDIT_RATE`, plus hidden known-answer challenge jobs. Tested in software only.)*
 - [x] Add a tie-breaker re-run when an audit disagrees. *(Third worker, excluded from both sides; majority of three. Software only.)*
 - [x] Record queued, leased, accepted, rejected, expired and failed results with an audit trail, plus audit outcomes (confirmed, disputed, held).

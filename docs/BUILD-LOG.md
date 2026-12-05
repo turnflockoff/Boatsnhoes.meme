@@ -2639,3 +2639,42 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 3. **A honeypot is a field only robots fill in.** It's hidden from people; a bot filling every box fills it too, and Netlify drops that sign-up as spam. If it points at a field that doesn't exist, it catches nobody; if it's marked "required", it catches everybody.
 4. **"Configured" and "verified" are different claims.** Netlify's records show the domain and HTTPS are set up and the header file was accepted. What a visitor actually receives can only be checked by asking the live site, so that box stays open.
 - **On the committed tree (200bb20):** `test_release.py`, the site, README, Quick start and form tests re-run: 181 passed, no skips, so the full count there is 3,397 passing and 1 skipped (the root-only test, as designed). Only docs changed between the full run and the commit.
+
+## 2026-12-05 (UTC): a repeat check, so the "do two answers agree?" rule can be set from real output instead of a guess (0.5.112)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it waits for your review), and `main` has nothing the drafts branch lacks. Every GPU item left needs the rig or a decision from you. One weak spot keeps coming up in every Phase 4 note: the rule that decides whether two rigs' AI answers agree ("equal after collapsing spaces") is **a guess**. Threat model #13, the prototype README and the roadmap all say "measure it in Phase 3", but there was no tool to measure it with. If honest cards differ by more than spacing, every honest re-check becomes a "disagreement": tie-breakers pile up and honest rigs get strikes. If the rule is looser than it needs to be, a cheater gets room to fake. So this hour I built the measuring tool, ready for the rig day.
+
+**Shipped (`repeat-check-v1`)**
+- **`python -m app.repeat_check collect`** runs one AI job 1-100 times on this machine through the **worker's own code** (the pinned model file is re-hashed, the prompt goes to llama-cli in a private file, the same fixed settings), so each answer is exactly what a worker would send. It saves each answer as `run-001.txt`, `run-002.txt`... in a new owner-only folder, plus a record (`repeat-runs.json`): each answer's fingerprint (sha256) and time, the job's fingerprint (never its question), the pinned model's fingerprint, which card setting was used, and why any run failed.
+- **`python -m app.repeat_check compare repeat-card0 repeat-card1`** reads those folders (no GPU needed) and says: how many different answers each card gave, byte for byte and under the current rule; for each different answer, whether it differs only in **spacing** (the rule already accepts that), only in **capital letters**, or in **words**, and at which word; whether card0's usual answer matches card1's (can one re-check the other?); and a plain verdict, "Current rule holds" or not. The saved report has fingerprints, counts and positions, **never the answers' text**, so it can be shared. `--show` prints a few words around each difference on your own screen.
+- **It refuses (exit 2)** to compare answers to different jobs or from different model files, two folders with the same name, an answer file someone edited or swapped after the run (its fingerprint no longer matches), and broken or hand-edited records.
+- **Docs:** prototype README section, threat model #13, roadmap Track B/Phase 4 notes, a new TASKS line (built) plus an open one (run it on both cards), and a 20-minute step in USER_TODO for after the model is pinned.
+
+**What it looks like** (a fake llama-cli that answers "...sails at dawn" every time on card 0 and wobbles on card 1):
+
+```
+6 answers from 2 folder(s); 3 different byte for byte, 2 under the current rule (equal after collapsing whitespace).
+- 2 different answers under the current rule (equal after collapsing whitespace): honest re-checks of this job would count as disagreements
+- 1 variant(s) differ in words
+- card1 doesn't repeat itself: 2 different answers in 3 runs
+variant 2: differs from variant 1 only in spacing
+variant 3, from word 6:
+  1: ...Salty Gull sails at dawn
+  3: ...Salty Gull sails at noon
+Current rule does not hold yet (see above).
+```
+
+**Proof**
+- 54 new tests in `tests/test_repeat_check.py`, all with a fake llama-cli written by the test. While writing them, one test caught a design slip: the same job with a different time limit got a different fingerprint, so two cards run with different `timeout_s` would have been refused as "different jobs". The fingerprint now covers only what decides the answer (model, question, length, seed).
+- I broke the new code 18 ways on purpose (answer fingerprints not checked, model or job mismatch allowed, a label used twice, the byte-for-byte rule instead of the task's own, letter-case not named, the word position off by one, the time limit in the fingerprint, a verdict from one answer, the folder readable by others, odd file names allowed, terminal codes printed raw, answer text in the report, "true" as text accepted...). **17 caught at first; the 18th (a failed run not changing the exit code) is caught now, after adding a test for it.**
+- Ran it by hand end to end with a fake llama-cli (above); it also refused cleanly when the model wasn't pinned.
+- Lint (ruff): the new files are clean.
+- **Full suite on the working tree: 3,452 tests, 3,450 passing, 2 skipped** (the root-only test, as designed, and `test_release`'s "working tree has uncommitted changes" check, which skips until the commit). The new tests and every docs test were re-run after the last small edits: all pass.
+
+**Honest limits:** nothing here ran a real model or touched a GPU, so nothing has been measured yet; the tool only makes the measurement easy and trustworthy when the rig is ready. It can't tell whether the card did the work (that's `gpu_run`) or whether an answer is *right*, only whether answers repeat. Results from one machine say nothing about another machine's llama.cpp build. The rule itself is unchanged: changing it should wait for real numbers.
+
+**What you learned**
+1. **Nondeterminism** means "same input, not always the same output". Computers are supposed to be exact, but GPUs add up thousands of numbers in parallel, and the order can change between runs. With decimals, (a + b) + c isn't always exactly a + (b + c), so a tiny rounding difference can flip which word the model picks next.
+2. **A tolerance rule is a promise about honest mistakes.** It says "differences this small don't count as cheating". Too strict and you punish honest people; too loose and cheaters hide inside it. You can only pick it well by measuring what honest machines actually do.
+3. **Measure within, then between.** First run the same card ten times (does it agree with itself?), then compare cards (do they agree with each other?). If a card can't even repeat itself, no rule between cards will work, and the fix is in the settings, not the rule.
+4. **Share fingerprints, not contents.** The report says *that* answers differ and *where*, using fingerprints and word positions, so you can send it to anyone without giving away the questions or answers.
