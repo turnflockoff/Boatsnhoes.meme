@@ -22,6 +22,9 @@ line and the worker's whole environment. This module is the safer way to start i
 * **Bounded:** stdin is closed (so it can never sit waiting for typing), stdout is read up to
   64 KiB and the run is stopped if it prints more, and on timeout the whole process group is
   stopped, not just llama-cli. Its log (stderr) is thrown away, because it can repeat the prompt.
+* **Never outlives the worker** (`child-stop-v1`, see `app.child_guard`): on Linux llama-cli is
+  killed by the kernel if the worker ends for any reason, `kill -9` included, and the worker
+  turns SIGTERM/SIGHUP into the same clean stop as Ctrl-C (prompt file deleted).
 
 Every failure raises `TaskError` with a short reason that never contains the prompt.
 
@@ -41,6 +44,8 @@ import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+
+from app import child_guard
 
 RULE = "llm-run-v1"
 CTX_SIZE = 2048
@@ -125,17 +130,24 @@ def run(binary: str, model_path: Path, prompt: str, *, max_tokens: int, seed: in
         timeout_s: float, config: RunnerConfig,
         env: Mapping[str, str] | None = None) -> str:
     """Run one generation and return its raw stdout (decoded, not trimmed)."""
+    try:
+        prompt_bytes = prompt.encode("utf-8")
+    except UnicodeEncodeError:
+        # A lone surrogate (`llm-payload-v2`): refused at job creation since 0.5.78, but a
+        # job queued by an older coordinator must not stop the worker either.
+        raise RunError("prompt is not valid text (lone surrogate)") from None
     with tempfile.TemporaryDirectory(prefix="bnh-llm-") as tmp:  # created 0700
         prompt_file = Path(tmp) / "prompt.txt"
         fd = os.open(prompt_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "wb") as fh:
-            fh.write(prompt.encode("utf-8"))
+            fh.write(prompt_bytes)
         cmd = build_command(binary, model_path, prompt_file, max_tokens=max_tokens, seed=seed,
                             config=config)
         try:
             proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                     stderr=subprocess.DEVNULL, env=child_env(config, env),
-                                    cwd=tmp, start_new_session=True)
+                                    cwd=tmp, start_new_session=True,
+                                    preexec_fn=child_guard.die_with_parent())  # noqa: PLW1509 (see child_guard)
         except OSError as exc:
             raise RunError(f"could not start llama-cli ({exc.strerror or type(exc).__name__})") \
                 from None

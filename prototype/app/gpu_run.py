@@ -12,7 +12,10 @@ What it does, in order:
    so the report says exactly which files were used.
 3. Takes one sensor reading of every card, starts your command (no shell, no sudo, stdin
    closed), reads every card again every --interval seconds until it ends or --timeout
-   passes (then it is stopped), and takes one last reading.
+   passes (then it is stopped), and takes one last reading. If gpu_run itself is stopped
+   (Ctrl-C, `kill`, a dropped SSH session) the command is stopped too and the report is
+   still written, marked as stopped early; if gpu_run is killed outright, Linux kills the
+   command with it (`child-stop-v1`), so no test keeps a card busy into the next recording.
 4. Writes a versioned JSON report: exit code, duration, a hash and the last lines of the
    output, whether the output matched what you expected (--expect-sha256 or --expect-file),
    and, per card, temperature, power, VRAM and busy % before, during and after.
@@ -47,6 +50,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from app import child_guard
 from app import gpu_sensors as gs
 from app.hw_inventory import _redactor
 
@@ -64,9 +68,9 @@ MAX_COMPARE_BYTES = 4 * 1024 * 1024   # keep at most this much stdout to compare
 MAX_HASH_FILE_BYTES = 64 * 1024**3    # don't hash argument files bigger than this
 STOP_GRACE_SECONDS = 5.0
 REFUSED_PROGRAMS = {"sudo", "su", "doas", "pkexec", "runuser"}
-_ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\Z")
 _SECRET_NAME = re.compile(r"TOKEN|SECRET|PASS|KEY|CREDENTIAL|AUTH|COOKIE", re.IGNORECASE)
-_SHA256 = re.compile(r"^[0-9a-f]{64}$")
+_SHA256 = re.compile(r"^[0-9a-f]{64}\Z")
 
 
 class RunRefused(ValueError):
@@ -251,7 +255,8 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
     t0 = time.monotonic()
     proc = subprocess.Popen([str(program_path), *command[1:]], stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=child_env,
-                            start_new_session=True, shell=False)
+                            start_new_session=True, shell=False,
+                            preexec_fn=child_guard.die_with_parent())  # noqa: PLW1509 (see child_guard)
     pumps = [threading.Thread(target=_pump, args=(proc.stdout, out_cap), daemon=True),
              threading.Thread(target=_pump, args=(proc.stderr, err_cap), daemon=True)]
     for t in pumps:
@@ -408,8 +413,8 @@ def _findings(report: dict[str, Any], target: dict[str, Any] | None) -> list[dic
         add("warn", f"The command was still running after {run_['timeout_seconds']:g} s and was "
                     "stopped. Output and sensor numbers cover only part of the run.")
     elif run_["stopped_early"]:
-        add("warn", "Stopped with Ctrl-C before the command finished. Output and sensor numbers "
-                    "cover only part of the run.")
+        add("warn", "Stopped before the command finished (Ctrl-C, or the program was told to "
+                    "stop). Output and sensor numbers cover only part of the run.")
     elif run_["exit_code"] != 0:
         add("warn", f"The command exited with code {run_['exit_code']}, so the run failed. "
                     "The last lines of its error output are in output.stderr_tail.")
@@ -559,14 +564,18 @@ def main(argv: list[str] | None = None, *, sysfs_root: Path = gs.DEFAULT_SYSFS,
 
     try:
         env = parse_env(args.env)
-        report = run(command, card=args.card, sysfs_root=sysfs_root, timeout=args.timeout,
-                     interval=args.interval, env=env, expect_sha256=args.expect_sha256,
-                     expect_text=expect_text, label=args.label, hostname=hostname,
-                     username=username,
-                     on_reading=lambda i, now: _progress(i, now, args.card))
+        with child_guard.stop_signals():  # `child-stop-v1`: SIGTERM/SIGHUP stop like Ctrl-C
+            report = run(command, card=args.card, sysfs_root=sysfs_root, timeout=args.timeout,
+                         interval=args.interval, env=env, expect_sha256=args.expect_sha256,
+                         expect_text=expect_text, label=args.label, hostname=hostname,
+                         username=username,
+                         on_reading=lambda i, now: _progress(i, now, args.card))
     except RunRefused as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return 2
+    except KeyboardInterrupt as exc:  # stopped before the command was even started
+        print("stopped before the test started; no report written", file=sys.stderr)
+        return child_guard.exit_code(exc)
 
     text = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
     try:

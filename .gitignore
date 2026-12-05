@@ -1,0 +1,7 @@
+# Lock file `python -m app.publish_report add|keys` holds while it changes reports/
+# (publish-lock-v1). Never commit or publish it.
+/reports.lock
+
+# Lock file `python -m app.meme_gallery add` holds while it changes assets/memes/
+# (gallery-lock-v1). Never commit or publish it.
+/.meme-gallery.lock

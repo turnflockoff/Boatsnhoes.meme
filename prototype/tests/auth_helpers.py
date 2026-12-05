@@ -12,11 +12,12 @@ a token header itself; test_rate_limits.py tests who may queue jobs without this
 from __future__ import annotations
 
 import random
+from contextlib import closing
 from typing import Any, Sequence
 
 from fastapi.testclient import TestClient
 
-from app import schemas, workers
+from app import schemas, tasks, workers
 
 OPERATOR = "operator-token-that-is-long-enough-456"
 OP = {"X-Operator-Token": OPERATOR}
@@ -41,7 +42,7 @@ class FirstPickRng(random.Random):
 
 class WorkerClient(TestClient):
     def __init__(self, app: Any, keys: dict[str, str] | None = None) -> None:
-        super().__init__(app)
+        super().__init__(app, base_url="http://127.0.0.1:8000")
         self.worker_keys: dict[str, str] = {} if keys is None else keys
 
     def request(self, method: str, url: Any, **kwargs: Any):  # type: ignore[override]
@@ -81,9 +82,12 @@ def enroll(client: WorkerClient, worker_id: str, owner: str | None = None,
     else:
         ledger = client.app.state.ledger
         code, _ = workers.issue_code(ledger, owner, 3600, client.app.state.now())
-    body: dict[str, Any] = {"worker_id": worker_id, "enrollment_code": code}
-    if capabilities is not None:
-        body["capabilities"] = capabilities
+    # `rig-fit-v1` (0.5.98): the coordinator only hands a rig the task types it registered,
+    # so a test rig says it can run every task type unless a test gives its own list (the
+    # real worker sends `demo_worker.supported_tasks()`).
+    body: dict[str, Any] = {"worker_id": worker_id, "enrollment_code": code,
+                            "capabilities": (sorted(tasks.EXECUTORS) if capabilities is None
+                                             else capabilities)}
     r = client.post("/v1/workers/register", json=body)
     assert r.status_code == 200, r.text
     key = r.json()["worker_key"]
@@ -100,3 +104,14 @@ def receipt(client: TestClient, job_id: str) -> dict[str, Any]:
                 "job_schema_version": schemas.JOB_SCHEMA_VERSION,
                 "payload_hash": "0" * 64, "model_sha256": None}
     return schemas.receipt_fields(job, job["model_sha256"])
+
+
+def let_lease_run_out(ledger: Any, clock: Any, worker_id: str) -> None:
+    """Move `clock.t` just past the end of `worker_id`'s current lease. Since `lease-fit-v1`
+    an `llm:generate` lease lasts the job's own time limit plus a grace period, not just
+    LEASE_SECONDS, so tests that let a lease run out ask the ledger when it ends."""
+    with closing(ledger._connect()) as db:
+        (until,) = db.execute("SELECT MAX(lease_expires_at) FROM jobs WHERE worker_id=? "
+                              "AND status='leased'", (worker_id,)).fetchone()
+    assert until is not None, f"{worker_id} holds no lease"
+    clock.t = int(until) + 1

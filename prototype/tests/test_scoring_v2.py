@@ -91,8 +91,15 @@ def test_v2_report_never_says_which_result_was_the_strike(tmp_path: Path) -> Non
     assert set(by_worker(rep)["wk-a"]) == {"worker_id", "accepted_results", "points",
                                            "payable_points", "activity", "struck",
                                            "forfeited_points"}
-    v1_keys = set(rewards.build_report(client.app.state.ledger, 0, T0 + 1, V1)["entries"][0])
-    assert all(set(e) == v1_keys for e in rep["entries"])
+    # (Entries settled by a comparison also name its tolerance rule, `report-rule-v1`, under
+    # v1 and v2 alike: every held result was compared, so the name tells nothing new.)
+    v1 = rewards.build_report(client.app.state.ledger, 0, T0 + 1, V1)["entries"]
+    assert [set(e) for e in rep["entries"]] == [set(e) for e in v1]
+    assert {k for e in rep["entries"] for k in e} <= {
+        "job_id", "worker_id", "task_type", "accepted_at", "reward_points", "settlement",
+        "verifier_method", "confidence", "agree_rule"}
+    held = [e for e in rep["entries"] if e["settlement"] == "held"]
+    assert held and all("agree_rule" in e for e in held)
 
 
 @pytest.mark.usefixtures("pinned")

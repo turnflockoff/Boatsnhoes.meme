@@ -95,7 +95,12 @@ def test_near_copies_of_a_revealed_test_are_refused(tmp_path: Path) -> None:
             "task_type": "llm:generate", "payload": near, "expected_result": EXPECTED})
         assert r.status_code == 409, name
         detail = r.json()["detail"]
-        assert "differs only in case, spacing, punctuation or settings" in detail, name
+        if name == "keys in another order":
+            # `payload-form-v1`: the coordinator writes every payload in one standard form
+            # before storing it, so this is now the very same input, not a near copy.
+            assert "this exact input" in detail, name
+        else:
+            assert "differs only in case, spacing, punctuation or settings" in detail, name
         assert "already a hidden test" in detail and str(UNTIL) in detail
         assert CHALLENGE_PROMPT.lower() not in r.text.lower() and EXPECTED not in r.text
     assert job_count(ledger) == before  # nothing queued, nothing half-written
@@ -238,4 +243,4 @@ def test_pool_retires_a_near_copy_the_coordinator_refuses(tmp_path: Path) -> Non
 def test_ledger_class_exposes_the_rule_names(tmp_path: Path) -> None:
     ledger = Ledger(tmp_path / "l.sqlite3")
     reuse = ledger.test_reuse()
-    assert reuse["rule"] == "test-reuse-v2" and reuse["fingerprint"] == "input-fingerprint-v1"
+    assert reuse["rule"] == "test-reuse-v2" and reuse["fingerprint"] == "input-fingerprint-v2"
