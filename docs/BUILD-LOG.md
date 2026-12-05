@@ -3174,3 +3174,46 @@ What those mean in plain words:
 2. **The worst bugs are the ones that say "done".** A crash is annoying, but two clean "published" messages that leave a broken logbook are worse: you'd only find out when CI turns red.
 3. **Some things are built to never be undone.** The logbook never replaces a published period, which is what makes it trustworthy. That same rule means a mistake can't be fixed later, so it has to be stopped before it happens.
 4. **A `.gitignore` keeps working files out of the repo.** `reports.lock` is a scratch file for your machine only; listing it there means `git add` skips it, so it never reaches GitHub or the website.
+
+## 2026-12-05 (UTC): one model pin at a time (0.5.126)
+
+**Why this, this hour.** The open PR's CI is green, it merges cleanly, and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so this is another pass of the "code audit" item. The last four hours each put a lock on a file that two commands could change at once. The next file like that is the model registry (`models/registry.json`), and it matters because pinning the first model is your very next rig step.
+
+**Found (on 0.5.125, real processes).** `model_registry pin` reads the registry, hashes the model file (seconds for the 400 MB model, longer for anything bigger), then writes the whole registry back from what it read at the start. I paused the first pin right after hashing and ran a second one:
+
+```
+pin a a1.gguf   (paused after hashing)
+pin b b1.gguf                          -> "pinned b: sha256=6c52..."
+first pin finishes                     -> "pinned a: sha256=ab78..."
+model_registry list                    -> a PINNED, b unpinned        <- b's pin was undone
+
+pin a a1.gguf   (paused after hashing)
+pin a a2.gguf   (no --replace)         -> "pinned a: sha256=3fac..."
+first pin finishes (no --replace)      -> "pinned a: sha256=ab78..."   <- silently replaced
+registry says a = ab78...
+```
+
+What those mean in plain words:
+- **A pin could undo another pin.** Both terminals said "pinned", but model `b` ended up unpinned, so jobs for it would be refused as "not pinned" with nothing to say why.
+- **A pin could be replaced without `--replace`.** `--replace` exists so a pin never changes by accident. Two pins at once got around it, and the terminal that printed `3fac...` was wrong about what is pinned. Hidden-test answers are tied to the pinned file, so answers made from that file would all be wasted.
+
+**Shipped (`registry-lock-v1`)**
+- **`pin` hashes first, without changing anything.** Then it takes a lock (`models/registry.json.lock`, git-ignored) and, holding it, reads the registry again, checks again and writes. A pin that finished in the meantime is kept and checked against.
+- **A second pin waits a moment instead of failing.** The lock is held for milliseconds, so a second pin waits up to 10 seconds for it rather than making you hash a big file again. If the holder is stuck, it stops: "another model_registry pin is changing this registry (`model_registry pin`, process <its number>, ...) ... Nothing was changed."
+- **An unknown model is still refused before any hashing**, and readers (`list`, `verify`, the coordinator, the hidden-test pool) never wait.
+
+**Proof**
+- The same runs after the fix: both models pinned; for the same model, one `pinned` and one `not pinned: a is already pinned to a different file (sha256 3fac...); use --replace`, naming the pin that really won.
+- 19 tests in `tests/test_registry_lock.py`, most with a real second process started while the first is hashing or writing. **9 fail on the old code.** The other 10 check things that must stay true (the same file pinned twice is fine, `--replace` still works and the last terminal tells the truth, readers don't wait, the lock is free after `kill -9`, after a refusal and after success, and nobody holds the lock while a file is hashed).
+- I broke the new code 15 ways on purpose (no lock, no second read under the lock, no early unknown-model check, no re-check under the lock, `--replace` check skipped, the busy message not caught, shared instead of exclusive, never waiting, links followed, file checks skipped, any note printed, no note, lock file open to all, wrong lock path, any wait allowed): **15 of 15 caught**.
+- One old test (`test_a_crash_while_pinning_leaves_the_old_registry`) listed every file next to the registry after a crashed pin, to prove no temporary file was left. It now allows the lock file by name and still fails on any leftover temporary file.
+- Lint (ruff): the new files are clean; `app/model_registry.py` shows the same 4 old notes as before.
+- **Full suite on the working tree: 3,729 passed, 2 skipped** (the root-only test, and the release check that needs a clean tree), run in the foreground in two halves. Before this change: 3,710.
+
+**Honest limits:** same machine only, like the other locks; nothing on Windows or for a registry on a network drive. An editor or a script of your own that writes `registry.json` isn't stopped. No model was downloaded and nothing ran on a GPU.
+
+**What you learned**
+1. **Do the slow part before you take the lock.** Hashing a big file takes a while; writing a small JSON file takes milliseconds. Hold the lock only for "read, check, write", and other commands barely notice it.
+2. **If you read before the slow part, read again after it.** The registry you read before hashing may be stale by the time you write. Reading it again under the lock is what keeps someone else's pin.
+3. **A safety switch only works if it's checked at the right moment.** `--replace` was checked against an old copy of the registry, so two pins at once slipped past it. A check is only as good as the freshness of what it looks at.
+4. **Waiting can be kinder than refusing.** The earlier locks stop at once because their holders can run for minutes. This lock is held for milliseconds, so a short wait saves you from redoing a long hash for nothing.

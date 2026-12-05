@@ -46,7 +46,9 @@ Now:
     checked;
   * `pin` from the CLI needs `--expect-sha256` (or an explicit `--no-expected-hash`),
     refuses to change an existing pin without `--replace`, and rewrites the registry
-    atomically;
+    atomically. Since 0.5.126 (`registry-lock-v1`, app/registry_lock.py) it hashes first,
+    then reads, checks and writes the registry while holding `<registry>.lock`, so two
+    pins at once can neither undo each other nor replace a pin without `--replace`;
   * files are hashed through one open file handle: regular files only, never a pipe, and
     the bytes hashed must equal the size seen when it was opened.
 
@@ -72,6 +74,7 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urljoin, urlsplit
 
+from app import registry_lock, secret_file
 from app.json_file import UnsafeJSONError
 from app.json_file import load as load_json
 from app.worker_guard import say
@@ -329,23 +332,29 @@ def pin(model_id: str, file: Path, path: Path | None = None, *,
     hash isn't `expect_sha256` (when given) and, unless `replace`, a file that differs
     from an existing pin. Raises KeyError for an unknown model, ValueError otherwise."""
     reg_path = path or registry_path()
-    data = _read_registry(reg_path)
-    models = vet(data)
-    if model_id not in models:
+    if model_id not in vet(_read_registry(reg_path)):  # before hashing a big file for nothing
         raise KeyError(f"unknown model_id {say(model_id, 80)}")
     expected = _normal_hex(expect_sha256)
     digest, size = hash_file(file)
     if expected is not None and digest != expected:
         raise ValueError(f"file sha256 {digest} is not the expected {expected}; not pinned")
-    entry = models[model_id]
-    if entry.pinned and (entry.sha256, entry.size_bytes) != (digest, size) and not replace:
-        raise ValueError(f"{model_id} is already pinned to a different file "
-                         f"(sha256 {entry.sha256}); use --replace to change the pin")
-    for m in data["models"]:
-        if m["model_id"] == model_id:
-            m["sha256"], m["size_bytes"] = digest, size
-            _write_registry(reg_path, data)
-            return m
+    # registry-lock-v1 (app/registry_lock.py): the slow hash is done; read the registry
+    # again under the lock, so a pin that finished meanwhile is kept and seen by the checks.
+    with registry_lock.hold(reg_path):
+        data = _read_registry(reg_path)
+        models = vet(data)
+        if model_id not in models:
+            raise KeyError(f"unknown model_id {say(model_id, 80)}")
+        entry = models[model_id]
+        if (entry.pinned and (entry.sha256, entry.size_bytes) != (digest, size)
+                and not replace):
+            raise ValueError(f"{model_id} is already pinned to a different file "
+                             f"(sha256 {entry.sha256}); use --replace to change the pin")
+        for m in data["models"]:
+            if m["model_id"] == model_id:
+                m["sha256"], m["size_bytes"] = digest, size
+                _write_registry(reg_path, data)
+                return m
     raise KeyError(f"unknown model_id {say(model_id, 80)}")  # pragma: no cover
 
 
@@ -574,6 +583,9 @@ def main(argv: list[str] | None = None) -> int:
                     replace=args.replace)
         except FileNotFoundError:
             print(f"file not found: {say(str(args.file), 120)}", file=sys.stderr)
+            return 2
+        except (registry_lock.RegistryBusy, secret_file.UnsafeFileError) as exc:
+            print(f"not pinned: {exc}", file=sys.stderr)
             return 2
         except (KeyError, ValueError) as exc:
             print(f"not pinned: {say(str(exc).strip(chr(39)), 300)}", file=sys.stderr)

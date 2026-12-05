@@ -220,7 +220,9 @@ def test_a_crash_while_pinning_leaves_the_old_registry(
     with pytest.raises(OSError):
         mr.pin(MODEL_ID, f)
     assert registry.read_bytes() == before
-    assert sorted(p.name for p in registry.parent.iterdir()) == ["registry.json", "tiny.gguf"]
+    # No temporary file left behind. The lock file (registry-lock-v1) stays, git-ignored.
+    assert sorted(p.name for p in registry.parent.iterdir()) == [
+        "registry.json", "registry.json.lock", "tiny.gguf"]
 
 
 def test_cli_pin_needs_the_published_hash_or_an_explicit_opt_out(

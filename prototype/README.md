@@ -1539,6 +1539,27 @@ Now:
 
 After: the same two runs give one `published` and one clean `refused` (exit 2), and `check` passes. Proof: 18 tests in `tests/test_publish_lock.py` (real second processes started while the first is between its checks and its writes), **12 fail on the old code**; the other 6 check what must stay true (`check` and `--dry-run` still read, the lock is freed after `kill -9`, after a refusal and after success, no lock where the system has none). 14 deliberate breaks of the new code, **14 caught**. **Limits:** advisory `flock`, same machine only; nothing on Windows or for a folder on a network drive. Two people publishing from two different clones aren't stopped: that shows up as a merge conflict on `reports/index.json` in the pull request, and CI's `check` refuses the result. Software only.
 
+## One `model_registry pin` at a time (0.5.126, `registry-lock-v1`)
+
+Code audit, sixty-second pass: **two `model_registry pin` commands at once.** `pin` read the registry, hashed the model file (seconds for 400 MB, much longer for a bigger file), then wrote the whole registry back from what it had read. Shown on 0.5.125 with real processes, the first pin paused after hashing (a big file is enough):
+
+- **Two pins of two different models** both printed `pinned ...` and exit 0, but the one that wrote last put back the registry it had read before the other's pin. `list` then showed `a PINNED`, `b unpinned`. Jobs for `b` are refused as "not pinned" with nothing to say why.
+- **Two pins of the same model with two different files, neither with `--replace`,** both printed `pinned ...`. The later write silently replaced the earlier pin, which `--replace` exists to stop, and the other terminal showed a sha256 that isn't the pinned one. Hidden-test answers are tied to the pinned file (0.5.96), so answers made from the file that terminal named would all be wasted.
+
+Now:
+
+- **`pin` hashes first, without the lock and without changing anything,** then takes an exclusive lock on `<registry>.lock` (`models/registry.json.lock`, listed in `prototype/.gitignore`). Holding it, it reads the registry again, checks again (model still listed, no different pin unless `--replace`) and writes. An unknown model is still refused before any hashing.
+- **The lock is held for milliseconds, so a second pin waits for it** (up to 10 seconds) instead of making you hash a big file again. If it's still held after that (a stuck process), it stops and changes nothing (example):
+
+      not pinned: another model_registry pin is changing this registry (`model_registry pin`, process 4121,
+      started 2026-12-05T17:20:03Z) and hasn't finished after 10 seconds. Check it isn't stuck, then run
+      this one again: two at once can undo a pin. Nothing was changed. Lock file: ...
+
+- **Readers never wait**: `list`, `verify`, the coordinator and `challenge_pool` read the registry without the lock, because it is always swapped in whole.
+- Same lock-file rules as the other locks: owner-only, a planted link or a file others can change is refused (target untouched), only a strict `pid=... since=... cmd=pin` note is ever printed, and the operating system drops the lock when the process ends, even after `kill -9`.
+
+After: the same runs give both models pinned, and for the same model one `pinned` and one `not pinned: a is already pinned to a different file (sha256 <the one that won>); use --replace`. Proof: 19 tests in `tests/test_registry_lock.py` (real second processes started while the first is hashing or writing), **9 fail on the old code**; the other 10 check what must stay true (the same file pinned twice is fine, `--replace` still works and the last terminal is right, readers don't wait, the lock is freed after `kill -9`, after a refusal and after success, the hash runs without the lock). 15 deliberate breaks of the new code, **15 caught**. **Limits:** advisory `flock`, same machine only; nothing on Windows or for a registry on a network drive; an editor or a script of your own that writes the registry isn't stopped. Software only: no model was downloaded or run.
+
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 
 Track F asks to show dispatch to two workers, accepted and rejected receipts, and how the coordinator handles duplicate, malformed, expired and replayed submissions. `python -m app.rehearsal` does that list from the outside, over HTTP, acting as two workers (`<run id>-gpu0`, `<run id>-gpu1`) that each get a one-time enrollment code:
