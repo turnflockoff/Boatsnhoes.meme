@@ -87,7 +87,7 @@ Build and check a report:
 - **Rings with many enrolled rigs.** Audits now go to a random eligible rig (fixed in 0.5.8), but a ring that keeps more rigs active still gets more of the draws.
 - **Repeated payloads.** An audit has the same payload as the original. Colluding workers who compare notes could spot it.
 - **Trusted coordinator.** The coordinator picks auditors, stores expected answers, and could lie about all of it. Signed reward reports (0.5.11) stop anyone from editing a report after it's issued, but the coordinator can still sign wrong numbers.
-- **Real GPU nondeterminism is unknown.** The whitespace-only tolerance is a guess until two real rigs produce output for the same job. It may need loosening (or a different check) after Phase 3. Since 0.5.112 the measuring tool is ready (`python -m app.repeat_check`, see "Repeat check for AI answers" below); nothing has been measured yet.
+- **Real GPU nondeterminism is unknown.** The whitespace-only tolerance is a guess until two real rigs produce output for the same job. It may need loosening (or a different check) after Phase 3. Since 0.5.112 the measuring tool is ready (`python -m app.repeat_check`, see "Repeat check for AI answers" below); nothing has been measured yet. Since 0.5.113 every comparison records the rule's name, so changing the rule later can't silently re-judge old cases (see "Tolerance rules have names" below).
 - **Two rigs aren't enough for a tie-breaker.** With only two workers online, a dispute stays held until a person looks at it.
 
 **Not done yet:** `llm:generate` has **never run** on project hardware: no llama.cpp build, no downloaded model and no RX 470 test yet (Phase 3). Inference results are only checked for shape (`schema-only`). Phase 4 re-run audits are needed before they mean anything.
@@ -1302,6 +1302,19 @@ Phase 4 asks for "nondeterministic-output tolerance rules". The coordinator alre
 - **Refuses (exit 2):** folders for different jobs or made with different model files, two folders with the same label, an answer file that doesn't match its recorded sha256 (edited or swapped), a record that says `proves_inference` isn't `false`, file names other than `run-NNN.txt`, and anything the safe JSON reader refuses (pipes, huge files, keys written twice). Exit 0 = at least two answers, all agreeing under the current rule, no failed runs; 1 = not yet.
 - **What it can't tell:** whether the card did the work (that is what `gpu_run` records), or whether an answer is *right*. Agreement on one machine says nothing about another machine's runtime build. `proves_inference` is always false.
 - **Tested with a fake llama-cli only** (`tests/test_repeat_check.py`, 54 tests); never run with a real model or on a GPU.
+
+## Tolerance rules have names (0.5.113, `agree-rule-v1`)
+
+The rule that decides whether two answers agree is expected to change once `app.repeat_check` has measured the real cards. Before 0.5.113 nothing recorded which rule judged a dispute, a tie-breaker or a hidden test, and the review queue re-ran *today's* rule over old answers. Shown on 0.5.112: a dispute between `The Salty Hoe` and `the salty hoe` (letter case counts today), then the rule loosened to ignore case: the review queue said "the audit disagreed" while listing both answers as agreeing with each other, with no warning and nothing on record to explain it.
+
+Now:
+- **Every rule has a name** in `tasks.AGREE_RULES`: `byte-exact-v1` (`demo:sha256`, and any task that sets none) and `collapse-whitespace-v1` (`llm:generate`: equal after collapsing whitespace). Each task names its rule in `agree_rule`; `results_agree` applies exactly that rule. A name always means the same comparison: `tests/test_agree_rule.py` pins each rule's answer on fixed pairs, so editing a rule in place fails CI. To change the rule, add one with a new name (e.g. `collapse-whitespace-v2`) and point the task at it.
+- **The coordinator records the rule** at the end of every comparison's event detail (`[rule=collapse-whitespace-v1]`): `audit_match`, `audit_mismatch`, `passed_challenge`, `failed_challenge`, `tiebreak_majority`, `tiebreak_unresolved`, `tiebreak_held_for_review`. These events are operator-only and ledger copies drop their details, so nothing public changes. No ledger layout change, no new format number.
+- **The review queue says which rule judged each case** (`decided_under`, `current_rule`; one `rule:` line in `python -m app.review`). When they differ, the case is `rule_changed`: its status came from the old rule, `agrees_with` uses today's, and `agreed_with_then` (and "under the old rule: ..." in the text view) re-runs the old rule so both are side by side. A rule this build has never heard of is named, never guessed (`agreed_with_then: null`). Nothing is re-judged automatically: that's a person's call. Operator health counts `review.rule_changed` and warns while it's above 0. A later decision on the same case (a tie-breaker answering) is recorded under the new rule and clears the flag.
+- **Cases judged before 0.5.113** have no recorded rule (`decided_under: null`, "not recorded" in the text view) and are not flagged.
+- **The repeat check names the rule it measured against** (`current_rule_id` in `bnh-repeat-check/1`), the same name the coordinator records.
+
+What it doesn't do: it doesn't change the rule (that waits for real numbers), doesn't re-judge anything, and doesn't put the rule in signed reward reports or ledger copies yet. 23 new tests in `tests/test_agree_rule.py` plus 1 in `tests/test_repeat_check.py` (13 fail on the old code with its missing names stubbed in; on the real old code the file can't even import); 16 of 16 deliberate breakages caught.
 
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 

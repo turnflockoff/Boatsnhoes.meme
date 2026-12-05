@@ -13,6 +13,15 @@ Until now these just sat in the "held" bucket and the operator had to dig throug
 cases, each with every answer side by side, which answers agree under the task's own
 tolerance rule, the rigs and owner labels involved, how many points are held, and since when.
 
+Each case also says which tolerance rule judged it (`agree-rule-v1`, 0.5.113): `decided_under`
+is the rule name the coordinator wrote next to the comparison, `current_rule` the task's rule
+in this build. When they differ (the rule was changed after the case was judged, e.g. once
+`app.repeat_check` measured the real cards), the case is flagged `rule_changed`: its status
+came from the old rule, while the `agrees_with` column uses today's, so they can contradict
+each other. `agreed_with_then` re-runs the old rule so both are side by side. Nothing is
+re-judged automatically; that is a person's call. Cases judged before 0.5.113 have no
+recorded rule (`decided_under` None) and are not flagged.
+
 Each case has a `stage`:
     needs_review          nothing in the software will settle it; a person should look
     waiting               a tie-breaker is queued or running; check back later
@@ -52,18 +61,37 @@ INPUT_PREVIEW_CHARS = 300
 Agree = Callable[[str, str], bool]
 
 
-def _agree_for(task_type: str) -> Agree:
+def _rule_for(task_type: str) -> str:
+    """The task's tolerance rule in this build (`agree-rule-v1`); byte-exact for a task type
+    this build doesn't know."""
     try:
-        return tasks.get(task_type).results_agree
-    except tasks.TaskError:  # a task type this build doesn't know: byte-exact
-        return lambda a, b: a == b
+        return tasks.get(task_type).agree_rule
+    except tasks.TaskError:
+        return "byte-exact-v1"
+
+
+def _agreeing(answers: list[dict[str, Any]], a: dict[str, Any], agree: Agree) -> list[str]:
+    return [b["role"] for b in answers if b is not a
+            and a["result"] is not None and b["result"] is not None
+            and agree(a["result"], b["result"])]
 
 
 def _mark_agreement(answers: list[dict[str, Any]], agree: Agree) -> None:
     for a in answers:
-        a["agrees_with"] = [b["role"] for b in answers if b is not a
-                            and a["result"] is not None and b["result"] is not None
-                            and agree(a["result"], b["result"])]
+        a["agrees_with"] = _agreeing(answers, a, agree)
+
+
+def _mark_rule(case: dict[str, Any], decided_under: str | None, current: str) -> None:
+    """`agree-rule-v1`: say which rule judged the case and whether today's rule differs.
+    Under a changed rule, also list who agreed with whom under the rule that judged it
+    (None per answer when this build doesn't know that rule's name)."""
+    changed = decided_under is not None and decided_under != current
+    case.update(decided_under=decided_under, current_rule=current, rule_changed=changed)
+    if not changed:
+        return
+    old = tasks.AGREE_RULES.get(decided_under or "")
+    for a in case["answers"]:
+        a["agreed_with_then"] = None if old is None else _agreeing(case["answers"], a, old)
 
 
 def _answer(job: dict[str, Any]) -> dict[str, Any]:
@@ -142,7 +170,9 @@ def build_queue(groups: list[dict[str, Any]], now: int,
             case = _challenge_case(root)
         else:
             case = _dispute_case(jobs)
-        _mark_agreement(case["answers"], _agree_for(root["task_type"]))
+        current = _rule_for(root["task_type"])
+        _mark_agreement(case["answers"], tasks.AGREE_RULES[current])
+        _mark_rule(case, root.get("decided_under"), current)
         for a in case["answers"]:
             if a["worker_id"] is not None:
                 a["worker_strikes"] = int(strikes.get(a["worker_id"], 0))
@@ -166,6 +196,7 @@ def build_queue(groups: list[dict[str, Any]], now: int,
         "checked_at": now,
         "counts": counts,
         "points_held": sum(c["points_held"] for c in cases),
+        "rule_changed": sum(1 for c in cases if c["rule_changed"]),
         "oldest_needs_review_age_seconds": max((c["age_seconds"] or 0 for c in needing),
                                                default=None),
         "cases": cases,
@@ -189,6 +220,19 @@ def _short(text: str | None, limit: int = 160) -> str:
     return one_line if len(one_line) <= limit else one_line[: limit - 1] + "…"
 
 
+def _rule_line(case: dict[str, Any]) -> str:
+    current = case["current_rule"]
+    named = f"{current} ({tasks.AGREE_RULE_TEXT.get(current, 'no description')})"
+    if case["decided_under"] is None:
+        return (f"not recorded (judged before 0.5.113); 'agrees with' below uses today's "
+                f"rule, {named}")
+    if not case["rule_changed"]:
+        return named
+    return (f"CHANGED: judged under {_short(case['decided_under'], 64)}, today's rule is "
+            f"{named}. The status came from the old rule; 'agrees with' uses today's. "
+            "Re-judge by hand if they differ")
+
+
 def render_text(queue: dict[str, Any], show_all: bool = False) -> str:
     c = queue["counts"]
     lines = [f"Review queue ({queue['review_version']}): {c['needs_review']} need a person, "
@@ -203,13 +247,19 @@ def render_text(queue: dict[str, Any], show_all: bool = False) -> str:
         lines += ["", f"[{case['stage']}] {case['case_id']} ({case['task_type']}, "
                       f"{case['points_held']} point(s){age_text})",
                   f"  why: {case['why']}",
-                  f"  input: {_short(case['input_preview'])}"]
+                  f"  input: {_short(case['input_preview'])}",
+                  f"  rule: {_rule_line(case)}"]
         for a in case["answers"]:
             who = "operator" if a["worker_id"] is None else (
                 f"{a['worker_id']} (owner {a['owner']}, strikes {a.get('worker_strikes', 0)})")
             agrees = ", ".join(a["agrees_with"]) or "nobody"
+            then = ""
+            if case["rule_changed"]:
+                old = a.get("agreed_with_then")
+                then = ("; under the old rule: unknown to this build" if old is None
+                        else f"; under the old rule: {', '.join(old) or 'nobody'}")
             lines.append(f"  - {a['role']} by {who}: {_short(a['result'])}  "
-                         f"[agrees with: {agrees}]")
+                         f"[agrees with: {agrees}{then}]")
         lines.append(f"  next: {case['next_step']}")
     lines += ["", queue["note"]]
     return say_lines(lines)

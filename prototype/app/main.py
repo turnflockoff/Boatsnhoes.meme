@@ -692,6 +692,12 @@ def create_app(settings: Settings | None = None,
             warnings.append(f"{queue['counts']['needs_review']} held case(s) need a person "
                             "(stuck dispute, three different answers, or a failed hidden "
                             "test): see /v1/operator/review")
+        # `agree-rule-v1`: held cases judged under a tolerance rule this build no longer uses.
+        if queue["rule_changed"]:
+            warnings.append(f"{queue['rule_changed']} held case(s) were judged under a "
+                            "tolerance rule that has since changed, so their status may not "
+                            "match today's rule: see rule_changed in /v1/operator/review and "
+                            "re-judge them by hand")
         # Threat model #3 (`vouch-check-v1`): rigs that agreed with a rig later caught and
         # that nothing has checked independently yet.
         vouch = vouches.vouch_report(ledger, t)
@@ -898,7 +904,8 @@ def create_app(settings: Settings | None = None,
                 else None,
                 **snap, "audit_dropouts": {w: f["dropped"] for w, f in follow.items()
                                            if f["dropped"]},
-                "review": queue["counts"] | {"points_held": queue["points_held"]},
+                "review": queue["counts"] | {"points_held": queue["points_held"],
+                                             "rule_changed": queue["rule_changed"]},
                 "vouches": {"rule": vouches.VOUCH_RULE,
                             "caught_rigs": len(vouch["caught_rigs"]),
                             "leads": len(vouch["leads"]),
@@ -1299,7 +1306,8 @@ def create_app(settings: Settings | None = None,
                                      needs_audit=verdict.needs_audit, audit_job=audit_job,
                                      agree=executor.results_agree, tiebreak_job=tiebreak_job,
                                      audit_release_at=audit_release,
-                                     tiebreak_release_at=tiebreak_release)
+                                     tiebreak_release_at=tiebreak_release,
+                                     agree_rule=executor.agree_rule)
         log.log(logging.INFO if outcome in ("accepted", "duplicate") else logging.WARNING,
                 "result submitted", extra={"job_id": job_id, "worker_id": worker_id,
                                            "outcome": outcome, "verification": verdict.method})

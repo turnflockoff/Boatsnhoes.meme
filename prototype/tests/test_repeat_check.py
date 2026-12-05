@@ -215,6 +215,15 @@ def test_identical_answers_hold(pinned, tmp_path, monkeypatch) -> None:
     assert r["proves_inference"] is False
 
 
+def test_report_names_the_rule_it_measured_against(pinned, tmp_path, monkeypatch) -> None:
+    # `agree-rule-v1`: the same name the coordinator records next to each comparison, so a
+    # report can be matched to the rule a later build uses.
+    a, _ = run_collect(tmp_path, monkeypatch, ["The Salty Gull"])
+    r = repeat_check.compare(folders(a))
+    assert r["current_rule_id"] == "collapse-whitespace-v1"
+    assert r["current_rule"] == "equal after collapsing whitespace"
+
+
 def test_spacing_only_differences_hold_under_the_current_rule(
         pinned, tmp_path, monkeypatch) -> None:
     a, _ = run_collect(tmp_path, monkeypatch, ["The Salty\nGull", "The Salty Gull"])

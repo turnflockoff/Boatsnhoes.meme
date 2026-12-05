@@ -81,7 +81,9 @@ MAX_PAYLOAD_BYTES = 64 * 1024
 # An answer is at most LlmGenerateTask.MAX_OUTPUT_CHARS characters; 4 bytes each in UTF-8.
 MAX_ANSWER_BYTES = 4 * tasks.LlmGenerateTask.MAX_OUTPUT_CHARS
 TASK_TYPE = "llm:generate"
-CURRENT_RULE = "equal after collapsing whitespace"
+# The rule's description; the report also names it (`agree-rule-v1`: `current_rule_id`, the
+# executor's `agree_rule`), so a report says exactly which rule it measured against.
+CURRENT_RULE = tasks.AGREE_RULE_TEXT[tasks.LlmGenerateTask.agree_rule]
 LABEL_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,31}")
 RUN_FILE_RE = re.compile(r"run-[0-9]{3}\.txt")
 HEX64_RE = re.compile(r"[0-9a-f]{64}")
@@ -321,6 +323,8 @@ def compare(folders: list[Folder],
                           "same file on both before comparing")
     executor = executor or tasks.EXECUTORS[first.task_type]
     agree = executor.results_agree
+    rule_id = executor.agree_rule
+    rule_text = tasks.AGREE_RULE_TEXT.get(rule_id, rule_id)
 
     # Variants: exact-byte answers, most common first, ties by first appearance.
     order: list[str] = []
@@ -393,11 +397,11 @@ def compare(folders: list[Folder],
     elif holds and len(variants) == 1:
         findings.append(f"all {total} answers are identical byte for byte")
     elif holds:
-        findings.append(f"all {total} answers agree under the current rule ({CURRENT_RULE}); "
+        findings.append(f"all {total} answers agree under the current rule ({rule_text}); "
                         f"{len(variants)} differ only in spacing")
     else:
         findings.append(
-            f"{distinct_rule} different answers under the current rule ({CURRENT_RULE}): "
+            f"{distinct_rule} different answers under the current rule ({rule_text}): "
             "honest re-checks of this job would count as disagreements")
         if kinds.get("letter-case"):
             findings.append(f"{kinds['letter-case']} variant(s) differ only in capital "
@@ -420,7 +424,8 @@ def compare(folders: list[Folder],
         "task_type": first.task_type,
         "payload_sha256": first.payload_sha256,
         "model_sha256": first.model_sha256,
-        "current_rule": CURRENT_RULE,
+        "current_rule": rule_text,
+        "current_rule_id": rule_id,
         "answers": total,
         "failed_runs": failed,
         "distinct_exact": len(variants),
@@ -517,7 +522,8 @@ def main(argv: list[str] | None = None) -> int:
             _write_report(args.out, report)
         print(f"{report['answers']} answers from {len(folders)} folder(s); "
               f"{report['distinct_exact']} different byte for byte, "
-              f"{report['distinct_under_rule']} under the current rule ({CURRENT_RULE}).")
+              f"{report['distinct_under_rule']} under the current rule "
+              f"({report['current_rule']}, {report['current_rule_id']}).")
         for line in report["findings"]:
             print(f"- {say(line, 300)}")
         if args.show:

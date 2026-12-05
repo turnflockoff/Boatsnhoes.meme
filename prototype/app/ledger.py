@@ -159,6 +159,29 @@ SETTLEMENT = {
 
 Agree = Callable[[str, str], bool]
 
+# `agree-rule-v1`: events that record a comparison between answers. Each ends its detail
+# with " [rule=<name>]" (the task's `tasks.AGREE_RULES` name) when the caller said which rule
+# it used. Events are operator-only and ledger copies drop their details, so nothing public
+# changes. Ledgers written before 0.5.113 have no such ending: `rule_in_detail` gives None.
+DECISION_EVENTS = ("audit_match", "audit_mismatch", "passed_challenge", "failed_challenge",
+                   "tiebreak_majority", "tiebreak_unresolved", "tiebreak_held_for_review")
+_RULE_TAIL = re.compile(r" ?\[rule=([a-z0-9][a-z0-9.-]{0,63})\]\Z")
+
+
+def rule_note(detail: str | None, rule: str | None) -> str | None:
+    """`detail` with the rule's name added at the end (or just the rule, without a detail)."""
+    if not rule:
+        return detail
+    tail = f"[rule={rule}]"
+    return tail if not detail else f"{detail} {tail}"
+
+
+def rule_in_detail(detail: str | None) -> str | None:
+    """The rule name a decision event's detail ends with, or None (none recorded)."""
+    match = _RULE_TAIL.search(detail or "")
+    return match.group(1) if match else None
+
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS workers (
     worker_id TEXT PRIMARY KEY,
@@ -2011,7 +2034,8 @@ class Ledger:
                agree: Agree | None = None,
                tiebreak_job: tuple[dict[str, Any], str] | None = None,
                audit_release_at: int | None = None,
-               tiebreak_release_at: int | None = None) -> tuple[str, dict[str, Any] | None]:
+               tiebreak_release_at: int | None = None,
+               agree_rule: str | None = None) -> tuple[str, dict[str, Any] | None]:
         """Record a result. Returns (outcome, job) where outcome is one of:
         accepted, duplicate (same accepted result again), conflict, unknown, not_leased,
         wrong_worker, expired, rejected_requeued, rejected_final.
@@ -2026,6 +2050,8 @@ class Ledger:
           - accepting a challenge job compares it with the operator's expected answer.
         `audit_release_at` / `tiebreak_release_at` (`recheck-release-v1`): hold the new
         audit or tie-breaker until then instead of handing it out now (see release_due).
+        `agree_rule` (`agree-rule-v1`): the name of the rule `agree` applies; written at the
+        end of every comparison's event detail (see DECISION_EVENTS).
         """
         agree = agree or (lambda a, b: a == b)
         with self._tx() as db:
@@ -2085,12 +2111,12 @@ class Ledger:
                 self._event(db, now, "audit_scheduled", job_id, detail=fields["job_id"])
             elif kind == "challenge":
                 self._event(db, now, audit_status.replace("-challenge", "_challenge"),
-                            job_id, worker_id)
+                            job_id, worker_id, rule_note(None, agree_rule))
             elif kind == "audit":
                 self._resolve_audit(db, job, result, agree, now, tiebreak_job,
-                                    tiebreak_release_at)
+                                    tiebreak_release_at, agree_rule)
             elif kind == "tiebreak":
-                self._resolve_tiebreak(db, job, result, agree, now)
+                self._resolve_tiebreak(db, job, result, agree, now, agree_rule)
             # Hand any audit or tie-breaker just queued to a random worker right away, so
             # the pick never depends on who happens to ask next.
             self._assign_auditors(db, now)
@@ -2100,7 +2126,7 @@ class Ledger:
     def _resolve_audit(self, db: sqlite3.Connection, audit: dict[str, Any], result: str | None,
                        agree: Agree, now: int,
                        tiebreak_job: tuple[dict[str, Any], str] | None = None,
-                       release_at: int | None = None) -> None:
+                       release_at: int | None = None, agree_rule: str | None = None) -> None:
         original = db.execute("SELECT * FROM submissions WHERE job_id=?",
                               (audit["audit_of"],)).fetchone()
         if original is None or original["audit_status"] != "pending":
@@ -2113,8 +2139,8 @@ class Ledger:
                        "confidence=CASE WHEN ? THEN 'replicated' ELSE confidence END "
                        "WHERE job_id=?", (status, match, job_id))
             self._event(db, now, "audit_match" if match else "audit_mismatch", job_id,
-                        detail=audit["job_id"] if job_id == original["job_id"]
-                        else original["job_id"])
+                        detail=rule_note(audit["job_id"] if job_id == original["job_id"]
+                                         else original["job_id"], agree_rule))
         if not match and tiebreak_job:
             fields, signature = tiebreak_job
             self._insert_job(db, fields, signature, audit["max_attempts"], now, "tiebreak",
@@ -2125,7 +2151,7 @@ class Ledger:
                         detail=fields["job_id"])
 
     def _resolve_tiebreak(self, db: sqlite3.Connection, tb: dict[str, Any], result: str | None,
-                          agree: Agree, now: int) -> None:
+                          agree: Agree, now: int, agree_rule: str | None = None) -> None:
         """Majority of three. The tie-breaker sides with exactly one of the two disputed
         results: that result and the tie-breaker are confirmed, the other is outvoted.
         Siding with neither (or, under a loose tolerance, with both) settles nothing.
@@ -2164,7 +2190,8 @@ class Ledger:
             for job_id in updates:
                 db.execute("UPDATE submissions SET audit_status='disputed' WHERE job_id=?",
                            (job_id,))
-                self._event(db, now, "tiebreak_held_for_review", job_id, detail=held_detail)
+                self._event(db, now, "tiebreak_held_for_review", job_id,
+                            detail=rule_note(held_detail, agree_rule))
             return
         if len(sides) == 1:
             winner = sides[0]
@@ -2180,7 +2207,8 @@ class Ledger:
             db.execute("UPDATE submissions SET audit_status=?, "
                        "confidence=CASE WHEN ?='confirmed' THEN 'replicated' ELSE confidence END "
                        "WHERE job_id=?", (status, status, job_id))
-            self._event(db, now, event, job_id, detail=f"{status} (tie-breaker {tb['job_id']})")
+            self._event(db, now, event, job_id,
+                        detail=rule_note(f"{status} (tie-breaker {tb['job_id']})", agree_rule))
 
     # -- reporting --------------------------------------------------------------------
     def entries_page(self, shown_up_to: int | None = None, with_hashes: bool = True,
@@ -2288,15 +2316,24 @@ class Ledger:
                 f"WHERE s.audit_status IN ({marks}) ORDER BY 1", held).fetchall()]
             groups = []
             for root in roots:
+                # `agree-rule-v1`: the detail of each job's latest comparison event, which
+                # names the tolerance rule that judged it (None before 0.5.113).
+                decided = ",".join("?" * len(DECISION_EVENTS))
                 jobs = db.execute(
                     "SELECT j.job_id, j.job_kind, j.task_type, j.payload, j.status, "
                     "j.expected_result, j.created_at, s.worker_id, s.result, s.audit_status, "
-                    "s.reward_points, s.accepted_at, w.owner FROM jobs j "
+                    "s.reward_points, s.accepted_at, w.owner, "
+                    "(SELECT e.detail FROM events e WHERE e.job_id=j.job_id "
+                    f"AND e.event IN ({decided}) ORDER BY e.id DESC LIMIT 1) "
+                    "AS decision_detail FROM jobs j "
                     "LEFT JOIN submissions s USING(job_id) "
                     "LEFT JOIN workers w ON w.worker_id=s.worker_id "
                     "WHERE j.job_id=? OR j.audit_of=? ORDER BY j.created_at, j.job_id",
-                    (root, root)).fetchall()
-                groups.append({"root": root, "jobs": [dict(r) for r in jobs]})
+                    (*DECISION_EVENTS, root, root)).fetchall()
+                rows = [dict(r) for r in jobs]
+                for row in rows:
+                    row["decided_under"] = rule_in_detail(row.pop("decision_detail"))
+                groups.append({"root": root, "jobs": rows})
         return groups
 
     def agreement_groups(self) -> list[dict[str, Any]]:

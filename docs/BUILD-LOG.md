@@ -2678,3 +2678,47 @@ Current rule does not hold yet (see above).
 2. **A tolerance rule is a promise about honest mistakes.** It says "differences this small don't count as cheating". Too strict and you punish honest people; too loose and cheaters hide inside it. You can only pick it well by measuring what honest machines actually do.
 3. **Measure within, then between.** First run the same card ten times (does it agree with itself?), then compare cards (do they agree with each other?). If a card can't even repeat itself, no rule between cards will work, and the fix is in the settings, not the rule.
 4. **Share fingerprints, not contents.** The report says *that* answers differ and *where*, using fingerprints and word positions, so you can send it to anyone without giving away the questions or answers.
+
+## 2026-12-05 (UTC): the "do two answers agree?" rule now has a name, and every decision says which rule made it (0.5.113)
+
+**Why this, this hour.** Last hour's repeat check exists so the tolerance rule (two AI answers "agree" when they're equal after collapsing spaces) can be changed once the real cards are measured. While checking what such a change would do, I found it would quietly rewrite history: nothing recorded which rule judged a re-check, a tie-breaker or a hidden test, and the review queue re-ran *today's* rule over old answers.
+
+**Found (on 0.5.112, in-process).** A dispute between "The Salty Hoe" and "the salty hoe" (capital letters count today, so: disagreement). Then I loosened the rule to ignore capitals, the way a later build might. `python -m app.review` then printed:
+
+```
+[waiting] e3c4abc7-... (llm:generate, 2 point(s), held 0h 0m)
+  why: the audit disagreed; a tie-breaker is queued or running
+  - audit by wk-b ...: the salty hoe  [agrees with: original]
+  - original by wk-a ...: The Salty Hoe  [agrees with: audit]
+```
+
+"The audit disagreed", right above two answers that each "agree" with the other. No warning on the health page, and nothing in the ledger said which rule had decided.
+
+**Shipped (`agree-rule-v1`)**
+- **Rules have names.** `byte-exact-v1` (the demo task) and `collapse-whitespace-v1` (AI text). Each task says which one it uses. A name always means the same comparison: a test pins each rule's answer on fixed pairs, so editing a rule in place fails CI. A new rule gets a new name.
+- **Every decision records its rule.** Re-check match or mismatch, hidden test passed or failed, tie-breaker majority, unresolved or held: the private audit trail now ends with `[rule=collapse-whitespace-v1]`. Those events were already operator-only and ledger copies drop them, so nothing public changes, and the ledger layout is the same (no new format number).
+- **The review queue shows it.** Each case has a `rule:` line. When the rule that judged it differs from today's, it says `CHANGED`, explains that the status came from the old rule, and shows who agreed with whom under both. The health page warns while any such case is held. Nothing is re-judged automatically: that's your call. A rule name from a newer build is shown, never guessed. Cases from before today have no recorded rule and are shown as "not recorded", not flagged.
+- **The repeat check names the rule** it measured against (`current_rule_id`), the same name the ledger records.
+
+The same scenario after the change:
+
+```
+  rule: CHANGED: judged under collapse-whitespace-v1, today's rule is casefold-test-v1 (no description). The status came from the old rule; 'agrees with' uses today's. Re-judge by hand if they differ
+  - audit by wk-b ...: the salty hoe  [agrees with: original; under the old rule: nobody]
+  - original by wk-a ...: The Salty Hoe  [agrees with: audit; under the old rule: nobody]
+warnings: ["1 held case(s) were judged under a tolerance rule that has since changed, ..."]
+```
+
+**Proof**
+- 23 new tests in `tests/test_agree_rule.py` and 1 in `tests/test_repeat_check.py`. On the old code the new test file can't even import (the names don't exist); with those names stubbed in, 13 fail.
+- I broke the new code 16 ways on purpose (rule left off each kind of decision, the coordinator passing no rule, never flagging a change, flagging cases from before today, the "old rule" column using today's rule, guessing an unknown rule, reading the oldest decision instead of the latest, no health warning, the AI task switched to byte-exact, the whitespace rule edited in place, a parser that accepts any text as a rule name, the repeat report unnamed, the text view hiding the change): **16 of 16 caught.**
+- Lint (ruff): the new test file is clean; the changed app files have no new findings.
+- **Full suite: 3,474 passed, 2 skipped** (the root-only test, as designed, and `test_release`'s uncommitted-changes check, which skips until the commit).
+
+**Honest limits:** the rule itself is unchanged; it should only change with real numbers from the rig. Signed reward reports and public ledger copies don't name the rule yet. A case is flagged only by its latest decision, and only from today on.
+
+**What you learned**
+1. **Version your judges, not just your data.** A verdict is only meaningful together with the rule that produced it. If the rule can change, write its name next to every verdict, the same way the reports already carry a scoring version (`sim-points-v1`).
+2. **Never edit a rule in place.** Give a changed rule a new name and keep the old one. Then any old decision can be re-checked exactly as it was made, and old and new can be compared side by side.
+3. **"Changed" is not "wrong".** A case judged under the old rule may still be right. The software's job is to point it out; a person decides. That's why nothing is re-judged automatically.
+4. **Unknown means unknown.** When the tool meets a rule name it has never heard of (say, from a newer version), it says so instead of quietly using today's rule. A confident wrong answer is worse than an honest "I don't know".

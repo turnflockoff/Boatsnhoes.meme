@@ -5,7 +5,9 @@ Every job type plugs in by implementing `TaskExecutor`:
   - available()        -> (bool, reason)                    (worker, before advertising it)
   - execute(payload)   -> result string                     (worker)
   - verify(payload, result) -> Verdict                      (coordinator, at submission)
-  - results_agree(a, b) -> bool                             (coordinator, Phase 4 audits)
+  - results_agree(a, b) -> bool                             (coordinator, Phase 4 audits;
+                                                             the rule named `agree_rule`,
+                                                             `agree-rule-v1`)
   - model_sha256(payload) -> pinned model hash or None      (both: goes into the signed job
                                                              and is echoed in the receipt)
   - recognisable_text(payload) -> the part a rig would remember (coordinator, hidden-test
@@ -69,9 +71,14 @@ class TaskExecutor:
     def verify(self, payload: str, result: str) -> Verdict:
         raise NotImplementedError
 
+    # `agree-rule-v1`: the name of this task's tolerance rule, a key of AGREE_RULES. The
+    # coordinator writes it next to every comparison it makes (audit, tie-breaker, hidden
+    # test), so a held case can always say which rule judged it.
+    agree_rule: str = "byte-exact-v1"
+
     def results_agree(self, a: str, b: str) -> bool:
-        """Tolerance rule for comparing two independent runs. Default: byte-exact."""
-        return a == b
+        """Tolerance rule for comparing two independent runs: the rule `agree_rule` names."""
+        return AGREE_RULES[self.agree_rule](a, b)
 
     def model_sha256(self, payload: str) -> str | None:
         """sha256 of the pinned model file this payload needs, or None for tasks that use
@@ -605,11 +612,34 @@ class LlmGenerateTask(TaskExecutor):
         # Well-formed, but this does NOT prove the model ran. Phase 4 re-run audits do that.
         return Verdict(True, "schema-check", "schema-only")
 
-    def results_agree(self, a: str, b: str) -> bool:
-        """Greedy decoding with a fixed seed should repeat token-for-token, but runtimes can
-        differ in spacing/newlines. Tolerance: equal after collapsing whitespace. Any other
-        difference (a single word or letter case) is a disagreement."""
-        return " ".join(a.split()) == " ".join(b.split())
+    # Greedy decoding with a fixed seed should repeat token-for-token, but runtimes can
+    # differ in spacing/newlines. Tolerance: equal after collapsing whitespace. Any other
+    # difference (a single word or letter case) is a disagreement. A guess until
+    # `python -m app.repeat_check` has measured the real cards (threat model #13).
+    agree_rule = "collapse-whitespace-v1"
+
+
+# `agree-rule-v1`: every tolerance rule a task has ever used, by name. A name always means the
+# same comparison: to change how answers are compared, add a rule with a new name and point
+# the task at it, never edit one in place. Then a comparison recorded under an old name can
+# still be re-run exactly, and the review queue can say "this case was judged under a rule
+# that has since changed" instead of silently re-judging it under today's rule.
+# `tests/test_agree_rule.py` pins each rule's answers on fixed pairs, so an in-place edit fails.
+AGREE_RULES: dict[str, Callable[[str, str], bool]] = {
+    "byte-exact-v1": lambda a, b: a == b,
+    "collapse-whitespace-v1": lambda a, b: " ".join(a.split()) == " ".join(b.split()),
+}
+AGREE_RULE_TEXT: dict[str, str] = {
+    "byte-exact-v1": "byte for byte",
+    "collapse-whitespace-v1": "equal after collapsing whitespace",
+}
+
+
+def agree_by_rule(rule: str | None, a: str, b: str) -> bool | None:
+    """Compare two answers under the rule called `rule`; None when this build doesn't know
+    that rule (or none was recorded), so the caller can say so instead of guessing."""
+    compare = AGREE_RULES.get(rule) if rule else None
+    return None if compare is None else compare(a, b)
 
 
 EXECUTORS: dict[str, TaskExecutor] = {t.task_type: t for t in (Sha256Task(), LlmGenerateTask())}
