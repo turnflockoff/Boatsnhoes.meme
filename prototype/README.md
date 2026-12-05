@@ -1608,6 +1608,29 @@ Now:
 
 After: the same runs keep all three signatures (alice, bob, carol); the first two signers at once both sign, no traceback; the same signer twice gives one `Signed as bob` and one `error: bob has already signed this release` (exit 2). Proof: 20 tests in `tests/test_release_lock.py` (real second processes started while the first is about to write), **14 fail on the old code**; the other 6 check what must stay true (the lock is freed after `kill -9`, after success and after a refusal, `verify` doesn't wait, bad input is refused before the lock, git ignores the lock file, the wait is bounded). 15 deliberate breaks of the new code, **15 caught**. **Limits:** advisory `flock`, same machine only; nothing on Windows or for a folder on a network drive. Signers who each sign on their own computer and combine the file through git aren't covered by this: that shows up as a merge conflict on `release.sigs.json`. No real signer keys exist yet and no release has been signed. Software only.
 
+## `rewards report --out` never overwrites (0.5.129, `report-out-v1`)
+
+Code audit, sixty-fifth pass: **where `python -m app.rewards report --out <file>` writes.** Every other tool that saves a result refuses to overwrite; this one wrote with a plain `write_text`. Shown on 0.5.128 with real runs:
+
+- **The same `--out` name for the next period** (`--out period-1.json` twice, a habit or a re-run from shell history) printed `wrote period-1.json ... signed_by=...`, exit 0, and **period 1's signed report was gone**, replaced by period 2's.
+- **An `--out` that was a link** wrote the report into the file it pointed at (here, a notes file).
+- **A folder that didn't exist** (a typo) crashed with a Python traceback *after* the ledger had recorded the period as signed: a signature made, recorded and lost.
+- **`--out` naming the ledger itself** (`--out data/prototype.sqlite3`, an easy tab-completion slip) replaced the whole ledger with JSON.
+
+Now (`app/out_file.py`):
+
+- **Checked before anything is built, signed or recorded**: the name must not exist in any form (file, folder, link, even a link to nothing) and its folder must exist. Otherwise one line, exit 2, nothing changed:
+
+      not written: reports/period-1.json already exists (a file); pick another --out name or move
+      the old one away. Nothing was signed or changed.
+
+- **Whole or not at all**: the report is written under a temporary name of its own in the same folder (`.period-1.json.<random>.partial`), flushed to disk and made readable by others (0644, it gets published), *then* the signature is recorded, *then* the file gets its real name with a hard link, which never replaces an existing name. A full disk while writing records nothing and leaves nothing behind (plain message, no traceback).
+- **A file that appears in the moment between** (an editor saving there) is kept as it is: `... appeared while the report was being made ...; it was kept as it is. The period is recorded as signed in the ledger; that is harmless (it only stops later writes into the period). Sign it again with another --out.`
+- **A folder without hard links** (a FAT-formatted USB stick) falls back to creating the name exclusively (never overwriting, no links followed). Only there can a power cut mid-write leave a short file, which `rewards verify` refuses.
+- Printing to the screen (no `--out`) is unchanged and gives exactly the same bytes as the file.
+
+Proof: 16 tests in `tests/test_report_out.py`, **10 fail on the old code**; the other 6 check what must stay true (a successful file matches what's printed, is 0644 with no temp name left; the no-hard-link fallback also never overwrites; the helper's edge cases). 16 deliberate breaks of the new code, **16 caught** (three were missed at first, so tests were tightened: a dangling link or folder must be refused *before* signing, the fallback must give 0644 under a strict umask, a plain refusal after writing must leave no temp file). One older test (`test_scoring_v2.py`) re-used one `--out` name four times; it now uses four names. **Limits:** guards against slips and races on one machine, not against someone who can already write to the folder (the signature is what protects a report's content). Software only.
+
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 
 Track F asks to show dispatch to two workers, accepted and rejected receipts, and how the coordinator handles duplicate, malformed, expired and replayed submissions. `python -m app.rehearsal` does that list from the outside, over HTTP, acting as two workers (`<run id>-gpu0`, `<run id>-gpu1`) that each get a one-time enrollment code:

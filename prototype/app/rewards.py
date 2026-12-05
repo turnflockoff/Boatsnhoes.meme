@@ -62,7 +62,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import json_file, ledger_clock
+from . import json_file, ledger_clock, out_file
 from .audit_policy import STRIKE_STATUSES
 from .ledger import SETTLEMENT, Ledger
 from .security import canonical_json, sha256_text
@@ -299,6 +299,11 @@ def verify_report(report: dict[str, Any], ledger: Ledger,
     return problems
 
 
+def _report_bytes(report: dict[str, Any]) -> bytes:
+    """The exact bytes printed or saved: the same either way."""
+    return (json.dumps(report, indent=2, sort_keys=True) + "\n").encode("utf-8")
+
+
 def _trusted_key(cli_value: str | None) -> str | None:
     value = cli_value or os.environ.get("BNH_COORDINATOR_KEY") or None
     return value.strip() if value else None
@@ -388,6 +393,14 @@ def main(argv: list[str] | None = None) -> int:
               else f"refusing to read: {exc}", file=sys.stderr)
         return 2
     if args.cmd == "report":
+        # `report-out-v1`: refuse an --out that exists (in any form) or whose folder is
+        # missing before anything is built, signed or recorded.
+        if args.out is not None:
+            try:
+                out_file.check_new(args.out)
+            except out_file.OutFileError as exc:
+                print(f"not written: {exc}", file=sys.stderr)
+                return 2
         now = int(time.time())
         if args.sign and not is_copy:
             try:
@@ -401,6 +414,8 @@ def main(argv: list[str] | None = None) -> int:
             until = args.until
         else:
             until = now if args.sign else now + 1
+        staged: Path | None = None
+        recorded = False
         try:
             from .config import reward_scoring_env
             scoring = args.scoring or reward_scoring_env()
@@ -417,19 +432,37 @@ def main(argv: list[str] | None = None) -> int:
                 with key_lock.reading(key_path, key_lock.ROLE_SIGN):
                     signer = ManifestSigner.load(key_path)  # never creates one
                     report = sign_report(report, signer, now)
+                    # `report-out-v1`: the whole file is on disk (under a temporary name)
+                    # before the signature is recorded, so a full disk records nothing.
+                    if args.out is not None:
+                        staged = out_file.stage(args.out, _report_bytes(report))
                     if not is_copy:  # the signed period's end becomes a recorded time
                         ledger.record_signed_report(now, args.since, until,
                                                     report["report_sha256"])
+                        recorded = True
+            elif args.out is not None:
+                staged = out_file.stage(args.out, _report_bytes(report))
         except (ReportError, SigningKeyError, ValueError) as exc:  # incl. UnsafeFileError
-            print(str(exc), file=sys.stderr)
+            out_file.discard(staged)
+            prefix = "not written: " if isinstance(exc, out_file.OutFileError) else ""
+            print(f"{prefix}{exc}", file=sys.stderr)
             return 2
-        text = json.dumps(report, indent=2, sort_keys=True) + "\n"
-        if args.out:
-            args.out.write_text(text)
+        except BaseException:
+            out_file.discard(staged)
+            raise
+        if staged is not None:
+            try:
+                out_file.place(staged, args.out)
+            except out_file.OutFileError as exc:
+                note = (" The period is recorded as signed in the ledger; that is harmless "
+                        "(it only stops later writes into the period). Sign it again with "
+                        "another --out." if recorded else "")
+                print(f"not written: {exc}.{note}", file=sys.stderr)
+                return 2
             signed = f" signed_by={report['signature']['fingerprint']}" if args.sign else ""
             print(f"wrote {args.out} sha256={report['report_sha256']}{signed}")
         else:
-            sys.stdout.write(text)
+            sys.stdout.write(_report_bytes(report).decode("utf-8"))
         return 0 if report["checks"]["ok"] else 1
     # An explicit --public-key demands a signature; the env key only applies to signed files.
     trusted = args.public_key or (_trusted_key(None) if "signature" in report else None)

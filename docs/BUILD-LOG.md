@@ -3305,3 +3305,47 @@ How likely is it? Less than the earlier locks: the plan is for each signer to si
 2. **Do the work that doesn't depend on the shared file before locking it.** Making a signature only needs the release and your key, so it happens first; the lock then covers just "read, check, add, write", a few milliseconds.
 3. **A crash is a message nobody wrote.** The `FileExistsError` traceback came from a "this file must not exist yet" safety check that two signers both passed. Under the lock that can't happen, and if a file still appears from outside, the tool now says so in plain words.
 4. **Rank by how likely, not only by how bad.** This race is less likely than the earlier ones (signers usually use their own machines), so the log says so. Being honest about likelihood keeps the to-do list in the right order.
+
+## 2026-12-05 (UTC): `rewards report --out` never overwrites (0.5.129)
+
+**Why this, this hour.** The open PR (#5) has green CI and merges cleanly, and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so this is another pass of the "code audit" item. Last hour finished the "one at a time" sweep, so this time I looked at a different question: **which tools write a file without checking what is already there?** Every tool that saves a result refuses to overwrite, except one: `python -m app.rewards report --out <file>`, the command that saves a signed reward report. It used a plain "write this text to this name".
+
+**Found (on 0.5.128, real runs):**
+
+```
+sign period 1 --out period-1.json        -> exit 0, file holds period 0..60
+sign period 2 --out period-1.json        -> exit 0, "wrote period-1.json"
+                                            file now holds period 60..120   <- period 1's signed report is gone
+--out period-3.json (a link to notes.txt) -> exit 0, notes.txt now starts with '{ "checks": ...'
+--out reports-typo/p.json                -> Traceback: FileNotFoundError
+                                            ledger "signed" records: 3 -> 4, no file
+--out data/prototype.sqlite3 (the ledger) -> exit 0, ledger file now starts with '{\n  "checks"'
+```
+
+In plain words:
+- **Re-using a file name lost a signed report without a word.** Signing period 2 into "period-1.json" (a shell-history re-run is enough) threw away period 1's signature.
+- **A typo in the folder name crashed** after the ledger had already written "this period was signed", so the signature was made, recorded and lost.
+- **One tab-completion slip could wipe the ledger**, the file that holds every rig, job, result and hidden-test answer.
+
+**Shipped (`report-out-v1`, new `app/out_file.py`)**
+- **The name is checked first, before anything is built, signed or recorded.** It must not exist in any form (file, folder, link, even a link to nothing) and its folder must exist. Otherwise one plain line, exit 2: "not written: ... already exists (a file); pick another --out name or move the old one away. Nothing was signed or changed."
+- **Whole or not at all.** The report is written in full under a temporary name of its own, flushed to disk and made readable by others (it gets published). Only then is the signature recorded, and only then does the file get its real name, using a hard link, which can never replace an existing name. A full disk while writing records nothing and leaves nothing behind.
+- **A file that appears in that split second** (an editor saving there) is kept, and the message says the ledger counts the period as signed and that this is harmless: sign again with another name.
+- **A USB stick formatted as FAT** has no hard links, so the tool falls back to "create this name only if it's free". Only there can a power cut mid-write leave a short file, and `rewards verify` refuses a short file.
+- Printing to the screen (no `--out`) is unchanged, byte for byte.
+
+**Proof**
+- The same runs after the fix: all four refused with one line, exit 2; period 1's file unchanged; notes.txt unchanged; the ledger's "signed" count unchanged by the typo; the ledger still a working database.
+- 16 tests in `tests/test_report_out.py`. **10 fail on the old code.** The other 6 check things that must stay true (the saved file matches what's printed, is 0644 with no temp file left; the FAT fallback never overwrites either; the helper's edge cases).
+- I broke the new code 16 ways on purpose (follow links in the "exists" check, skip the folder check, use a rename that replaces, leave the file owner-only, never remove the temp name, keep a half-written temp file, let a disk error become a traceback, let the fallback overwrite, no fallback, fallback following the umask, no early check, write the file after recording, keep the temp file when recording fails, no "recorded" note, keep the temp file on a refusal, unsigned reports writing directly): **16 of 16 caught.** Three were missed on the first try, so I tightened the tests (a link to nothing and a folder must be refused *before* signing; the fallback must give 0644 under a strict umask; a plain refusal after writing must leave no temp file).
+- One older test (`test_scoring_v2.py`) saved four reports to the same name, relying on the overwrite. It now uses four names and still checks the same things.
+- Lint (ruff): the new files are clean; `app/rewards.py` shows the same 3 old notes as before.
+- **Full suite on the working tree: 3,787 passed, 2 skipped** (the root-only test, and the release check that needs a clean tree), run in the foreground in two halves. Before this change: 3,772.
+
+**Honest limits:** this stops slips and races on one machine, not someone who can already write to the reports folder (they could edit a report afterwards anyway; the signature is what protects its content). Three other tools still replace an existing `--out` name: `ledger_copy compare --out` (whole-or-nothing, via a temporary file) and the site and accessibility checkers' `--out` (a plain write). They only hold check results anyone can re-make in seconds, so I left them; they'd be a small follow-up with the same helper. No real period has been signed yet. Nothing ran on a GPU.
+
+**What you learned**
+1. **"Save as" is a decision, not a detail.** A tool that silently replaces whatever has the same name turns a habit (re-using last month's command) into lost work. Refusing and saying "pick another name" costs one retype.
+2. **Check the cheap things before the expensive, permanent ones.** The folder and name are checked before the report is signed, so a typo now costs nothing instead of a recorded-but-lost signature.
+3. **Order the steps so a crash leaves the safe state.** File written in full, then signature recorded, then the name given. If anything fails partway, the worst case is "the ledger thinks the period is signed and you sign again", never "a report exists that the ledger doesn't know about".
+4. **A hard link is a "save only if the name is free" button.** Renaming a file over a name replaces it; linking a file to a name fails if the name is taken. That one choice is what makes "never overwrite" hold even in a race.
