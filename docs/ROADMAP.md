@@ -2,7 +2,7 @@
 
 **Current phase:** hardware validation / early prototype  
 **Source:** [GitHub repository](https://github.com/turnflockoff/Boatsnhoes.meme)  
-**Public landing page:** `index.html` + `contribute.html` (Netlify project `boatsnhoes-dik6`; GitHub link pending)
+**Public site:** https://boatsnhoes.meme (Netlify project `boatsnhoes-dik6`, published from `main` on every merge; pages only on the drafts branch are not live until merged)
 **Merged plan (meme coin + compute):** [`docs/plan/`](plan/README.md)
 
 This roadmap separates implemented repository assets from proposed work. A checked box means there is evidence in the repository or a reproducible test result—not merely an idea.
@@ -14,8 +14,9 @@ This roadmap separates implemented repository assets from proposed work. A check
 - [x] Review page on desktop and mobile browsers (Playwright, 390/768/1440 px).
 - [x] Add SVG project favicon and social-sharing metadata.
 - [x] Add custom social preview artwork (`assets/og-image.png`).
-- [ ] Configure production domain and HTTPS.
+- [x] Configure production domain and HTTPS. *(Owner set it up 2026-11-21. Evidence read from the Netlify project on 2026-12-05, read-only: primary address `https://boatsnhoes.meme`, production deploy of `main` at e9f9336 "ready" since 2026-11-23, 4 redirect rules and 1 header rule deployed without errors, Netlify's secret scan of 451 files found nothing. That shows the setup, not what a visitor's browser receives: the live header/redirect check in the deployment checklist below is still open.)*
 - [x] Add a simple privacy-respecting contact / contribution path (`/contribute`, Netlify Forms).
+- [x] Check in CI that every form is wired the way Netlify Forms needs. *(`netlify-forms-v1`, 0.5.111: `site_check static` fails on a form Netlify won't capture, a mismatched `form-name`, a honeypot naming no field, a file field without `multipart/form-data`, an unnamed or duplicated field, or a page script adding a field Netlify never saw; on the old checker, three such breaks in the real pages all passed. Both real forms match the field lists Netlify registered. 27 tests.)*
 
 ## Track B — Hardware validation (highest priority)
 - [x] Build a read-only inventory tool that records the items below in one redacted JSON file. *(`python -m app.hw_inventory`; allowlisted commands only, no sudo or installs; warns on wrong driver, CPU-only Vulkan, missing cards and blocked render nodes. 14 tests against format samples; never run on the real rig yet.)*

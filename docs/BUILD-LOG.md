@@ -2605,3 +2605,36 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **An "anchor" is the `#part` of a link** that jumps to a heading. GitHub makes one from each heading: lower case, punctuation dropped, spaces turned into dashes. So "Quick start (Ubuntu)" becomes `#quick-start-ubuntu`. Rename the heading and every link to it silently breaks, which is why the test checks them.
 3. **Reuse a rule rather than copy it.** The "no hype" word list already guards the web pages. The README test loads that same list, so if the list ever grows, both get the stricter version. Two copies drift apart.
 4. **"Live" means "on `main`".** Netlify only publishes `main`. Everything in PR #5 (Mine, Tokenomics, Litepaper, Casino, Meme Lab, Stay Safe, the logbook) exists on GitHub but isn't on boatsnhoes.meme until you merge it.
+
+## 2026-12-05 (UTC): the site's forms are checked the way Netlify needs them, and the live setup is read from Netlify itself (0.5.111)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it waits for your review), and `main` has nothing the drafts branch lacks. Every GPU item left needs the rig or a decision from you. I first looked for more "docs drift" like the last two hours: all 297 `python -m app...` commands in the docs and pages match a real tool, subcommand and option; every setting name the docs tell you to type is real (the only unknown ones are the deliberate typo examples); all 34 links between the 13 Markdown files work. Nothing to fix there. So I turned to the one part of the site that takes things *from* visitors: the two Netlify forms (GPU tester sign-up, Meme Lab).
+
+**Read from Netlify (read-only through the Netlify connector; nothing changed):**
+- Production: `https://boatsnhoes.meme`, published from `main` at e9f9336 (the merge of PR #4), state "ready" since 2026-11-23. 4 redirect rules and 1 header rule deployed without errors. Netlify's own secret scan: 451 files, nothing found (565 files in the PR #5 preview, nothing found).
+- PR #5 has a working preview at `deploy-preview-5--boatsnhoes-dik6.netlify.app`. This sandbox can't open it (or the live site), so headers still haven't been checked from outside.
+- Forms: `gpu-testers` has **1 sign-up, sent 2026-11-22** (I only saw the count), and `memes` (picked up from the PR preview) has none. The fields Netlify registered for both are exactly the fields in the pages.
+- **Every deploy reports a failed build plugin** (`plugin_state: failed_plugin`). The site still publishes, and `netlify.toml` asks for no plugin, so one was added in the dashboard. Added to USER_TODO as a 2-minute owner check.
+
+**Shown before:** in a copy of the site I removed `enctype="multipart/form-data"` from the Meme Lab form (pictures would arrive as just a file name), changed the tester form's hidden `form-name` to "gpu-tester" (sign-ups filed under a form that doesn't exist) and its honeypot to "botfield" (the spam trap catches nobody). The old `site_check static` said **OK**.
+
+**Shipped (`netlify-forms-v1`)**
+- **`app/netlify_forms.py`, called by `site_check static`** (CI already runs it on every site change). It fails on: a form that posts to the site without `data-netlify`; a Netlify form with no name or not sent with POST; a `form-name` that doesn't match; a honeypot naming no field, or a `required` one; a field with no name, or one name on two different fields (checkbox and radio groups are fine); a file field without `multipart/form-data`, or with `multiple`; one form name with different fields on two pages; and a page script that adds a field Netlify never saw in the HTML.
+- Each good form gets a line: `contribute.html: form 'gpu-testers' ready for Netlify (8 fields)`, `meme-lab.html: form 'memes' ready for Netlify (8 fields)`.
+- A test pins the real forms' fields to the lists Netlify registered today, so if a field is renamed, the build says so and someone remembers that old and new sign-ups differ.
+- Docs: prototype README section, ROADMAP Track A "Configure production domain and HTTPS" checked with the Netlify evidence above (the live header check stays open), the roadmap's stale "GitHub link pending" line fixed, two USER_TODO notes.
+
+**Proof**
+- **Before/after:** the three breaks above: old checker OK, new checker 3 fails, each naming the form and what goes wrong.
+- 27 new tests in `tests/test_netlify_forms.py`.
+- I broke the new code 20 ways on purpose (bare `netlify` attribute ignored, GET assumed to be POST, `form-name` mismatch ignored, a required honeypot allowed, `select` skipped, the file check off, `multiple` allowed, doubled names allowed, radio groups flagged, `form-name` counted as a field, a non-Netlify POST allowed, `.name =` ignored, `FormData` ignored, known `FormData` fields flagged, inline scripts ignored, the cross-page check off, scripts never scanned, scripts scanned on every page, the check not wired in...). **19 of 20 caught; the 20th (`not trap` → `trap is None`) behaves exactly the same, so there's nothing to catch.**
+- Lint (ruff): the new files are clean; `app/site_check.py` has the same 2 older findings as before.
+- **Full suite on the working tree: 3,398 tests, 3,396 passing, 2 skipped** (the root-only test, as designed, and `test_release`'s "working tree has uncommitted changes" check, which skips until the commit).
+
+**Honest limits:** the script check searches the code for patterns; it doesn't run it, so a field added some other way (a library, a template) wouldn't be seen. It doesn't contact Netlify; today's comparison with Netlify's lists was done once by hand. Nothing here proves what a visitor's browser receives: that is still the live site-check, which needs the workflow on `main`. Nothing ran on a GPU.
+
+**What you learned**
+1. **Netlify learns your forms when it deploys, not when someone sends them.** It reads the HTML, writes down each form's fields, and from then on keeps only those fields. A field a script adds later is thrown away without a word. That's why the check looks at the HTML and the scripts.
+2. **Sending a file needs a different envelope.** A normal form packs fields like a postcard; a file needs `enctype="multipart/form-data"`, the parcel version. Without it, the browser sends only the file's *name*, and the picture never arrives.
+3. **A honeypot is a field only robots fill in.** It's hidden from people; a bot filling every box fills it too, and Netlify drops that sign-up as spam. If it points at a field that doesn't exist, it catches nobody; if it's marked "required", it catches everybody.
+4. **"Configured" and "verified" are different claims.** Netlify's records show the domain and HTTPS are set up and the header file was accepted. What a visitor actually receives can only be checked by asking the live site, so that box stays open.

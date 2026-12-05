@@ -17,7 +17,9 @@ and the rules in `netlify.toml`. This tool checks two things:
     `contribute.html`), and none points into a folder `netlify.toml` hides (`/docs/` ...);
   * pages with a share card have og:title, og:description, og:image and twitter:card, and
     the image is on this site, exists, and matches any width/height the page states.
-    Pages without a card, or without a canonical URL, are only noted.
+    Pages without a card, or without a canonical URL, are only noted;
+  * every form is wired the way Netlify Forms needs, and no page script adds a field
+    Netlify never saw (`netlify-forms-v1`, app/netlify_forms.py).
 
 `live` asks the deployed site, without following redirects:
   * each page answers 200 with exactly the headers `_headers` says (names and spacing may
@@ -48,6 +50,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
 
+from app import netlify_forms
 from app.screen import say_lines
 
 RULE = "site-check-v1"
@@ -433,11 +436,14 @@ def static_check(root: Path = DEFAULT_ROOT, origin: str = DEFAULT_ORIGIN) -> dic
     csp = _check_header_file(report, rules, csp_value)
     hidden = hidden_prefixes(root)
     scanned_assets: set[Path] = set()
+    form_fields: dict[str, tuple[str, tuple[str, ...]]] = {}  # form name -> (first page, fields)
     for page in _list_pages(root, hidden):
         base_url = origin + _page_url(page)
         parser = _PageParser()
-        parser.feed((root / page).read_text(encoding="utf-8", errors="replace"))
+        html = (root / page).read_text(encoding="utf-8", errors="replace")
+        parser.feed(html)
         before = sum(1 for c in report.data["checks"] if c["status"] == "fail")
+        _check_forms(report, root, origin, page, base_url, html, parser, form_fields)
         if parser.inline_scripts and csp and not csp_allows_inline(csp, "script-src"):
             report.add("fail", "csp", f"{page}: inline script is blocked by script-src "
                        "(no 'unsafe-inline')", page=page)
@@ -458,6 +464,47 @@ def static_check(root: Path = DEFAULT_ROOT, origin: str = DEFAULT_ORIGIN) -> dic
         if after == before:
             report.add("pass", "page", f"{page}: every resource and link checks out", page=page)
     return report.summary()
+
+
+def _check_forms(report: Report, root: Path, origin: str, page: str, base_url: str, html: str,
+                 parser: _PageParser, seen: dict[str, tuple[str, tuple[str, ...]]]) -> None:
+    """Netlify form wiring (`netlify-forms-v1`): each form, then the scripts on its page."""
+    forms = netlify_forms.parse_forms(html)
+    netlify = [f for f in forms if f.is_netlify]
+    for form in forms:
+        found = netlify_forms.form_problems(form)
+        for problem in found:
+            report.add("fail", "form", f"{page}: {problem}", page=page)
+        if not form.is_netlify or not form.name:
+            continue
+        fields = tuple(sorted(form.field_names()))
+        first = seen.setdefault(form.name, (page, fields))
+        if first[1] != fields:
+            report.add("fail", "form", f"{page}: form {form.name!r} has different fields from the "
+                       f"form of that name on {first[0]}; Netlify keeps one list of fields per form "
+                       "name, so give each its own name", page=page)
+        elif not found:
+            report.add("pass", "form", f"{page}: form {form.name!r} ready for Netlify "
+                       f"({len(fields)} fields)", page=page)
+    if not netlify:
+        return
+    known = {name for f in netlify for name in f.field_names()}
+    for i, text in enumerate(netlify_forms.inline_scripts(html), 1):
+        for problem in netlify_forms.script_problems(f"inline script {i}", text, known):
+            report.add("fail", "form", f"{page}: {problem}", page=page)
+    for directive, ref, _ in parser.refs:
+        if directive != "script-src":
+            continue
+        url = urllib.parse.urljoin(base_url, ref)
+        if not url.lower().startswith(origin.lower() + "/"):
+            continue
+        asset = resolve_local(root, urllib.parse.urlsplit(url).path)
+        if asset is None:
+            continue
+        name = asset.resolve().relative_to(root.resolve()).as_posix()
+        text = asset.read_text(encoding="utf-8", errors="replace")
+        for problem in netlify_forms.script_problems(name, text, known):
+            report.add("fail", "form", f"{page}: {problem}", page=page)
 
 
 def _check_asset(report, root, origin, csp, hidden, page, url, asset: Path, directive: str) -> None:

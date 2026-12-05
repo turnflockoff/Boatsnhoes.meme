@@ -1081,6 +1081,33 @@ something failed, 2 = usage error. On GitHub: **Actions > site-check > Run workf
 live check with one click; its JSON report appears on the run's summary page. Tested against a local server and a fake site; not yet run
 against boatsnhoes.meme from here (this sandbox can't reach it).
 
+### Netlify form wiring (0.5.111, `netlify-forms-v1`)
+
+Tested in software only; part of `static`, so CI runs it. Netlify reads each form's fields
+from the HTML when the site is deployed and stores only those fields when someone sends it.
+None of these mistakes shows an error on the page; each one loses what a visitor typed, so
+`static` now fails on them (`app/netlify_forms.py`):
+
+- a form that POSTs to the site without `data-netlify="true"` (nothing receives it);
+- a Netlify form with no `name`, or sent with GET (the browser's default);
+- a hidden `form-name` that doesn't match the form's name;
+- a `netlify-honeypot` naming no field, or a `required` one;
+- a field with no `name`, or two different fields with one name (checkbox and radio groups
+  are fine);
+- a file field without `enctype="multipart/form-data"` (only the file name arrives), or with
+  `multiple` (Netlify takes one file per field);
+- one form name on two pages with different fields;
+- a script on a page with a Netlify form that adds a field Netlify never saw: sets `.name`,
+  calls `setAttribute('name', ...)`, writes `name=` into HTML, or appends a new name to a
+  `FormData`. Reading `file.name` or comparing `a.name === b` is fine.
+
+Each good form gets a pass line, e.g. `contribute.html: form 'gpu-testers' ready for Netlify
+(8 fields)`. On 2026-12-05 the fields it finds in `contribute.html` and `meme-lab.html` were
+compared with the field lists Netlify itself registered for `gpu-testers` and `memes` (read
+from the Netlify project, read-only): identical. Limits: the script check is a pattern
+search, not a JavaScript run, so a field added some other way (a library, a template file)
+isn't seen; it doesn't contact Netlify.
+
 ## Accessibility checker (`a11y-check-v1`, `bnh-a11y-check/1`)
 
 Not part of the worker; it checks the static site's pages for common accessibility problems.
