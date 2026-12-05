@@ -2568,7 +2568,7 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 - 2 older tests changed on purpose: `test_signing.py` asserted the old behaviour (a given key is *not* saved), and `test_worker_guard.py` expected the job result as the worker's first printed line (the "pinned" line now comes first).
 - I broke the new code and the guide 13 ways on purpose (key not saved, saved in another form, handover key ignored, a differing key accepted, the rotation hint dropped, the token line removed or made too short, a typo in the task type, the ledger read without the token, a misspelled option, the later run with another rig name, the token echoed to the screen...). **13 of 13 caught.**
 - Lint (ruff): the new test file is clean; `demo_worker.py` has the same 1 older import-order finding as before.
-- **Full suite on the working tree: 3,355 tests, 3,353 passing, 2 skipped** (the root-only test, as designed, and a release test that only runs on a committed tree). Count on the committed tree follows below.
+- **Full suite on the committed tree (00f523e): 3,355 tests, 3,354 passing, 1 skipped** (the root-only test, as designed). The first full run, before I updated the 2 older tests, had exactly those 2 failing and nothing else.
 
 **Honest limits:** this proves the guide on Linux with Python 3.13 and curl, with the CPU demo job only. It says nothing about the GPUs, and the venv/pip lines themselves aren't run in the test (CI already installs from the same lock file the same way). Nothing ran on a GPU.
 
