@@ -2577,3 +2577,31 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 2. **"Pin" means "remember and insist".** Pinning a key is how a worker makes sure it's talking to *your* coordinator. A key used once and forgotten isn't pinned, so the next run starts trusting from scratch.
 3. **Trust on first use (TOFU)** means "believe whatever you see the first time, then hold on to it". It's how SSH works when it asks "are you sure you want to connect?". It's fine when nothing can intercept that first contact, and weak when something can. Giving the key out of band (read aloud, on paper) removes that weak moment, but only if the program keeps it.
 4. **When two trusted sources disagree, stop and ask a person.** If the key you typed and the key on file differ, guessing which one is right is how attacks slip through. The worker now stops and says why.
+
+## 2026-12-05 (UTC): the GitHub front page tells the truth again, and CI keeps it that way (0.5.110)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it's waiting for your review), and `main` has nothing the drafts branch lacks. Every GPU item left needs the rig or a decision from you. Last hour's lesson was "docs drift", so I looked for other drift. The worst was the first page anyone sees on GitHub: the root `README.md`. One unchecked roadmap item needs no decision from you: "Add deployment status to README after the site is actually live".
+
+**Found (root README as of 0.5.109):**
+- It listed **4 of the site's 13 pages** (home, contribute, thanks, 404). Mine, Tokenomics, Litepaper, Casino, Meme Lab, Stay Safe, the logbook and the meme thank-you page were missing.
+- It called the ticker **"HOES"**. Your decision 5 says **$BNH**.
+- It said **"A public deployment URL is not claimed"**, but Netlify has published `main` to boatsnhoes.meme since you set it up on 2026-11-21 (decision 9).
+- Its next milestone said **"before building coordinator or reward infrastructure"**. Both have existed for weeks, as tested software.
+
+**Shipped (`readme-pages-v1`)**
+- **Root README rewritten.** It has a page table with one line per page, and a deployment section. That section says Netlify publishes whatever is on `main`, that pages on other branches aren't live until merged, and that the live header/redirect check hasn't been run yet (it also says how to run it). It states plainly what is tested (software, in CI, with fake GPUs) and what isn't (nothing has run on the RX 470s, no model pinned). It links to the plan, roadmap, build log, threat model and incident plan, and its next milestone is the one in the roadmap. The honest-status line and the "important distinctions" are kept.
+- **`prototype/tests/test_root_readme.py`, 16 tests, run in CI.** They check that every public page is linked from the README and every relative link and `#anchor` in it works, using GitHub's own rule for turning a heading into an anchor. They also check that the honest-status line and the deployment line are still there, that there are no hype or money claims (the same word list that guards the subpages, reused rather than copied), and that the ticker is $BNH. If someone adds a page and forgets the README, the build goes red.
+
+**Proof**
+- **On the old README, 4 of the new checks fail**: pages missing, status line, ticker, deployment line.
+- I broke the new README 9 ways on purpose: dropped a page, a wrong anchor, a missing file, the "HOES" ticker, the status line cut, "to the moon" added, the deployment line removed, "the RX 470 cards work" claimed, and 404 left unlinked. **9 of 9 caught.**
+- Lint (ruff): the new test file is clean.
+- **Full suite on the working tree: 3,371 tests, 3,370 passing, 1 skipped** (the root-only test, as designed).
+
+**Honest limits:** a program can check that the README *links* to every page and keeps certain sentences. It can't check that each one-line description stays accurate when a page changes, so that still needs a human eye. Docs only: no site page, coordinator or worker change. Nothing ran on a GPU.
+
+**What you learned**
+1. **Your README is your shop window.** GitHub shows it to every visitor, so a stale one quietly tells strangers the wrong ticker and that the site doesn't exist. Fixing it costs nothing, and leaving it wrong costs trust.
+2. **An "anchor" is the `#part` of a link** that jumps to a heading. GitHub makes one from each heading: lower case, punctuation dropped, spaces turned into dashes. So "Quick start (Ubuntu)" becomes `#quick-start-ubuntu`. Rename the heading and every link to it silently breaks, which is why the test checks them.
+3. **Reuse a rule rather than copy it.** The "no hype" word list already guards the web pages. The README test loads that same list, so if the list ever grows, both get the stricter version. Two copies drift apart.
+4. **"Live" means "on `main`".** Netlify only publishes `main`. Everything in PR #5 (Mine, Tokenomics, Litepaper, Casino, Meme Lab, Stay Safe, the logbook) exists on GitHub but isn't on boatsnhoes.meme until you merge it.

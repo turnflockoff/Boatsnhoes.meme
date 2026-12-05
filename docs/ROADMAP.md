@@ -172,7 +172,7 @@ This roadmap separates implemented repository assets from proposed work. A check
 - [x] Add a custom domain only after DNS ownership and target are confirmed. *(boatsnhoes.meme, owner confirmed DNS 2026-11-21.)*
 - [x] Check every page for common accessibility problems, offline in CI. *(`a11y-check-v1`, 0.5.50: `python -m app.a11y_check`; subpages pass, homepage findings are notes for the owner. Cross-checked with axe-core in a real browser. A pass isn't a full accessibility audit.)*
 - [x] Publish a "Stay safe" page against fake sites, tokens and downloads. *(`/stay-safe`, 0.5.51: no coin/presale/airdrop/miner exists yet; what the project will never do; the only official places; how signed downloads will be checked; how to report a fake. Linked from /contribute and /reports/ footers, homepage unchanged. Content guard in tests: no hype or money claims on any subpage.)*
-- [ ] Add deployment status to README after the site is actually live.
+- [x] Add deployment status to README after the site is actually live. *(`readme-pages-v1`, 0.5.110: the root README now says Netlify publishes `main` to https://boatsnhoes.meme (owner set up 2026-11-21), that other branches aren't live until merged, and that the live header/redirect check hasn't been run yet; it lists all 13 pages, uses the $BNH ticker and separates tested software from untested hardware. `tests/test_root_readme.py` (16 tests) fails the build if a page goes unlisted, a link or anchor breaks, the honest-status line or deployment line is dropped, or a hype claim appears.)*
 
 ## Guardrails
 - Do not describe the project as Ethereum mining or proof-of-useful-work consensus.
