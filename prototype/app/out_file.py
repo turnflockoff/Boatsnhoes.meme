@@ -35,6 +35,11 @@ the whole check, `compare` shared one `<out>.partial` name between runs, and the
 three left a short file behind on a write error. This module imports only the standard
 library and `screen`: the live site check runs on GitHub with no packages installed.
 
+Since 0.5.131 (`backup-make-v2`, code audit sixty-seventh pass) `backup make` gives its
+snapshot its real name through `place` too, with `mode=0o600` (a backup holds every secret
+the ledger holds) for the no-hard-link fallback, which now copies in chunks instead of
+reading the whole file into memory.
+
 Honest limits: this guards against mistakes and races on one machine, not against someone
 who can already write to the folder (they could edit the report afterwards anyway; the
 signature is what protects it).
@@ -125,43 +130,52 @@ def stage(path: Path, data: bytes) -> Path:
     return Path(tmp)
 
 
-def _appeared(path: Path) -> OutFileError:
-    return OutFileError(f"{say(str(path))} appeared while the report was being made "
+def _appeared(path: Path, what: str = "the report") -> OutFileError:
+    return OutFileError(f"{say(str(path))} appeared while {what} was being made "
                         "(another program saved a file there); it was kept as it is")
 
 
-def place(staged: Path, path: Path) -> None:
-    """Give the staged file its real name without ever replacing an existing one."""
+def place(staged: Path, path: Path, *, mode: int = PUBLIC_MODE,
+          what: str = "the report") -> None:
+    """Give the staged file its real name without ever replacing an existing one.
+
+    `mode` only matters for the no-hard-link fallback (a hard link keeps the staged file's
+    own mode); `backup make` passes 0600 (`backup-make-v2`). `what` names the file in the
+    "appeared" message."""
     path = Path(path)
     try:
         try:
             os.link(staged, path, follow_symlinks=False)
         except FileExistsError:
-            raise _appeared(path) from None
+            raise _appeared(path, what) from None
         except OSError as exc:
             if exc.errno not in (errno.EPERM, errno.EOPNOTSUPP, errno.ENOTSUP, errno.EMLINK,
                                  errno.ENOSYS, errno.EXDEV):
                 raise OutFileError(f"couldn't write {say(str(path))}: "
                                    f"{exc.strerror or exc}") from exc
-            _copy_exclusive(staged, path)
+            _copy_exclusive(staged, path, mode, what)
         _fsync_folder(path.parent)
     finally:
         discard(staged)
 
 
-def _copy_exclusive(staged: Path, path: Path) -> None:
+def _copy_exclusive(staged: Path, path: Path, mode: int = PUBLIC_MODE,
+                    what: str = "the report") -> None:
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
     try:
-        fd = os.open(path, flags, PUBLIC_MODE)
+        fd = os.open(path, flags, mode)
     except FileExistsError:
-        raise _appeared(path) from None
+        raise _appeared(path, what) from None
     except OSError as exc:
         raise OutFileError(f"couldn't write {say(str(path))}: {exc.strerror or exc}") from exc
     try:
         try:
-            _write_all(fd, staged.read_bytes())
+            # Read through an open file in chunks: a backup can be as big as the ledger.
+            with open(staged, "rb") as src:
+                for chunk in iter(lambda: src.read(1 << 20), b""):
+                    _write_all(fd, chunk)
             if hasattr(os, "fchmod"):  # whatever the umask
-                os.fchmod(fd, PUBLIC_MODE)
+                os.fchmod(fd, mode)
             os.fsync(fd)
         finally:
             os.close(fd)

@@ -28,7 +28,9 @@ Commands:
 
 `make` takes a consistent snapshot while the coordinator keeps running (SQLite's backup
 API, which includes the `-wal`), writes it owner-only (0600) as one self-contained file,
-under a temporary name first, and checks it before giving it its real name.
+under a temporary name of its own first, and checks it before giving it its real name,
+which never replaces a file already there (`backup-make-v2`, 0.5.131: two `make` runs to
+the same name at once no longer break each other, see the note above `make_backup`).
 
 Every backup `make` writes is marked as one in the SQLite header (`ledger-role-v1`,
 app/ledger_role.py): the coordinator and every tool that records something refuse to
@@ -68,6 +70,7 @@ import argparse
 import hashlib
 import json
 import os
+import secrets
 import sqlite3
 import sys
 import time
@@ -75,9 +78,14 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-from . import copy_guard, ledger_clock, ledger_format, ledger_role, run_lock, secret_file
+from . import copy_guard, ledger_clock, ledger_format, ledger_role, out_file, run_lock, secret_file
 from .ledger import COPY_MADE_EVENT, PAUSE_EVENTS, REPORT_SIGNED_EVENT, Ledger
 from .screen import say
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows: no advisory locks
+    fcntl = None  # type: ignore[assignment]
 
 RULE = run_lock.RULE
 BACKUP_FORMAT = "bnh-ledger-backup/1"
@@ -214,12 +222,106 @@ def vet(path: Path) -> dict[str, Any]:
 
 
 # -- make -----------------------------------------------------------------------------
+#
+# `backup-make-v2` (code audit sixty-seventh pass, 0.5.131). Before, every `make` built its
+# snapshot under one fixed name, `<out>.partial`, deleted whatever was there first, and
+# gave the snapshot its real name with `os.replace`, which replaces anything at that name.
+# Shown on 0.5.130 with real processes (docs/BUILD-LOG.md): two `make` runs to the same
+# `--out` at the same moment (a scheduled backup and one typed by hand during an incident)
+# deleted each other's snapshot mid-copy; in 3 of 6 rounds *both* failed ("disk I/O
+# error") and no backup was written at all, in 2 more one crashed with a traceback, and a
+# file saved at the name while a backup ran was silently replaced (exit 0).
+#
+# Now each run builds under a name of its own (`.<out>.<random>.partial`), locked
+# (`flock`) for as long as the run lives, and gives it the real name with a hard link,
+# which never replaces a name (app/out_file.py `place`; on a FAT stick an owner-only
+# exclusive copy). Leftovers of runs that were killed are found by that lock: a partial
+# file nobody holds is removed by the next `make` to the same name; one a live run holds
+# is left alone.
+
+PARTIAL_SUFFIX = ".partial"
+_PARTIAL_TOKEN = 16  # hex characters
+_O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+_O_CLOEXEC = getattr(os, "O_CLOEXEC", 0)
+
+
+def _is_partial_of(dest: Path, name: str) -> bool:
+    head, tail = f".{dest.name}.", PARTIAL_SUFFIX
+    if not (name.startswith(head) and name.endswith(tail)):
+        return False
+    token = name[len(head):len(name) - len(tail)]
+    return len(token) == _PARTIAL_TOKEN and all(c in "0123456789abcdef" for c in token)
+
+
+def _remove_with_side_files(path: Path) -> None:
+    for leftover in [path, *(Path(f"{path}{s}") for s in Ledger.SIDE_FILES)]:
+        leftover.unlink(missing_ok=True)
+
+
+def sweep_leftovers(dest: Path) -> int:
+    """Remove the partial files (and their SQLite side files) that killed `make` runs to
+    `dest` left behind. A partial file is only removed when nobody holds its lock, so a
+    backup still running is never touched. Returns how many were removed."""
+    if fcntl is None:  # pragma: no cover - Windows: can't tell a live run from a dead one
+        return 0
+    dest = Path(dest)
+    removed = 0
+    try:
+        names = os.listdir(dest.parent)
+    except OSError:
+        return 0
+    for name in names:
+        if not _is_partial_of(dest, name):
+            continue
+        path = dest.parent / name
+        try:
+            fd = os.open(path, os.O_RDONLY | _O_NOFOLLOW | _O_CLOEXEC)
+        except OSError:  # gone already, or a link someone planted: leave it
+            continue
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:  # a live run holds it
+            os.close(fd)
+            continue
+        try:
+            # Still the same file? (Not swapped between listing and locking.)
+            if os.path.samestat(os.fstat(fd), os.lstat(path)):
+                _remove_with_side_files(path)
+                removed += 1
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
+    return removed
+
+
+def _new_partial(dest: Path) -> tuple[Path, int]:
+    """An owner-only empty file named `.<dest>.<random>.partial`, locked by the returned
+    descriptor until it is closed. It is made and locked under a name the sweep never
+    matches, then renamed, so no other run can ever see it unlocked."""
+    token = secrets.token_hex(_PARTIAL_TOKEN // 2)
+    staging = dest.with_name(f".{dest.name}.{token}.staging")
+    partial = dest.with_name(f".{dest.name}.{token}{PARTIAL_SUFFIX}")
+    fd = os.open(staging, os.O_RDWR | os.O_CREAT | os.O_EXCL | _O_NOFOLLOW | _O_CLOEXEC,
+                 0o600)
+    try:
+        if fcntl is not None:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        os.rename(staging, partial)  # owner-only before SQLite writes a byte
+    except BaseException:
+        os.close(fd)
+        staging.unlink(missing_ok=True)
+        raise
+    return partial, fd
+
+
 def make_backup(source: Path, dest: Path) -> dict[str, Any]:
-    """Snapshot the ledger at `source` into a new owner-only file at `dest`."""
+    """Snapshot the ledger at `source` into a new owner-only file at `dest`. Never replaces
+    a file at `dest`, even one that appears while the backup is being made."""
     source, dest = Path(source), Path(dest)
     if not source.exists():
         raise BackupError(f"ledger not found: {say(str(source), 160)}")
-    if dest.exists() or dest.is_symlink():
+    if os.path.lexists(dest):
         raise BackupError(f"{say(str(dest), 160)} already exists; pick a new file name")
     if dest.resolve() == source.resolve():
         raise BackupError("the backup must be a different file from the ledger")
@@ -229,12 +331,13 @@ def make_backup(source: Path, dest: Path) -> dict[str, Any]:
         secret_file.make_private_folder(dest.parent, "the backup folder")
     except secret_file.UnsafeFileError as exc:
         raise BackupError(str(exc)) from None
-    partial = dest.with_name(dest.name + ".partial")
-    for leftover in [partial, *(Path(f"{partial}{s}") for s in Ledger.SIDE_FILES)]:
-        leftover.unlink(missing_ok=True)
+    sweep_leftovers(dest)
     try:
-        # Owner-only before SQLite writes a byte (SQLite on its own makes it 0644).
-        secret_file.create_empty(partial, "the backup")
+        partial, hold = _new_partial(dest)
+    except OSError as exc:
+        raise BackupError(f"can't write in {say(str(dest.parent), 160)}: "
+                          f"{exc.strerror or exc}") from None
+    try:
         # The backup API copies a consistent snapshot, `-wal` included, while the
         # coordinator keeps running; a plain `cp` of the main file misses the `-wal`.
         with closing(sqlite3.connect(source, timeout=10)) as src, \
@@ -245,18 +348,22 @@ def make_backup(source: Path, dest: Path) -> dict[str, Any]:
             # `ledger-role-v1`: marked as a backup, so no tool writes a record into it
             # and the coordinator won't start on it if it is copied into place by hand.
             ledger_role.mark(db, ledger_role.BACKUP)
-        with open(partial, "rb+") as fh:
-            os.fsync(fh.fileno())
+        os.fsync(hold)  # same file: the descriptor that holds the lock
         info = vet(partial)
-        os.replace(partial, dest)
-        _fsync_folder(dest.parent)
+        # Never replaces: a file that appeared at `dest` meanwhile is kept as it is.
+        out_file.place(partial, dest, mode=0o600, what="the backup")
     except BackupError:
         raise
+    except out_file.OutFileError as exc:
+        raise BackupError(f"{exc}. Nothing was written; run again with another name") \
+            from None
     except sqlite3.DatabaseError as exc:
         raise BackupError(f"backup failed: {exc}") from None
+    except OSError as exc:
+        raise BackupError(f"backup failed: {exc.strerror or exc}") from None
     finally:
-        for leftover in [partial, *(Path(f"{partial}{s}") for s in Ledger.SIDE_FILES)]:
-            leftover.unlink(missing_ok=True)
+        _remove_with_side_files(partial)  # still holding the lock
+        os.close(hold)
     return {"format": BACKUP_FORMAT, "file": str(dest), "sha256": _file_sha256(dest),
             "bytes": dest.stat().st_size, **info}
 

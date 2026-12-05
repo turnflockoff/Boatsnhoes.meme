@@ -3390,3 +3390,45 @@ In plain words:
 2. **The danger of a careless save is to the file that was already there, not the new one.** A lost check result costs seconds. A replaced ledger costs everything.
 3. **Know where your code runs.** The same Python file runs on your machine (all packages installed) and on GitHub's machine for the live check (none installed). A helper that's fine in one place can crash in the other, so there's now a test for that.
 4. **Do the cheap checks before the slow work.** Checking the file name takes microseconds. The live site check makes dozens of network requests. Now a typo is caught first.
+
+## 2026-12-05 (UTC): two backups at once no longer break each other (0.5.131)
+
+**Why this, this hour.** The open PR (#5) has green CI and merges cleanly, and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so this is another "code audit" pass. The last two hours fixed tools that saved a file under a name you gave them. I asked the same question of the one tool whose file matters most after the ledger itself: `python -m app.backup make`.
+
+**Found (on 0.5.130, real processes).** A 119 MB ledger, two `backup make` runs to the same `--out` started a moment apart (a scheduled backup and one you type by hand during an incident, say), six rounds:
+
+```
+round 1: A exit 2 | B exit 2 | file on disk: none      (both: "backup failed: disk I/O error")
+round 2: A exit 2 | B exit 2 | file on disk: none
+round 3: A exit 0 | B exit 1 | B: Traceback ... FileNotFoundError
+round 4: A exit 0 | B exit 1 | B: Traceback ... FileNotFoundError
+round 5: A exit 0 | B exit 1 | B: Traceback ... FileNotFoundError
+round 6: A exit 0 | B exit 2 | B: "already exists; pick a new file name"   (no overlap)
+file saved at the name mid-backup: make exit 0, file now: "SQLite format 3"  (replaced)
+```
+
+In plain words:
+- **Every backup worked under the same scratch name**, `<out>.partial`, and deleted whatever was there before starting. So the second run deleted the first run's half-made copy, and the first then wrote into a file that no longer had a name. When the timing was just wrong, **both failed and you had no backup at all**.
+- **The finished backup was moved into place with "replace"**, so a file someone saved at that name in the meantime was silently overwritten.
+
+**Shipped (`backup-make-v2`)**
+- **A scratch name of its own for every run**: `.<out>.<random>.partial`, owner-only from the first byte.
+- **Locked while the run lives** (`flock`). It's created and locked under a different name first and only then renamed, so no other run ever sees it unlocked.
+- **The finished backup never replaces anything.** It gets its name through the same helper as the last two hours (`app/out_file.py`, a hard link). If a file appeared there meanwhile, it's kept and you get one line, exit 2. On a FAT USB stick (no hard links) it's an owner-only exclusive copy instead.
+- **Leftovers from a killed run** (`kill -9`, a power cut) still get cleaned up by the next backup to the same name. Now it only removes a scratch file **nobody holds the lock on**, so a backup that's still running is never touched. Before, the cleanup is exactly what killed live backups.
+- **The scratch file is removed on every failure**, including a snapshot that fails its own check. It holds every hidden-test answer.
+
+**Proof**
+- The same six rounds after the fix: every round **one backup** (exit 0, the printed sha256 matches the file on disk, `backup check` passes) **and one plain refusal** (exit 2, no traceback). The file saved mid-backup is still `keep me`. `kill -9` mid-backup, then the same command again: leftovers gone, backup made.
+- 12 tests in `tests/test_backup_make.py`: two real processes at once (3 rounds), a real `kill -9`, a live run's lock, look-alike names left alone, the FAT fallback, a failed check leaving nothing. **8 fail on the old code.** The other 4 check things that must stay true (a dangling link refused before copying, the FAT copy is owner-only, the report tools keep 0644 and their wording).
+- I broke the new code 14 ways on purpose (one fixed scratch name, `os.replace` back, cleanup ignoring the lock, no cleanup, no lock, public mode on the fallback, any name counted as a leftover, scratch file kept, a refusal turned into a traceback, `exists` instead of `lexists`, side files left, fallback overwriting, wrong wording, no "same file?" check): **13 of 14 caught**. One ("scratch file kept") was missed at first, so I added the "failed check leaves nothing" test. The 14th (the "same file?" check between finding a leftover and locking it) changes nothing without a deliberate race.
+- Lint (ruff): the new test file and `out_file.py` are clean; `backup.py` shows the same one old note as before.
+- **Full suite: 3,839 passed, 2 skipped** (the root-only test, and the release check that needs a clean tree), run in the foreground in two halves. Before this change: 3,827.
+
+**Honest limits:** the lock is advisory `flock`, same machine only. On Windows there's no lock, so no leftover cleanup. On a network drive it isn't reliable. A scratch file left by a version before 0.5.131 (`<out>.partial`, no dot in front) isn't removed: delete it by hand. Nothing ran on a GPU.
+
+**What you learned**
+1. **"Clean up before you start" is dangerous when two copies can run.** The old cleanup was meant for leftovers from a crash. It couldn't tell a crash's leftovers from a live run's work, so it destroyed the live one.
+2. **A lock tells you who's still alive.** When a program is killed, the operating system drops its lock. So "can I lock this file?" is a reliable way to ask "is its owner gone?", and only then is it safe to delete.
+3. **Give every run its own scratch space.** Two runs sharing one temporary name is the root of three bugs fixed in the last week (key rotation, `compare`, and now backups).
+4. **The worst failure is the quiet one.** "Both backups failed" at least printed an error. "Your file was replaced, exit 0" printed nothing, and you'd only find out when you needed that file.
