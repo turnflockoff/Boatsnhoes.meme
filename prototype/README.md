@@ -1560,6 +1560,27 @@ Now:
 
 After: the same runs give both models pinned, and for the same model one `pinned` and one `not pinned: a is already pinned to a different file (sha256 <the one that won>); use --replace`. Proof: 19 tests in `tests/test_registry_lock.py` (real second processes started while the first is hashing or writing), **9 fail on the old code**; the other 10 check what must stay true (the same file pinned twice is fine, `--replace` still works and the last terminal is right, readers don't wait, the lock is freed after `kill -9`, after a refusal and after success, the hash runs without the lock). 15 deliberate breaks of the new code, **15 caught**. **Limits:** advisory `flock`, same machine only; nothing on Windows or for a registry on a network drive; an editor or a script of your own that writes the registry isn't stopped. Software only: no model was downloaded or run.
 
+## One `meme_gallery add` at a time (0.5.127, `gallery-lock-v1`)
+
+Code audit, sixty-third pass: **two `meme_gallery add` commands at once** (two terminals, or a script adding a batch of approved memes in parallel). `add` checked the gallery, checked the new name wasn't taken and read `assets/memes/gallery.json`, then wrote the cleaned picture and the whole list back from what it had read. Shown on 0.5.126 with real processes, the first `add` paused just before its first write:
+
+- **Two adds with two different names** both printed `added ...` and exit 0 (the second even said `gallery check: ok`), but the one that wrote last put back the list it had read before the other's write. `boat-b.png` sat in `assets/memes/` unlisted, so `meme_gallery check` (and CI) refused the push; and the picture would be public on GitHub the moment anyone pushed it anyway.
+- **Two adds with the same name** both passed the "already in the gallery folder" check and both printed `added boat.png` and `gallery check: ok`. The second picture was silently replaced by the first and its alt text was gone. Nothing anywhere said so.
+
+Now:
+
+- **`add` reads and cleans the new picture first, without the lock and without changing anything** (bad names, bad text and damaged or missing files are still refused before the lock is touched), then takes an exclusive lock on `<site root>/.meme-gallery.lock` (top of the repo, outside `assets/`, listed in the root `.gitignore`, so never committed or put on the site). Holding it, it checks the gallery, the name and the 60-meme limit, writes, and checks again.
+- **The lock is held for well under a second, so a second `add` waits for it** (up to 10 seconds) instead of failing. If it's still held after that (a stuck process), it stops and changes nothing (example):
+
+      not added: another meme_gallery add is changing this gallery (`meme_gallery add`, process 4121,
+      started 2026-12-05T18:20:03Z) and hasn't finished after 10 seconds. Check it isn't stuck, then run
+      this one again: two at once can drop a picture from the list or replace one. Nothing was changed. ...
+
+- **`check` and `inspect` never wait**: both files are swapped in whole, so they never see half a file.
+- Same lock-file rules as the other locks: owner-only, a planted link, a pipe or a file others can change is refused (target untouched), only a strict `pid=... since=... cmd=add` note is ever printed, and the operating system drops the lock when the process ends, even after `kill -9`.
+
+After: the same runs give both pictures listed (`check` ok), and for the same name one `added boat.png` and one `not added: boat.png is already in the gallery folder; pick another --name` (exit 2), with the first picture and its alt text kept. Proof: 22 tests in `tests/test_gallery_lock.py` (real second processes started while the first is about to write), **8 fail on the old code**; the other 14 check what must stay true (the lock is freed after `kill -9`, after a refusal, after success and after a failed write, `check` and `inspect` don't wait, bad input never touches the lock, the picture is cleaned without the lock, the gallery is checked again under it). 16 deliberate breaks of the new code, **16 caught** (a 17th, reading the list early but never using it, changes nothing). **Limits:** advisory `flock`, same machine only; nothing on Windows or for a folder on a network drive; a picture copied into the folder by hand or an editor saving `gallery.json` isn't stopped (CI's `check` still catches an unlisted or uncleaned picture); two people adding from two different clones show up as a merge conflict on `gallery.json`. Software only.
+
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 
 Track F asks to show dispatch to two workers, accepted and rejected receipts, and how the coordinator handles duplicate, malformed, expired and replayed submissions. `python -m app.rehearsal` does that list from the outside, over HTTP, acting as two workers (`<run id>-gpu0`, `<run id>-gpu1`) that each get a one-time enrollment code:

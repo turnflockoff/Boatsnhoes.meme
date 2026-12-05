@@ -3217,3 +3217,45 @@ What those mean in plain words:
 2. **If you read before the slow part, read again after it.** The registry you read before hashing may be stale by the time you write. Reading it again under the lock is what keeps someone else's pin.
 3. **A safety switch only works if it's checked at the right moment.** `--replace` was checked against an old copy of the registry, so two pins at once slipped past it. A check is only as good as the freshness of what it looks at.
 4. **Waiting can be kinder than refusing.** The earlier locks stop at once because their holders can run for minutes. This lock is held for milliseconds, so a short wait saves you from redoing a long hash for nothing.
+
+## 2026-12-05 (UTC): one meme gallery add at a time (0.5.127)
+
+**Why this, this hour.** The open PR (#5) has green CI and merges cleanly, and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so this is another pass of the "code audit" item. The last five hours each put a lock on a file two commands could change at once. The next one is the Meme Lab gallery list (`assets/memes/gallery.json`). It matters because it is public: whatever lands in `assets/memes/` is on the site and on GitHub for good.
+
+**Found (on 0.5.126, real processes).** `meme_gallery add` checks the gallery, checks the name isn't taken, reads the list, then writes the cleaned picture and the whole list back from what it read. I paused the first add just before it wrote and ran a second one:
+
+```
+add p1.png --name boat-a   (paused before writing)
+add p2.png --name boat-b                 -> "added boat-b.png ... gallery check: ok"
+first add finishes                       -> "added boat-a.png ... gallery check: PROBLEMS"
+meme_gallery check                       -> FAIL boat-b.png is in assets/memes/ but not in gallery.json
+
+add p1.png --name boat     (paused before writing)
+add p2.png --name boat                   -> "added boat.png ... gallery check: ok"
+first add finishes                       -> "added boat.png ... gallery check: ok"
+gallery has one boat.png: the FIRST picture, with the first alt text   <- the second one is gone
+```
+
+What those mean in plain words:
+- **Two different pictures: one dropped off the list.** Both terminals said "added", but the second picture sat in the folder unlisted. CI would refuse the push, and if pushed anyway, that picture is public on GitHub without ever being shown on the page.
+- **Same name: one picture silently replaced the other.** Both terminals said "added" and "ok". Nothing anywhere said the second meme was thrown away.
+
+**Shipped (`gallery-lock-v1`)**
+- **`add` cleans the picture first, without changing anything.** Then it takes a lock (`.meme-gallery.lock` at the top of the repo, git-ignored, outside `assets/` so it never reaches the site) and, holding it, checks the gallery, the name and the 60-meme limit, writes, and checks again.
+- **A second add waits a moment instead of failing.** The lock is held for well under a second, so a second add waits up to 10 seconds. If the holder is stuck, it stops: "another meme_gallery add is changing this gallery (`meme_gallery add`, process <its number>, ...) ... Nothing was changed."
+- **`check` and `inspect` never wait**, and bad input (a bad name, empty alt text, a damaged or missing picture) is still refused before the lock is touched.
+
+**Proof**
+- The same runs after the fix: both pictures listed and `check` passes; for the same name, one `added boat.png` and one `not added: boat.png is already in the gallery folder; pick another --name`, with the first picture and its alt text kept.
+- 22 tests in `tests/test_gallery_lock.py`, most with a real second process started while the first is about to write. **8 fail on the old code.** The other 14 check things that must stay true (the lock is free after `kill -9`, after a refusal, after success and after a failed write; `check` and `inspect` don't wait; bad input never touches the lock; the picture is cleaned without the lock; the gallery is checked again under it; a link, a pipe or a file others can change is refused as the lock file).
+- I broke the new code 16 ways on purpose (no lock, gallery check skipped under the lock, name check skipped, list read before the lock and used, busy not turned into a plain message, never waiting, shared instead of exclusive, links followed, file checks skipped, any note printed, no note, lock file open to all, lock inside the gallery folder, any wait allowed, lock held while cleaning, no cleanup after a failed list write): **16 of 16 caught**. A 17th (reading the list early but never using it) changes nothing.
+- Lint (ruff): the new files are clean; `app/meme_gallery.py` shows the same 1 old note as before.
+- **Full suite on the working tree: 3,751 passed, 2 skipped** (the root-only test, and the release check that needs a clean tree), run in the foreground in two halves. Before this change: 3,729.
+
+**Honest limits:** same machine only, like the other locks; nothing on Windows or for a folder on a network drive. A picture copied into the folder by hand, or an editor saving `gallery.json`, isn't stopped (CI's `check` still catches an unlisted or uncleaned picture). Two people adding from two different clones show up as a merge conflict. Nothing here ran on a GPU, and the gallery itself is still empty.
+
+**What you learned**
+1. **"Both said OK" is not proof both happened.** Each run checked a picture of the gallery that was already out of date by the time it wrote. Only a check after both had finished showed the damage.
+2. **A name check is only safe if nobody can take the name between the check and the write.** Two adds both saw "boat.png is free" and both wrote it. Putting the check and the write under one lock closes that gap.
+3. **Keep working files out of the public folder.** The lock sits at the top of the repo, not in `assets/`, and is git-ignored, so it can never end up on the website.
+4. **The same fix shape keeps coming back.** Do the slow, harmless part first (cleaning the picture), then lock only around "check, write, check again". Once you know the pattern, you can spot the next file that needs it.

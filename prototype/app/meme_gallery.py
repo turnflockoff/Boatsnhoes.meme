@@ -34,7 +34,10 @@ only a careful walk over the file's labelled parts):
     notes when the camera had marked a photo as turned, because without that note it will
     show turned.
   * `python -m app.meme_gallery add FILE --name NAME --alt "..." [--credit "..."]` writes
-    the cleaned copy into `assets/memes/` and adds its line to `gallery.json`.
+    the cleaned copy into `assets/memes/` and adds its line to `gallery.json`. One `add` at
+    a time (`gallery-lock-v1`, app/gallery_lock.py): from the gallery check to the last
+    write it holds `<site root>/.meme-gallery.lock`, so two at once can't drop a picture
+    from the list or replace one.
   * `python -m app.meme_gallery check` (CI, and a test on the real folder) refuses the push
     if any picture in the folder still has hidden data, isn't listed, is listed twice, is
     a link, or if `gallery.json` isn't exactly what the page expects.
@@ -49,6 +52,7 @@ turned shows turned until it is rotated in an editor.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -61,7 +65,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from app import json_file
+from app import gallery_lock, json_file, secret_file
 from app.screen import say
 
 GALLERY_VERSION = "meme-gallery-v1"
@@ -696,34 +700,44 @@ def add(source: Path, stem: str, alt: str, credit: str | None = None,
         p = _text_problem(value, what, limit, required)
         if p:
             raise BadMeme(p)
-    before = check(root)
-    if not before["ok"]:
-        raise BadMeme("fix the gallery first: " + " | ".join(before["problems"]))
+    # The picture is read and cleaned first, changing nothing and holding no lock.
     original = read_picture(source)
     pic = scan(original)
+    if scan(pic.clean).found:  # never expected; cleaning must be complete in one pass
+        raise BadMeme("the cleaned copy still has hidden data; not added")
     name = f"{stem}.{EXT_OF_KIND[pic.kind]}"
     folder = root / GALLERY_DIR
     target = folder / name
-    if target.exists() or target.is_symlink():
-        raise BadMeme(f"{name} is already in the gallery folder; pick another --name")
-    if scan(pic.clean).found:  # never expected; cleaning must be complete in one pass
-        raise BadMeme("the cleaned copy still has hidden data; not added")
     gallery_path = folder / GALLERY_FILE
-    data = json_file.load(gallery_path, "gallery list", MAX_GALLERY_JSON_BYTES)
     entry: dict[str, str] = {"file": f"/{GALLERY_DIR.as_posix()}/{name}", "alt": alt.strip()}
     if credit and credit.strip():
         entry["credit"] = credit.strip()
-    if len(data["memes"]) >= MAX_SHOWN:
-        raise BadMeme(f"the gallery already has {MAX_SHOWN} memes, the most the page shows; "
-                      "remove one first")
-    data["memes"].append(entry)
-    _write_atomic(target, pic.clean)
-    try:
-        _write_atomic(gallery_path, (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode())
-    except BaseException:
-        target.unlink(missing_ok=True)
-        raise
-    after = check(root)
+    # Everything from the gallery check to the last write happens under one lock
+    # (`gallery-lock-v1`), so a second `add` can't read the list or test the name before
+    # this one has written: neither picture is dropped from the list or replaced.
+    with contextlib.ExitStack() as stack:
+        try:
+            stack.enter_context(gallery_lock.hold(root))
+        except (gallery_lock.GalleryBusy, secret_file.UnsafeFileError) as exc:
+            raise BadMeme(str(exc)) from None
+        before = check(root)
+        if not before["ok"]:
+            raise BadMeme("fix the gallery first: " + " | ".join(before["problems"]))
+        if target.exists() or target.is_symlink():
+            raise BadMeme(f"{name} is already in the gallery folder; pick another --name")
+        data = json_file.load(gallery_path, "gallery list", MAX_GALLERY_JSON_BYTES)
+        if len(data["memes"]) >= MAX_SHOWN:
+            raise BadMeme(f"the gallery already has {MAX_SHOWN} memes, the most the page "
+                          "shows; remove one first")
+        data["memes"].append(entry)
+        _write_atomic(target, pic.clean)
+        try:
+            _write_atomic(gallery_path,
+                          (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode())
+        except BaseException:
+            target.unlink(missing_ok=True)
+            raise
+        after = check(root)
     return {"version": GALLERY_VERSION, "added": name, "removed": pic.found,
             "warnings": pic.warnings, "bytes_before": len(original),
             "bytes_after": len(pic.clean), "gallery_ok": after["ok"],
