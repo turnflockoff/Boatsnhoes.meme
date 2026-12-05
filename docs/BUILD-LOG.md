@@ -2713,7 +2713,7 @@ warnings: ["1 held case(s) were judged under a tolerance rule that has since cha
 - 23 new tests in `tests/test_agree_rule.py` and 1 in `tests/test_repeat_check.py`. On the old code the new test file can't even import (the names don't exist); with those names stubbed in, 13 fail.
 - I broke the new code 16 ways on purpose (rule left off each kind of decision, the coordinator passing no rule, never flagging a change, flagging cases from before today, the "old rule" column using today's rule, guessing an unknown rule, reading the oldest decision instead of the latest, no health warning, the AI task switched to byte-exact, the whitespace rule edited in place, a parser that accepts any text as a rule name, the repeat report unnamed, the text view hiding the change): **16 of 16 caught.**
 - Lint (ruff): the new test file is clean; the changed app files have no new findings.
-- **Full suite: 3,474 passed, 2 skipped** (the root-only test, as designed, and `test_release`'s uncommitted-changes check, which skips until the commit).
+- **Full suite: 3,474 passed, 2 skipped** on the working tree; **3,475 passed, 1 skipped on the committed tree** (the skip is the root-only test, as designed).
 
 **Honest limits:** the rule itself is unchanged; it should only change with real numbers from the rig. Signed reward reports and public ledger copies don't name the rule yet. A case is flagged only by its latest decision, and only from today on.
 
