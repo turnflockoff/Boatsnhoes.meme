@@ -230,7 +230,12 @@ def test_when_nothing_blends_in_nothing_is_sent_and_the_pool_is_unchanged(
     assert open_tests(client) == 0
     text = challenge_pool.issue_text(out)
     assert "No other ready test blends in" in text and "The pool ran out" not in text
-    assert "450" not in text and "long0" not in text  # ids and names only
+    # Ids and names only, never a prompt or its length. The ids are random hex, so one can
+    # contain "450" by chance (CI run 47536083385: id 450fa6c9ef33); look past them.
+    shown = text
+    for item in out["stood_out"]:
+        shown = shown.replace(item["id"], "<id>")
+    assert "450" not in shown and "long0" not in shown
 
 
 def test_a_run_gives_up_after_max_stood_out(tmp_path: Path) -> None:
