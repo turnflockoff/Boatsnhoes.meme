@@ -2956,7 +2956,7 @@ If `bobby` is really Bob asking for a second code, he is now two people, and his
 - I broke the new code 17 ways on purpose (the rule always "not close", look-alikes hinted instead of refused, the hint repeated for a label already in use, the length limits lowered, swapped letters not counted, doubled letters squeezed after look-alike folding, a number at the end not dropped or only one digit dropped, more than 5 listed, the "more" count dropped, rig counts all zero, unsorted lists in two places, the hint sent to stdout or not printed, names printed without the safe printer): **17 of 17 caught.**
 - A real CLI run on a fresh ledger: `bobby`, `alcie` and `owner-gpu1` each got the sentence; `bob`, `alice`, `owner-gpu0` and `carol` didn't; `near` listed the 3 pairs.
 - Lint (ruff): the four changed app files have the same old findings as before, nothing new.
-- **Full suite on the working tree: 3,611 passed, 2 skipped** (the root-only test, as designed, and the release check that needs a clean tree).
+- **Full suite on the committed tree: 3,613 passed, 1 skipped** (the root-only test, as designed). On the working tree before the commit: 3,611 passed, 2 skipped (the release check that needs a clean tree also skipped).
 
 **Honest limits:** it's a hint for the moment you hand out a code; if you hand it out anyway, `bobby` is still a second person. A person who gives a genuinely different name (`rob`) is not caught. Two real people with close names (`marta`/`maria`) get a hint they don't need. Nothing here ran on a GPU.
 
