@@ -1175,7 +1175,10 @@ signed it with their own Ed25519 key.
 - `sign` adds one signature to `release.sigs.json` (`bnh-release-signatures/1`) over the
   release's sha256 with its own `purpose`, so a job or report signature can't stand in for
   it. Never creates a key; refuses a key file others can read, a second signature from the
-  same name or key, and a signature file that belongs to another release.
+  same name or key, and a signature file that belongs to another release. Since 0.5.128
+  (`release-lock-v1`) it makes the signature first, then reads, checks and writes the
+  signature file under a lock (`release.sigs.json.lock`, git-ignored), so two signers at
+  once on one machine can't drop each other's signature (section below).
 - `keygen` writes an owner-only key, never overwrites one and refuses any folder inside a
   git checkout. It prints the public half as the JSON line to add to the signer list.
 - The signer list (`bnh-release-signers/1`: `threshold` and `signers` with `name` and
@@ -1580,6 +1583,30 @@ Now:
 - Same lock-file rules as the other locks: owner-only, a planted link, a pipe or a file others can change is refused (target untouched), only a strict `pid=... since=... cmd=add` note is ever printed, and the operating system drops the lock when the process ends, even after `kill -9`.
 
 After: the same runs give both pictures listed (`check` ok), and for the same name one `added boat.png` and one `not added: boat.png is already in the gallery folder; pick another --name` (exit 2), with the first picture and its alt text kept. Proof: 22 tests in `tests/test_gallery_lock.py` (real second processes started while the first is about to write), **8 fail on the old code**; the other 14 check what must stay true (the lock is freed after `kill -9`, after a refusal, after success and after a failed write, `check` and `inspect` don't wait, bad input never touches the lock, the picture is cleaned without the lock, the gallery is checked again under it). 16 deliberate breaks of the new code, **16 caught** (a 17th, reading the list early but never using it, changes nothing). **Limits:** advisory `flock`, same machine only; nothing on Windows or for a folder on a network drive; a picture copied into the folder by hand or an editor saving `gallery.json` isn't stopped (CI's `check` still catches an unlisted or uncleaned picture); two people adding from two different clones show up as a merge conflict on `gallery.json`. Software only.
+
+## One `release sign` at a time (0.5.128, `release-lock-v1`)
+
+Code audit, sixty-fourth pass: **two `release sign` commands on the same release at once** (a shared signing machine, or one person signing a rehearsal release with two keys in two terminals). `sign` read `release.sigs.json`, checked it, added its own signature and wrote the whole file back from what it had read. Shown on 0.5.127 with real processes, the first signer paused just before writing:
+
+- **alice had signed; bob and carol then signed at once.** Both printed `Signed as ...` and exit 0, but the file kept only alice and bob. Carol's signature was gone, with nothing to say so: a 2-of-3 release can look a signature short, or carol believes she signed a release that doesn't carry her name.
+- **The first two signers at once** (no signature file yet): one printed `Signed`, the other crashed with a raw Python traceback (`FileExistsError`).
+- **The same signer twice at once** both printed `Signed` (the "already signed" check had read an out-of-date file).
+
+Now:
+
+- **`sign` does the harmless part first, without the lock**: checks the name and the release, loads the key and makes the signature (it covers only the release, never the signature file). Bad input is still refused before the lock is touched.
+- **Then it takes an exclusive lock on `<signature file>.lock`** (`release.sigs.json.lock` next to the signature file, also with `--sigs`; ignored by git through `*.sigs.json.lock` in the root `.gitignore`). Holding it, it reads the signature file again, checks it still belongs to this release and that this name or key hasn't signed yet, and writes.
+- **The lock is held for milliseconds, so a second signer waits for it** (up to 10 seconds). If it's still held after that (a stuck process), it stops and changes nothing (example):
+
+      error: another release sign is changing this signature file (`release sign`, process 4121,
+      started 2026-12-05T19:20:03Z) and hasn't finished after 10 seconds. Check it isn't stuck, then
+      sign again: two at once can drop a signature. Nothing was changed. Lock file: ...
+
+- **A signature file created meanwhile by something that doesn't take the lock** (an editor, a script of your own) is never overwritten: `... appeared while signing; nothing was changed, sign again` (exit 2) instead of a traceback.
+- **`verify` never waits**: the signature file is always swapped in whole.
+- Same lock-file rules as the other locks: owner-only, a planted link, a pipe or a file others can change is refused (target untouched), only a strict `pid=... since=... cmd=sign` note is ever printed, and the operating system drops the lock when the process ends, even after `kill -9`.
+
+After: the same runs keep all three signatures (alice, bob, carol); the first two signers at once both sign, no traceback; the same signer twice gives one `Signed as bob` and one `error: bob has already signed this release` (exit 2). Proof: 20 tests in `tests/test_release_lock.py` (real second processes started while the first is about to write), **14 fail on the old code**; the other 6 check what must stay true (the lock is freed after `kill -9`, after success and after a refusal, `verify` doesn't wait, bad input is refused before the lock, git ignores the lock file, the wait is bounded). 15 deliberate breaks of the new code, **15 caught**. **Limits:** advisory `flock`, same machine only; nothing on Windows or for a folder on a network drive. Signers who each sign on their own computer and combine the file through git aren't covered by this: that shows up as a merge conflict on `release.sigs.json`. No real signer keys exist yet and no release has been signed. Software only.
 
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 

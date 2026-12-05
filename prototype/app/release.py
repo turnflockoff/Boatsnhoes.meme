@@ -51,7 +51,7 @@ from typing import Any
 
 from packaging.version import InvalidVersion, Version
 
-from . import json_file
+from . import json_file, release_lock, secret_file
 from .security import canonical_json
 from .signing import (ManifestSigner, SigningKeyError, fingerprint, parse_public_key,
                       verify_manifest)
@@ -357,6 +357,24 @@ def sign_release(manifest_path: Path, key_path: Path, signer_name: str,
         raise ReleaseError(str(exc)) from exc
     sigs_path = Path(sigs_path) if sigs_path else sigs_path_for(manifest_path)
     release_sha = manifest_sha256(manifest)
+    # The signature covers only the release, never the signature file, so it is made before
+    # the lock and nothing here waits on another signer.
+    entry = {"signer": signer_name, "public_key": signer.public_key_hex,
+             "signature": signer.sign(signed_fields(manifest)), "signed_at": _now_iso(now)}
+    # release-lock-v1 (app/release_lock.py): read, check and write the signature file under
+    # one lock, so two signers at once can't drop each other's signature.
+    sigs_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with release_lock.hold(sigs_path):
+            _add_signature(sigs_path, release_sha, entry)
+    except (release_lock.ReleaseBusy, secret_file.UnsafeFileError) as exc:
+        raise ReleaseError(str(exc)) from None
+    return entry
+
+
+def _add_signature(sigs_path: Path, release_sha: str, entry: dict[str, Any]) -> None:
+    """Read the signature file, check it, add `entry`, write it back. Call only while
+    holding `release_lock.hold(sigs_path)`."""
     if sigs_path.exists():
         sigs = _load_json(sigs_path, "signature file")
         if not isinstance(sigs, dict) or sigs.get("format") != SIGS_FORMAT \
@@ -370,20 +388,21 @@ def sign_release(manifest_path: Path, key_path: Path, signer_name: str,
     for existing in sigs["signatures"]:
         if not isinstance(existing, dict):
             continue
-        if existing.get("signer") == signer_name:
-            raise ReleaseError(f"{signer_name} has already signed this release")
-        if existing.get("public_key") == signer.public_key_hex:
+        if existing.get("signer") == entry["signer"]:
+            raise ReleaseError(f"{entry['signer']} has already signed this release")
+        if existing.get("public_key") == entry["public_key"]:
             raise ReleaseError("this key has already signed this release under the name "
                                f"{existing.get('signer')!r}")
-    entry = {"signer": signer_name, "public_key": signer.public_key_hex,
-             "signature": signer.sign(signed_fields(manifest)), "signed_at": _now_iso(now)}
     sigs["signatures"].append(entry)
     data = _dump(sigs)
     if sigs_path.exists():
         _replace(sigs_path, data)
     else:
-        _write_new(sigs_path, data)
-    return entry
+        try:
+            _write_new(sigs_path, data)
+        except FileExistsError:  # written by something that doesn't take the lock
+            raise ReleaseError(f"{sigs_path} appeared while signing; nothing was changed, "
+                               "sign again") from None
 
 
 def keygen(out: Path, name: str) -> dict[str, str]:

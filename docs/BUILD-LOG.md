@@ -3259,3 +3259,49 @@ What those mean in plain words:
 2. **A name check is only safe if nobody can take the name between the check and the write.** Two adds both saw "boat.png is free" and both wrote it. Putting the check and the write under one lock closes that gap.
 3. **Keep working files out of the public folder.** The lock sits at the top of the repo, not in `assets/`, and is git-ignored, so it can never end up on the website.
 4. **The same fix shape keeps coming back.** Do the slow, harmless part first (cleaning the picture), then lock only around "check, write, check again". Once you know the pattern, you can spot the next file that needs it.
+
+## 2026-12-05 (UTC): one release sign at a time (0.5.128)
+
+**Why this, this hour.** The open PR (#5) has green CI and merges cleanly, and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so this is another pass of the "code audit" item. Last hour's entry ended: "once you know the pattern, you can spot the next file that needs it." I searched `app/` for every command that reads a shared file and writes it back without a lock. The one left was the release signature file (`release.sigs.json`), which `python -m app.release sign` adds to. It matters because a release only counts once at least 2 different people have signed it, so a lost signature is a lost vote.
+
+**Found (on 0.5.127, real processes).** `sign` reads the signature file, checks it, adds its own signature and writes the whole file back. I paused the first signer just before it wrote and ran a second:
+
+```
+alice signs                              -> "Signed as alice"
+bob signs   (paused before writing)
+carol signs                              -> "Signed as carol"
+bob finishes                             -> "Signed as bob"
+signatures in the file: alice, bob       <- carol's is gone
+
+alice signs (paused, no file yet)
+bob signs                                -> "Signed as bob"
+alice finishes                           -> Traceback ... FileExistsError
+
+bob signs (paused), bob signs again      -> both "Signed as bob"
+```
+
+In plain words: **three people signed and the file only has two**, and nothing said so. On a "2 of 3" release that can make a release look a signature short, or let carol believe her name is on a release it isn't on. The other two cases are a raw crash and a "Signed" that wasn't true.
+
+How likely is it? Less than the earlier locks: the plan is for each signer to sign on their own computer. It happens when signers share one machine (a signing laptop, or you rehearsing with two keys in two terminals). It costs little to close, so I closed it.
+
+**Shipped (`release-lock-v1`)**
+- **`sign` makes the signature first, without the lock.** The signature covers only the release, never the signature file, so nothing here needs to wait. Bad input (a bad name, a missing key, a broken release) is still refused before the lock is touched.
+- **Then it locks, re-reads, re-checks and writes.** The lock file is `release.sigs.json.lock` next to the signature file, git-ignored (`*.sigs.json.lock` in the root `.gitignore`).
+- **A second signer waits a moment instead of failing.** The lock is held for milliseconds, so a second signer waits up to 10 seconds. If the holder is stuck it stops: "another release sign is changing this signature file (`release sign`, process <its number>, ...) ... Nothing was changed."
+- **A signature file created meanwhile by something that doesn't lock** (an editor, your own script) is never overwritten: a plain "appeared while signing; sign again" instead of a traceback.
+- **`verify` never waits.**
+
+**Proof**
+- The same runs after the fix: alice, bob and carol all in the file; the first two signers both sign with no traceback; the same signer twice gives one `Signed as bob` and one `error: bob has already signed this release`.
+- 20 tests in `tests/test_release_lock.py`, most with a real second process started while the first is about to write. **14 fail on the old code.** The other 6 check things that must stay true (the lock is free after `kill -9`, after success and after a refusal; `verify` doesn't wait; bad input is refused before the lock; git ignores the lock file; the wait is capped).
+- I broke the new code 15 ways on purpose (no lock, shared instead of exclusive, never waiting, links followed, file checks skipped, any note printed, no note, lock file open to all, busy not turned into a plain message, wrong lock path, any wait allowed, the `.gitignore` line removed, signing inside the lock, an unsafe lock file not turned into a plain message, the "file appeared" case not caught): **15 of 15 caught**. The last one was missed at first, so I added a test for it.
+- Lint (ruff): the new files are clean; `app/release.py` shows the same 2 old notes as before.
+- **Full suite on the working tree: FULLCOUNT.** Before this change: 3,751.
+
+**Honest limits:** same machine only, like the other locks; nothing on Windows or for a folder on a network drive. Signers who each sign on their own computer and combine the file through git get a merge conflict instead (that was already the case). No real signer keys exist yet and no release has been signed: choosing signers is still your step (USER_TODO.md). Nothing ran on a GPU.
+
+**What you learned**
+1. **A "vote" file is only as good as its last write.** Each signer added their name to the copy they had read. Whoever wrote last decided which names survived, and the others were never told.
+2. **Do the work that doesn't depend on the shared file before locking it.** Making a signature only needs the release and your key, so it happens first; the lock then covers just "read, check, add, write", a few milliseconds.
+3. **A crash is a message nobody wrote.** The `FileExistsError` traceback came from a "this file must not exist yet" safety check that two signers both passed. Under the lock that can't happen, and if a file still appears from outside, the tool now says so in plain words.
+4. **Rank by how likely, not only by how bad.** This race is less likely than the earlier ones (signers usually use their own machines), so the log says so. Being honest about likelihood keeps the to-do list in the right order.

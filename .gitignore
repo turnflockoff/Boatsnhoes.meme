@@ -5,3 +5,7 @@
 # Lock file `python -m app.meme_gallery add` holds while it changes assets/memes/
 # (gallery-lock-v1). Never commit or publish it.
 /.meme-gallery.lock
+
+# Lock file `release sign` holds while it changes a signature file
+# (release-lock-v1). Never commit it.
+*.sigs.json.lock
