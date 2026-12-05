@@ -2929,3 +2929,39 @@ A rig that joins while the theft is still unnoticed ends up on the thief's side 
 2. **Hand out everything at once.** One private message from you now carries the code, the coordinator key and the handover key. The fewer things a rig has to fetch from "the server" on its own, the fewer things an impostor can feed it.
 3. **Tools should read settings the same way.** `enroll` and the coordinator looked in different places for the same settings. If they disagree, the key you hand out isn't the one the coordinator announces. Now both read `.env`, and a test checks they hand out the same key.
 4. **Public keys are safe to share; private ones never leave.** Everything `enroll` prints is a public half. A test reads the stick's file and checks none of it ever appears in the output.
+
+## 2026-12-05 (UTC): spelling variants of an owner label are pointed out (0.5.120)
+
+**Why this, this hour.** The open PR's CI is green, it merges cleanly, and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so I took an open item from the threat model that needs neither: row #2 (one person, many rigs) has said "spelling variants (`bob`/`bobby`) aren't caught" since 0.5.79.
+
+**Found (on 0.5.119, in-process).** Rigs with the same owner label never re-check each other. But a code for `bobby`, made next to two rigs of `bob`, came out without a word:
+
+```
+POST /v1/enrollments {"owner": "bobby"}   -> 200, nothing about bob
+workers enroll --owner bobby              -> the code and "owner=bobby", nothing else
+bobby's rig was handed the hidden re-run of bob's AI answer and "confirmed" it
+```
+
+If `bobby` is really Bob asking for a second code, he is now two people, and his rigs vouch for each other.
+
+**Shipped (`owner-near-v1`)**
+- **A hint when you make a code for a new label.** If it's close to a label you already used, you see which one, how many rigs it has, and why. On the CLI it's one plain sentence on stderr (stdout is still only the code, so scripts are unaffected); in the API reply it's `near_owners`, `near_notice` and `near_rule`.
+- **What "close" means** (after letter case, `. _ -` and look-alikes are set aside): one starts with the other (`bob`/`bobby`, at least 3 letters), only doubled letters differ (`boby`/`bobby`), only a number at the end differs (`bob`/`bob2`), or one letter added, dropped, changed or swapped (`alice`/`alcie`, both at least 5 letters). `bob`/`rob` is not hinted.
+- **`python -m app.workers near`** lists such pairs already in a ledger. It only reads, and prints names from older ledgers safely.
+- **Never a refusal, and operator health is unchanged.** Two real people can have close names, and the README's own test setup splits one person as `owner-gpu0`/`owner-gpu1` on purpose. A label you've used before brings no hint, so a person's second rig doesn't repeat it.
+
+**Proof**
+- 38 tests in `tests/test_owner_near.py`; **37 fail on the old code**. The one that passes checks what must not change: operator health stays quiet.
+- On the old code the "second person" test gets all the way through `bobby` confirming `bob`'s answer and fails only where it asks for the new list, so the problem is real, not staged.
+- I broke the new code 17 ways on purpose (the rule always "not close", look-alikes hinted instead of refused, the hint repeated for a label already in use, the length limits lowered, swapped letters not counted, doubled letters squeezed after look-alike folding, a number at the end not dropped or only one digit dropped, more than 5 listed, the "more" count dropped, rig counts all zero, unsorted lists in two places, the hint sent to stdout or not printed, names printed without the safe printer): **17 of 17 caught.**
+- A real CLI run on a fresh ledger: `bobby`, `alcie` and `owner-gpu1` each got the sentence; `bob`, `alice`, `owner-gpu0` and `carol` didn't; `near` listed the 3 pairs.
+- Lint (ruff): the four changed app files have the same old findings as before, nothing new.
+- **Full suite on the working tree: 3,611 passed, 2 skipped** (the root-only test, as designed, and the release check that needs a clean tree).
+
+**Honest limits:** it's a hint for the moment you hand out a code; if you hand it out anyway, `bobby` is still a second person. A person who gives a genuinely different name (`rob`) is not caught. Two real people with close names (`marta`/`maria`) get a hint they don't need. Nothing here ran on a GPU.
+
+**What you learned**
+1. **Refuse what is certainly wrong, point out what is probably wrong.** `b0b` next to `bob` is a typo or a trick, so it's refused. `bobby` next to `bob` might be a different person, so you're asked to look, not stopped.
+2. **Put the warning where the decision happens.** The only moment a person can tell "same person?" is when they hand out the code. A warning on a health page a week later is much harder to act on.
+3. **A hint that fires too often gets ignored.** That's why `bob`/`rob` isn't hinted (short names one letter apart are usually two people), and why a label you've already used never brings the hint again.
+4. **Keep machine output clean.** Scripts read the code from stdout; people read the hint on stderr. Adding a message never breaks a script that only wanted the code.

@@ -112,6 +112,7 @@ Closes threat-model item #2 *as far as the operator hands out codes carefully*. 
 - **Revocation.** `POST /v1/workers/{id}/revoke` (operator) or `python -m app.workers revoke <id>` blocks the key at once and puts any job the worker is holding back in the queue. Its past results stay for the operator to review. A revoked worker id can't re-enroll.
 - **One owner never checks itself.** Hidden re-runs and tie-breakers are closed to every worker with the same owner as the worker(s) they exclude, not just the same worker id. A new consistency check flags any job given to a same-owner worker. Since 0.5.79 (`owner-name-v1`) labels are saved in lower case and compared ignoring case, and look-alike labels and worker ids are refused (see below).
 - `python -m app.workers list` shows each worker's owner and whether it is active, revoked, or keyless. The trust report shows `owner` and `revoked`. Keys never appear in any API response, listing or log.
+- `python -m app.workers near` lists owner labels already in the ledger that are close to each other, like `bob` and `bobby` (`owner-near-v1`, 0.5.120; read-only, a hint only).
 - Older databases are migrated in place. Workers registered before this change have no key and must enroll with a code (same worker id is fine).
 - The demo worker saves its key to `./data/worker-<id>.key` (owner-only file permissions, git-ignored) on the first run and reuses it after.
 - 12 new tests (73 in total). Also run end to end with a real coordinator process: one code from the API, one from the CLI, two demo workers, a reused code refused, a saved key reused, and a revoked worker refused.
@@ -499,7 +500,7 @@ Tested in software only. Forty-eighth pass of the "code audit" item, following t
 - **The rule** (`app/owners.py`): `owner_key` and `worker_key` now also fold look-alike characters after lower-casing: `0`->`o`, `1` and `i`->`l`, then `rn`->`m` and `vv`->`w`. The existing refusals use those keys, so `b0b` next to `bob` is `422` ("only case, . _ - or look-alikes like 0/o 1/l rn/m differ; use exactly that name if it's the same person"), `rig-l` next to `rig-1` is `409` at registration (the code stays unused), and `target_owner: "b0b"` gets "did you mean 'bob'?". Left apart on purpose: `5`/`s`, `8`/`b`, `2`/`z` (alike only in capitals, and `rig-8` beside `rig-b` is a normal pair) and digit order (`rig-10` and `rig-01` stay different).
 - **Older ledgers:** rows written before the rule aren't changed or merged. `GET /v1/operator/health` has a new `lookalike_names` block (owner groups and rig-id groups that read as each other, at most 20 of each, `owners_total`/`workers_total` when there are more) and a warning, because look-alike owners already in the ledger still count as two people for the same-owner rule. The fix is yours: if they're one person, revoke and re-enroll under one label.
 - **Proof:** `tests/test_owner_lookalike_chars.py` (30 tests); 23 fail on the old code (the other 7 check that clearly different names, like `bob`/`rob` and `rig-10`/`rig-01`, and numbered rigs `rig-1` to `rig-12` beside `rig-a` to `rig-f`, are still allowed). Two `owner-name-v1` tests updated on purpose: the key value itself changed (`bobsmith` -> `bobsmlth`), and the refusal message, which now names the look-alikes, may be up to 260 characters instead of 200. 18 deliberate breakages of the new code: 17 caught; the 18th (mapping `m` to `rn` before `rn` is mapped back to `m`) gives the same key for every name, so there is nothing to catch.
-- **Limits:** spelling variants and one person under two real names are still not caught; labels are only as good as the operator's hand-out. Letters from other alphabets can't be used at all (labels and ids are plain ASCII). A rare honest pair like `rig-l` and `rig-1` now needs a different name.
+- **Limits:** spelling variants are pointed out but not refused (since 0.5.120, `owner-near-v1`, see below) and one person under two real names is still not caught; labels are only as good as the operator's hand-out. Letters from other alphabets can't be used at all (labels and ids are plain ASCII). A rare honest pair like `rig-l` and `rig-1` now needs a different name.
 
 ## Implemented: a shared ledger copy doesn't retire a hidden test no rig saw (0.5.101, `unseen-not-revealed-v1`)
 
@@ -1404,6 +1405,30 @@ Now `python -m app.workers enroll` prints, under the code and the coordinator ke
 - The rig pins it before talking to any server (`--handover-key`/`BNH_HANDOVER_KEY` already did that); a different announced key is then ignored with "Keeping the pinned one; ask the operator". The worker code is unchanged.
 
 Same rig after the change: kept your handover key, followed your rescue rotation, refused the thief's. Proof: 11 tests in `tests/test_handover_handout.py`, 10 fail on the old code (the 11th checks nothing private from the stick is printed); 14 deliberate breaks, 12 caught, the other 2 change nothing observable (an error message that never echoes its input, and a no-op rewrite); a real CLI run in a fresh copy with the key only in `.env`. Limits: rigs enrolled before you set the key still learn it from the coordinator's announcement (fine while the signing key is safe); a rig given neither key and only `--expect-fingerprint` also learns it that way. Software only.
+
+## Spelling variants of an owner label (0.5.120, `owner-near-v1`)
+
+Threat model #2 (one person, many rigs). Since `owner-name-v2` a label that *reads the same* as an existing one (`Bob`, `b0b`, `bob_` beside `bob`) is refused. A spelling variant was not: shown on 0.5.119, in-process, a code for `bobby` beside a rig of `bob` was made without a word (API `200`; the CLI printed only the code and `owner=bobby`), and `bobby`'s rig was then handed the hidden re-run of `bob`'s AI answer and "confirmed" it, as a second person.
+
+Now, when you make a code for a label nobody has used yet, you are shown the existing labels it is close to, with how many rigs each has:
+
+    $ python -m app.workers enroll --owner bobby
+    bnhe_...                                   (stdout: still only the code)
+    owner=bobby expires_at=... (single use; share it privately)
+    'bobby' is close to an existing owner label: 'bob' (2 rigs): one starts with the other. If it's the same person, leave this code unused and make one for 'bob' instead, so their rigs never check each other. If it's someone else, or you split one person's rigs on purpose for a test, nothing to do (owner-near-v1).
+
+`POST /v1/enrollments` returns the same as `near_owners` (`[{"owner", "rigs", "why"}]`, at most 5, `near_owners_total` when there are more), `near_notice` and `near_rule`. Close means, after letter case, `. _ -` and look-alikes are set aside:
+
+| `why` | Example |
+|---|---|
+| `starts-with` (shorter at least 3 letters) | `bob` / `bobby` / `bob-smith`, `dan` / `daniel` |
+| `doubled-letters` | `boby` / `bobby`, `ana` / `anna` |
+| `number-at-end` | `bob` / `bob2` / `bob-12`, `owner-gpu0` / `owner-gpu1` |
+| `one-letter` added, dropped, changed or swapped (both at least 5 letters) | `alice` / `alcie` / `alise` |
+
+`bob` / `rob` and `tom` / `tim` are not hinted (short names one letter apart are usually two people). `python -m app.workers near` lists such pairs already in the ledger, one per line, printed safely; it only reads.
+
+**A hint, never a refusal**, and operator health doesn't change: two people can have close names (`marta` / `maria` is hinted), and this README's own two-card test setup splits one person as `owner-gpu0` / `owner-gpu1` on purpose. A label already used (you made a code for it before) brings no hint, so a person's second rig doesn't repeat it. Proof: 38 tests in `tests/test_owner_near.py`, 37 fail on the old code (the 38th checks operator health stays quiet); 17 deliberate breaks, all caught. Limits: a person who gives a genuinely different name (`bob` and `rob`) is still a second person; labels remain only as good as your hand-out. Software only.
 
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 

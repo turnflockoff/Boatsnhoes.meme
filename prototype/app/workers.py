@@ -25,6 +25,12 @@ CLI (needs the database file, not the API):
     python -m app.workers enroll --owner alice [--ttl 86400] [--db ./data/prototype.sqlite3]
     python -m app.workers revoke <worker_id>
     python -m app.workers list
+    python -m app.workers near
+
+`owner-near-v1` (0.5.120): `enroll` for a label nobody has used yet also prints, on stderr,
+existing labels it is close to (`bobby` next to `bob`, `bob2`, `alcie` next to `alice`), so
+the operator can stop and use the existing label if it's the same person. A hint, never a
+refusal. `near` lists such pairs already in the ledger.
 """
 from __future__ import annotations
 
@@ -140,6 +146,26 @@ def handover_handout_lines(signer: ManifestSigner | None, key_path: Path) -> lis
              f"another key; {HANDOUT_RULE})")]
 
 
+def print_near(ledger: Ledger) -> int:
+    """`owner-near-v1`: one line per pair of owner labels close to each other, then a
+    summary. Names from an older ledger can hold anything, so they are printed safely."""
+    found = ledger.near_owner_names()
+    pairs = found["pairs"]
+    total = found.get("pairs_total", len(pairs))
+    for pair in pairs:
+        first, second = pair["owners"]
+        print(f"{say(first)}\t{say(second)}\t{owners.NEAR_WORDS[pair['why']]}")
+    if not pairs:
+        print(f"no owner labels close to each other ({owners.NEAR_RULE})")
+        return 0
+    shown = f" (first {len(pairs)} shown)" if total > len(pairs) else ""
+    print(f"{total} pair(s) of owner labels close to each other{shown} ({owners.NEAR_RULE}). "
+          "A hint only: they still count as different people, so their rigs can check each "
+          "other. If a pair is one person, revoke the rigs under one label and re-enroll "
+          "them under the other.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.workers",
                                      description="Enroll, revoke and list workers.")
@@ -151,6 +177,8 @@ def main(argv: list[str] | None = None) -> int:
     rev = sub.add_parser("revoke", help="block a worker's key")
     rev.add_argument("worker_id")
     sub.add_parser("list", help="list workers (never shows keys)")
+    sub.add_parser("near", help="list owner labels close to each other, like bob and bobby "
+                                "(a hint: they may be one person)")
     args = parser.parse_args(argv)
 
     if not args.db.exists():
@@ -161,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
     except ledger_role.NotLiveLedger as exc:  # `ledger-role-v1`: a backup, never written
         print(str(exc), file=sys.stderr)
         return 2
-    if args.cmd == "list":
+    if args.cmd in ("list", "near"):
         now = int(time.time())  # read-only
     else:
         try:
@@ -170,7 +198,11 @@ def main(argv: list[str] | None = None) -> int:
         except (ledger_clock.ClockBehindError, ValueError) as exc:
             print(str(exc), file=sys.stderr)
             return 2
+    if args.cmd == "near":
+        return print_near(ledger)
     if args.cmd == "enroll":
+        # `owner-near-v1`: labels this one is close to, looked up before the code exists.
+        near, near_total = ledger.near_owners(args.owner)
         try:
             code, expires_at = issue_code(ledger, args.owner, args.ttl, now)
         except ValueError as exc:
@@ -183,6 +215,8 @@ def main(argv: list[str] | None = None) -> int:
         print(code)
         print(f"owner={owners.canonical(args.owner)} expires_at={expires_at} (single use; share it privately)",
               file=sys.stderr)
+        if near:
+            print(owners.near_notice(args.owner, near, near_total), file=sys.stderr)
         # `handover-handout-v1`: read COORDINATOR_SIGNING_KEY_FILE and
         # COORDINATOR_HANDOVER_PUBLIC_KEY from the coordinator's .env too, as it does.
         config.load_env_file()

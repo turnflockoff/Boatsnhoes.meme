@@ -1951,6 +1951,48 @@ class Ledger:
         return {"rigs": int(row[0] or 0), "unrevoked": int(row[1] or 0),
                 "lookalike": lookalike}
 
+    NEAR_SHOWN = 5
+    NEAR_PAIRS_SHOWN = 200
+
+    def _owner_labels(self, db: sqlite3.Connection) -> set[str]:
+        return {row[0] for row in db.execute(
+            "SELECT DISTINCT lower(owner) FROM workers WHERE owner IS NOT NULL "
+            "UNION SELECT lower(owner) FROM enrollments")}
+
+    def near_owners(self, owner: str) -> tuple[list[dict[str, Any]], int]:
+        """`owner-near-v1`: before a code is made for `owner`, the existing owner labels it
+        is close to (`owners.near_reason`), each with how many rigs it has and why, sorted
+        by name; at most `NEAR_SHOWN`, plus how many in all. Empty when `owner` is already
+        in use (the operator has made a code for it before), so a person's second rig
+        doesn't bring the same hint again. A hint only: read-only, nothing is refused."""
+        owner = owners.canonical(owner)
+        with closing(self._connect()) as db:
+            names = self._owner_labels(db)
+            if owner in names:
+                return [], 0
+            rigs = {row[0]: int(row[1]) for row in db.execute(
+                "SELECT lower(owner), COUNT(*) FROM workers WHERE owner IS NOT NULL "
+                "GROUP BY lower(owner)")}
+        near = sorted((name, reason) for name in names
+                      if (reason := owners.near_reason(owner, name)) is not None)
+        out = [{"owner": name, "rigs": rigs.get(name, 0), "why": reason}
+               for name, reason in near]
+        return out[:self.NEAR_SHOWN], len(out)
+
+    def near_owner_names(self) -> dict[str, Any]:
+        """`owner-near-v1`: pairs of owner labels (on rigs and enrollment codes) already in
+        the ledger that are close to each other, for `python -m app.workers near`. They
+        still count as different people; this only says where to look. Read-only."""
+        with closing(self._connect()) as db:
+            names = self._owner_labels(db)
+        pairs, total = owners.near_pairs(names, self.NEAR_PAIRS_SHOWN)
+        out: dict[str, Any] = {"rule": owners.NEAR_RULE,
+                               "pairs": [{"owners": [a, b], "why": why} for a, b, why in pairs],
+                               "shown_at_most": self.NEAR_PAIRS_SHOWN}
+        if total > len(pairs):
+            out["pairs_total"] = total
+        return out
+
     LOOKALIKE_SHOWN = 20
 
     def lookalike_names(self) -> dict[str, Any]:

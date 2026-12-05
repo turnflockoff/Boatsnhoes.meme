@@ -994,13 +994,21 @@ def create_app(settings: Settings | None = None,
         Only its hash is stored, so this response is the only time it is shown."""
         require_operator(x_operator_token)
         disk.check_new_work()
+        # `owner-near-v1`: labels this one is close to, looked up before the code exists.
+        near, near_total = ledger.near_owners(body.owner)
         try:
             code, expires_at = workers.issue_code(ledger, body.owner, body.ttl_seconds, now())
         except owners.OwnerLookalike as exc:  # `owner-name-v1`
             raise HTTPException(status_code=422, detail=str(exc)) from None
-        return {"enrollment_code": code, "owner": owners.canonical(body.owner),
-                "expires_at": expires_at,
-                "notice": "Single use. Give it to the rig owner privately."}
+        out: dict[str, Any] = {"enrollment_code": code, "owner": owners.canonical(body.owner),
+                               "expires_at": expires_at,
+                               "notice": "Single use. Give it to the rig owner privately.",
+                               "near_rule": owners.NEAR_RULE, "near_owners": near}
+        if near_total > len(near):
+            out["near_owners_total"] = near_total
+        if near:
+            out["near_notice"] = owners.near_notice(body.owner, near, near_total)
+        return out
 
     @app.post("/v1/workers/register")
     def register_worker(body: WorkerRegistration,
