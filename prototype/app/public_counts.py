@@ -13,8 +13,9 @@ everyone and every kind of job. A rig watching them sees at most one change per 
 the sum of everything that happened in it. Windows follow the clock, not the requests, so
 asking at a clever moment can't restart one. The operator's live view doesn't use this.
 
-One snapshot per coordinator process. Run a single process (the prototype does): separate
-processes would each take their own snapshot at different moments.
+One snapshot per coordinator process. Separate processes would each take their own
+snapshot at different moments, so only one may serve a ledger: since 0.5.121
+(`one-coordinator-v1`, app/coordinator_lock.py) a second one refuses to start.
 """
 from __future__ import annotations
 

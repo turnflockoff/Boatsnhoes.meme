@@ -2965,3 +2965,39 @@ If `bobby` is really Bob asking for a second code, he is now two people, and his
 2. **Put the warning where the decision happens.** The only moment a person can tell "same person?" is when they hand out the code. A warning on a health page a week later is much harder to act on.
 3. **A hint that fires too often gets ignored.** That's why `bob`/`rob` isn't hinted (short names one letter apart are usually two people), and why a label you've already used never brings the hint again.
 4. **Keep machine output clean.** Scripts read the code from stdout; people read the hint on stderr. Adding a message never breaks a script that only wanted the code.
+
+## 2026-12-05 (UTC): one coordinator per ledger (0.5.121)
+
+**Why this, this hour.** The open PR's CI is green, it merges cleanly, and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so I did another pass of the "code audit" item on something nobody had tried: **what if two coordinator programs serve the same ledger?** The code even said "run a single process (the prototype does)", but nothing made sure of it.
+
+**Found (on 0.5.120, a real uvicorn server).** Several protections live in the running program's memory, not in the ledger: the request limit, the lock-out after 10 wrong tokens, the public counts taken once per 15 minutes, the model files each rig said it has, and the timer that releases held re-checks. Start uvicorn with `--workers 4` (a common "make it faster" flag) and there are four copies of each:
+
+```
+uvicorn app.main:app --workers 4 ...    then 200 wrong operator tokens:
+  checked (403): 40    refused (429): 160      <- should be 10 checked
+```
+
+A second `uvicorn` on another port, or a background service plus a terminal run, does the same. A rig could also ask two processes in turn and see two different "batched" count readings in one window, which the batching exists to prevent.
+
+**Shipped (`one-coordinator-v1`)**
+- **A serving coordinator holds a lock** on `<ledger>.coordinator.lock` from start-up to shutdown. A second one on the same ledger stops right away: "another coordinator is already running on this ledger (process 25009, started ...). Run one coordinator per ledger: stop the other one first, or give this one its own DATABASE_PATH. With uvicorn, leave out --workers ...".
+- **`--workers 4` now refuses as a whole:** uvicorn stops the entire server when one of its processes fails to start, with the reason in the log.
+- **Nothing to clean up:** the operating system drops the lock when the program ends, even after a crash or `kill -9`.
+- **Your tools are unaffected:** `workers enroll`, `incident`, backups, report signing open the ledger exactly as before.
+- **Operator health** shows `one_coordinator: held`; the public `/health` doesn't mention it.
+- **The lock file gets the same care as the other files next to the ledger:** a planted link, a pipe, or a file other users can change is refused; it's created owner-only; and only a note that looks exactly like `pid=123 since=...` is ever printed (a test plants terminal escape codes there).
+
+**Proof**
+- Same real runs after: `--workers 4` stopped with the message; a second `uvicorn` exited (code 3) naming the first one's process number while the first kept answering; one process: 200 wrong tokens, **10 checked**; after `kill -9` of the first, a new one started at once.
+- 13 tests in `tests/test_one_coordinator.py`, two of them starting real uvicorn servers. **11 fail on the old code** (6 because a second coordinator started or the health field was missing, 5 because the lock module didn't exist); the other 2 check what must stay true (tools still open the ledger, the public page says nothing).
+- I broke the new code 14 ways on purpose (shared lock instead of exclusive, no lock, not taken at start-up, not released at shutdown, no note, any note printed, links followed, file checks skipped, created readable by all, the lock file mixed up with the tools' lock, health always "held", the advice dropped from the message, a refused open not closed, `O_CLOEXEC` dropped): **13 of 14 caught**. The 14th changes nothing, because Python never hands newly opened files to child programs anyway.
+- Lint (ruff): the new files are clean; `app/main.py` has the same 2 old notes as before.
+- **Full suite on the working tree before the commit: 3,625 passed, 2 skipped** (the root-only test, and the release check that needs a clean tree). Before this change: 3,612 passed, 2 skipped.
+
+**Honest limits:** the lock works on one machine. Two coordinators on two machines sharing a network drive aren't stopped, Windows gets no lock, and `uvicorn --lifespan off` skips it (operator health says so in each case). A service manager told to restart on *every* exit would keep retrying and failing with the same message, which at least is loud. Nothing here ran on a GPU.
+
+**What you learned**
+1. **"Faster" flags can quietly weaken security.** `--workers 4` makes a web server handle more at once by running four copies. Anything a copy keeps in its own memory (like "this address has guessed wrong 10 times") is then counted four times over.
+2. **Write down an assumption, then enforce it.** The code said "run one process". A comment doesn't stop anyone; a lock does, and the error message says exactly what to do.
+3. **Let the operating system clean up.** The lock disappears by itself when the program dies, even on `kill -9`, so there's never a stale "it's still running" file you have to delete by hand.
+4. **Refuse loudly at start, not quietly later.** It's much better for the second copy to stop with a clear sentence than to run for weeks with weaker limits nobody noticed.

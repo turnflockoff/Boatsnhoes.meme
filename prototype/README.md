@@ -1430,6 +1430,24 @@ Now, when you make a code for a label nobody has used yet, you are shown the exi
 
 **A hint, never a refusal**, and operator health doesn't change: two people can have close names (`marta` / `maria` is hinted), and this README's own two-card test setup splits one person as `owner-gpu0` / `owner-gpu1` on purpose. A label already used (you made a code for it before) brings no hint, so a person's second rig doesn't repeat it. Proof: 38 tests in `tests/test_owner_near.py`, 37 fail on the old code (the 38th checks operator health stays quiet); 17 deliberate breaks, all caught. Limits: a person who gives a genuinely different name (`bob` and `rob`) is still a second person; labels remain only as good as your hand-out. Software only.
 
+## One coordinator per ledger (0.5.121, `one-coordinator-v1`)
+
+Code audit, fifty-seventh pass: **more than one coordinator process on the same ledger.** Several protections live in the coordinator's memory, not in the ledger: the request limit and the lock-out after wrong tokens, the guess slots behind it, the public counts taken once per window, the browser refusals, the model files each rig said it has, the clock-step watch and the timer that releases held re-checks. Each process has its own copy, and nothing stopped a second one. Shown on 0.5.120 with a real `uvicorn app.main:app --workers 4` (an easy flag to add "for speed"): **200 wrong operator tokens, 40 checked** (`403`) instead of 10, because each of the 4 processes counted its own 10. A second `uvicorn` on another port, or a service started next to one in a terminal, did the same.
+
+Now a serving coordinator holds an exclusive lock on `<ledger>.coordinator.lock` (owner-only, holds `pid=... since=...`) from start-up to shutdown, and a second one on the same ledger refuses to start:
+
+    coordinator not started: another coordinator is already running on this ledger (process 25009,
+    started 2026-12-05T12:14:00Z). Run one coordinator per ledger: stop the other one first, or give
+    this one its own DATABASE_PATH. With uvicorn, leave out --workers (or use --workers 1): ...
+
+- **`--workers 4`:** uvicorn 0.54 stops the whole server when one of its processes fails to start ("Child process ... failed to start, stopping the parent process"); the reason is in the log just above. Its own exit code is still 0.
+- **Nothing to clean up:** the operating system drops the lock when the process ends, even after a crash or `kill -9` (tested), so a restart always works.
+- **Operator tools are unaffected:** `app.workers`, `app.incident`, report signing, backups and the rest open the ledger as before (they use the separate shared lock from `backup-restore-v1`).
+- **Operator health** shows `one_coordinator` (`held`, and why not); the public `/health` doesn't.
+- **The lock file is checked like the other files next to the ledger:** a planted link, a pipe, or a file other users can change is refused before it's locked or written, and a note in it that isn't exactly `pid=... since=...` is never printed (a test plants escape codes there).
+
+After: the same `--workers 4` run stops with the message above; one process: 200 wrong tokens, 10 checked. Proof: 13 tests in `tests/test_one_coordinator.py` (two of them start real uvicorn servers), 11 fail on the old code (6 because a second coordinator started or the health field was missing, 5 because the lock module didn't exist); the other 2 check what must stay true (operator tools still open the ledger; the public health page doesn't mention it). 14 deliberate breaks, 13 caught; the 14th (dropping `O_CLOEXEC`) changes nothing, because Python never passes new files to child programs anyway. **Limits:** advisory `flock`, same machine only: two coordinators on two machines sharing a network drive are not stopped, and on Windows no lock is taken (health says so). Taken at start-up (the ASGI lifespan), so `uvicorn --lifespan off` skips it (health says so). A service manager set to restart on *every* exit would keep retrying and failing with the same message. Software only.
+
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 
 Track F asks to show dispatch to two workers, accepted and rejected receipts, and how the coordinator handles duplicate, malformed, expired and replayed submissions. `python -m app.rehearsal` does that list from the outside, over HTTP, acting as two workers (`<run id>-gpu0`, `<run id>-gpu1`) that each get a one-time enrollment code:

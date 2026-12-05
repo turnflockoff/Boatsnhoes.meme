@@ -18,9 +18,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
-from . import (audit_policy, browser_guard, client_address, input_limits, key_rotation,
-               model_registry, observability, owners, points, public_counts, rate_limit, review, rewards,
-               schemas, storage, tasks, vouches, workers)
+from . import (audit_policy, browser_guard, client_address, coordinator_lock, input_limits,
+               key_rotation, model_registry, observability, owners, points, public_counts,
+               rate_limit, review, rewards, schemas, secret_file, storage, tasks, vouches,
+               workers)
 from .ledger import (MAX_JOB_EVENTS, MAX_PAGE, PAUSE_VERSION, PUBLIC_EVENTS_RULE,
                      MAX_PINS, RELEASE_OVERDUE_SECONDS, SIBLING_SHARE_RULE, SIBLING_SPOT_NOTE,
                      STALE_MODEL_RULE, TEST_POINTS_RULE, WITHDRAWN_EVENTS, TEST_SPREAD_RULE, TEST_WINDOW_RULE,
@@ -161,7 +162,18 @@ def create_app(settings: Settings | None = None,
         """`recheck-release-v1`: while the coordinator runs, a small timer thread releases
         held re-checks at their own (random) second, not at the moment some rig happens to
         call: a release inside a rig's request would share that request's second with its
-        lease or accepted result, a new tell. Errors are logged and retried next tick."""
+        lease or accepted result, a new tell. Errors are logged and retried next tick.
+        `one-coordinator-v1` (app/coordinator_lock.py): first, take the ledger's
+        coordinator lock, so a second serving process on the same ledger (uvicorn
+        `--workers 4`, a second `uvicorn`) refuses to start instead of multiplying the
+        limits, lock-outs and timer that live in this process's memory."""
+        try:
+            held = coordinator_lock.take(settings.database_path)
+        except (coordinator_lock.CoordinatorRunning, secret_file.UnsafeFileError) as exc:
+            log.error("coordinator not started", extra={"reason": str(exc),
+                                                        "rule": coordinator_lock.RULE})
+            raise
+        app.state.coordinator_lock = held
         stop = threading.Event()
         tick = settings.recheck_release_tick_seconds
 
@@ -182,6 +194,7 @@ def create_app(settings: Settings | None = None,
             stop.set()
             if thread is not None:
                 thread.join(timeout=max(5.0, 2 * tick))
+            held.release()
 
     app = FastAPI(title="Boats N Hoes Useful-Compute MVP", version="0.5.0", lifespan=lifespan)
     app.state.ledger = ledger
@@ -939,6 +952,10 @@ def create_app(settings: Settings | None = None,
                 "repeated_refusals": {"rule": REFUSAL_LOG_RULE, "since_start": repeats,
                                       "warn_at": REFUSAL_REPEAT_WARN},
                 "clock": ledger_clock.status(), "storage": disk_state,
+                # `one-coordinator-v1`: is this the only coordinator serving this ledger?
+                "one_coordinator": (app.state.coordinator_lock.describe()
+                                    if getattr(app.state, "coordinator_lock", None)
+                                    else coordinator_lock.not_started()),
                 "consistency_problems": problems, "warnings": warnings}
 
     @app.get("/v1/operator/review")
