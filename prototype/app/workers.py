@@ -17,6 +17,9 @@ Hand the rig the coordinator's PUBLIC key together with the code (`first-contact
 0.5.118): `enroll` prints it (`BNH_COORDINATOR_KEY=...`) and its fingerprint on stderr when
 the signing key file exists. A rig on another machine won't trust the key a server serves on
 first contact without it (or the fingerprint, or an explicit --trust-first-contact).
+Since `handover-handout-v1` (0.5.119) it also prints `BNH_HANDOVER_KEY=...` when the offline
+handover key is set (read from `.env` like the coordinator), so a rig that joins while the
+signing key is already stolen can't be handed the thief's handover key.
 
 CLI (needs the database file, not the API):
     python -m app.workers enroll --owner alice [--ttl 86400] [--db ./data/prototype.sqlite3]
@@ -33,14 +36,16 @@ import sys
 import time
 from pathlib import Path
 
-from . import ledger_clock, ledger_role, owners
+from . import config, key_rotation, ledger_clock, ledger_role, owners
+from .config import handover_public_key_env
 from .ledger import CoordinatorPaused, Ledger
 from .security import sha256_text
 from .screen import say
-from .signing import ManifestSigner, SigningKeyError
+from .signing import ManifestSigner, SigningKeyError, fingerprint
 
 OWNER_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}\Z")
 MIN_TTL, MAX_TTL = 60, 7 * 86400
+HANDOUT_RULE = "handover-handout-v1"
 
 
 def new_enrollment_code() -> str:
@@ -76,22 +81,63 @@ def key_handout_lines(db: Path) -> list[str]:
     """`first-contact-v1`: what to give the rig with its code, so its first run doesn't have
     to trust whatever key a server serves. Reads the signing key only if it exists (never
     creates one: that's the coordinator's first start or `python -m app.signing`) and
-    prints only its PUBLIC half."""
+    prints only its PUBLIC half. Since `handover-handout-v1` the offline handover key's
+    public half too (see `handover_handout_lines`)."""
     path = signing_key_path(db)
+    signer: ManifestSigner | None = None
     if not path.exists():
-        return [("No coordinator signing key yet: start the coordinator once (or run "
-                 "`python -m app.signing`), then give the rig the public key it prints "
-                 "(BNH_COORDINATOR_KEY) with this code.")]
+        lines = [("No coordinator signing key yet: start the coordinator once (or run "
+                  "`python -m app.signing`), then give the rig the public key it prints "
+                  "(BNH_COORDINATOR_KEY) with this code.")]
+    else:
+        try:
+            signer = ManifestSigner.load(path)
+        except SigningKeyError as exc:
+            lines = [(f"Couldn't read the signing key to show its public half "
+                      f"({say(str(exc), 200)}). Give the rig the public key "
+                      "`python -m app.signing` prints.")]
+        else:
+            lines = ["Give the rig this too (PUBLIC keys, safe to share; first-contact-v1):",
+                     f"BNH_COORDINATOR_KEY={signer.public_key_hex}",
+                     (f"fingerprint {signer.fingerprint} (to read out over the phone: the "
+                      "rig can pass --expect-fingerprint instead)")]
+    return lines + handover_handout_lines(signer, path)
+
+
+def handover_handout_lines(signer: ManifestSigner | None, key_path: Path) -> list[str]:
+    """`handover-handout-v1` (threat model #9): the offline handover key goes to the rig with
+    its code. Before, a rig learned it only from the coordinator's announcement, signed by the
+    coordinator key, so a rig that first connected while that key was already stolen pinned
+    the THIEF's handover key, then refused the owner's rescue rotation and followed the
+    thief's. Read exactly as the coordinator reads it (`.env` included); a value the
+    coordinator would refuse to start with is explained, never handed out."""
     try:
-        signer = ManifestSigner.load(path)
-    except SigningKeyError as exc:
-        return [(f"Couldn't read the signing key to show its public half "
-                 f"({say(str(exc), 200)}). Give the rig the public key "
-                 "`python -m app.signing` prints.")]
-    return ["Give the rig this too (the PUBLIC key, safe to share; first-contact-v1):",
-            f"BNH_COORDINATOR_KEY={signer.public_key_hex}",
-            (f"fingerprint {signer.fingerprint} (to read out over the phone: the rig can "
-             "pass --expect-fingerprint instead)")]
+        handover = handover_public_key_env()
+    except ValueError as exc:
+        return [(f"COORDINATOR_HANDOVER_PUBLIC_KEY is set but isn't a public key "
+                 f"({say(str(exc), 200)}); the coordinator won't start with it. Fix it, then "
+                 "give the rig BNH_HANDOVER_KEY with the code.")]
+    if handover is None:
+        return [("No offline handover key set (COORDINATOR_HANDOVER_PUBLIC_KEY), so there is "
+                 "none to hand out. Make one before rigs go online: `python -m "
+                 "app.key_rotation make-handover-key --out <USB stick>/bnh-handover.key` "
+                 "(see docs/plan/USER_TODO.md).")]
+    signing_keys: set[str] = set()
+    if signer is not None:
+        signing_keys.add(signer.public_key_hex)
+        try:
+            signing_keys |= key_rotation.retired_keys(
+                key_rotation.load_history(key_rotation.history_path(key_path)))
+        except key_rotation.RotationError:
+            pass  # the coordinator itself refuses a broken history at start
+    if handover in signing_keys:
+        return [("COORDINATOR_HANDOVER_PUBLIC_KEY is a coordinator signing key, not a separate "
+                 "offline key; the coordinator won't start with it, so it is not handed out. "
+                 "Make a real one with `python -m app.key_rotation make-handover-key`.")]
+    return [f"BNH_HANDOVER_KEY={handover}",
+            (f"handover fingerprint {fingerprint(handover)} (the offline key on your USB "
+             "stick: with it pinned, a stolen coordinator key can't move this rig to "
+             f"another key; {HANDOUT_RULE})")]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -137,6 +183,9 @@ def main(argv: list[str] | None = None) -> int:
         print(code)
         print(f"owner={owners.canonical(args.owner)} expires_at={expires_at} (single use; share it privately)",
               file=sys.stderr)
+        # `handover-handout-v1`: read COORDINATOR_SIGNING_KEY_FILE and
+        # COORDINATOR_HANDOVER_PUBLIC_KEY from the coordinator's .env too, as it does.
+        config.load_env_file()
         for line in key_handout_lines(args.db):
             print(line, file=sys.stderr)
         return 0

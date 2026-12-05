@@ -2891,3 +2891,41 @@ That key was the impostor's. Worse, before asking for work it had already sent t
 2. **Check before you send secrets, not after.** The old worker asked for the key, then sent the enrollment code. The new one decides whether it trusts the server before anything secret leaves the rig.
 3. **Make the safe path the easy path.** Requiring the key would just be annoying if you had to dig it up. Now `enroll` prints it next to the code, so you send one message with both.
 4. **A fingerprint is a short, checkable name for a long key.** 16 characters you can read over the phone stand in for 64; the rig checks the long key against them itself.
+
+## 2026-12-05 (UTC): the offline handover key goes to the rig with its code (0.5.119)
+
+**Why this, this hour.** The open PR's CI is green, it merges cleanly, and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so I took the next planned fix on threat model row #9 (forged jobs): "give them the handover key too".
+
+**Found (on 0.5.118, with the real worker, coordinator and key tools).** The offline handover key on your USB stick exists for one bad day: the coordinator's signing key gets stolen, and you move every rig to a new key with a handover the thief can't sign. But rigs only learned the handover key from the coordinator's announcement, and that announcement is signed with... the coordinator key. So I played it out:
+
+```
+enroll handed the rig: BNH_COORDINATOR_KEY only
+rig's next run reached a look-alike server holding a copy of the key
+rig pinned handover key: THIEF'S
+your rescue rotation (signed with the real stick): REFUSED
+thief's rotation to their own key: FOLLOWED
+```
+
+A rig that joins while the theft is still unnoticed ends up on the thief's side for good, exactly when the stick was supposed to save it.
+
+**Shipped (`handover-handout-v1`)**
+- **`enroll` hands out the handover key too.** Under the code and `BNH_COORDINATOR_KEY=...` it now prints `BNH_HANDOVER_KEY=...` and the key's fingerprint, whenever `COORDINATOR_HANDOVER_PUBLIC_KEY` is set. The rig pins it before it talks to any server, so a different announced key is ignored ("Keeping the pinned one; ask the operator").
+- **Read the way the coordinator reads it.** `enroll` used to look only at the shell's environment; it now also reads `prototype/.env`, like the coordinator. (Side fix: a `COORDINATOR_SIGNING_KEY_FILE` kept in `.env` is now honoured by `enroll` too.)
+- **Never hands out a bad key.** A value that isn't a public key, or one that is the coordinator's own current or retired signing key (the coordinator refuses to start with either), gets a plain explanation instead. With no key set, it tells you how to make one. The code is issued either way, and stdout is still only the code.
+- **No worker change needed:** the worker already pinned a key given with `--handover-key` / `BNH_HANDOVER_KEY`.
+
+**Proof**
+- Same scenario on the new code: `enroll` handed out both keys, the rig kept **your** handover key, **followed** your rescue rotation and **refused** the thief's.
+- 11 tests in `tests/test_handover_handout.py`; **10 fail on the old code**. The 11th checks what must stay true: nothing private from the stick is ever printed.
+- I broke the new code 14 ways on purpose (handover lines dropped, `.env` not read in two different places, the signing-key check skipped, retired keys not checked, the current key not checked, the key printed in capitals, the fingerprint dropped, the "no key yet" advice changed, the coordinator lines returned early, the setting read without validation, output sent to stdout, and two more): **12 of 14 caught**. The other 2 change nothing you could see: one removed escaping from an error message that never echoes the bad value, the other was a no-op rewrite.
+- **For real:** a fresh copy of `prototype/`, a handover key made with `make-handover-key`, its line put only in `.env`, then `python -m app.workers enroll --owner pat`: printed both keys; stdout was the 49-byte code alone.
+- Lint (ruff): the new test file is clean; `app/workers.py` has the same 1 old import-order note as before.
+- **Full suite: see the end of this entry.**
+
+**Honest limits:** rigs enrolled before you made the key still learn it from the coordinator's announcement on their next run (fine as long as the signing key hasn't been stolen by then). A rig set up with only `--expect-fingerprint` (no keys pasted) also learns it that way. You still need to make the key: it's on your to-do list, "before rigs go online". Nothing here ran on a GPU.
+
+**What you learned**
+1. **A backup lock is only as good as how you learned which key opens it.** The stick protects rigs from a stolen coordinator key, but if rigs learn the stick's key *from* the coordinator key, a thief can swap it. Things meant for the bad day must arrive by a road the attacker doesn't control.
+2. **Hand out everything at once.** One private message from you now carries the code, the coordinator key and the handover key. The fewer things a rig has to fetch from "the server" on its own, the fewer things an impostor can feed it.
+3. **Tools should read settings the same way.** `enroll` and the coordinator looked in different places for the same settings. If they disagree, the key you hand out isn't the one the coordinator announces. Now both read `.env`, and a test checks they hand out the same key.
+4. **Public keys are safe to share; private ones never leave.** Everything `enroll` prints is a public half. A test reads the stick's file and checks none of it ever appears in the output.

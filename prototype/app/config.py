@@ -203,6 +203,14 @@ def default_signing_key_path() -> Path:
     return Path(raw) if raw else _database_path().parent / "coordinator-signing.key"
 
 
+def load_env_file() -> None:
+    """Load the coordinator's `.env` (the file found at import) into the environment again,
+    without overriding values already set. For operator tools that must read a setting the
+    same way the coordinator does (`handover-handout-v1`: `workers enroll`)."""
+    if _DOTENV_PATH:
+        load_dotenv(_DOTENV_PATH)
+
+
 def handover_public_key_env() -> str | None:
     """COORDINATOR_HANDOVER_PUBLIC_KEY: 64 hex characters, or unset."""
     from .signing import parse_public_key
