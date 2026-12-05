@@ -29,6 +29,12 @@ Rules it keeps:
   clearly refused it without creating anything. A test the coordinator refuses because a
   ledger copy already revealed that input or a near copy of it (`409`, `test-reuse-v2`) is
   retired, not retried.
+- Only one command at a time changes a pool file (`pool-lock-v1`, since 0.5.122): `add`,
+  `make-demo`, `stamp-model`, `issue`, `issue-leads` and `reclaim` hold `<pool>.lock` from
+  reading the file to their last write, and a second one stops at once ("another
+  challenge_pool command is using this pool file", with its process number). Before, two
+  `issue` runs at once sent the same tests twice, and an `add` during an `issue` was written
+  away by the `issue`'s next save. `status` only reads and isn't stopped. See app/pool_lock.py.
 - It stops at the first sign of trouble (paused coordinator, wrong token, unknown rig,
   network error) instead of burning through the pool.
 - `issue-leads` (`lead-tests-v1`, since 0.5.44) follows up the vouch check (threat model #3):
@@ -67,6 +73,7 @@ for rehearsing the flow: the coordinator already recomputes every SHA-256 answer
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import re
@@ -81,7 +88,7 @@ from typing import Any
 
 import httpx
 
-from app import tasks
+from app import pool_lock, secret_file, tasks
 from app.operator_client import OperatorClient, ReplyRefused, check_operator_url
 from app.security import sha256_text
 from app.worker_guard import JOB_ID_PATTERN, say
@@ -152,16 +159,43 @@ def load_pool(path: Path) -> dict[str, Any]:
 
 def save_pool(path: Path, pool: dict[str, Any]) -> None:
     """Write a new copy owner-only, then swap it in, so a crash leaves the old or new file
-    whole, never half of one."""
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.unlink(missing_ok=True)
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        json.dump(pool, fh, indent=2, sort_keys=True)
-        fh.write("\n")
-        fh.flush()
-        os.fsync(fh.fileno())
-    os.replace(tmp, path)
+    whole, never half of one.
+
+    `pool-lock-v1`: under the pool lock (taken here if the caller doesn't hold it), and
+    through a temporary file of its own. Before 0.5.122 every save used `<pool>.tmp`, so a
+    second process deleted and re-created it while the first was still writing, and the first
+    then swapped the *second's* half-written file in and crashed."""
+    with pool_lock.hold(path):
+        tmp = path.with_name(f".{path.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                     | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(pool, fh, indent=2, sort_keys=True)
+                fh.write("\n")
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)  # gone already after a successful swap
+
+
+def _holds_pool_lock(func: Callable[..., Any]) -> Callable[..., Any]:
+    """`pool-lock-v1`: run `func(path, ...)` holding the pool's lock, from reading the pool
+    file to the last write, so no other challenge_pool command can change it in between."""
+    @functools.wraps(func)
+    def locked(path: Path, *args: Any, **kwargs: Any) -> Any:
+        with locked_pool(path):
+            return func(path, *args, **kwargs)
+    return locked
+
+
+def locked_pool(path: Path) -> Any:
+    """`pool-lock-v1`: the pool's lock, for a pool file that exists (a missing one gets the
+    usual message, and no lock file is left beside nothing)."""
+    if not path.is_file():
+        raise PoolError(f"{path} doesn't exist; make one with `init` first")
+    return pool_lock.hold(path)
 
 
 def init_pool(path: Path, now: float) -> None:
@@ -173,8 +207,11 @@ def init_pool(path: Path, now: float) -> None:
                         "never be committed. Keep the pool somewhere private outside the repo")
     if not path.parent.is_dir():
         raise PoolError(f"folder {path.parent} doesn't exist")
-    save_pool(path, {"format": POOL_FORMAT, "policy": POOL_POLICY,
-                     "created_at": _now_iso(now), "entries": [], "used": []})
+    with pool_lock.hold(path):  # `pool-lock-v1`: two `init`s at once can't both write
+        if path.exists():
+            raise PoolError(f"{path} already exists; refusing to overwrite it")
+        save_pool(path, {"format": POOL_FORMAT, "policy": POOL_POLICY,
+                         "created_at": _now_iso(now), "entries": [], "used": []})
 
 
 # ---- adding tests -----------------------------------------------------------------------
@@ -401,6 +438,7 @@ def _lost(exc: httpx.HTTPError) -> str:
     return f"lost contact with the coordinator ({why})"
 
 
+@_holds_pool_lock
 def issue_tests(path: Path, client: httpx.Client, operator_token: str, count: int, *,
                 task_type: str | None = None, target_worker: str | None = None,
                 target_tier: str | None = None, target_owner: str | None = None,
@@ -689,6 +727,7 @@ def job_fate(reply: Any) -> str:
     return "seen"
 
 
+@_holds_pool_lock
 def reclaim_tests(path: Path, client: httpx.Client, *, dry_run: bool = False,
                   now: Callable[[], float] = time.time,
                   wait: Callable[[float], None] = time.sleep) -> dict[str, Any]:
@@ -803,6 +842,7 @@ def _ready_by_type(path: Path) -> Counter[str]:
     return Counter(e["task_type"] for e in load_pool(path)["entries"] if usable_now(e))
 
 
+@_holds_pool_lock
 def issue_to_leads(path: Path, client: httpx.Client, operator_token: str, *,
                    task_type: str | None = None, max_leads: int = 10,
                    ttl_seconds: int | None = None, dry_run: bool = False,
@@ -1114,13 +1154,13 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(status, indent=2) if args.json else status_text(status))
             return 0
         if args.command == "stamp-model":
-            pool = load_pool(args.pool)
-            stamped = stamp_model(pool)
-            save_pool(args.pool, pool)
+            with locked_pool(args.pool):  # `pool-lock-v1`: from reading to writing
+                pool = load_pool(args.pool)
+                stamped = stamp_model(pool)
+                save_pool(args.pool, pool)
             print(f"Recorded the pinned model file for {stamped} test(s) ({ANSWER_MODEL_RULE}).")
             return 0
         if args.command in ("add", "make-demo"):
-            pool = load_pool(args.pool)
             if args.command == "add":
                 if not args.file.is_file():
                     raise PoolError(f"{args.file} doesn't exist")
@@ -1129,8 +1169,10 @@ def main(argv: list[str] | None = None) -> int:
                 if not 1 <= args.count <= 1000:
                     raise PoolError("--count must be 1-1000")
                 items, source = make_demo_tests(args.count), "make-demo"
-            added, skipped = add_tests(pool, items, source, time.time())
-            save_pool(args.pool, pool)
+            with locked_pool(args.pool):  # `pool-lock-v1`: from reading to writing
+                pool = load_pool(args.pool)
+                added, skipped = add_tests(pool, items, source, time.time())
+                save_pool(args.pool, pool)
             print(f"Added {added} test(s); {len(pool['entries'])} ready in the pool.")
             for line in skipped:
                 print(f"  skipped {line}")
@@ -1179,7 +1221,7 @@ def main(argv: list[str] | None = None) -> int:
                                  ttl_seconds=args.ttl, blend_check=not args.no_blend_check)
         print(issue_text(result))
         return 0 if not result["stopped"] and not result["unknown"] else 1
-    except PoolError as exc:
+    except (PoolError, pool_lock.PoolBusy, secret_file.UnsafeFileError) as exc:
         print(f"Refusing: {exc}", file=sys.stderr)
         return 2
 

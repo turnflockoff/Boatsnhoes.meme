@@ -3001,3 +3001,40 @@ A second `uvicorn` on another port, or a background service plus a terminal run,
 2. **Write down an assumption, then enforce it.** The code said "run one process". A comment doesn't stop anyone; a lock does, and the error message says exactly what to do.
 3. **Let the operating system clean up.** The lock disappears by itself when the program dies, even on `kill -9`, so there's never a stale "it's still running" file you have to delete by hand.
 4. **Refuse loudly at start, not quietly later.** It's much better for the second copy to stop with a clear sentence than to run for weeks with weaker limits nobody noticed.
+
+## 2026-12-05 (UTC): one pool command at a time (0.5.122)
+
+**Why this, this hour.** The open PR's CI is green, it merges cleanly, and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so I did another pass of the "code audit" item. Last hour was "two coordinators on one ledger"; this hour asked the same question of the **private stock of hidden tests**: what if two `challenge_pool` commands touch the pool file at once? That's an ordinary thing to happen once `issue` runs on a schedule and you `add` tests by hand.
+
+**Found (on 0.5.121, real processes).** Every pool command reads the whole file, changes its own copy in memory, and writes the whole file back. Nothing stopped a second one in between. I started a fake coordinator that takes 1.5 s per reply, made a pool of 2 tests, and ran two `issue --count 2` plus one `add` of 5 tests at about the same moment, three times:
+
+```
+add:    "Added 5 test(s); 5 ready in the pool."     (all 3 runs)
+after:  ready in pool: 0                            <- the 5 added tests were written away
+sent:   2 a73f1c...   2 bd5c4e...                   <- each hidden test sent twice
+issue:  FileNotFoundError ... pool.json.tmp         <- one run crashed with a traceback
+```
+
+Three separate problems: the same hidden test (and its answer) went out twice, tests you were told were added silently vanished, and both saves used one temporary file name, so one process moved the *other's* half-written file into place and then crashed.
+
+**Shipped (`pool-lock-v1`)**
+- **One changing command at a time.** `add`, `make-demo`, `stamp-model`, `issue`, `issue-leads` and `reclaim` hold an exclusive lock on `<pool>.lock` from reading the pool to their last write. A second one stops at once: "another challenge_pool command is using this pool file (process 2247, started ...). Wait for it to finish, then run this one again ... Nothing was changed."
+- **`status` is never stopped:** it only reads, and the file is always swapped in whole.
+- **Each save gets its own temporary file** (owner-only, deleted if the write fails), and `init` checks "already exists?" again under the lock.
+- **Nothing to clean up:** the operating system drops the lock when the command ends, even after `kill -9`. `issue-leads` (which calls `issue` once per lead) takes it once.
+- **The lock file is treated like the coordinator's:** owner-only; a planted link or a file others can change is refused without touching its target; only a note that looks exactly like `pid=123 since=...` is ever printed.
+
+**Proof**
+- Same three runs after: each test sent **once**, the `add` refused with the message (and worked when run again), no traceback, no stray files.
+- 27 tests in `tests/test_pool_lock.py`. Most start the second command as a **real separate process at the exact moment** the first is waiting on the coordinator, or between its read and its write, so the race isn't left to luck. **24 fail on the old code**; the other 3 check what must stay true (`status` reads during a run, the lock is free after a refused `issue`, a missing pool gets the usual message).
+- I broke the new code 20 ways on purpose (shared lock instead of exclusive, no lock, each command left unlocked in turn, `init` unlocked, the old shared temp name, temp not cleaned up, nesting not counted, any note printed, links followed, file checks skipped, lock file open to all, no note, never released, the refusal not caught (traceback), a lock file left beside a missing pool, saves unlocked): **20 of 20 caught**. Three of those were missed at first (`add`, `stamp-model` and `init` unlocked still looked fine, because the save itself was locked), so I added tests that slip a second command between the read and the write.
+- Lint (ruff): clean on the new and changed files.
+- **Full suite: 3,652 passed, 2 skipped** (the root-only test, and the release check that needs a clean tree, as designed). Before this change: 3,625 passed.
+
+**Honest limits:** the lock works on one machine. No lock on Windows, and not for a pool kept on a network drive. Something that edits the pool file without this tool (a text editor, your own script) isn't stopped. A scheduled `issue` that collides with one you're running skips that turn (exit 2) instead of waiting. Nothing here ran on a GPU.
+
+**What you learned**
+1. **"Read, change, write back" needs a turn-taking rule.** If two programs both read the same file, change their own copy and save, the second save wipes out the first one's change. This is called a *lost update*, and it's why the 5 added tests vanished.
+2. **The worst bugs report success.** `add` said "Added 5 test(s)". Nothing looked wrong until you counted. That's why the fix stops the second command *loudly* instead of letting both "succeed".
+3. **Temporary files need unique names.** Writing to a temporary file and then swapping it in is the right way to save safely, but only if no one else uses the same temporary name at the same time.
+4. **Test the timing on purpose.** Races happen "sometimes". The tests don't wait for luck: they start the second command at the exact moment the first one is in the middle, every time.

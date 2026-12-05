@@ -1448,6 +1448,27 @@ Now a serving coordinator holds an exclusive lock on `<ledger>.coordinator.lock`
 
 After: the same `--workers 4` run stops with the message above; one process: 200 wrong tokens, 10 checked. Proof: 13 tests in `tests/test_one_coordinator.py` (two of them start real uvicorn servers), 11 fail on the old code (6 because a second coordinator started or the health field was missing, 5 because the lock module didn't exist); the other 2 check what must stay true (operator tools still open the ledger; the public health page doesn't mention it). 14 deliberate breaks, 13 caught; the 14th (dropping `O_CLOEXEC`) changes nothing, because Python never passes new files to child programs anyway. **Limits:** advisory `flock`, same machine only: two coordinators on two machines sharing a network drive are not stopped, and on Windows no lock is taken (health says so). Taken at start-up (the ASGI lifespan), so `uvicorn --lifespan off` skips it (health says so). A service manager set to restart on *every* exit would keep retrying and failing with the same message. Software only.
 
+## One pool command at a time (0.5.122, `pool-lock-v1`)
+
+Code audit, fifty-eighth pass: **two `challenge_pool` commands on the same pool file at once.** Every command that changes the private pool reads the whole file, changes its own copy in memory, and writes the whole file back; nothing stopped a second one in between (a scheduled `issue` and an `add` by hand, or two `issue` runs). Shown on 0.5.121 with real processes against a slow fake coordinator (1.5 s per reply), pool of 2 tests, three runs:
+
+- **The same hidden tests sent twice:** two `issue --count 2` runs both sent both tests (4 hidden tests out of a pool of 2, each known answer sent twice), and the pool kept only 2 "used" records.
+- **Added tests written away:** an `add` of 5 tests in the middle printed "Added 5 test(s); 5 ready in the pool", and the next save by `issue` threw all 5 away (0 ready afterwards, every run). You'd believe you had 5 fresh tests in stock.
+- **A crash, and a risk of a half-written pool:** every save used the same temporary file `<pool>.tmp`, so a second save deleted and re-made it while the first was still writing, and the first then swapped the *second's* file into place and crashed with a traceback.
+
+Now `add`, `make-demo`, `stamp-model`, `issue`, `issue-leads` and `reclaim` (dry runs too) hold an exclusive lock on `<pool>.lock` from reading the pool to their last write, and a second one stops at once without touching anything:
+
+    Refusing: another challenge_pool command is using this pool file (process 2247, started
+    2026-12-05T13:13:19Z). Wait for it to finish, then run this one again: two at once could send
+    the same hidden test twice or lose tests you just added. Nothing was changed. Lock file: ...
+
+- **`status` still works** while another command runs: it only reads, and the pool file is always swapped in whole.
+- **Each save has its own temporary file** (owner-only, removed if the write fails), so no process can swap in another's file. `init` checks "already exists?" again under the lock, so two `init`s can't both write.
+- **Nothing to clean up:** the operating system drops the lock when the command ends, even after a crash or `kill -9` (tested). `issue-leads` calls `issue` once per lead in the same process and takes the lock once.
+- **The lock file is checked like the coordinator's:** owner-only, a planted link or a file other users can change is refused (its target untouched), and a note in it that isn't exactly `pid=... since=...` is never printed (a test plants escape codes there). A missing pool gets the usual "make one with `init` first" and leaves no lock file behind.
+
+After: the same three runs sent each test once, `add` was refused with the message above (and worked when run again), no traceback, no stray files. Proof: 27 tests in `tests/test_pool_lock.py`, most running the second command as a real process at the exact moment the first is waiting on the coordinator or between its read and its write; **24 fail on the old code**, the other 3 check what must stay true (`status` reads during a run, the lock is free after a refusal, a missing pool's message). 20 deliberate breaks of the new code, **20 caught**. **Limits:** advisory `flock`, same machine only; no lock on Windows; not reliable for a pool on a network drive; something that writes the pool file without this tool (an editor, your own script) isn't stopped. A cron job that collides with a hand-run command skips that turn (exit 2) rather than waiting. Software only.
+
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 
 Track F asks to show dispatch to two workers, accepted and rejected receipts, and how the coordinator handles duplicate, malformed, expired and replayed submissions. `python -m app.rehearsal` does that list from the outside, over HTTP, acting as two workers (`<run id>-gpu0`, `<run id>-gpu1`) that each get a one-time enrollment code:
