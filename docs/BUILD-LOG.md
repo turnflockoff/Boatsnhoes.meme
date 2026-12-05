@@ -3132,3 +3132,45 @@ What those mean in plain words:
 2. **Readers need a lock too, not only writers.** Reading something while it's half-changed gives you a mix of old and new: here, the old key with a history that already says it's retired.
 3. **When you check the time matters.** `rotate` read the clock, then waited for the lock. Anything that happened in between looks like it happened "after" the rotation. Read the clock once you hold the lock.
 4. **A note on a shared lock can lie.** Many processes can hold a shared lock, but only one note fits in the file. So a short visitor (a report being signed) shouldn't overwrite the note of the long-running holder (the coordinator).
+
+## 2026-12-05 (UTC): one change at a time to the public logbook (0.5.125)
+
+**Why this, this hour.** The open PR's CI is green, it merges cleanly, and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so this is another pass of the "code audit" item. The last three hours each found a file that two commands could change at once (the hidden-test pool, the signing key). I looked for the next file like that, and the most important one left was the public logbook: `reports/`, which goes live on the site and where nothing published can ever be replaced.
+
+**Found (on 0.5.124, real processes).** `publish_report add` checks a period against what is already published, then writes it. I paused the first `add` right after its checks (a slow disk is enough) and started a second one:
+
+```
+add report-2 (period UNTIL..T0+400)   -> exit 0  "published 2027-01-15T0801Z_2027-01-15T0806Z"
+add report-3 (period UNTIL..T0+500)   -> exit 0  "published 2027-01-15T0801Z_2027-01-15T0808Z"
+publish_report check                  -> "overlaps the period before it"
+                                         "'previous' doesn't name the period before it"
+
+add report-1  (same one, twice)       -> exit 0  "published ..."
+                                      -> exit 1  Traceback ... OSError: [Errno 39] Directory not empty
+```
+
+What those mean in plain words:
+- **Both said "published", and the logbook broke.** Both runs checked against the same old index, so neither saw the other. CI would turn red on the pull request, and the only fix is deleting a published period by hand, which the logbook is built never to do.
+- **The same command twice crashed** with a Python error instead of a plain message.
+- **One more gap:** every run wrote `index.json` through the same temporary name (`index.json.partial`), so one run could swap in another's half-written index. A link planted under that name even sent the index into another file.
+
+**Shipped (`publish-lock-v1`)**
+- **`add` and `keys` now hold a lock** (`reports.lock`, next to `reports/`) from their first check to their last write. A second one stops at once: "another publish_report command is changing this reports folder (`publish_report add`, process 805, ...). Wait for it to finish, then run this one again ... Nothing was changed."
+- **`reports.lock` is in a new `.gitignore`** at the repo root, so it is never committed or put on the site.
+- **`check` and `add --dry-run` still run any time**: they only read.
+- **The index is written through a temporary file of its own**, removed if the write fails, and readable by everyone as before.
+
+**Proof**
+- The same two runs after the fix: one `published`, one `refused` (exit 2, no traceback), and `check` passes.
+- 18 tests in `tests/test_publish_lock.py`, most with a real second process started while the first is between its checks and its writes. **12 fail on the old code.** The other 6 check things that must stay true (`check` and `--dry-run` still work while it's held, the lock is free after `kill -9`, after a refusal and after success).
+- I broke the new code 14 ways on purpose (no lock for `add` or `keys`, lock dropped before writing, shared instead of exclusive, links followed, file checks skipped, any note printed, no note, lock file open to all, any command name allowed, wrong lock path, the shared temp name back, no cleanup after a failed write, index not readable by everyone): **14 of 14 caught**.
+- Lint (ruff): the new files are clean; `app/publish_report.py` shows the same 2 old notes as before.
+- **Full suite on the working tree: 3,710 passed, 2 skipped** (the root-only test, and the release check that needs a clean tree), run in the foreground in two halves. Before this change: 3,692.
+
+**Honest limits:** same machine only, like the other locks; nothing on Windows or for a folder on a network drive. Two people publishing from two different clones aren't stopped by this: that shows up as a merge conflict on `reports/index.json` in the pull request, and CI's `check` refuses the result. Nothing here ran on a GPU, and no period has been published yet (that still waits for real rigs).
+
+**What you learned**
+1. **"Check, then write" needs a lock around both.** If two runs both check before either writes, both checks pass on the same old picture. The lock makes the second run look at the picture *after* the first one is done.
+2. **The worst bugs are the ones that say "done".** A crash is annoying, but two clean "published" messages that leave a broken logbook are worse: you'd only find out when CI turns red.
+3. **Some things are built to never be undone.** The logbook never replaces a published period, which is what makes it trustworthy. That same rule means a mistake can't be fixed later, so it has to be stopped before it happens.
+4. **A `.gitignore` keeps working files out of the repo.** `reports.lock` is a scratch file for your machine only; listing it there means `git add` skips it, so it never reaches GitHub or the website.

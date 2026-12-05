@@ -36,6 +36,11 @@ request yourself, and it goes live on the site when that is merged into main.
 `check` re-checks everything already in the folder (file hashes, signatures, every report
 against its copy, every copy against the one before) and changes nothing. CI runs it.
 
+One change at a time (`publish-lock-v1`, app/publish_lock.py): `add` and `keys` hold an
+exclusive lock on `<folder>.lock` (`reports.lock`, git-ignored) from their first check to
+their last write, so two runs can't both pass the checks against the same old index. A
+second one stops at once and changes nothing. `check` and `add --dry-run` don't lock.
+
 Key rotations (`reports-key-v1`, code audit pass 29). A rotation usually happens because the
 old key may have been stolen. Without the history the logbook can't tell which key was in
 use when, so "trust the old and the new key" let the old key sign any period, including one
@@ -67,6 +72,7 @@ Simulated, off-chain points only.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -74,11 +80,13 @@ import re
 import shutil
 import sqlite3
 import sys
+import tempfile
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from . import json_file, rewards, tasks
+from . import json_file, publish_lock, rewards, secret_file, tasks
 from .ledger import Ledger
 from .ledger_compare import CompareError, compare_copies
 from .key_rotation import HISTORY_FORMAT, RotationError, check_history
@@ -107,6 +115,22 @@ NOTICE = ("Simulated, off-chain points from a test network. Not tokens, not mone
 
 class PublishError(ValueError):
     pass
+
+
+@contextlib.contextmanager
+def _changing(folder: Path, cmd: str) -> Iterator[None]:
+    """`add` and `keys` change the folder only while holding its lock, from their first
+    check to their last write (`publish-lock-v1`, app/publish_lock.py). A second one
+    stops at once with PublishError and changes nothing."""
+    try:
+        lock = publish_lock.hold(folder, cmd)
+        lock.__enter__()
+    except (publish_lock.PublishBusy, secret_file.UnsafeFileError) as exc:
+        raise PublishError(str(exc)) from None
+    try:
+        yield
+    finally:
+        lock.__exit__(None, None, None)
 
 
 def _sha256(path: Path) -> str:
@@ -232,6 +256,11 @@ def publish_keys(source: Path, folder: Path) -> dict[str, Any]:
     isn't a valid chain, one that rewrites or shortens what is published, and one under
     which a period already published turns out to be signed by a retired key."""
     folder = Path(folder)
+    with _changing(folder, "keys"):
+        return _publish_keys(Path(source), folder)
+
+
+def _publish_keys(source: Path, folder: Path) -> dict[str, Any]:
     try:
         new = _load_key_history(Path(source))
     except FileNotFoundError:
@@ -466,15 +495,31 @@ def _rules_shape_ok(value: Any) -> bool:
 
 
 def _write_json(path: Path, data: Any) -> None:
-    tmp = path.with_name(path.name + ".partial")
-    tmp.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
-    tmp.replace(path)
+    """Write a temporary file of its own next to `path`, then swap it in whole. (Before
+    `publish-lock-v1` every run shared `<name>.partial`, so one could swap in another's
+    half-written index.)"""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".partial")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(data, indent=2, sort_keys=True) + "\n")
+        os.chmod(tmp, 0o644)  # published files are public; mkstemp makes them owner-only
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 def publish(report_path: Path, copy_path: Path, folder: Path, public_key: str | None,
             now: int, min_wait_hours: int = DEFAULT_MIN_WAIT_HOURS) -> dict[str, Any]:
-    """Check, then write the period's folder and add it to the index."""
+    """Check, then write the period's folder and add it to the index. Holds the folder's
+    lock throughout, so two runs can't both pass the checks against the same old index."""
     folder = Path(folder)
+    with _changing(folder, "add"):
+        return _publish(report_path, copy_path, folder, public_key, now, min_wait_hours)
+
+
+def _publish(report_path: Path, copy_path: Path, folder: Path, public_key: str | None,
+             now: int, min_wait_hours: int) -> dict[str, Any]:
     entry = plan(report_path, copy_path, folder, public_key, now, min_wait_hours)
     folder.mkdir(parents=True, exist_ok=True)
     final = folder / entry["id"]

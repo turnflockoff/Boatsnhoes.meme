@@ -1517,6 +1517,28 @@ Now:
 
 After: the same paused rotation, `report --sign` → exit 2 with the message above, no file written, no signed period recorded; `show` → "a key rotation is running"; the rotation finishes and a report signed afterwards uses the new key and passes the publish check. Proof: 22 tests in `tests/test_key_read.py` (real second processes, one of them a real `rotate` paused at exactly that moment), **15 fail on the old code**; the other 7 check what must stay true. 16 deliberate breaks of the new code, **15 caught**; the one missed (`load` back to `load_or_create`) changes nothing unless the key file is deleted in the instant between two lines. **Limits:** same as `key-lock-v1` (advisory `flock`, one machine, nothing on Windows); `GET /v1/rewards/report?sign=true` signs with the coordinator's key in memory, which the coordinator's own lock already covers; a script of your own that reads the key isn't stopped. Software only.
 
+## One `publish_report` change at a time (0.5.125, `publish-lock-v1`)
+
+Code audit, sixty-first pass: **two `publish_report` commands changing the public logbook at once.** `add` checks a period against what is already published (no overlap, after the last one, no gap, history unchanged, key allowed by the published key history), then writes the period's folder and `reports/index.json`. Nothing stopped a second `add` (or a `keys`) from passing the same checks against the same old index. Shown on 0.5.124 with real processes, the first `add` paused after its checks (a slow disk is enough):
+
+- **Two different reports for overlapping periods** (`[UNTIL, T0+400)` and `[UNTIL, T0+500)`) both printed `published ...` and exit 0. `publish_report check` (and so CI) then refused the folder: "overlaps the period before it" and "'previous' doesn't name the period before it". Published periods are never replaced, so the only way out was deleting one by hand.
+- **The same `add` twice:** both copied into the same staging folder, and the second ended in a Python traceback (`OSError: [Errno 39] Directory not empty`) after the first had published.
+- **The index went through one fixed temporary name** (`index.json.partial`) shared by every run, so one run could swap in another's half-written index, and a link planted under that name sent the index into another file and then became `index.json` itself.
+
+Now:
+
+- **`add` and `keys` hold an exclusive lock on `<folder>.lock`** (`reports.lock` next to `reports/`, listed in the repo's `.gitignore`, so it is never committed or published) from their first check to their last write. A second one stops at once and changes nothing:
+
+      refused: another publish_report command is changing this reports folder (`publish_report add`,
+      process 805, started 2026-12-05T16:12:42Z). Wait for it to finish, then run this one again: two
+      at once could publish overlapping periods that can never be taken back. Nothing was changed.
+
+- **`check` and `add --dry-run` don't lock**: they only read, and every file is swapped in whole.
+- **The index and key history are written through temporary files of their own** (removed if the write fails), readable by everyone as before (`0644`).
+- Same lock-file rules as the other locks: owner-only, a planted link or a file others can change is refused (target untouched), only a strict `pid=... since=... cmd=add|keys` note is ever printed, and the operating system drops the lock when the process ends, even after `kill -9`.
+
+After: the same two runs give one `published` and one clean `refused` (exit 2), and `check` passes. Proof: 18 tests in `tests/test_publish_lock.py` (real second processes started while the first is between its checks and its writes), **12 fail on the old code**; the other 6 check what must stay true (`check` and `--dry-run` still read, the lock is freed after `kill -9`, after a refusal and after success, no lock where the system has none). 14 deliberate breaks of the new code, **14 caught**. **Limits:** advisory `flock`, same machine only; nothing on Windows or for a folder on a network drive. Two people publishing from two different clones aren't stopped: that shows up as a merge conflict on `reports/index.json` in the pull request, and CI's `check` refuses the result. Software only.
+
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 
 Track F asks to show dispatch to two workers, accepted and rejected receipts, and how the coordinator handles duplicate, malformed, expired and replayed submissions. `python -m app.rehearsal` does that list from the outside, over HTTP, acting as two workers (`<run id>-gpu0`, `<run id>-gpu1`) that each get a one-time enrollment code:

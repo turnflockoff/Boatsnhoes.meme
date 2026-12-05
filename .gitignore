@@ -1,0 +1,3 @@
+# Lock file `python -m app.publish_report add|keys` holds while it changes reports/
+# (publish-lock-v1). Never commit or publish it.
+/reports.lock
