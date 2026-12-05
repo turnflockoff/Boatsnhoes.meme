@@ -410,12 +410,17 @@ def main(argv: list[str] | None = None) -> int:
                 key_path = args.key_file or default_signing_key_path()
                 if not key_path.exists():  # never mint a fresh key nobody has pinned
                     raise SigningKeyError(f"coordinator key file not found: {key_path}")
-                signer = ManifestSigner.load_or_create(key_path)
-                report = sign_report(report, signer, now)
-                if not is_copy:  # the signed period's end becomes a recorded time
-                    ledger.record_signed_report(now, args.since, until,
-                                                report["report_sha256"])
-        except (ReportError, SigningKeyError, ValueError) as exc:
+                # `key-read-v1`: load and sign under the key's shared lock, so a rotation
+                # can't be half-way through (a report signed with the key it is retiring)
+                # and can't start until this signature is made and recorded.
+                from . import key_lock
+                with key_lock.reading(key_path, key_lock.ROLE_SIGN):
+                    signer = ManifestSigner.load(key_path)  # never creates one
+                    report = sign_report(report, signer, now)
+                    if not is_copy:  # the signed period's end becomes a recorded time
+                        ledger.record_signed_report(now, args.since, until,
+                                                    report["report_sha256"])
+        except (ReportError, SigningKeyError, ValueError) as exc:  # incl. UnsafeFileError
             print(str(exc), file=sys.stderr)
             return 2
         text = json.dumps(report, indent=2, sort_keys=True) + "\n"

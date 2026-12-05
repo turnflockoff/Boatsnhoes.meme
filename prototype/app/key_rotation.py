@@ -53,6 +53,7 @@ import argparse
 import json
 import os
 import secrets
+import time
 from pathlib import Path
 from typing import Any
 
@@ -267,7 +268,7 @@ def _write_history(path: Path, rotations: list[dict[str, Any]]) -> None:
         raise
 
 
-def rotate(key_path: Path, now: int, handover: ManifestSigner | None = None,
+def rotate(key_path: Path, now: int | None, handover: ManifestSigner | None = None,
            required_handover_key: str | None = None) -> dict[str, Any]:
     """Replace the coordinator key at `key_path` with a new one and record a handover signed
     by both (and by the offline `handover` key, if given). Safe to re-run after a crash: it
@@ -276,7 +277,10 @@ def rotate(key_path: Path, now: int, handover: ManifestSigner | None = None,
 
     `required_handover_key` is the public handover key the coordinator announces
     (`COORDINATOR_HANDOVER_PUBLIC_KEY`). When it is set, the rotation is refused unless
-    `handover` is that key: workers that pinned it would refuse an unsigned handover and stop."""
+    `handover` is that key: workers that pinned it would refuse an unsigned handover and stop.
+
+    `now=None` reads the clock once the lock is held (`key-read-v1`, what the command line
+    does), so a report signed just before the rotation can't end after `rotated_at`."""
     key_path = Path(key_path)
     if not key_path.exists():
         raise SigningKeyError(f"{key_path} does not exist; start the coordinator once (or run "
@@ -285,6 +289,8 @@ def rotate(key_path: Path, now: int, handover: ManifestSigner | None = None,
     # it refuses (changing nothing) while a coordinator serves with this key or another
     # rotation runs.
     with key_lock.rotating(key_path):
+        if now is None:
+            now = int(time.time())
         return _rotate_locked(key_path, now, handover, required_handover_key)
 
 
@@ -354,8 +360,6 @@ def make_handover_key(out: Path, signing_key_path: Path) -> ManifestSigner:
 
 
 def main(argv: list[str] | None = None) -> int:
-    import time
-
     from .config import default_signing_key_path, handover_public_key_env
 
     parser = argparse.ArgumentParser(description="Rotate or show the coordinator signing key")
@@ -384,7 +388,7 @@ def main(argv: list[str] | None = None) -> int:
             handover = (ManifestSigner.load(args.handover_key_file)
                         if args.handover_key_file else None)
             required = handover_public_key_env()
-            entry = rotate(path, int(time.time()), handover, required)
+            entry = rotate(path, None, handover, required)  # time read under the lock
             print(f"rotated     {entry['old_fingerprint']} -> {entry['new_fingerprint']}")
             print(f"handover    #{entry['sequence']} saved in {history_path(path)}")
             if handover is not None:
@@ -404,8 +408,11 @@ def main(argv: list[str] | None = None) -> int:
         if not path.exists():
             print(f"error: {path} does not exist")
             return 2
-        signer = ManifestSigner.load_or_create(path)
-        rotations = check_current_key(path, signer.public_key_hex)
+        # `key-read-v1`: read the key and its history under the key's shared lock, so a
+        # rotation in progress is named as such (not "a rotation was interrupted").
+        with key_lock.reading(path, key_lock.ROLE_SHOW):
+            signer = ManifestSigner.load(path)
+            rotations = check_current_key(path, signer.public_key_hex)
         print(f"current     {signer.fingerprint}")
         for e in rotations:
             extra = (f"  + handover key {e.get('handover_fingerprint', '?')}"

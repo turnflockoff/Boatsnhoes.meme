@@ -3089,3 +3089,45 @@ What those mean in plain words:
 2. **A program keeps its own copy of a key in memory.** Changing the file on disk doesn't change what a running program uses. That's why the coordinator has to be stopped, and why it now re-checks the file as it starts.
 3. **Shared vs. exclusive locks.** Many readers can hold a *shared* lock together (several coordinators using one key); one writer needs it *exclusively* (the rotation). It's the same idea as a library book that many people can read in the room but only one can take home to rewrite.
 4. **Some mistakes can't be undone, so stop them up front.** A lost handover can't be signed again because the old private key is already gone. When there's no undo, the only safe fix is to refuse the second run before it changes anything.
+
+## 2026-12-05 (UTC): signing a report never overlaps a key rotation (0.5.124)
+
+**Why this, this hour.** The open PR's CI is green, it merges cleanly, and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so this is another pass of the "code audit" item. Last hour's entry ended with an honest limit: "a tool that reads the key without this lock (`python -m app.rewards report --sign` ...) isn't stopped." So I checked whether that limit actually hurts.
+
+**Found (on 0.5.123, real processes).** A real `key_rotation rotate` paused at the moment between saving the new handover and swapping the new key in (a slow disk is enough), and the two other tools run against it:
+
+```
+rotate (paused after saving its handover)
+rewards report --sign          ->  exit 0  "wrote r.json ... signed_by=04b8-3ba0-11df-ddc8"   (the OLD key)
+key_rotation show              ->  exit 2  "a rotation was interrupted; run `python -m app.key_rotation rotate` to finish it"
+rotate finishes                ->  exit 0  "rotated 04b8-... -> 5ead-..."
+publish_report would say       ->  "signed by 04b8-..., a key handed over at 1796483454, but the period
+                                    ends at 1796483455: a retired key can't have signed it (old key stolen or kept?)"
+```
+
+What those mean in plain words:
+- **The report was signed with the key being thrown away.** It said "done", the ledger noted that period as signed, and the public logbook would later refuse it, with a message that makes it look like a thief signed it. If you rotated *because* the key might be stolen, that's exactly the confusion you don't want.
+- **`show` gave the wrong advice.** It told you to "finish" a rotation that was still running.
+- **One more gap:** `rotate` read the clock *before* it took the lock, so a report signed a split second earlier with the old key could still end one second "after" the rotation and be refused the same way.
+
+**Shipped (`key-read-v1`)**
+- **Both tools now hold the key's *shared* lock while they read it.** During a rotation they stop at once and change nothing: "a key rotation is running on this signing key (process 556, ...). Wait for it to finish, then try again ... Nothing was signed or recorded."
+- **A rotation refuses while they read the key** ("a reward report is being signed with this key ... Wait a moment and rotate again ... Nothing was changed.").
+- **A running coordinator and any number of readers share the lock**, so signing a report while the coordinator runs works as before.
+- **The lock's note stays honest.** A reader that finds the lock free writes its own note; one that finds a coordinator there leaves the coordinator's note alone. Otherwise, after one report, `rotate` would blame "a report being signed" by a process long gone instead of naming the running coordinator.
+- **`rotate` reads the clock after it takes the lock**, and `--sign` loads the key without ever creating a new one.
+
+**Proof**
+- The same paused rotation after the fix: `report --sign` → exit 2 with the message, no file written, no signed period recorded; `show` → "a key rotation is running"; the rotation finishes; a report signed afterwards carries the new key and passes the publish check.
+- 22 tests in `tests/test_key_read.py`, using real second processes (one is a real `rotate` paused at exactly that moment). **15 fail on the old code.** The other 7 check things that must stay true (a report signed just before a rotation still publishes, a missing key is never created, a killed signer frees the lock, only strict notes are printed).
+- I broke the new code 16 ways on purpose (no lock for `--sign` or `show`, the clock read before the lock again, no shared lock after the exclusive check, note always or never written, wrong messages picked, any note printed, unknown roles allowed, lock never released, `load` back to `load_or_create`): **15 of 16 caught**. The missed one (`load_or_create`) only matters if the key file is deleted in the instant between two lines, which a test can't show without faking a race. I also removed one change the breaks showed was redundant (an extra error type already covered by `ValueError`).
+- Lint (ruff): the new files are clean; `app/rewards.py` and `app/key_rotation.py` show the same old notes as before.
+- **Full suite on the working tree: 3,692 passed, 2 skipped** (the root-only test, and the release check that needs a clean tree), run in the foreground in two halves. Before this change: 3,670 passed on the working tree.
+
+**Honest limits:** same as last hour's lock (one machine, nothing on Windows, not for a key on a network drive). A script of your own that reads the key isn't stopped. Signing through the coordinator's API (`GET /v1/rewards/report?sign=true`) uses the key the running coordinator holds, which its own lock already covers. Nothing here ran on a GPU.
+
+**What you learned**
+1. **Write down your limits, then come back to them.** Last hour's "honest limits" line pointed straight at this hour's bug. A known gap you write down is a to-do list; one you don't is a surprise.
+2. **Readers need a lock too, not only writers.** Reading something while it's half-changed gives you a mix of old and new: here, the old key with a history that already says it's retired.
+3. **When you check the time matters.** `rotate` read the clock, then waited for the lock. Anything that happened in between looks like it happened "after" the rotation. Read the clock once you hold the lock.
+4. **A note on a shared lock can lie.** Many processes can hold a shared lock, but only one note fits in the file. So a short visitor (a report being signed) shouldn't overwrite the note of the long-running holder (the coordinator).

@@ -1492,7 +1492,30 @@ Now, with one lock file per signing key, `<key>.lock`:
 - **The history file and the worker's pinned key are saved through temporary files of their own** (removed if the write fails), so two savers never move each other's file.
 - **Operator health** shows `signing_key_lock` (`held`, and why not). Nothing to clean up: the operating system drops the lock when the process ends, even after `kill -9` (tested). The lock file is owner-only, a planted link or a file others can change is refused (target untouched), and only a note exactly like `pid=... since=... role=coordinator` is ever printed.
 
-After: the rotation under a running coordinator is refused and the coordinator keeps serving the one key on disk; the overlapping rotations give one handover and one clean refusal, and the key printed is the key on disk; 0 of 600 pin swaps fail. Proof: 18 tests in `tests/test_key_lock.py` (one with a real uvicorn, several with real second processes started at the exact moment the first is between reading and writing), **16 fail on the old code**; the other 2 check what must stay true (the lock is free after `kill -9`, the note pattern is strict). 20 deliberate breaks of the new code, **20 caught** (the first run missed one: health claiming a lock it no longer held; a test now checks it). **Limits:** advisory `flock`, same machine only; no lock on Windows or for a key on a network drive; `uvicorn --lifespan off` skips the coordinator's side; a tool that reads the key without this lock (`python -m app.rewards report --sign`, a script of your own) and a key file replaced by hand aren't stopped. Software only.
+After: the rotation under a running coordinator is refused and the coordinator keeps serving the one key on disk; the overlapping rotations give one handover and one clean refusal, and the key printed is the key on disk; 0 of 600 pin swaps fail. Proof: 18 tests in `tests/test_key_lock.py` (one with a real uvicorn, several with real second processes started at the exact moment the first is between reading and writing), **16 fail on the old code**; the other 2 check what must stay true (the lock is free after `kill -9`, the note pattern is strict). 20 deliberate breaks of the new code, **20 caught** (the first run missed one: health claiming a lock it no longer held; a test now checks it). **Limits:** advisory `flock`, same machine only; no lock on Windows or for a key on a network drive; `uvicorn --lifespan off` skips the coordinator's side; a script of your own that reads the key without this lock and a key file replaced by hand aren't stopped (`rewards report --sign` and `key_rotation show` take it since 0.5.124, `key-read-v1` below). Software only.
+
+## Signing a report or showing the key never overlaps a rotation (0.5.124, `key-read-v1`)
+
+Code audit, sixtieth pass: **the tools that read the coordinator's signing key while a rotation runs.** 0.5.123 stopped a rotation from running under a coordinator, but two other tools read the same key file without the lock: `python -m app.rewards report --sign` and `python -m app.key_rotation show`. Shown on 0.5.123 with real processes, a `rotate` paused between saving its handover and swapping the new key in (a slow disk is enough):
+
+- **`rewards report --sign`** printed `wrote report.json ... signed_by=04b8-...` and exit 0. That is the key the rotation was retiring. The ledger recorded the period as signed, and `publish_report` would later refuse the report: "signed by 04b8-..., a key handed over at 1796483454, but the period ends at 1796483455: a retired key can't have signed it (old key stolen or kept?)". If you rotated *because* the key might be stolen, the report also looks exactly like one the thief signed.
+- **`key_rotation show`** said "a rotation was interrupted; run `python -m app.key_rotation rotate` to finish it" while the rotation was still running.
+- And the rotation's own time (`rotated_at`) was read *before* it took the lock, so a report signed with the old key in that gap could end a second after `rotated_at`, with the same refusal at publish time.
+
+Now:
+
+- **Both tools hold the key's shared lock while they read it** (`key_lock.reading()`). During a rotation they stop at once:
+
+      a key rotation is running on this signing key (process 556, started 2026-12-05T15:12:20Z).
+      Wait for it to finish, then try again: a report signed now would carry the key being retired,
+      and the public logbook would refuse it. Nothing was signed or recorded. Lock file: ...
+
+- **A rotation refuses while one of them reads the key** ("a reward report is being signed with this key (process ...). Wait a moment and rotate again ... Nothing was changed."). A coordinator and any number of readers share the lock, so signing beside a running coordinator works as before.
+- **A reader that finds the lock free writes its own note; one that finds a coordinator there leaves the coordinator's note alone**, so a later refusal still says "a coordinator is running" and not "a report is being signed" by a process long gone.
+- **`rotate` reads the clock once it holds the lock**, so a report signed just before it always ends at or before `rotated_at`.
+- **`--sign` loads the key without ever creating one**, even if the file disappears between the "file exists" check and the read.
+
+After: the same paused rotation, `report --sign` → exit 2 with the message above, no file written, no signed period recorded; `show` → "a key rotation is running"; the rotation finishes and a report signed afterwards uses the new key and passes the publish check. Proof: 22 tests in `tests/test_key_read.py` (real second processes, one of them a real `rotate` paused at exactly that moment), **15 fail on the old code**; the other 7 check what must stay true. 16 deliberate breaks of the new code, **15 caught**; the one missed (`load` back to `load_or_create`) changes nothing unless the key file is deleted in the instant between two lines. **Limits:** same as `key-lock-v1` (advisory `flock`, one machine, nothing on Windows); `GET /v1/rewards/report?sign=true` signs with the coordinator's key in memory, which the coordinator's own lock already covers; a script of your own that reads the key isn't stopped. Software only.
 
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 

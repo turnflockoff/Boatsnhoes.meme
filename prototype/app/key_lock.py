@@ -32,11 +32,24 @@ Never waits. The operating system drops the lock when the process ends, even on 
 `kill -9`. The lock file is owner-only, never a planted link, and only a note that looks
 exactly like `pid=123 since=... role=coordinator` is ever printed.
 
+Readers too (`key-read-v1`, code audit sixtieth pass, 0.5.124). Shown on 0.5.123 with real
+processes: `rewards report --sign` run while a rotation was between writing its handover
+and swapping the key in printed "wrote ... signed_by=<old key>" and exit 0, so the period
+was signed (and recorded as signed in the ledger) by the key the rotation was retiring, and
+`publish_report` would later refuse it ("a retired key can't have signed it (old key stolen
+or kept?)"); `key_rotation show` at the same moment told the operator "a rotation was
+interrupted; run rotate to finish it" while it was still running. Now both hold the key's
+SHARED lock while they read it (`reading()`): they refuse while a rotation runs (nothing
+signed, nothing recorded), and a rotation refuses while they read. A reader that finds the
+lock free writes its own note; one that finds a coordinator (or another reader) already
+holding it leaves that note alone, so a later refusal still names the coordinator. And the
+rotation's time (`rotated_at`) is now read once the lock is held, so a report signed just
+before it can't end after it.
+
 Honest limits: advisory `flock`, same machine only. No lock on Windows (`held` is False);
 not reliable for a key on a network drive; `uvicorn --lifespan off` skips the coordinator's
-side. A tool that reads the key without this module (`rewards report --sign` from the
-command line, a script of your own) isn't stopped, and replacing the key file by hand
-isn't either.
+side. A script of your own that reads the key without this module isn't stopped, and
+replacing the key file by hand isn't either.
 """
 from __future__ import annotations
 
@@ -57,14 +70,18 @@ except ImportError:  # pragma: no cover - Windows: no advisory locks
     fcntl = None  # type: ignore[assignment]
 
 RULE = "key-lock-v1"
+READ_RULE = "key-read-v1"
 ROLE_COORDINATOR, ROLE_ROTATE = "coordinator", "rotate"
+ROLE_SIGN, ROLE_SHOW = "sign", "show"  # `key-read-v1`: tools that read the key briefly
+_WHAT = {ROLE_SIGN: "a reward report is being signed with this key",
+         ROLE_SHOW: "`key_rotation show` is reading this key"}
 
 _O_CLOEXEC = getattr(os, "O_CLOEXEC", 0)
 _O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _O_NONBLOCK = getattr(os, "O_NONBLOCK", 0)
 _NOTE_BYTES = 200
 _NOTE = re.compile(r"pid=(\d{1,10}) since=(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ) "
-                   r"role=(coordinator|rotate)\n?\Z")
+                   r"role=(coordinator|rotate|sign|show)\n?\Z")
 
 
 class KeyBusy(SigningKeyError):
@@ -101,6 +118,10 @@ def _busy_for_rotate(path: Path, fd: int) -> KeyBusy:
                        "it to finish and check `python -m app.key_rotation show`: two at once "
                        "can lose a handover, and rigs pinned to the old key would then have "
                        "no signed chain to follow." + tail)
+    if role in _WHAT:  # `key-read-v1`
+        return KeyBusy(f"{_WHAT[role]}{who}. Wait a moment and rotate again: a rotation in "
+                       "the middle of it could leave a report signed by the key being "
+                       "retired." + tail)
     return KeyBusy(f"a coordinator is running with this signing key{who}. Stop it first, "
                    "then rotate, then start it again: a running coordinator keeps the old "
                    "key in memory and would go on serving it and signing jobs with it after "
@@ -108,7 +129,10 @@ def _busy_for_rotate(path: Path, fd: int) -> KeyBusy:
 
 
 def _busy_for_coordinator(path: Path, fd: int) -> KeyBusy:
-    _, who = _holder(fd)
+    role, who = _holder(fd)
+    if role in _WHAT:  # a reader in the instant it held the lock alone (`key-read-v1`)
+        return KeyBusy(f"{_WHAT[role]}{who}. Start the coordinator again in a moment. "
+                       f"Lock file: {say(str(path), 160)}")
     return KeyBusy(f"a key rotation is running on this signing key{who}. Wait for it to "
                    "finish, then start the coordinator again (it will load the new key). "
                    f"Lock file: {say(str(path), 160)}")
@@ -210,6 +234,50 @@ def rotating(key_path: str | os.PathLike[str]) -> Iterator[None]:
         except BlockingIOError:
             raise _busy_for_rotate(path, fd) from None
         _note(fd, ROLE_ROTATE)
+        yield
+    finally:
+        os.close(fd)  # closing drops the lock
+
+
+def _busy_for_reader(path: Path, fd: int, role: str) -> KeyBusy:
+    _, who = _holder(fd)
+    if role == ROLE_SIGN:
+        why = ("a report signed now would carry the key being retired, and the public "
+               "logbook would refuse it. Nothing was signed or recorded.")
+    else:
+        why = ("the key and its handover history don't match until it ends, so there is "
+               "nothing to show yet.")
+    return KeyBusy(f"a key rotation is running on this signing key{who}. Wait for it to "
+                   f"finish, then try again: {why} Lock file: {say(str(path), 160)}")
+
+
+@contextlib.contextmanager
+def reading(key_path: str | os.PathLike[str], role: str) -> Iterator[None]:
+    """Hold the key's SHARED lock for the `with` block while a tool reads the key
+    (`key-read-v1`). Never waits: raises KeyBusy if a rotation runs. A coordinator and other
+    readers may hold it too. Writes a note only when nobody else holds the lock, so the
+    note of a coordinator that serves on keeps naming it."""
+    if role not in _WHAT:
+        raise ValueError(f"unknown reader role {role!r}")
+    if fcntl is None:
+        yield
+        return
+    path = lock_path(key_path)
+    fd = _open(path)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            alone = True
+        except BlockingIOError:
+            alone = False
+        if alone:
+            _note(fd, role)
+        try:
+            # From exclusive to shared is not atomic on Linux (released, then taken again),
+            # so a rotation can slip in between: then this refuses like any other time.
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise _busy_for_reader(path, fd, role) from None
         yield
     finally:
         os.close(fd)  # closing drops the lock
