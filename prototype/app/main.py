@@ -94,6 +94,8 @@ class AuthRefused(HTTPException):
 # `ledger-pages-v1`: GET /v1/ledger pages. A cursor is "<accepted_at>:<job_id>", exactly as
 # the previous reply's `next_after` gave it.
 LEDGER_PAGES_RULE = "ledger-pages-v1"
+# `live-rule-v1`: rows name their tolerance rule in the operator's view only.
+LIVE_RULE_RULE = "live-rule-v1"
 DEFAULT_PAGE = 100
 LEDGER_CURSOR = re.compile(r"(\d{1,16}):([A-Za-z0-9_-]{1,80})")
 
@@ -1349,7 +1351,12 @@ def create_app(settings: Settings | None = None,
         result ever accepted and re-ran the whole consistency check, so one address asking
         four times a second (inside the request limit) could stall the coordinator for the
         rigs. The public point totals and consistency check (which read the whole ledger)
-        are now taken once per counts window, like the job counts (`totals_taken_at`)."""
+        are now taken once per counts window, like the job counts (`totals_taken_at`).
+
+        `live-rule-v1`: every reply names the tolerance rule each task type uses today
+        (`agree_rules`). The operator's rows also say which rule judged each compared result
+        (`agree_rule`, as in signed reports); public rows never do, because a held result and
+        a never-checked one look the same publicly and only the held one would name a rule."""
         if order not in ("oldest", "newest"):
             raise HTTPException(status_code=422, detail="order must be 'oldest' or 'newest'")
         cursor = None
@@ -1374,10 +1381,11 @@ def create_app(settings: Settings | None = None,
                                      + ["public-no-hashes-v1"]
                                      + ([public_counts.RULE]
                                         if counts["public_counts_interval_seconds"] else []))
-        rules = rules if operator else rules + [LEDGER_PAGES_RULE]
+        rules = rules if operator else rules + [LEDGER_PAGES_RULE, LIVE_RULE_RULE]
         entries, next_cursor = ledger.entries_page(cutoff, with_hashes=operator, limit=limit,
                                                    after=cursor,
-                                                   newest_first=order == "newest")
+                                                   newest_first=order == "newest",
+                                                   with_rules=operator)
         if operator:
             summary, summary_at = ledger_summary(cutoff), t
         else:
@@ -1387,7 +1395,9 @@ def create_app(settings: Settings | None = None,
                 "next_after": f"{next_cursor[0]}:{next_cursor[1]}" if next_cursor else None,
                 **summary, "totals_taken_at": summary_at,
                 "view": view, "public_settle_delay_seconds": delay,
-                "public_rules": rules, "hidden_fields": [] if operator else ["result_hash"],
+                "public_rules": rules,
+                "hidden_fields": [] if operator else ["result_hash", "agree_rule"],
+                "agree_rules": tasks.agree_rules_in_force(),
                 **counts,
                 "notice": "Simulated points only; not tokens or money."}
 

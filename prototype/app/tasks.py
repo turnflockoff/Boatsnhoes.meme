@@ -645,6 +645,12 @@ def agree_by_rule(rule: str | None, a: str, b: str) -> bool | None:
 EXECUTORS: dict[str, TaskExecutor] = {t.task_type: t for t in (Sha256Task(), LlmGenerateTask())}
 
 
+def agree_rules_in_force() -> dict[str, str]:
+    """`live-rule-v1`: each task type's tolerance rule name, sorted by task type. Read from
+    the executors every time, so `GET /v1/ledger` always says what this build applies."""
+    return {name: EXECUTORS[name].agree_rule for name in sorted(EXECUTORS)}
+
+
 # Input fingerprint (`input-fingerprint-v1`/`-v2`, threat model #11). Used to tell whether a new
 # hidden test is a near copy of one the rigs have already seen as a test. Two inputs get the
 # same fingerprint when their recognisable text differs only in letter case, spacing,

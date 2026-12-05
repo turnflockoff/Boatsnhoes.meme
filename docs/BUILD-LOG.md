@@ -2759,3 +2759,39 @@ verify against copy: OK
 2. **Add fields as "absent", not "empty".** Older reports had no `agree_rule`. If new code wrote `"agree_rule": null` on them, every old report's fingerprint would change and every old signature would stop checking out. Leaving the key out when there's nothing to say keeps old reports byte-identical.
 3. **Redaction is a whitelist, not a blacklist.** The copy doesn't "remove the secret bits" of a detail; it throws the whole detail away and writes back only the one thing allowed (`[rule=name]`). Then nothing new can sneak through when someone adds more text to the private log later.
 4. **Be lenient only where you have to, and say so.** A copy from before today can't have rule names, so the comparison forgives exactly that, nothing else, and prints `rule_names_checked: false` so a reader knows what wasn't checked.
+
+## 2026-12-05 (UTC): the live ledger says which "do two answers agree?" rules are in force, and the operator sees the rule behind each checked row (0.5.115)
+
+**Why this, this hour.** CI on the open PR is green, it has no merge conflicts, and `main` has nothing the drafts branch lacks. Every remaining unchecked item needs the rig or a decision from you. Last hour's entry ended with an honest limit: "the public live ledger (`GET /v1/ledger`) still doesn't show the rule." So this hour I looked at closing it, and found that closing it the obvious way would have opened a leak.
+
+**Found (on 0.5.114, in-process).** The obvious fix is to put `agree_rule` on every ledger row, like the signed reports do. Before doing that I listed what the public ledger shows for each kind of result, after the settle delay:
+
+```
+exact      deterministic-recompute  exact        | report: confirmed  rule: -
+tiebreak   schema-check             replicated   | report: confirmed  rule: collapse-whitespace-v1
+llm        schema-check             replicated   | report: confirmed  rule: collapse-whitespace-v1
+audit      schema-check             schema-only  | report: held       rule: collapse-whitespace-v1
+challenge  schema-check             schema-only  | report: held       rule: collapse-whitespace-v1
+unverified schema-check             schema-only  |                    rule: -
+```
+
+The `audit` and `challenge` rows (a re-check that disagreed, a failed hidden test: both **held**) look exactly like the `unverified` row (an AI answer nobody checked). That's on purpose: the live ledger shouldn't let a rig find out which of its results were disputed or were hidden tests. But only the held ones were *compared*, so only they would carry a rule name. A per-row name in public would have split them apart again.
+
+**Shipped (`live-rule-v1`)**
+- **Everyone sees the rules in force.** Every `GET /v1/ledger` reply now has `agree_rules`: `{"demo:sha256": "byte-exact-v1", "llm:generate": "collapse-whitespace-v1"}`. It's read from the code on every reply, so when the rule changes after the RX 470s are measured, the ledger says so by itself. It's the same for everyone, so it gives nothing away.
+- **You see the rule per row.** With the operator token, each row settled by a comparison has `agree_rule`, the same value the signed report gives for it (a test checks every row matches). Rows never compared have no key at all, and older ledgers look exactly as before. One database query per page, not per row.
+- **The public rows don't, on purpose.** The public reply now lists `live-rule-v1` in `public_rules` and `agree_rule` in `hidden_fields`, so a reader can see something is held back and why. Per-row names stay where they already were: signed reports and ledger copies, published per period, after the fact.
+
+**Proof**
+- 14 new tests in `tests/test_live_rule.py`; **9 fail on the old code**, the other 5 check things that must not change (public rows never get the key, older ledgers keep their exact rows). One test replays the finding above: a held row and a never-checked row show the same public fields, and only the operator's view tells them apart. One older test updated on purpose (`hidden_fields` now also lists `agree_rule`).
+- I broke the new code 12 ways on purpose (rule names on public rows, none on operator rows, the oldest comparison instead of the latest, `null` instead of leaving the key out, `hidden_fields` or `public_rules` not updated, the rules hard-coded instead of read from the code, the wrong order, any later event counted instead of only comparisons, the rules list only for the operator, only the first row on a page looked up, every row given a rule): **11 of 12 caught at first.** The 12th (counting any later event on the job) slipped through because in the test ledger the last event on a job always happened to be a comparison; a new test adds later non-comparison events, and now it's caught.
+- Lint (ruff): the new test file is clean; the changed app files have no new findings.
+- **Full suite on the working tree: 3,502 passed, 2 skipped** (the root-only test, as designed, and `test_release`'s "working tree has uncommitted changes" check, which skips until the commit).
+
+**Honest limits:** the rule itself is unchanged; it should only change with real numbers from the rig. The public still can't see per row which rule judged it until a period's report is published; that's the trade-off above, on purpose. Nothing here ran on a GPU.
+
+**What you learned**
+1. **Check what a new field reveals by what it's *missing* from.** A rule name only exists on rows that were compared. So adding it doesn't just say "which rule"; its absence says "never checked". Two rows that looked the same now wouldn't.
+2. **Sometimes the right fix for a gap is to close half of it.** The public gets the part that's the same for everyone (which rules are in force); the private part (which row was judged how) goes to the operator now and to the public later, in the per-period report.
+3. **Say what you hold back.** The public reply lists `agree_rule` under `hidden_fields`. Hiding something silently looks like a bug; hiding it out loud is a policy anyone can check.
+4. **A test that passes for a lucky reason isn't proof.** One deliberate break survived because the test data happened to line up. Adding one realistic event afterwards made the test honest.

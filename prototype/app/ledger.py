@@ -2213,13 +2213,19 @@ class Ledger:
     # -- reporting --------------------------------------------------------------------
     def entries_page(self, shown_up_to: int | None = None, with_hashes: bool = True,
                      limit: int = 100, after: tuple[int, str] | None = None,
-                     newest_first: bool = False
+                     newest_first: bool = False, with_rules: bool = False
                      ) -> tuple[list[dict[str, Any]], tuple[int, str] | None]:
         """`ledger-pages-v1`: at most `limit` accepted results in (accepted_at, job_id)
         order (or the reverse), starting after the row `after` names, and the cursor for
         the next page (None on the last one). Reads at most `limit + 1` rows through the
         `submissions_by_time` index, however big the ledger is. Same rows and same
-        withholding as `entries`."""
+        withholding as `entries`.
+
+        `with_rules` (`live-rule-v1`, operator view only): each row compared with another
+        answer gets `agree_rule`, the rule named by its latest comparison event, exactly as
+        `reward_rows` gives it; rows never compared (or from before rule names) get no key.
+        Never for the public view: there a held row and a never-checked row look the same
+        on purpose, and only the compared one would name a rule."""
         if not 1 <= limit <= MAX_PAGE:
             raise ValueError(f"limit must be 1-{MAX_PAGE}")
         op, direction = ("<", "DESC") if newest_first else (">", "ASC")
@@ -2233,10 +2239,32 @@ class Ledger:
                 f"verifier_method, confidence FROM submissions {where}"
                 f"ORDER BY accepted_at {direction}, job_id {direction} LIMIT ?",
                 (*args, limit + 1)).fetchall()
-        more = len(rows) > limit
-        out = [self._public_entry(dict(row), shown_up_to, with_hashes) for row in rows[:limit]]
+            more = len(rows) > limit
+            rows = rows[:limit]
+            rules = self._latest_rules(db, [r["job_id"] for r in rows]) if with_rules else {}
+        out = []
+        for row in rows:
+            entry = self._public_entry(dict(row), shown_up_to, with_hashes)
+            if rules.get(row["job_id"]):  # absent, not null, like the signed reports
+                entry["agree_rule"] = rules[row["job_id"]]
+            out.append(entry)
         cursor = (out[-1]["accepted_at"], out[-1]["job_id"]) if more else None
         return out, cursor
+
+    @staticmethod
+    def _latest_rules(db: sqlite3.Connection, job_ids: list[str]) -> dict[str, str | None]:
+        """`live-rule-v1`: for each job, the rule its latest comparison event names (None
+        when it was never compared or no rule was recorded). One query for the page."""
+        if not job_ids:
+            return {}
+        decided = ",".join("?" * len(DECISION_EVENTS))
+        ids = ",".join("?" * len(job_ids))
+        found = db.execute(
+            "SELECT e.job_id, e.detail FROM events e WHERE e.id IN ("
+            f" SELECT MAX(id) FROM events WHERE job_id IN ({ids})"
+            f" AND event IN ({decided}) GROUP BY job_id)",
+            (*job_ids, *DECISION_EVENTS)).fetchall()
+        return {r["job_id"]: rule_in_detail(r["detail"]) for r in found}
 
     def entries_count(self) -> int:
         with closing(self._connect()) as db:
