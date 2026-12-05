@@ -117,10 +117,11 @@ def test_demo_worker_pins_the_coordinator_key_and_stops_if_it_changes(
     with pytest.raises(SystemExit, match="CHANGED"):
         load_or_pin_coordinator_key(impostor, pin)
     assert pin.read_text().strip() == info["public_key"]  # pin is never overwritten
-    # A key the operator handed over directly wins over first-contact pinning.
+    # A key the operator handed over directly wins over first-contact pinning, and since
+    # 0.5.109 (`given-key-pin-v1`) it is pinned, so later runs keep trusting it.
     assert load_or_pin_coordinator_key(impostor, tmp_path / "x.pub",
                                        info["public_key"].upper()) == info["public_key"]
-    assert not (tmp_path / "x.pub").exists()
+    assert (tmp_path / "x.pub").read_text().strip() == info["public_key"]
     with pytest.raises(SystemExit, match="Bad coordinator key"):
         load_or_pin_coordinator_key(impostor, tmp_path / "x.pub", "abc123")
 

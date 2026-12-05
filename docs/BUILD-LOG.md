@@ -2546,3 +2546,34 @@ In all three, `verify` printed **OK** and then starting the worker printed `EVIL
 3. **Some leaks are fixed where the data comes from, not where it lands.** The coordinator spent two hours making held jobs match normal work's rhythm, and could only shrink the leak. Making the rhythm itself random removes it.
 4. **Your test tools can change the result.** Running the suite under `nohup` made 4 signal tests fail, because `nohup` changes how the program reacts to a hang-up. Same code, different surroundings: always check a failure in a clean run before blaming the code.
 - **Full suite on the committed tree (b0340e3), run without `nohup`: 3,346 tests, 3,345 passing, 1 skipped** (the root-only test, as designed).
+
+## 2026-12-05 (UTC): the Quick start works as written, CI keeps it that way, and the worker keeps the key you gave it (0.5.109)
+
+**Why this, this hour.** PR #5 has green CI and no merge conflicts (GitHub's "blocked" means it waits for your review), and `main` has nothing the drafts branch lacks. Every GPU item left needs the rig or a decision from you. The last many hours went into ever-finer ways a cheating rig might spot a hidden test. This hour I went back to item 1 of the build's "definition of done" (`prompts/CLAUDE-CODE-IMPLEMENTATION-PROMPT.md`): *fresh clone setup works using documented steps*. Nothing tested that, so I did it by hand.
+
+**Shown before (fresh clone of 0.5.108, new venv, every Quick start line typed exactly as written):**
+- Coordinator started, worker enrolled: fine.
+- Queuing the demo job: **`403 job creation is disabled (set OPERATOR_TOKEN or SUBMITTER_TOKEN)`**. No step set a token, so a newcomer following the guide could never make a job.
+- The worker was started *before* any job existed, said "No queued jobs." and stopped, so the documented order never showed a job being done.
+- And a real security slip in the worker: a key given with `--coordinator-key` (the safe way, read out by the operator) was used for that one run and **never saved**. The guide's next step, "later runs reuse the pinned coordinator key", had nothing pinned, so it **trusted whatever key the server sent first** ("First contact: pinned..."). That's exactly what giving the key was meant to prevent. A `--handover-key` given on that run was silently ignored too.
+
+**Shipped**
+- **Quick start rewritten** (`prototype/README.md`): one `echo` line makes a random operator token and saves it into `.env` without showing it; terminal 2 queues the demo job *first*, then enrolls and runs the worker, then reads the ledger's live operator view. It also says what you should see at each step.
+- **`quickstart-v1`: CI runs it word for word.** `tests/test_quickstart.py` reads the README's shell blocks and runs them in a copy of the prototype folder with a real uvicorn coordinator and the real worker. The only changes: venv/pip lines skipped (the test already runs in an installed environment), port 8000 swapped for a free port, and the `<public key printed above>` placeholder filled in from what block 1 printed. It checks the job was accepted, the ledger shows 1 confirmed point, the token never appears in the output, the key was pinned owner-only, and the later run did *not* fall back to first-contact trust. If someone edits the guide into something that doesn't work, the build goes red.
+- **`given-key-pin-v1`: the worker keeps the key you gave it.** Nothing pinned yet: the given key is saved (owner-only) and the worker says so. A pin already there and the given key differs: the worker **stops**, names both fingerprints, and points out that after a planned rotation you just leave the option off (the worker follows the signed handover itself). A given `--handover-key` is pinned too. Pinning the given key never depends on what the server says.
+- **Incident plan and `key_rotation` notes updated:** after a stolen-key rotation without a handover key, delete the rig's `data/coordinator.pub` *before* starting it with the new `--coordinator-key`.
+
+**Proof**
+- 9 new tests; **7 fail on the old code** (the 2 that pass guard things that already held: a bad key is refused, no literal token in the guide).
+- 2 older tests changed on purpose: `test_signing.py` asserted the old behaviour (a given key is *not* saved), and `test_worker_guard.py` expected the job result as the worker's first printed line (the "pinned" line now comes first).
+- I broke the new code and the guide 13 ways on purpose (key not saved, saved in another form, handover key ignored, a differing key accepted, the rotation hint dropped, the token line removed or made too short, a typo in the task type, the ledger read without the token, a misspelled option, the later run with another rig name, the token echoed to the screen...). **13 of 13 caught.**
+- Lint (ruff): the new test file is clean; `demo_worker.py` has the same 1 older import-order finding as before.
+- **Full suite on the working tree: 3,355 tests, 3,353 passing, 2 skipped** (the root-only test, as designed, and a release test that only runs on a committed tree). Count on the committed tree follows below.
+
+**Honest limits:** this proves the guide on Linux with Python 3.13 and curl, with the CPU demo job only. It says nothing about the GPUs, and the venv/pip lines themselves aren't run in the test (CI already installs from the same lock file the same way). Nothing ran on a GPU.
+
+**What you learned**
+1. **Docs drift.** Each feature was tested, but nobody re-walked the guide after "you need a token to queue jobs" was added (0.5.19), so the guide quietly broke. A test that runs the guide itself is the cure.
+2. **"Pin" means "remember and insist".** Pinning a key is how a worker makes sure it's talking to *your* coordinator. A key used once and forgotten isn't pinned, so the next run starts trusting from scratch.
+3. **Trust on first use (TOFU)** means "believe whatever you see the first time, then hold on to it". It's how SSH works when it asks "are you sure you want to connect?". It's fine when nothing can intercept that first contact, and weak when something can. Giving the key out of band (read aloud, on paper) removes that weak moment, but only if the program keeps it.
+4. **When two trusted sources disagree, stop and ask a person.** If the key you typed and the key on file differ, guessing which one is right is how attacks slip through. The worker now stops and says why.

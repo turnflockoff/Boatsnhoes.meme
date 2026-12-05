@@ -998,30 +998,43 @@ are research references only. Their PoW/consensus implementations are not integr
 
 ## Quick start (Ubuntu)
 
+CI runs this section word for word on every push (`tests/test_quickstart.py`, `quickstart-v1`, since 0.5.109), so if a step here stops working, the build goes red. Before 0.5.109 it skipped the token, so queuing the demo job got `403`.
+
+Terminal 1, the coordinator (from the repository folder):
+
     cd prototype
     python3 -m venv .venv
     . .venv/bin/activate
     pip install --require-hashes -r requirements.lock   # exact versions, each file sha256-checked
     cp .env.example .env
-    python -m app.signing   # creates the signing key; share the printed public key
+    echo "OPERATOR_TOKEN=$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" >> .env
+    python -m app.signing   # creates the signing key; note the public_key line it prints
     uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers
 
-In another terminal, make a one-time code for the rig and start the worker with it:
+The `echo` line makes a fresh random operator token and saves it in `.env` without showing it. Without a token nobody can queue jobs (`403`). `.env` is in `.gitignore`: never commit it or paste the token anywhere.
+
+Terminal 2: queue a demo job, then make a one-time code for the rig and start the worker with it. Put the `public_key` from terminal 1 where it says so:
 
     cd prototype
     . .venv/bin/activate
+    OPERATOR_TOKEN=$(grep '^OPERATOR_TOKEN=' .env | cut -d= -f2-)
+    curl -s -X POST http://127.0.0.1:8000/v1/jobs -H "X-Operator-Token: $OPERATOR_TOKEN" \
+        -H 'Content-Type: application/json' \
+        -d '{"payload":"hello from Boats N Hoes","task_type":"demo:sha256"}'
     CODE=$(python -m app.workers enroll --owner owner-gpu0)
     python demo_worker.py --url http://127.0.0.1:8000 --worker-id rig-gpu0 --enrollment-code "$CODE" \
         --coordinator-key <public key printed above>
+    curl -s http://127.0.0.1:8000/v1/ledger -H "X-Operator-Token: $OPERATOR_TOKEN"
 
-Later runs reuse the saved worker key and the pinned coordinator key:
+What you should see: the job's signed details (`"job_id"`, `"signature"`), then the worker saying it pinned the key you gave, `200 {... "status": "accepted" ...}` for the job, and `No queued jobs.` (it stops when the queue is empty). The last line is the ledger: 1 simulated point, `"confirmed": 1`. That's the live operator view; without the token you'd see the public one, where a new result stays `pending` for an hour (`public-delay-v1`).
+
+Later runs (from `prototype/`, with the venv active) reuse the saved worker key and the coordinator key pinned on the first run (since 0.5.109, `given-key-pin-v1`; before, a key given with `--coordinator-key` was used for that one run and the next run trusted whatever key the server sent):
 
     python demo_worker.py --url http://127.0.0.1:8000 --worker-id rig-gpu0
 
-Create a demo job using the API docs at http://127.0.0.1:8000/docs:
-- POST /v1/jobs with {"payload":"hello from Boats N Hoes","task_type":"demo:sha256"}, and your `OPERATOR_TOKEN` (or `SUBMITTER_TOKEN`) in the `x-operator-token` (or `x-submitter-token`) box. Without one you get `403`.
-- The demo worker claims and processes queued jobs.
-- GET /v1/ledger shows simulated points.
+If a later run is given a `--coordinator-key` that differs from the pinned one, the worker stops instead of guessing which is right. After a planned key rotation, just leave the option off: the worker follows the signed handover itself.
+
+The API docs at http://127.0.0.1:8000/docs list every route. A program that queues normal work should use its own `SUBMITTER_TOKEN` (it can only queue jobs) and `python -m app.submit send` (see "A submitter tool that queues normal work at random moments" above).
 
 ## Pinned dependencies and licenses (`deps-check-v1`, `bnh-deps-check/1`)
 

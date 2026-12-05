@@ -32,7 +32,9 @@ key file alone is no longer enough to move workers. Rotating then needs the stic
 What it still does NOT protect against: a thief with the coordinator key can sign jobs until
 you rotate, and workers that never pinned a handover key still follow any handover signed by
 the old and new key. After a suspected theft, rotate with the handover key at once; workers
-that have no handover key pinned need the new key out of band (`--coordinator-key`).
+that have no handover key pinned need the new key out of band: delete the rig's pinned
+`data/coordinator.pub`, then start the worker once with `--coordinator-key <new key>`, which
+pins it (`given-key-pin-v1`; a given key that differs from the pin stops the worker).
 
 Stop the coordinator before rotating: a running coordinator keeps signing with the key it
 loaded at start-up until it restarts.

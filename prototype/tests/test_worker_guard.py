@@ -395,4 +395,7 @@ def test_an_honest_job_still_runs_and_is_submitted(
         return httpx.Response(200, json=job)
     out = worker_main(tmp_path, monkeypatch, signer, claim, capsys, ["--once"])
     assert submitted == [f"/v1/jobs/{job['job_id']}/submit"]
-    assert out.startswith("200 ") and "accepted" in out
+    # Since 0.5.109 (`given-key-pin-v1`) the first line says the given key was pinned.
+    assert out.startswith("Pinned the coordinator key you gave")
+    result = out.split("\n", 1)[1]
+    assert result.startswith("200 ") and "accepted" in result

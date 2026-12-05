@@ -221,7 +221,8 @@ def load_or_pin_coordinator_key(client: httpx.Client, pin_file: Path,
                                 handover_given: str | None = None) -> str:
     """Return the coordinator public key this worker trusts.
 
-    - `given` (from the operator, out of band) is the strongest option: used as-is.
+    - `given` (from the operator, out of band) is the strongest option: used, and pinned
+      (see below).
     - Otherwise a key pinned on an earlier run is used. If the coordinator now serves a
       different key, the worker only moves to it when the coordinator also shows a chain of
       handovers from the pinned key to the new one, each signed by both keys (a planned
@@ -229,6 +230,8 @@ def load_or_pin_coordinator_key(client: httpx.Client, pin_file: Path,
       offline handover key, every step must ALSO be signed by that key, so a stolen
       coordinator key file alone can't move the worker. Anything else and the worker stops:
       a person has to decide whether this is still the real coordinator.
+    - A key given by the operator (--coordinator-key / BNH_COORDINATOR_KEY) is pinned if
+      nothing is pinned yet, and must match the pin otherwise (`given-key-pin-v1`).
     - First run with neither: trust on first use. Fetch, print the fingerprint so the owner
       can compare it with the operator's, and save it (readable by this user only).
     - Either way, once the worker trusts the served key, it pins the offline handover key
@@ -239,7 +242,25 @@ def load_or_pin_coordinator_key(client: httpx.Client, pin_file: Path,
             parse_public_key(given)
         except ValueError as exc:
             raise SystemExit(f"Bad coordinator key: {exc}") from exc
-        return given.strip().lower()
+        given = given.strip().lower()
+        # `given-key-pin-v1`: the operator's key is pinned, so later runs without
+        # --coordinator-key keep trusting it instead of whatever a server sends first.
+        # Before 0.5.109 it was used for this run only and a later run fell back to
+        # trust on first use. A --handover-key given alongside is pinned too.
+        load_handover_pin(pin_file, handover_given)
+        pinned = read_pin(pin_file, "pinned coordinator key")
+        if pinned is None:
+            save_key(pin_file, given)
+            print(f"Pinned the coordinator key you gave ({fingerprint(given)}) in {pin_file}. "
+                  "Later runs use it without --coordinator-key.")
+        elif pinned != given:
+            raise SystemExit(
+                f"The coordinator key you gave ({fingerprint(given)}) differs from the one "
+                f"pinned in {pin_file} ({fingerprint(pinned)}). Check with the operator. If "
+                f"they rotated the key, run without --coordinator-key: the worker follows a "
+                f"signed handover by itself. Delete {pin_file} only if they really replaced "
+                f"the key without one.")
+        return given
     handover = load_handover_pin(pin_file, handover_given)
     try:
         response = request_json(client, "GET", "/v1/coordinator/key")
