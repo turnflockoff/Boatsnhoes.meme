@@ -516,7 +516,7 @@ class Ledger:
                  auditor_pick: str = "uniform", tiebreak_decides: str = "always",
                  untrusted: bool = False,
                  stale_checker: Callable[[], StaleCheck] | None = None,
-                 release_with_work_max: int = 0):
+                 release_with_work_max: int = 0, trust_window_seconds: int = 0):
         """`rng` picks auditors; the default uses the OS's secure randomness so workers
         can't predict who gets an audit. A worker counts as active for `active_seconds`
         after it last asked for a job, sent a result, or enrolled. An assigned worker has
@@ -539,9 +539,14 @@ class Ledger:
         handed out or assigned. Without it every job may go out (tools, older tests).
         `release_with_work_max` (`release-with-work-v1`): seconds a held re-check or hidden
         test of a task type whose normal work arrives in batches may wait, past its release
-        time, for the next normal job of its type; 0 = the timer alone releases them."""
+        time, for the next normal job of its type; 0 = the timer alone releases them.
+        `trust_window_seconds` (`audit-tier-v2`): audit_history() also counts
+        `checks_passed_recent`, the checks on results accepted in that many seconds before
+        now, and `tier_of` sees it; 0 = lifetime counts only, as in `audit-tier-v1`."""
         if release_with_work_max < 0:
             raise ValueError("release_with_work_max can't be negative")
+        if trust_window_seconds < 0:
+            raise ValueError("trust_window_seconds can't be negative")
         if auditor_pick not in AUDITOR_PICK_RULES:
             raise ValueError(f"unknown auditor_pick {auditor_pick!r}")
         if auditor_pick == "trusted-first" and tier_of is None:
@@ -561,6 +566,7 @@ class Ledger:
         self.untrusted = untrusted
         self.stale_checker = stale_checker
         self.release_with_work_max = int(release_with_work_max)
+        self.trust_window_seconds = int(trust_window_seconds)
         # `rig-fit-v1`: the model files each rig last said it has pinned (memory only; a
         # rig that hasn't said since this process started is not filtered on files).
         self._rig_pins: dict[str, frozenset[str]] = {}
@@ -1591,21 +1597,44 @@ class Ledger:
             (now - self.active_seconds, job_id)).fetchall()
         return [r["worker_id"] for r in rows]
 
-    def _audit_history_rows(self, db: sqlite3.Connection,
-                            worker_id: str | None = None) -> dict[str, dict[str, int]]:
-        """Per worker: results that passed an independent check, and strikes."""
+    def _audit_history_rows(self, db: sqlite3.Connection, worker_id: str | None = None,
+                            now: int | None = None) -> dict[str, dict[str, int]]:
+        """Per worker: results that passed an independent check, and strikes. With a trust
+        window (`audit-tier-v2`), also `checks_passed_recent`: passed checks on results
+        accepted at or after `now` minus the window. `now` defaults to the newest time in
+        the ledger (`ledger-clock-v1`)."""
         passed = ",".join("?" * len(PASSED_STATUSES))
         strikes = ",".join("?" * len(STRIKE_STATUSES))
+        window = self.trust_window_seconds
+        recent_sql, recent_args = "", ()
+        if window:
+            if now is None:
+                latest = db.execute(LATEST_TIME_SQL).fetchone()[0]
+                now = int(latest) if latest is not None else 0
+            recent_sql = (f", COALESCE(SUM(s.audit_status IN ({passed}) "
+                          f"AND s.accepted_at>=?), 0) AS checks_passed_recent ")
+            recent_args = (*PASSED_STATUSES, int(now) - window)
         sql = (f"SELECT w.worker_id, "
                f"COALESCE(SUM(s.audit_status IN ({passed})), 0) AS checks_passed, "
                f"COALESCE(SUM(s.audit_status IN ({strikes})), 0) AS strikes "
+               f"{recent_sql}"
                f"FROM workers w LEFT JOIN submissions s ON s.worker_id=w.worker_id "
                f"{'WHERE w.worker_id=? ' if worker_id else ''}"
                f"GROUP BY w.worker_id ORDER BY w.worker_id")
-        args = (*PASSED_STATUSES, *STRIKE_STATUSES, *((worker_id,) if worker_id else ()))
-        return {r["worker_id"]: {"checks_passed": int(r["checks_passed"]),
-                                 "strikes": int(r["strikes"])}
-                for r in db.execute(sql, args).fetchall()}
+        args = (*PASSED_STATUSES, *STRIKE_STATUSES, *recent_args,
+                *((worker_id,) if worker_id else ()))
+        rows = {}
+        for r in db.execute(sql, args).fetchall():
+            row = {"checks_passed": int(r["checks_passed"]), "strikes": int(r["strikes"])}
+            if window:
+                row["checks_passed_recent"] = int(r["checks_passed_recent"])
+            rows[r["worker_id"]] = row
+        return rows
+
+    def _blank_history(self) -> dict[str, int]:
+        """The record of a rig with no results (or an unknown id)."""
+        blank = {"checks_passed": 0, "strikes": 0}
+        return blank | {"checks_passed_recent": 0} if self.trust_window_seconds else blank
 
     def _target_candidates(self, db: sqlite3.Connection, target: tuple[str, str],
                            now: int) -> list[str]:
@@ -1631,7 +1660,7 @@ class Ledger:
         active = [r["worker_id"] for r in db.execute(
             "SELECT worker_id FROM workers WHERE revoked_at IS NULL AND last_seen_at IS NOT "
             "NULL AND last_seen_at>? ORDER BY worker_id", (now - self.active_seconds,))]
-        history = self._audit_history_rows(db)
+        history = self._audit_history_rows(db, now=now)
         return [w for w in active if self.tier_of(history[w]) == value]
 
     @staticmethod
@@ -1797,7 +1826,7 @@ class Ledger:
             if not target and self.auditor_pick == "trusted-first" and candidates:
                 # `auditor-pick-v1`: only the most trusted tier that has anyone eligible.
                 # Worked out now, from each rig's record at this moment.
-                history = self._audit_history_rows(db)
+                history = self._audit_history_rows(db, now=now)
                 assert self.tier_of is not None
                 candidates, tier = auditor_pool(candidates,
                                                 lambda w: self.tier_of(history[w]))
@@ -2004,7 +2033,7 @@ class Ledger:
             else:
                 candidates = self._eligible_auditors(db, job["job_id"], now)
                 if self.auditor_pick == "trusted-first" and candidates:
-                    history = self._audit_history_rows(db)
+                    history = self._audit_history_rows(db, now=now)
                     assert self.tier_of is not None
                     candidates, _ = auditor_pool(candidates,
                                                  lambda w: self.tier_of(history[w]))
@@ -2173,9 +2202,9 @@ class Ledger:
             # into `established` on its own.
             tb_worker = db.execute("SELECT worker_id FROM submissions WHERE job_id=?",
                                    (tb["job_id"],)).fetchone()["worker_id"]
-            history = self._audit_history_rows(db)
+            history = self._audit_history_rows(db, now=now)
             assert self.tier_of is not None
-            blank = {"checks_passed": 0, "strikes": 0}
+            blank = self._blank_history()
             winner_tier = self.tier_of(history.get(sides[0]["worker_id"], blank))
             tb_tier = self.tier_of(history.get(tb_worker, blank))
             if not tiebreak_settles(self.tiebreak_decides, [winner_tier, tb_tier]):
@@ -2475,14 +2504,16 @@ class Ledger:
                     "can agree on a wrong answer.",
         }
 
-    def audit_history(self, worker_id: str | None = None) -> dict[str, Any]:
+    def audit_history(self, worker_id: str | None = None,
+                      now: int | None = None) -> dict[str, Any]:
         """Threat model #1: per worker, how many of its accepted results passed an
         independent check and how many are strikes (see app/audit_policy.py). With a
-        `worker_id`, that worker's counts; without, a dict of every worker's counts."""
+        `worker_id`, that worker's counts; without, a dict of every worker's counts.
+        With a trust window, also `checks_passed_recent` as of `now` (`audit-tier-v2`)."""
         with closing(self._connect()) as db:
-            rows = self._audit_history_rows(db, worker_id)
+            rows = self._audit_history_rows(db, worker_id, now=now)
         if worker_id:
-            return rows.get(worker_id, {"checks_passed": 0, "strikes": 0})
+            return rows.get(worker_id, self._blank_history())
         return rows
 
     def audit_follow_through(self, worker_id: str | None = None) -> dict[str, Any]:

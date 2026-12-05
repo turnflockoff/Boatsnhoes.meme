@@ -2822,3 +2822,38 @@ The `audit` and `challenge` rows (a re-check that disagreed, a failed hidden tes
 2. **Show the meaning next to the name.** `collapse-whitespace-v1` means nothing to a visitor; "equal after collapsing whitespace" does. Because a name never changes meaning, the words can be checked against the code in CI.
 3. **Refuse what you can't explain.** If the code doesn't know a rule, it can't say what it means, so it won't publish it. Better a clear "update first" than a mystery word on a public page.
 4. **Every number on a public page needs a checker behind it.** The page shows what `index.json` says; CI makes sure `index.json` says what the signed report says. Add a field without that link and anyone with commit access could edit the page's story.
+
+## 2026-12-05 (UTC): trust has to be earned again after a long gap (0.5.117)
+
+**Why this, this hour.** CI on the open PR is green, it merges cleanly, and `main` has nothing the drafts branch lacks. Every remaining unchecked item needs the rig or a decision from you, so I went back to the threat model's list of planned fixes that need neither. Row #1 (lazy or fake AI answers) has had "weight by recent history instead of lifetime counts" on it since November.
+
+**Found (on 0.5.116, in-process).** A rig passes its checks, goes silent for 400 days, then comes back. The coordinator still called it `established` and re-checked its next AI answer at the low base rate (25%), exactly like a rig checked yesterday:
+
+```
+before (0.5.116):  tier established, rate 0.25, policy audit-tier-v1, next result: unaudited
+after  (0.5.117):  tier new,         rate 0.5,  policy audit-tier-v2, next result: pending re-check
+```
+
+A rig back after months away is the one most likely to have been sold, had its key copied, or had its model file swapped while nobody was watching. It shouldn't get the most relaxed treatment.
+
+**Shipped (`audit-tier-v2`)**
+- **Only recent checks count towards trust.** The ledger now counts, next to the lifetime number, how many checks a rig passed on results from the last `AUDIT_TRUST_DAYS` days (default 30). Only that recent number decides whether a rig is still `new`. It's measured against the coordinator's own clock, in the same query as before.
+- **It's used everywhere a tier is used:** the re-check rate when a result arrives, hidden tests aimed at a tier, and the two optional switches that lean on tiers (`AUDITOR_PICK=trusted-first`, `TIEBREAK_DECIDES=established-only`).
+- **Strikes still count forever.** Old good checks never wash out a failed hidden test or an outvote.
+- **You can see why.** The operator trust view shows both counts, the window, and a plain sentence when a rig is `new` only because its checks are old. Rigs see none of it (a test checks the public pages).
+- **Fully reversible.** `AUDIT_TRUST_DAYS=0` is the old rule exactly, and it's even called by the old name (`audit-tier-v1`), because a policy name never changes meaning. Added to `.env.example` and to the list of known setting names, so a typo of it stops the coordinator instead of being ignored.
+
+**Proof**
+- 10 new tests in `tests/test_trust_window.py`; **9 fail on the old code**. The 10th checks what must not change: a rig with recent checks stays `established`.
+- 3 older tests in `tests/test_audit_policy.py` updated on purpose: the policy's name is now `audit-tier-v2` by default and the counts include the recent one.
+- I broke the new code 13 ways on purpose (lifetime counts used anyway, the window's edge moved by one second, the window not passed to the ledger, the old name kept, the explanation dropped, the recent count missing for a rig with no results, `0` shown instead of "none", the default set to 0, a negative window accepted, the window measured from the wrong time, the recent count shown with the window off, no upper limit on the setting, strikes ignored when a recent count exists): **13 of 13 caught.**
+- Lint (ruff): the new test file is clean; the changed app files have the same 9 old findings as before, nothing new.
+- **Full suite on the working tree: 3,536 passed, 2 skipped** (the root-only test, as designed, and `test_release`'s "working tree has uncommitted changes" check, which skips until the commit).
+
+**Honest limits:** 30 days is a first guess, like the other numbers in the audit policy; it should be tuned once real rigs are running. A rig doing only a handful of jobs a month will stay `new` and be checked about half the time, which costs other rigs a little compute. A cheater who stays honest until trusted and then cheats while still busy is not affected by this; the base rate still catches each fake with 25% chance. Nothing here ran on a GPU.
+
+**What you learned**
+1. **Trust should have a shelf life.** "Passed 5 checks" means something about the rig *as it was then*. Counting only recent checks means trust has to be kept up, not just earned once.
+2. **Forgive slowly, forget good news faster than bad.** Good checks now expire after 30 days; strikes never do. Losing trust is cheap for an honest rig (it's just checked more); keeping a strike off the books would help a cheater.
+3. **A setting of 0 should mean "the old way", by name too.** With `AUDIT_TRUST_DAYS=0` the coordinator reports `audit-tier-v1`, so anyone reading a trust report knows exactly which rule produced it.
+4. **Test the edges, literally.** One test puts a check exactly 30 days old (counts) next to one 30 days and 1 second old (doesn't). Moving that edge by one second was one of the deliberate breaks, and it was caught.

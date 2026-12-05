@@ -35,6 +35,9 @@ class Settings:
     audit_rate_new: float = 0.5
     audit_rate_suspect: float = 1.0
     audit_new_until: int = 5
+    # `audit-tier-v2`: only checks on results from the last this-many days count towards
+    # leaving "new" (a rig back after a long gap earns trust again). 0 = lifetime (v1).
+    audit_trust_days: int = 30
     # Required for operator endpoints (challenges, audits, trust). Unset = those are disabled.
     operator_token: str | None = None
     # Phase 4: when a re-run disagrees, ask a third worker to break the tie.
@@ -275,6 +278,7 @@ def get_settings() -> Settings:
         audit_rate_new=_rate_env("AUDIT_RATE_NEW", 0.5),
         audit_rate_suspect=_rate_env("AUDIT_RATE_SUSPECT", 1.0),
         audit_new_until=_int_env("AUDIT_NEW_UNTIL", 5, 0, 100000),
+        audit_trust_days=_int_env("AUDIT_TRUST_DAYS", 30, 0, 3650),
         operator_token=operator_token,
         tiebreak=_bool_env("TIEBREAK", True),
         auditor_active_seconds=_int_env("AUDITOR_ACTIVE_SECONDS", 300, 10, 86400),

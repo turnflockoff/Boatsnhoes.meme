@@ -150,7 +150,9 @@ def create_app(settings: Settings | None = None,
                     # now are held back instead of handed to rigs that must refuse them.
                     stale_checker=tasks.stale_model_checker,
                     # `release-with-work-v1`: held jobs come out with batched normal work.
-                    release_with_work_max=settings.release_with_work_max_seconds)
+                    release_with_work_max=settings.release_with_work_max_seconds,
+                    # `audit-tier-v2`: only recent checks count towards leaving "new".
+                    trust_window_seconds=audit_policy.trust_days(settings) * 86400)
     # `storage-full-v1`: refuse new work under DISK_RESERVE_MB, warn under DISK_WARN_MB.
     disk = storage.StorageGuard(settings.database_path, settings.disk_reserve_mb,
                                 settings.disk_warn_mb, disk_free)
@@ -1184,11 +1186,26 @@ def create_app(settings: Settings | None = None,
         if not ledger.has_worker(worker_id):
             raise HTTPException(status_code=404, detail="unknown worker")
         # Operator-only: the tier says how closely this rig is watched (threat model #1).
-        decision = audit_policy.decide_for(ledger.audit_history(worker_id), settings)
-        return ledger.worker_trust(worker_id) | {
+        history = ledger.audit_history(worker_id, now=now())
+        decision = audit_policy.decide_for(history, settings)
+        days = audit_policy.trust_days(settings)
+        view = ledger.worker_trust(worker_id) | {
             "audit_tier": decision.tier, "audit_rate": decision.rate,
-            "checks_passed": decision.checks_passed, "strikes": decision.strikes,
-            "audit_policy": audit_policy.AUDIT_POLICY_VERSION}
+            "checks_passed": history["checks_passed"], "strikes": decision.strikes,
+            "audit_policy": audit_policy.policy_version(settings),
+            "checks_counted_for_days": days or None}
+        if days:
+            # `audit-tier-v2`: the count that decided the tier, and why a rig with enough
+            # checks in its life is still (or again) `new`.
+            view["checks_passed_recent"] = history["checks_passed_recent"]
+            if (decision.tier == "new"
+                    and history["checks_passed"] >= settings.audit_new_until > 0):
+                view["tier_note"] = (f"{history['checks_passed']} check(s) passed in its life, but "
+                                f"only {history['checks_passed_recent']} on results from the "
+                                f"last {days} days, under the {settings.audit_new_until} "
+                                "needed: re-checked at the new-rig rate until it has more "
+                                "(AUDIT_TRUST_DAYS)")
+        return view
 
     @app.get("/v1/rewards/report")
     def reward_report(since: int = Query(default=0, ge=0, le=input_limits.MAX_TIMESTAMP),
@@ -1290,7 +1307,7 @@ def create_app(settings: Settings | None = None,
         audit_release = tiebreak_release = None
         if (verdict.ok and verdict.needs_audit and job["job_kind"] == "work"
                 and rng.random() < audit_policy.decide_for(
-                    ledger.audit_history(worker_id), settings).rate):
+                    ledger.audit_history(worker_id, now=t), settings).rate):
             # `recheck-release-v1`: held until a random later second; the deadline counts
             # from then (and is signed again when it is released).
             audit_release = recheck_release_time(t)
