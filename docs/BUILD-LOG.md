@@ -3591,7 +3591,7 @@ In plain words:
 - 16 tests in `tests/test_durable.py`. **12 fail on the old code**; the other 4 check the new helper itself.
 - I broke the new code 20 ways on purpose (each flush removed in turn, the history flushed after the key swap instead of before, flush errors no longer swallowed, the sync setting dropped, `out_file`'s flush removed): **20 of 20 caught.**
 - Lint (ruff): the two new files are clean; the nine changed files show the same 16 old notes as before.
-- **Full suite on the working tree: 3,918 passed, 2 skipped** (the root-only test, and the release check that needs a clean tree), run in two halves. Before this change: 3,902.
+- **Full suite on the working tree: 3,918 passed, 2 skipped** (the root-only test, and the release check that needs a clean tree), run in two halves. Before this change: 3,902. After committing, the release check that needs a clean tree ran and passed too (`tests/test_release.py`, 54 of 54), so **on the committed tree: 3,919 passed, 1 skipped** (the root-only test).
 
 **Honest limits:** a flush is a request. A disk or USB stick that lies about having written (cheap drives with write caches do) can still lose data. Some file systems can't flush a folder at all; then the file is saved but not guaranteed, and that is not reported as an error (the same rule `out_file` already had). I did not cut any power: the tests prove the code *asks* the disk to keep what it said it saved, in the right order. Nothing ran on a GPU.
 
