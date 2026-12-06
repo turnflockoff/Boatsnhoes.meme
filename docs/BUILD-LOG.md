@@ -3510,7 +3510,7 @@ In plain words:
 - I broke the new code 15 ways on purpose (removed each of the six early checks, `exists` instead of `lexists`, no parent-folder check, fallback prints nothing, fallback prints raw text, `mode` ignored, `compare` report made public, "saved" claimed after a failure, the rehearsal's old writer put back, a half-written temp file left behind): **15 of 15 caught.**
 - One older test expected a raw `FileExistsError` from `rehearsal.write_report`; it now expects the plain-language error.
 - Lint (ruff): the new test file and `out_file.py` are clean; `gpu_sensors.py` and `hw_inventory.py` show the same 3 old notes as before. (Ruff also caught that a literal right-to-left character had slipped into my own test source, the very kind of hidden character the test is about; it's an escape now.)
-- **Full suite: 3,876 passed, 2 skipped** (the root-only test, and the release check that needs a clean tree), run in the foreground in two halves. Before this change: 3,859.
+- **Full suite: 3,876 passed, 2 skipped** (the root-only test, and the release check that needs a clean tree), run in the foreground in two halves. Before this change: 3,859. After committing, the release check that needs a clean tree ran and passed too (`tests/test_release.py`, 54 of 54), so **on the committed tree: 3,877 passed, 1 skipped** (the root-only test).
 
 **Honest limits:** this guards against slips and races on one machine, not against someone who can already write to the folder. The on-screen fallback lives only in your terminal, so copy it before closing the window. Nothing ran on a GPU; the "GPU test" here is a fake sysfs tree.
 
