@@ -3549,7 +3549,7 @@ In plain words:
 - 26 tests in `tests/test_release_files.py`. **25 fail on the old code**; the 26th checks something that must stay true (a missing folder is still made).
 - I broke the new code 16 ways on purpose (name check back to `exists`, each refusal removed, hashing before checking, no take-back, take-back ignoring which file it is, the old direct write, the old shared temp name, `verify` ignoring the result, following links, blocking on a pipe, reading a huge file whole, failing on a missing file, swallowing a write error, raw names): **15 of 16 caught.** The 16th (names in the mismatch message not cleaned) changes nothing visible, because the report printer cleans every line again.
 - Lint (ruff): the new test file is clean; `release.py` shows the same 2 old notes as before.
-- **Full suite on the working tree: 3,902 passed, 2 skipped** (the root-only test, and the release check that needs a clean tree), run in two halves. Before this change: 3,876.
+- **Full suite on the working tree: 3,902 passed, 2 skipped** (the root-only test, and the release check that needs a clean tree), run in two halves. Before this change: 3,876. After committing, the release check that needs a clean tree ran and passed too (`tests/test_release.py`, 54 of 54), so **on the committed tree: 3,903 passed, 1 skipped** (the root-only test).
 
 **Honest limits:** a `kill -9` in the instant between placing the two files can leave `release.json` alone (`verify` then notes the missing `SHA256SUMS`). `verify` can say the checksum file isn't the signed one, not who changed it. No real release has been made or signed yet (no signers chosen). Nothing ran on a GPU.
 
