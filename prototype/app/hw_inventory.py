@@ -6,8 +6,8 @@ Run it on the Ubuntu machine that holds the cards:
 
 What it does: reads /etc/os-release, runs three read-only commands (`uname -r`,
 `lspci -nnk`, `vulkaninfo --summary`), lists /dev/dri, and turns the results into a
-JSON report with plain-language findings. Hostname, username and device UUIDs are
-redacted before anything is printed or saved.
+JSON report with plain-language findings. Hostname, username, home folder names and device
+UUIDs are redacted before anything is printed or saved.
 
 What it never does: use sudo, install packages, change drivers or groups, download
 anything, or touch the GPUs beyond asking the system what it can see.
@@ -29,6 +29,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
+
+from app import out_file
 
 SCHEMA_VERSION = "bnh-hw-inventory/1"
 NOTE = ("This is an inventory of what the system reports. It is not proof that a GPU can run "
@@ -160,8 +162,16 @@ _UUID = re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{
                    r"[0-9a-fA-F]{12}\b")
 
 
+# A home folder names its owner even when the tool runs under another account (sudo) or the
+# folder's name differs from the login name, so the folder part is replaced on its own.
+_HOME_PATH = re.compile(r"(?<![\w.-])(/home/|/Users/|/var/home/)(?!\[user\])[^/\\\s\"'`:;,)\]]+")
+# Windows folder names often hold a space ("C:\Users\Jane Doe"), so up to the next separator.
+_WIN_HOME_PATH = re.compile(r"(?<![\w.-])([A-Za-z]:\\Users\\)(?!\[user\])[^\\/\"'\r\n]+")
+
+
 def _redactor(hostname: str | None, username: str | None) -> Callable[[Any], Any]:
-    rules: list[tuple[re.Pattern[str], str]] = [(_UUID, "[uuid]")]
+    rules: list[tuple[re.Pattern[str], str]] = [
+        (_UUID, "[uuid]"), (_HOME_PATH, r"\1[user]"), (_WIN_HOME_PATH, r"\1[user]")]
     for value, label in ((hostname, "[host]"), (username, "[user]")):
         if value:
             rules.append((re.compile(r"(?<![\w-])" + re.escape(value) + r"(?![\w-])"), label))
@@ -308,16 +318,19 @@ def main(argv: list[str] | None = None) -> int:
                                      description="Read-only GPU rig inventory (no sudo, no installs).")
     parser.add_argument("--out", help="write the JSON report here (refuses to overwrite)")
     args = parser.parse_args(argv)
+    if args.out:  # `rig-out-v1`: a used or impossible name is refused before reading anything
+        try:
+            out_file.check_new(Path(args.out), "Nothing was read or written.")
+        except out_file.OutFileError as exc:
+            print(f"refusing: {exc}", file=sys.stderr)
+            return 2
     report = collect_inventory()
     text = json.dumps(report, indent=2, sort_keys=True)
     if not args.out:
         print(text)
         return 0
-    try:
-        with open(args.out, "x", encoding="utf-8") as fh:
-            fh.write(text + "\n")
-    except FileExistsError:
-        print(f"refusing to overwrite {args.out}", file=sys.stderr)
+    if not out_file.save_or_show(Path(args.out), (text + "\n").encode("utf-8"),
+                                 what="inventory"):
         return 2
     for f in report.get("findings", []):
         print(f"[{f['level']}] {f['msg']}")

@@ -13,25 +13,45 @@ real person their own owner label. For a test where your own two RX 470s should 
 other, enroll them under two labels (for example `owner-gpu0` and `owner-gpu1`) and
 remember that agreement between them proves less.
 
+Hand the rig the coordinator's PUBLIC key together with the code (`first-contact-v1`,
+0.5.118): `enroll` prints it (`BNH_COORDINATOR_KEY=...`) and its fingerprint on stderr when
+the signing key file exists. A rig on another machine won't trust the key a server serves on
+first contact without it (or the fingerprint, or an explicit --trust-first-contact).
+Since `handover-handout-v1` (0.5.119) it also prints `BNH_HANDOVER_KEY=...` when the offline
+handover key is set (read from `.env` like the coordinator), so a rig that joins while the
+signing key is already stolen can't be handed the thief's handover key.
+
 CLI (needs the database file, not the API):
     python -m app.workers enroll --owner alice [--ttl 86400] [--db ./data/prototype.sqlite3]
     python -m app.workers revoke <worker_id>
     python -m app.workers list
+    python -m app.workers near
+
+`owner-near-v1` (0.5.120): `enroll` for a label nobody has used yet also prints, on stderr,
+existing labels it is close to (`bobby` next to `bob`, `bob2`, `alcie` next to `alice`), so
+the operator can stop and use the existing label if it's the same person. A hint, never a
+refusal. `near` lists such pairs already in the ledger.
 """
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import secrets
 import sys
 import time
 from pathlib import Path
 
+from . import config, key_rotation, ledger_clock, ledger_role, owners
+from .config import handover_public_key_env
 from .ledger import CoordinatorPaused, Ledger
 from .security import sha256_text
+from .screen import say
+from .signing import ManifestSigner, SigningKeyError, fingerprint
 
-OWNER_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+OWNER_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}\Z")
 MIN_TTL, MAX_TTL = 60, 7 * 86400
+HANDOUT_RULE = "handover-handout-v1"
 
 
 def new_enrollment_code() -> str:
@@ -50,8 +70,100 @@ def issue_code(ledger: Ledger, owner: str, ttl_seconds: int, now: int) -> tuple[
     if not MIN_TTL <= ttl_seconds <= MAX_TTL:
         raise ValueError(f"ttl must be between {MIN_TTL} and {MAX_TTL} seconds")
     code = new_enrollment_code()
+    # Saved as `owners.canonical(owner)`; raises owners.OwnerLookalike (a ValueError) if it
+    # reads as a different existing owner (`owner-name-v1`).
     ledger.create_enrollment(sha256_text(code), owner, now, now + ttl_seconds)
     return code, now + ttl_seconds
+
+
+def signing_key_path(db: Path) -> Path:
+    """Where the coordinator using `db` keeps its signing key: COORDINATOR_SIGNING_KEY_FILE,
+    else next to the database (as `Settings.resolved_signing_key_path`)."""
+    raw = os.getenv("COORDINATOR_SIGNING_KEY_FILE")
+    return Path(raw) if raw else db.parent / "coordinator-signing.key"
+
+
+def key_handout_lines(db: Path) -> list[str]:
+    """`first-contact-v1`: what to give the rig with its code, so its first run doesn't have
+    to trust whatever key a server serves. Reads the signing key only if it exists (never
+    creates one: that's the coordinator's first start or `python -m app.signing`) and
+    prints only its PUBLIC half. Since `handover-handout-v1` the offline handover key's
+    public half too (see `handover_handout_lines`)."""
+    path = signing_key_path(db)
+    signer: ManifestSigner | None = None
+    if not path.exists():
+        lines = [("No coordinator signing key yet: start the coordinator once (or run "
+                  "`python -m app.signing`), then give the rig the public key it prints "
+                  "(BNH_COORDINATOR_KEY) with this code.")]
+    else:
+        try:
+            signer = ManifestSigner.load(path)
+        except SigningKeyError as exc:
+            lines = [(f"Couldn't read the signing key to show its public half "
+                      f"({say(str(exc), 200)}). Give the rig the public key "
+                      "`python -m app.signing` prints.")]
+        else:
+            lines = ["Give the rig this too (PUBLIC keys, safe to share; first-contact-v1):",
+                     f"BNH_COORDINATOR_KEY={signer.public_key_hex}",
+                     (f"fingerprint {signer.fingerprint} (to read out over the phone: the "
+                      "rig can pass --expect-fingerprint instead)")]
+    return lines + handover_handout_lines(signer, path)
+
+
+def handover_handout_lines(signer: ManifestSigner | None, key_path: Path) -> list[str]:
+    """`handover-handout-v1` (threat model #9): the offline handover key goes to the rig with
+    its code. Before, a rig learned it only from the coordinator's announcement, signed by the
+    coordinator key, so a rig that first connected while that key was already stolen pinned
+    the THIEF's handover key, then refused the owner's rescue rotation and followed the
+    thief's. Read exactly as the coordinator reads it (`.env` included); a value the
+    coordinator would refuse to start with is explained, never handed out."""
+    try:
+        handover = handover_public_key_env()
+    except ValueError as exc:
+        return [(f"COORDINATOR_HANDOVER_PUBLIC_KEY is set but isn't a public key "
+                 f"({say(str(exc), 200)}); the coordinator won't start with it. Fix it, then "
+                 "give the rig BNH_HANDOVER_KEY with the code.")]
+    if handover is None:
+        return [("No offline handover key set (COORDINATOR_HANDOVER_PUBLIC_KEY), so there is "
+                 "none to hand out. Make one before rigs go online: `python -m "
+                 "app.key_rotation make-handover-key --out <USB stick>/bnh-handover.key` "
+                 "(see docs/plan/USER_TODO.md).")]
+    signing_keys: set[str] = set()
+    if signer is not None:
+        signing_keys.add(signer.public_key_hex)
+        try:
+            signing_keys |= key_rotation.retired_keys(
+                key_rotation.load_history(key_rotation.history_path(key_path)))
+        except key_rotation.RotationError:
+            pass  # the coordinator itself refuses a broken history at start
+    if handover in signing_keys:
+        return [("COORDINATOR_HANDOVER_PUBLIC_KEY is a coordinator signing key, not a separate "
+                 "offline key; the coordinator won't start with it, so it is not handed out. "
+                 "Make a real one with `python -m app.key_rotation make-handover-key`.")]
+    return [f"BNH_HANDOVER_KEY={handover}",
+            (f"handover fingerprint {fingerprint(handover)} (the offline key on your USB "
+             "stick: with it pinned, a stolen coordinator key can't move this rig to "
+             f"another key; {HANDOUT_RULE})")]
+
+
+def print_near(ledger: Ledger) -> int:
+    """`owner-near-v1`: one line per pair of owner labels close to each other, then a
+    summary. Names from an older ledger can hold anything, so they are printed safely."""
+    found = ledger.near_owner_names()
+    pairs = found["pairs"]
+    total = found.get("pairs_total", len(pairs))
+    for pair in pairs:
+        first, second = pair["owners"]
+        print(f"{say(first)}\t{say(second)}\t{owners.NEAR_WORDS[pair['why']]}")
+    if not pairs:
+        print(f"no owner labels close to each other ({owners.NEAR_RULE})")
+        return 0
+    shown = f" (first {len(pairs)} shown)" if total > len(pairs) else ""
+    print(f"{total} pair(s) of owner labels close to each other{shown} ({owners.NEAR_RULE}). "
+          "A hint only: they still count as different people, so their rigs can check each "
+          "other. If a pair is one person, revoke the rigs under one label and re-enroll "
+          "them under the other.")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -65,14 +177,32 @@ def main(argv: list[str] | None = None) -> int:
     rev = sub.add_parser("revoke", help="block a worker's key")
     rev.add_argument("worker_id")
     sub.add_parser("list", help="list workers (never shows keys)")
+    sub.add_parser("near", help="list owner labels close to each other, like bob and bobby "
+                                "(a hint: they may be one person)")
     args = parser.parse_args(argv)
 
     if not args.db.exists():
         print(f"database not found: {args.db}", file=sys.stderr)
         return 2
-    ledger = Ledger(args.db)
-    now = int(time.time())
+    try:
+        ledger = Ledger(args.db)
+    except ledger_role.NotLiveLedger as exc:  # `ledger-role-v1`: a backup, never written
+        print(str(exc), file=sys.stderr)
+        return 2
+    if args.cmd in ("list", "near"):
+        now = int(time.time())  # read-only
+    else:
+        try:
+            # `ledger-clock-v1`: never earlier than the newest time already in the ledger.
+            now = ledger_clock.tool_now(ledger.latest_time())
+        except (ledger_clock.ClockBehindError, ValueError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+    if args.cmd == "near":
+        return print_near(ledger)
     if args.cmd == "enroll":
+        # `owner-near-v1`: labels this one is close to, looked up before the code exists.
+        near, near_total = ledger.near_owners(args.owner)
         try:
             code, expires_at = issue_code(ledger, args.owner, args.ttl, now)
         except ValueError as exc:
@@ -83,8 +213,15 @@ def main(argv: list[str] | None = None) -> int:
                   "`python -m app.incident resume`", file=sys.stderr)
             return 3
         print(code)
-        print(f"owner={args.owner} expires_at={expires_at} (single use; share it privately)",
+        print(f"owner={owners.canonical(args.owner)} expires_at={expires_at} (single use; share it privately)",
               file=sys.stderr)
+        if near:
+            print(owners.near_notice(args.owner, near, near_total), file=sys.stderr)
+        # `handover-handout-v1`: read COORDINATOR_SIGNING_KEY_FILE and
+        # COORDINATOR_HANDOVER_PUBLIC_KEY from the coordinator's .env too, as it does.
+        config.load_env_file()
+        for line in key_handout_lines(args.db):
+            print(line, file=sys.stderr)
         return 0
     if args.cmd == "revoke":
         if not ledger.has_worker(args.worker_id):
@@ -96,7 +233,9 @@ def main(argv: list[str] | None = None) -> int:
     for w in ledger.list_workers():
         state = "revoked" if w["revoked_at"] is not None else (
             "active" if w["has_key"] else "no key (re-enroll)")
-        print(f"{w['worker_id']}\towner={w['owner'] or '-'}\t{state}")
+        # Names are checked on the way in since 0.5.52, but an older ledger can hold
+        # anything, so they are printed safely (`operator-screen-v1`).
+        print(f"{say(w['worker_id'])}\towner={say(w['owner'] or '-')}\t{state}")
     return 0
 
 

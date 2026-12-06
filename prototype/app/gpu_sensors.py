@@ -31,6 +31,8 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
+from app import out_file
+
 SCHEMA_VERSION = "bnh-gpu-sensors/1"
 NOTE = ("These are sensor readings published by the kernel driver. They are not proof that a "
         "GPU can run AI inference; that needs a real, reproducible run on each card.")
@@ -43,8 +45,8 @@ TEMP_WARN_C = 85.0           # warn at or above this edge temperature
 CRIT_MARGIN_C = 5.0          # ...or within this many degrees of the driver's own critical limit
 VRAM_WARN_FRACTION = 0.90    # warn when VRAM use reaches 90% of the card's total
 
-_CARD_RE = re.compile(r"^card\d+$")
-_DPM_RE = re.compile(r"^\s*(\d+):\s*(\d+)\s*Mhz\s*(\*)?\s*$", re.IGNORECASE)
+_CARD_RE = re.compile(r"^card\d+\Z")
+_DPM_RE = re.compile(r"^\s*(\d+):\s*(\d+)\s*Mhz\s*(\*)?\s*\Z", re.IGNORECASE)
 
 # The numbers we summarise in watch mode, in the order they are printed.
 METRICS = ("temp_c", "power_w", "vram_used_mib", "busy_percent", "sclk_mhz", "mclk_mhz", "fan_rpm")
@@ -329,9 +331,12 @@ def main(argv: list[str] | None = None, *, sysfs_root: Path = DEFAULT_SYSFS,
         parser.error(f"--samples must be between 1 and {MAX_SAMPLES}")
     if args.samples > 1 and not MIN_INTERVAL <= args.interval <= MAX_INTERVAL:
         parser.error(f"--interval must be between {MIN_INTERVAL:g} and {MAX_INTERVAL:g}")
-    if args.out and os.path.exists(args.out):
-        print(f"refusing to overwrite {args.out}", file=sys.stderr)
-        return 2
+    if args.out:  # `rig-out-v1`: a used or impossible name is refused before the watch
+        try:
+            out_file.check_new(Path(args.out), out_file.RAN_NOTHING)
+        except out_file.OutFileError as exc:
+            print(f"refusing: {exc}", file=sys.stderr)
+            return 2
 
     progress = (lambda i, now: _progress(i, now, args.samples)) if args.samples > 1 else None
     report = collect(sysfs_root=sysfs_root, cards=args.card, samples=args.samples,
@@ -340,12 +345,8 @@ def main(argv: list[str] | None = None, *, sysfs_root: Path = DEFAULT_SYSFS,
     if not args.out:
         print(text)
         return 0
-    try:
-        with open(args.out, "x", encoding="utf-8") as fh:
-            fh.write(text + "\n")
-    except FileExistsError:
-        print(f"refusing to overwrite {args.out}", file=sys.stderr)
-        return 2
+    if not out_file.save_or_show(Path(args.out), (text + "\n").encode("utf-8")):
+        return 2  # printed above instead (`rig-out-v1`)
     for f in report["findings"]:
         print(f"[{f['level']}] {f['msg']}")
     print(f"saved {args.out}")

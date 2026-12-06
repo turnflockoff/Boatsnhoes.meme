@@ -61,8 +61,10 @@ def make(tmp_path: Path, audit_rate: float = 1.0, operator_token: str | None = O
 
 
 def llm_payload(prompt: str = "Name a boat.") -> str:
+    # Written in the coordinator's standard form (`payload-form-v1`: keys in this order, no
+    # spaces), so tests can compare a job's signed payload with it directly.
     return json.dumps({"model_id": MODEL_ID, "prompt": prompt, "max_tokens": 16, "seed": 7,
-                       "timeout_s": 30})
+                       "timeout_s": 30}, ensure_ascii=False, separators=(",", ":"))
 
 
 def claim(client: TestClient, worker: str):
@@ -219,6 +221,7 @@ def test_passed_challenge_counts_as_confirmed(tmp_path: Path) -> None:
 
 def test_phase2_database_is_migrated(tmp_path: Path) -> None:
     path = tmp_path / "old.sqlite3"
+    path.touch(mode=0o600)  # owner-only, as the coordinator keeps it (secret-file-v1)
     db = sqlite3.connect(path)
     db.executescript("""
         CREATE TABLE jobs (job_id TEXT PRIMARY KEY, task_type TEXT NOT NULL, payload TEXT NOT NULL,

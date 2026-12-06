@@ -19,16 +19,35 @@ everything that is secret or not needed:
                 test was aimed at (a rig or a trust tier; trust tiers are operator-only),
                 event details
                 (they can contain owner names), worker capabilities and last-seen times
+    kept        on comparison events (re-check, tie-breaker, hidden test), only the name
+                of the tolerance rule used, e.g. `[rule=collapse-whitespace-v1]`
+                (`report-rule-v1`, 0.5.114), so a report naming the rule re-checks
     replaced    owner labels -> owner-1, owner-2, ... (same owner = same label)
                 payload hashes -> HMAC with a random key that is thrown away, so equal
                 inputs still look equal inside the copy but can't be matched to live jobs
     left out    jobs created at or after `until` (except re-checks of earlier jobs),
-                events at or after `until`, workers that joined later
+                events at or after `until` (except comparison events of kept jobs),
+                workers that joined later
 
 Rules: the period must be over, every job in it must be finished (no queued or leased
 jobs, no re-check still waiting), and the source ledger must pass its own consistency
 check. Deleted data is wiped (`secure_delete` + `VACUUM`), and the file is written to a
 temporary name first, so a failed export never leaves a half-redacted copy behind.
+
+Writing the file (`copy-export-v2`, code audit sixty-eighth pass, 0.5.132). Before, every
+export built its copy under one fixed name, `<out>.partial`, made by SQLite with the usual
+permissions, deleted whatever was there first, and moved it into place with a replace.
+Shown on 0.5.131 with real processes (docs/BUILD-LOG.md): until redaction finished that
+file was the *whole* ledger (hidden-test answers, prompts, AI answers) readable by every
+user while the ledger itself is owner-only, and a `kill -9` left it in the folder copies
+are published from, where git didn't ignore it; two exports to the same name at once
+crashed each other (once both, so no copy at all); and a file saved at the name meanwhile
+was replaced (exit 0). Now the name is checked first (any form, folder must exist), each
+run builds in a private, locked scratch file of its own (app/scratch_file.py, shared with
+`backup make`), the copy becomes readable by others only after redaction passed its
+checks, and it gets its real name with a hard link, which never replaces anything
+(app/out_file.py `place`). Leftovers of killed runs are removed by the next export to the
+same name, but only when no live run holds them.
 
 Trade-off (be honest about it): for the closed period, the copy shows which jobs were
 hidden re-runs and hidden tests and how they came out. Not their prompts or answers, but
@@ -37,7 +56,8 @@ It reveals nothing about jobs created after `until`. Share copies with a delay.
 Because each rig remembers the inputs it ran, the export is recorded in the live ledger
 (`ledger_copy_made`), and from then on the coordinator refuses to reuse the input of a
 hidden test from that period, or a near copy of it, as a new hidden test (`test-reuse-v2`,
-app/ledger.py). So always export from the live ledger, not from a backup of it.
+app/ledger.py). So always export from the live ledger: since `ledger-role-v1` (app/ledger_role.py) a
+backup, or a ledger a restore moved aside, is refused, because the record would land there.
 """
 from __future__ import annotations
 
@@ -53,9 +73,13 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-from .ledger import Ledger
+from . import copy_guard, ledger_clock, ledger_role, out_file, scratch_file
+from .ledger import DECISION_EVENTS, Ledger, rule_in_detail, rule_note
+from .screen import MAX_SCREEN_LINE_CHARS, say, say_lines
 
 COPY_FORMAT = "bnh-ledger-copy/1"
+EXPORT_RULE = "copy-export-v2"
+NOTHING_SHARED = "Nothing was written or recorded."
 OPEN_STATES = ("queued", "leased")
 
 
@@ -96,10 +120,24 @@ def _redact(db: sqlite3.Connection, until: int, now: int, salt: bytes) -> dict[s
     db.execute(f"DELETE FROM job_exclusions WHERE job_id {not_kept}")
     db.execute(f"DELETE FROM submissions WHERE job_id {not_kept}")
     db.execute(f"DELETE FROM jobs WHERE job_id {not_kept}")
-    db.execute(f"DELETE FROM events WHERE at >= ? OR (job_id IS NOT NULL AND job_id {not_kept})",
-               (until,))
+    # `report-rule-v1`: comparison events of kept jobs stay even when they happened at or
+    # after `until` (a re-check of an in-period result often settles after the period ends,
+    # and the report names the rule its latest comparison used). They add no timing that
+    # isn't already here: the re-check's own result, with its accepted time, is kept.
+    decided = ",".join("?" * len(DECISION_EVENTS))
+    db.execute(f"DELETE FROM events WHERE (job_id IS NOT NULL AND job_id {not_kept}) OR "
+               f"(at >= ? AND NOT (job_id IS NOT NULL AND event IN ({decided})))",
+               (until, *DECISION_EVENTS))
     db.execute("DELETE FROM events WHERE event LIKE 'enrollment%'")
+    # Every detail is dropped, except that a comparison event keeps the bare name of the
+    # tolerance rule it used (`[rule=collapse-whitespace-v1]`), nothing else from its text
+    # (job ids, trust tiers). Rule names come from the code, so this reveals nothing new.
+    named = [(rule_note(None, rule_in_detail(detail)), event_id) for event_id, detail in
+             db.execute(f"SELECT id, detail FROM events WHERE event IN ({decided})",
+                        DECISION_EVENTS).fetchall()]
     db.execute("UPDATE events SET detail = NULL")
+    db.executemany("UPDATE events SET detail = ? WHERE id = ?",
+                   [(d, i) for d, i in named if d is not None])
     db.execute("DELETE FROM enrollments")
 
     # Workers: keep anyone who joined before `until` or shows up in what we kept.
@@ -112,12 +150,16 @@ def _redact(db: sqlite3.Connection, until: int, now: int, salt: bytes) -> dict[s
         "UNION SELECT worker_id FROM events WHERE worker_id IS NOT NULL)", (until,))
     db.execute("UPDATE workers SET key_hash = NULL, capabilities = '[]', last_seen_at = NULL")
     db.execute("UPDATE workers SET revoked_at = NULL WHERE revoked_at >= ?", (until,))
+    # `owner-name-v1`: owners that differ only in letter case are one owner (the ledger's
+    # own comparisons ignore case), so they get one label here too.
+    # Relabelled row by row, so a real owner that happens to be called `owner-1` can't be
+    # merged with whoever was given that label first.
     owners: dict[str, str] = {}
-    for row in db.execute("SELECT owner FROM workers WHERE owner IS NOT NULL "
-                          "ORDER BY registered_at, worker_id").fetchall():
-        owners.setdefault(row[0], f"owner-{len(owners) + 1}")
-    for real, label in owners.items():
-        db.execute("UPDATE workers SET owner = ? WHERE owner = ?", (label, real))
+    rows = db.execute("SELECT worker_id, lower(owner) FROM workers WHERE owner IS NOT NULL "
+                      "ORDER BY registered_at, worker_id").fetchall()
+    for worker_id, real in rows:
+        label = owners.setdefault(real, f"owner-{len(owners) + 1}")
+        db.execute("UPDATE workers SET owner = ? WHERE worker_id = ?", (label, worker_id))
 
     for (job_id, payload_hash) in db.execute("SELECT job_id, payload_hash FROM jobs").fetchall():
         masked = hmac.new(salt, payload_hash.encode("utf-8"), hashlib.sha256).hexdigest()
@@ -136,6 +178,20 @@ def _redact(db: sqlite3.Connection, until: int, now: int, salt: bytes) -> dict[s
     return counts
 
 
+def refuse_unless_live(source: Path) -> None:
+    """`ledger-role-v1`: the record of a copy must land in the live ledger, or the
+    coordinator would hand out the period's hidden tests again (`test-reuse-v2`)."""
+    role = ledger_role.of_file(source)
+    if role == ledger_role.BACKUP:
+        raise CopyError("that file is a backup, not the live ledger: the record that this "
+                        "period's hidden tests were shared would land in the backup, and "
+                        "the coordinator would keep using them. Export from the live ledger")
+    try:
+        ledger_role.refuse_unless_live(role, "that file")
+    except ledger_role.NotLiveLedger as exc:
+        raise CopyError(f"{exc}; export from the live ledger") from None
+
+
 def export_copy(source: Path, dest: Path, until: int, now: int,
                 salt: bytes | None = None) -> dict[str, Any]:
     """Write a redacted copy of `source` covering everything before `until` to `dest`."""
@@ -146,21 +202,43 @@ def export_copy(source: Path, dest: Path, until: int, now: int,
         raise CopyError(f"database not found: {source}")
     if dest.resolve() == source.resolve():
         raise CopyError("the copy must be a different file from the ledger")
-    if dest.exists():
-        raise CopyError(f"{dest} already exists; pick a new file name")
-    if copy_info(source) is not None:
+    # `copy-export-v2`: the name is checked before anything is copied. Any form counts
+    # (a link to nothing too), and a missing folder is a plain refusal, not a traceback.
+    if os.path.lexists(dest):
+        raise CopyError(f"{say(str(dest), 160)} already exists; pick a new file name. "
+                        f"{NOTHING_SHARED}")
+    if not dest.parent.is_dir():
+        raise CopyError(f"folder {say(str(dest.parent), 160)} does not exist; make it first "
+                        f"or pick another --out. {NOTHING_SHARED}")
+    try:
+        source_info = copy_info(source)
+    except sqlite3.DatabaseError as exc:
+        raise CopyError(f"not a readable ledger: {exc}") from None
+    if source_info is not None:
         # Re-exporting a copy would also write the export record into a shared file.
         raise CopyError("that file is already a ledger copy; export from the live ledger")
+    refuse_unless_live(source)
     problems = Ledger(source).check_consistency()
     if problems:
         raise CopyError("ledger fails its own consistency check; fix it before sharing: "
                         + "; ".join(problems[:3]))
 
-    partial = dest.with_name(dest.name + ".partial")
-    for leftover in (partial, Path(f"{partial}-journal")):
-        leftover.unlink(missing_ok=True)
+    # A version before 0.5.132 left `<out>.partial` behind when it was killed: a full,
+    # unredacted ledger readable by every user. Those versions removed it at every start;
+    # so does this one (it never makes that name itself any more).
+    for legacy in (dest.with_name(dest.name + ".partial"),
+                   dest.with_name(dest.name + ".partial-journal")):
+        legacy.unlink(missing_ok=True)
+    scratch_file.sweep_leftovers(dest)  # only files no live run holds
+    try:
+        partial, hold = scratch_file.new_partial(dest)
+    except OSError as exc:
+        raise CopyError(f"can't write in {say(str(dest.parent), 160)}: "
+                        f"{exc.strerror or exc}. {NOTHING_SHARED}") from None
     try:
         # The backup API gives a consistent snapshot even while the coordinator is running.
+        # Until redaction is done this file is the whole ledger: it stays owner-only (0600,
+        # and SQLite gives its side files the same mode) and locked by `hold`.
         with closing(sqlite3.connect(source)) as src, closing(sqlite3.connect(partial)) as out:
             src.backup(out)
         with closing(sqlite3.connect(partial, isolation_level=None)) as db:
@@ -176,11 +254,19 @@ def export_copy(source: Path, dest: Path, until: int, now: int,
                 raise
             db.execute("VACUUM")  # drop free pages so nothing deleted can be recovered
         # Redaction must not break any invariant the report relies on.
-        after = Ledger(partial, read_only=True).check_consistency()
+        # Vetted like a stranger's copy would be, so every honest export opens cleanly.
+        try:
+            after = Ledger(partial, untrusted=True).check_consistency()
+        except copy_guard.UnsafeCopyError as exc:
+            raise CopyError(f"redacted copy fails the copy check: {exc}") from None
         if after:
             raise CopyError("redacted copy fails the consistency check: " + "; ".join(after[:3]))
-        partial.replace(dest)
-        file_sha256 = _file_sha256(dest)
+        os.fsync(hold)  # same file: the descriptor that holds the lock
+        file_sha256 = _file_sha256(partial)
+        # Redacted and checked: only now may others read it (it is meant to be published).
+        os.fchmod(hold, out_file.PUBLIC_MODE)
+        # Never replaces: a file that appeared at `dest` meanwhile is kept as it is.
+        out_file.place(partial, dest, mode=out_file.PUBLIC_MODE, what="the copy")
         # `test-reuse-v2`: from now on the hidden tests in this period are known to the rigs
         # that ran them. If this can't be written down, don't leave the copy around either.
         try:
@@ -189,61 +275,79 @@ def export_copy(source: Path, dest: Path, until: int, now: int,
             dest.unlink(missing_ok=True)
             raise CopyError("could not record the copy in the ledger, so it was deleted "
                             f"({type(exc).__name__}); nothing was shared") from None
+    except CopyError:
+        raise
+    except out_file.OutFileError as exc:
+        raise CopyError(f"{exc}. Nothing was recorded; run again with another name") \
+            from None
+    except sqlite3.DatabaseError as exc:
+        raise CopyError(f"export failed: {exc}. {NOTHING_SHARED}") from None
+    except OSError as exc:
+        raise CopyError(f"export failed: {exc.strerror or exc}. {NOTHING_SHARED}") from None
     finally:
-        for leftover in (partial, Path(f"{partial}-wal"), Path(f"{partial}-shm"),
-                         Path(f"{partial}-journal")):
-            leftover.unlink(missing_ok=True)
+        scratch_file.remove_with_side_files(partial)  # still holding the lock
+        os.close(hold)
     return {"format": COPY_FORMAT, "until": until, "created_at": now, **counts,
             "file_sha256": file_sha256}
 
 
 def copy_info(path: Path) -> dict[str, Any] | None:
-    """The copy's header, or None if `path` is a normal (unredacted) ledger."""
+    """The copy's header, or None if `path` is a normal (unredacted) ledger.
+
+    A copy may come from anyone, so it is vetted before it is believed (app/copy_guard.py,
+    `copy-open-v1`): plain ledger tables only, intact, one `copy_info` row. Raises
+    copy_guard.UnsafeCopyError (a sqlite3.DatabaseError) otherwise. Opening is read-only
+    and immutable, so it changes no bytes; a live WAL ledger still answers None."""
     path = Path(path)
-    if not path.exists():
-        raise FileNotFoundError(path)
-    # A plain read: it changes no bytes, and unlike mode=ro it also works on a live WAL ledger.
-    with closing(sqlite3.connect(path)) as db:
-        has = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='copy_info'"
-                         ).fetchone()
-        if not has:
-            return None
-        row = db.execute("SELECT format, until, created_at, note FROM copy_info").fetchone()
-    return {"format": row[0], "until": row[1], "created_at": row[2], "note": row[3]}
+    if not copy_guard.has_copy_info(path):
+        return None
+    return copy_guard.vet(path)
 
 
 def _compare_cli(older: Path, newer: Path, out: Path | None) -> int:
     from .ledger_compare import CompareError, compare_copies  # it imports this module
 
-    if out is not None and out.exists():
-        print(f"{out} already exists; pick a new file name", file=sys.stderr)
-        return 2
+    if out is not None:  # `out-file-v2`: refuse a used or impossible name before comparing
+        try:
+            out_file.check_new(out, out_file.CHECKED_NOTHING)
+        except out_file.OutFileError as exc:
+            print(f"not written: {exc}", file=sys.stderr)
+            return 2
     try:
         result = compare_copies(older, newer)
     except CompareError as exc:
-        print(str(exc), file=sys.stderr)
+        print(say(str(exc), MAX_SCREEN_LINE_CHARS), file=sys.stderr)
         return 2
+    # Both copies may come from someone else, and every name in a problem line (rigs, jobs,
+    # events) is read from them, so all of it is printed safely (`operator-screen-v1`). The
+    # --out JSON keeps the exact text.
     o, n, c = result["older"], result["newer"], result["compared"]
-    print(f"older: {o['file']} until={o['until']} sha256={o['sha256']}")
-    print(f"newer: {n['file']} until={n['until']} sha256={n['sha256']}")
-    print(f"compared {c['jobs']} jobs, {c['results']} results, {c['rigs']} rigs, "
-          f"{c['events']} events from the older copy")
+    lines = [f"older: {o['file']} until={o['until']} sha256={o['sha256']}",
+             f"newer: {n['file']} until={n['until']} sha256={n['sha256']}",
+             f"compared {c['jobs']} jobs, {c['results']} results, {c['rigs']} rigs, "
+             f"{c['events']} events from the older copy"]
     if result["ok"]:
-        print("OK: the newer copy keeps the older copy's history unchanged "
-              "(nothing edited, deleted or back-dated)")
+        lines.append("OK: the newer copy keeps the older copy's history unchanged "
+                     "(nothing edited, deleted or back-dated)")
     else:
-        print(f"PROBLEM: {result['problem_count']} difference(s) in history that was "
-              "already shared:")
-        for line in result["problems"]:
-            print(f"  - {line}")
+        lines.append(f"PROBLEM: {result['problem_count']} difference(s) in history that was "
+                     "already shared:")
+        lines += [f"  - {line}" for line in result["problems"]]
         hidden = result["problem_count"] - len(result["problems"])
         if hidden:
-            print(f"  ... and {hidden} more")
-    print(result["note"])
+            lines.append(f"  ... and {hidden} more")
+    lines.append(result["note"])
+    sys.stdout.write(say_lines(lines))
     if out is not None:
-        tmp = out.with_name(out.name + ".partial")
-        tmp.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
-        tmp.replace(out)
+        # Before 0.5.130: one fixed `<out>.partial` name for every run, renamed over `out`
+        # even if a file had appeared there. Now a temporary name of its own and a link
+        # that never replaces anything (`out-file-v2`).
+        try:
+            out_file.write_new(out, (json.dumps(result, indent=2, sort_keys=True)
+                                     + "\n").encode("utf-8"))
+        except out_file.OutFileError as exc:
+            print(f"not written: {exc}", file=sys.stderr)
+            return 2
     return 0 if result["ok"] else 1
 
 
@@ -272,18 +376,31 @@ def main(argv: list[str] | None = None) -> int:
         if not args.copy.exists():
             print(f"file not found: {args.copy}", file=sys.stderr)
             return 2
-        meta = copy_info(args.copy)
+        try:
+            meta = copy_info(args.copy)
+        except sqlite3.DatabaseError as exc:  # includes copy_guard.UnsafeCopyError
+            print(say(f"refusing to read {args.copy.name}: {exc}", MAX_SCREEN_LINE_CHARS),
+                  file=sys.stderr)
+            return 2
         if meta is None:
             print("not a ledger copy (this looks like a full, unredacted ledger)")
             return 1
-        print(f"format={meta['format']} until={meta['until']} created_at={meta['created_at']}")
-        print(f"sha256={_file_sha256(args.copy)}")
-        print(meta["note"])
+        # The header was written by whoever made the copy (`operator-screen-v1`).
+        sys.stdout.write(say_lines([
+            f"format={meta['format']} until={meta['until']} created_at={meta['created_at']}",
+            f"sha256={_file_sha256(args.copy)}", meta["note"]]))
         return 0
 
     try:
-        out = export_copy(args.db, args.out, args.until, int(time.time()))
-    except CopyError as exc:
+        # `ledger-role-v1`: say so before anything else (the clock rule below would
+        # otherwise read the backup's times).
+        refuse_unless_live(args.db)
+        # `ledger-clock-v1`: the export is recorded in the live ledger, never with a time
+        # earlier than one already there (and `until` must not be after it).
+        now = ledger_clock.tool_now(Ledger(args.db, read_only=True).latest_time()) \
+            if args.db.exists() else int(time.time())
+        out = export_copy(args.db, args.out, args.until, now)
+    except (CopyError, ledger_clock.ClockBehindError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
     print(f"wrote {args.out} until={out['until']} jobs={out['jobs']} "

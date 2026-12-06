@@ -12,6 +12,12 @@ Rules that keep logs safe to paste into a bug report:
   signatures) are replaced with "[redacted]" even if a caller passes them by mistake.
 - Request lines carry the path only: no query string, no headers, no body.
 - Nothing says which jobs are hidden audits or challenges.
+- Lines are plain printable ASCII (`log-screen-v1`). The request path comes from anyone who
+  can reach the coordinator, with no key, and uvicorn decodes `%xx` before the app sees it.
+  So JSON lines escape every non-ASCII character (`\\u009b`, `\\u202e`, ...): the 8-bit
+  CSI byte, right-to-left marks and Unicode line breaks never reach a terminal or a log tool,
+  and `json.loads` still gives back exactly what was sent. Text lines clean the message
+  and exception text too, and indent every traceback line so none can pass for a log line.
 
 Logs are still operator data: request lines show *when* the operator called an operator
 endpoint, so don't publish raw logs to workers.
@@ -45,8 +51,10 @@ _STANDARD = frozenset(vars(logging.makeLogRecord({}))) | {"message", "asctime", 
 LEVELS = {"debug": logging.DEBUG, "info": logging.INFO, "warning": logging.WARNING,
           "error": logging.ERROR}
 
-_REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
-_PLAIN_TEXT = re.compile(r"^[A-Za-z0-9._:/@+-]+$")
+LOG_SCREEN_VERSION = "log-screen-v1"
+
+_REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}\Z")
+_PLAIN_TEXT = re.compile(r"^[A-Za-z0-9._:/@+-]+\Z")
 
 
 def safe_request_id(value: str | None) -> str | None:
@@ -83,7 +91,14 @@ class JsonFormatter(logging.Formatter):
         if record.exc_info and record.exc_info[0] is not None:
             out["error_type"] = record.exc_info[0].__name__
             out["error"] = self.formatException(record.exc_info)
-        return json.dumps(out, ensure_ascii=False, default=str)
+        # `log-screen-v1`: ASCII only. JSON escapes ESC and line feeds anyway, but with
+        # ensure_ascii=False it wrote U+009B, right-to-left marks and U+2028 raw.
+        return json.dumps(out, ensure_ascii=True, default=str)
+
+
+def _printable(text: str) -> str:
+    """`text` with every character a terminal could act on (or that isn't ASCII) as `?`."""
+    return "".join(ch if ch.isascii() and ch.isprintable() else "?" for ch in text)
 
 
 class TextFormatter(logging.Formatter):
@@ -91,15 +106,19 @@ class TextFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         data = json.loads(JsonFormatter().format(record))
-        head = f"{data.pop('ts')} {data.pop('level').upper():7} {data.pop('logger')}: " \
-               f"{data.pop('msg')}"
+        head = _printable(f"{data.pop('ts')} {data.pop('level').upper():7} "
+                          f"{data.pop('logger')}: {data.pop('msg')}")
         error = data.pop("error", None)
         # Quote anything that isn't a plain token, so a value sent by a worker can't
         # contain a newline or spaces that fake a second log line or field.
         tail = " ".join(f"{k}={v if isinstance(v, str) and _PLAIN_TEXT.match(v) else json.dumps(v)}"
                         for k, v in data.items())
         line = f"{head} {tail}".rstrip()
-        return f"{line}\n{error}" if error else line
+        if not error:
+            return line
+        # `log-screen-v1`: exception text can quote what a client sent. Clean it and indent
+        # every line, so a line break in it can't start a fake log line of its own.
+        return line + "".join(f"\n  {_printable(part)}" for part in error.split("\n"))
 
 
 def configure_logging() -> None:

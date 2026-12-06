@@ -76,8 +76,16 @@ coordinator but never restart it. Workers see `503` with `Retry-After: 60`; the 
    With the offline handover key set up (TASKS.md owner step), a thief with only the old
    key file can't move workers to their own key.
 3. Without a handover key, tell rig owners privately to re-pin the new public key
-   fingerprint, which you read to them from `python -m app.key_rotation show`.
-4. Resume.
+   fingerprint, which you read to them from `python -m app.key_rotation show`. On the rig,
+   from `prototype/`: delete `data/coordinator.pub`, then start the worker once with
+   `--coordinator-key <new public key>`. (Since 0.5.109 a given key that differs from the
+   pinned one stops the worker, so the old pin has to go first; the new key is then pinned.)
+4. Publish the handover history to the public logbook (`python -m app.publish_report keys
+   ./data/coordinator-signing.key.history.json`, commit, pull request), so a report the old
+   key signs for any later period is refused and flagged (`reports-key-v1`). If it refuses
+   because a period already published was signed by the old key after the handover, that
+   period is fake: say so publicly where notices go.
+5. Resume.
 
 ### A bug is paying the wrong points
 1. Pause, so no more jobs are handed out under the bug.
