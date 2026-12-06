@@ -3637,7 +3637,7 @@ In plain words:
 - I broke the new code 19 ways on purpose (each rule switched off, read and write checks swapped, the sticky-folder exception dropped or widened, the link's folder skipped, opening the file in a way that waits on a pipe, counting empty values as secrets, putting values in messages, loosening the private-group test): **19 of 19 caught.**
 - Lint (ruff): the new files are clean.
 - **One failure on the way, and why:** the first full run had one red test in an unrelated file (`test_json_file.py`). The cause was mine: the worker loads `.env` into the environment *before* checking it, so my worker tests left `BNH_COORDINATOR_KEY` behind for later tests. Shown by running the two files together (fails) and fixed in the test setup, which now puts every setting back afterwards (passes). The worker itself behaves the same: it stops before using anything it loaded.
-- **Full suite on the working tree: 3,950 passed, 2 skipped** (the same 2 skips as before), run in two halves. Before this change: 3,918.
+- **Full suite on the working tree: 3,950 passed, 2 skipped** (the same 2 skips as before), run in two halves. Before this change: 3,918. After committing, the release check that needs a clean tree ran and passed too (`tests/test_release.py`, 54 of 54), so **on the committed tree: 3,951 passed, 1 skipped**.
 
 **Honest limits:** python-dotenv has already read the file when the check runs, so this stops the start; it doesn't un-read anything. Root, and anyone running as you, can still read everything. A file root owns is trusted. Windows only gets the plain-file check. If you already made a `.env` somewhere, see the new note in USER_TODO (`chmod 600`, and a new token if others had accounts there). Nothing ran on a GPU.
 
