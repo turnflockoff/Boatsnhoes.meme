@@ -3600,3 +3600,49 @@ In plain words:
 2. **Computers lie a little for speed.** When a program writes, the system usually keeps the change in memory and writes it out a few seconds later. `fsync` is how a program says "don't come back until it's really on the disk".
 3. **Order matters when two files belong together.** The key's handover record must be safe on disk *before* the new key replaces the old one, or a crash could leave a key with no paper trail.
 4. **Defaults can differ between machines.** SQLite's safety level is a build choice. Asking for it explicitly means the coordinator behaves the same on your box as on this one.
+
+## 2026-12-06 (UTC): a settings file other people on the machine can read or change stops the start (0.5.136)
+
+**Why this, this hour.** The open PR (#5) has green CI and merges cleanly, and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so this is another "code audit" pass. The eighth pass (0.5.59) made the ledger and the key files private to their owner. I asked what that pass left out: the file that holds the **operator token** itself, `prototype/.env`.
+
+**Found (on 0.5.135, real runs with a second account, `nobody`, on the same machine):**
+
+```
+(1) Quick start as written (cp + echo >> .env)  .env is 0644 -> coordinator starts, no warning
+    as nobody: grep OPERATOR_TOKEN .env         -> OPERATOR_TOKEN=RhVLTjxGLBz_8cn...   (the whole token)
+(2) .env 0666, nobody edits four lines           -> starts; tiebreak False | audit rates 0.0 0.0 0.0
+(3) no .env in prototype/, nobody writes one in a shared folder above the clone
+                                                 -> loaded /srv/bnh-demo/shared/.env; tiebreak False | audit rates 0.0 0.0 0.0
+(4) .env is a named pipe                         -> the name check waits forever
+```
+
+In plain words:
+- **The Quick start left the token readable by everyone on the machine.** Files are made "readable by all" by default on Linux. Anyone with an account on that box could copy the operator token, which unlocks every operator action (hidden tests and their answers, enrollment codes, the pause button).
+- **A `.env` others can change is a remote control for your protections.** Four edited lines switched off re-checks and tie-breakers, and the coordinator started happily.
+- **python-dotenv looks upward.** If there's no `.env` next to the code, it tries the folder above, then the one above that, all the way to `/`. A stranger's `.env` in a shared folder up the chain became your settings. On a rig, the same trick could set `BNH_COORDINATOR_KEY` to a stranger's key.
+
+**Shipped (`env-file-v1`)**
+- New `app/env_file.py`, run inside the `.env` check the coordinator and the worker already do when they start (`settings-names-v1`). The start is refused, listing every problem and its fix, when `.env`:
+  - **belongs to another account** ("if you didn't put it there, delete it"); root-owned is fine;
+  - **can be changed by others**, or others can add or swap files in its folder (`chmod 600` / `chmod go-w`); a sticky folder like `/tmp` is fine, and for a link the real file's folder is checked too;
+  - **holds a token or code others can read**: `OPERATOR_TOKEN`, `SUBMITTER_TOKEN`, `BNH_ENROLLMENT_CODE`, or an unknown name that looks secret. The fix says `chmod 600` *and* "make a new one", because others may already have it. Empty lines like `OPERATOR_TOKEN=` don't count;
+  - isn't a plain file, or is over 1 MiB. It's opened once and never waits on a pipe.
+- "Others" means other *people*: group permissions only count when someone besides you is in the group (Ubuntu gives everyone a private group, so a normal clone there is fine).
+- **Quick start**: `cp .env.example .env` became `install -m 600 .env.example .env` (a copy only you can read). CI runs the Quick start word for word, and now also checks the file came out 0600.
+- Messages name settings, never values.
+
+**Proof**
+- Same runs after: (1) and (2) stop with `holds OPERATOR_TOKEN and other users on this machine can read it; run: chmod 600 ..., then make a new OPERATOR_TOKEN` and `other users can change .env ... and so switch protections off`; at 0600 it starts. (3) stops with `belongs to another user (uid 65534)`, for the coordinator and the worker. (4) is refused at once.
+- 32 tests in `tests/test_env_file.py`; **19 fail on the old code**, plus the Quick start run. One test runs only as root and replays (3) with the real `nobody` account and the real upward search.
+- I broke the new code 19 ways on purpose (each rule switched off, read and write checks swapped, the sticky-folder exception dropped or widened, the link's folder skipped, opening the file in a way that waits on a pipe, counting empty values as secrets, putting values in messages, loosening the private-group test): **19 of 19 caught.**
+- Lint (ruff): the new files are clean.
+- **One failure on the way, and why:** the first full run had one red test in an unrelated file (`test_json_file.py`). The cause was mine: the worker loads `.env` into the environment *before* checking it, so my worker tests left `BNH_COORDINATOR_KEY` behind for later tests. Shown by running the two files together (fails) and fixed in the test setup, which now puts every setting back afterwards (passes). The worker itself behaves the same: it stops before using anything it loaded.
+- **Full suite on the working tree: 3,950 passed, 2 skipped** (the same 2 skips as before), run in two halves. Before this change: 3,918.
+
+**Honest limits:** python-dotenv has already read the file when the check runs, so this stops the start; it doesn't un-read anything. Root, and anyone running as you, can still read everything. A file root owns is trusted. Windows only gets the plain-file check. If you already made a `.env` somewhere, see the new note in USER_TODO (`chmod 600`, and a new token if others had accounts there). Nothing ran on a GPU.
+
+**What you learned**
+1. **New files are readable by everyone on Linux unless you say otherwise.** The "umask" (usually 022) decides that. Secret files need `chmod 600` or a tool like `install -m 600` that makes them private from the first byte.
+2. **A settings file is part of your security.** Whoever can edit it can turn your protections off, so "who can write this file" matters as much as "who can read it".
+3. **Tools that search for files can find the wrong one.** python-dotenv walks up through parent folders; that's convenient, but it means a file you never made can be picked up. Checking who *owns* the file catches that.
+4. **Tests can leak into each other.** One test changing the environment can break a totally different test later. When a test fails only in the full run, suspect shared state left behind, then prove it by running just the two files together.

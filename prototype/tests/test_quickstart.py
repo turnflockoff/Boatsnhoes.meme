@@ -143,7 +143,11 @@ def test_quickstart_runs_word_for_word(tmp_path: Path) -> None:
         assert found, log.read_text()
         key = found.group(1)
 
-        env_file = (root / "prototype" / ".env").read_text()
+        env_path = root / "prototype" / ".env"
+        # `env-file-v1`: the token sits in a file only the owner can read (the coordinator
+        # would not have started otherwise).
+        assert stat.S_IMODE(env_path.stat().st_mode) == 0o600
+        env_file = env_path.read_text()
         tokens = re.findall(r"^OPERATOR_TOKEN=(\S+)$", env_file, re.MULTILINE)
         assert len(tokens) == 1 and len(tokens[0]) >= 24
 

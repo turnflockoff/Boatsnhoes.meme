@@ -39,6 +39,7 @@ def dotenv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
     def write(text: str) -> Path:
         path.write_text(text, encoding="utf-8")
+        path.chmod(0o600)  # as the Quick start makes it (`env-file-v1`)
         monkeypatch.setattr(config, "_DOTENV_PATH", str(path))
         for name, value in dotenv_values(path).items():
             if value is not None and name not in os.environ:
@@ -214,6 +215,7 @@ def worker_dotenv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
     def write(text: str) -> None:
         path.write_text(text, encoding="utf-8")
+        path.chmod(0o600)  # `env-file-v1`
     return write
 
 

@@ -24,17 +24,24 @@ What this module does, for the coordinator (`config.get_settings`) and the worke
   to `.env` would do nothing).
 
 Messages name settings and line numbers, never values: `.env` holds tokens and keys.
+
+Since 0.5.136 (`env-file-v1`, app/env_file.py) the same check also refuses a `.env` that
+other users on the machine can change, or read while it holds a token or code, or that
+another account put there (python-dotenv also looks in every folder above the code).
 """
 from __future__ import annotations
 
 import difflib
 import io
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping
 
 from dotenv import dotenv_values
 from dotenv.parser import parse_stream
+
+from . import env_file
 
 RULE = "settings-names-v1"
 
@@ -71,6 +78,11 @@ SYSTEM_NAMES = frozenset({
 })
 SYSTEM_PREFIXES = ("MESA_", "RADV_", "GGML_VK_", "VK_")
 
+# Settings whose value is a secret: whoever reads it can act as the operator, queue jobs,
+# or enroll a rig. An unknown name is treated as secret when it looks like one.
+SECRET_SETTINGS = frozenset({"OPERATOR_TOKEN", "SUBMITTER_TOKEN", "BNH_ENROLLMENT_CODE"})
+_SECRET_LOOKING = re.compile(r"TOKEN|SECRET|PASS|KEY|CREDENTIAL|AUTH|COOKIE|CODE", re.IGNORECASE)
+
 # How alike two names must be (difflib ratio) to call one a typo of the other.
 CLOSE_RATIO = 0.8
 
@@ -89,6 +101,13 @@ class Findings:
 def _is_allowed(name: str) -> bool:
     return (name in KNOWN_SETTINGS or name in RETIRED_SETTINGS or name in SYSTEM_NAMES
             or name.startswith(SYSTEM_PREFIXES))
+
+
+def is_secret(name: str) -> bool:
+    """A setting whose value must not be readable by other users (`env-file-v1`)."""
+    if name in KNOWN_SETTINGS:
+        return name in SECRET_SETTINGS
+    return bool(_SECRET_LOOKING.search(name))
 
 
 def looks_like(name: str) -> str | None:
@@ -115,12 +134,18 @@ def check(dotenv_path: str | Path | None, environ: Mapping[str, str]) -> Finding
     unreadable file: a missing `.env` is normal, and python-dotenv would read nothing."""
     found = Findings()
     text = None
+    opened = None
     if dotenv_path:
         try:
-            text = Path(dotenv_path).read_text(encoding="utf-8")
+            # `env-file-v1`: opened once; who owns it and who else can change it.
+            opened = env_file.read(dotenv_path)
         except (OSError, UnicodeDecodeError) as exc:
             found.warnings.append(f".env could not be checked ({type(exc).__name__})")
+        else:
+            found.errors.extend(opened.errors)
+            text = opened.text
     from_file: dict[str, list[int]] = {}
+    secrets_set: set[str] = set()
     if text is not None:
         for binding in parse_stream(io.StringIO(text)):
             line = binding.original.line
@@ -131,6 +156,10 @@ def check(dotenv_path: str | Path | None, environ: Mapping[str, str]) -> Finding
             if binding.key is None:
                 continue  # blank line or comment
             from_file.setdefault(binding.key, []).append(line)
+            if binding.value and is_secret(binding.key):
+                secrets_set.add(_plain(binding.key))
+        # `env-file-v1`: a token or code in a file other users can read.
+        found.errors.extend(env_file.secret_problems(dotenv_path, opened, secrets_set))
         for name, lines in from_file.items():
             shown = _plain(name)
             if len(lines) > 1:
@@ -169,6 +198,7 @@ def enforce(dotenv_path: str | Path | None, environ: Mapping[str, str]) -> list[
     """Raise SettingsNameError listing every error; otherwise return the warnings."""
     found = check(dotenv_path, environ)
     if found.errors:
-        raise SettingsNameError(f"settings not used as written ({RULE}); fix .env and start "
-                                "again:\n" + "\n".join(f"  - {e}" for e in found.errors))
+        raise SettingsNameError(f"settings not used as written or not safe ({RULE}, "
+                                f"{env_file.RULE}); fix .env and start again:\n"
+                                + "\n".join(f"  - {e}" for e in found.errors))
     return found.warnings

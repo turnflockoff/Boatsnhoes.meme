@@ -1,5 +1,5 @@
 # YOUR Personal To-Do List (things only you can do)
-**Version:** 0.5.124 | **Last updated:** 2026-12-05
+**Version:** 0.5.136 | **Last updated:** 2026-12-06
 Never share passwords, API keys, or recovery phrases with anyone, including Claude.
 
 ## This week
@@ -24,6 +24,7 @@ Never share passwords, API keys, or recovery phrases with anyone, including Clau
 - [ ] Registrar: enable DNSSEC if supported. (Cloudflare WAF/Bot Fight only if you later put Cloudflare DNS in front)
 - [ ] Check availability of agentwiki domains and register early if you want it (also search for existing trademarks)
 - [ ] Register the same handle on X, Telegram, Discord, GitHub; pin official links
+- [ ] FYI, only if you already made `prototype/.env` on a machine (0.5.136): run `chmod 600 prototype/.env` there. The coordinator and the worker now refuse to start when other accounts on the machine can read a `.env` holding a token or code, or can change it. If the machine has other people's accounts on it and the file was readable, also make a new `OPERATOR_TOKEN` (the Quick start's `echo` line). If you haven't made one yet, nothing to do: the Quick start now makes it private for you
 
 ## Before the testnet
 - [ ] On the RX 470 rig (Ubuntu): from `prototype/`, run `python -m app.hw_inventory --out inventory.json`. No sudo needed; it only reads. Look over the file (hostname and username are already blanked) and share it or commit it so the next step (a Vulkan smoke test on each card) can be planned. If it says a tool is missing, installing `pciutils` or `vulkan-tools` is up to you

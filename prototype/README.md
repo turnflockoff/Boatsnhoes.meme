@@ -1007,12 +1007,12 @@ Terminal 1, the coordinator (from the repository folder):
     python3 -m venv .venv
     . .venv/bin/activate
     pip install --require-hashes -r requirements.lock   # exact versions, each file sha256-checked
-    cp .env.example .env
+    install -m 600 .env.example .env   # a copy only you can read (env-file-v1)
     echo "OPERATOR_TOKEN=$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" >> .env
     python -m app.signing   # creates the signing key; note the public_key line it prints
     uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers
 
-The `echo` line makes a fresh random operator token and saves it in `.env` without showing it. Without a token nobody can queue jobs (`403`). `.env` is in `.gitignore`: never commit it or paste the token anywhere.
+The `echo` line makes a fresh random operator token and saves it in `.env` without showing it. Without a token nobody can queue jobs (`403`). `.env` is in `.gitignore`: never commit it or paste the token anywhere. `install -m 600` is `cp` plus "only you can read or change it": since 0.5.136 the coordinator and the worker refuse to start when other accounts on the machine can read a `.env` holding a token or code, can change it, or put it there (see `env-file-v1` below).
 
 Terminal 2: queue a demo job, then make a one-time code for the rig and start the worker with it. Put the `public_key` from terminal 1 where it says so:
 
@@ -1753,6 +1753,29 @@ Now (`app/durable.py`, standard library only):
 - `out_file` (since 0.5.129) now uses the same helper, so there is one rule for every tool. `backup restore` already flushed its folder.
 
 Proof: 16 tests in `tests/test_durable.py`, **12 fail on the old code** (the 4 that pass check the new helper itself). 20 deliberate breaks of the new code (each flush removed, the history flushed after the swap, errors not swallowed, the sync setting dropped), **20 caught**. **Limits:** a flush is a request; a disk or USB stick that lies about having written (cheap drives with write caches do) can still lose data, and some file systems can't flush a folder at all (then the file is saved but not guaranteed; not reported as an error, the same rule `out_file` has kept). No power was actually cut. Software only.
+
+## Who else can read or change `.env` (0.5.136, `env-file-v1`)
+
+Code audit, seventy-second pass: **the settings file itself.** `.env` holds `OPERATOR_TOKEN` (and `SUBMITTER_TOKEN`, or a rig's `BNH_ENROLLMENT_CODE`), and every protection is switched by a line in it. The eighth pass made the ledger and key files owner-only; `.env` was never checked. Found on 0.5.135 with a real second account (`nobody`) on the machine:
+
+```
+Quick start (cp + echo >> .env)     .env 0644  -> nobody printed OPERATOR_TOKEN; coordinator started, no warning
+.env 0666, rewritten by nobody      TIEBREAK=false, AUDIT_RATE*=0 -> next start: re-checks and tie-breakers off, no warning
+no prototype/.env                   python-dotenv also looks in every folder ABOVE the code:
+                                    nobody's .env in a shared folder above the clone was loaded (same four lines)
+.env is a named pipe                the name check (settings-names-v1) waited forever
+```
+
+Now (`app/env_file.py`, called by the `.env` check the coordinator and the worker already run at start), the start is refused, listing every problem with the fix, when:
+
+- `.env` **belongs to another account** ("if you didn't put it there, delete it"). Root-owned is fine.
+- **other accounts can change it** (`chmod 600`), or add or swap files in its folder (`chmod go-w <folder>`; a sticky folder like `/tmp` is fine, others can't move your file there). For a link, the real file's folder is checked too.
+- **it holds a token or code and other accounts can read it**: `OPERATOR_TOKEN`, `SUBMITTER_TOKEN`, `BNH_ENROLLMENT_CODE`, or an unknown name that looks secret (`..._TOKEN`, `..._PASSWORD`...). Fix: `chmod 600`, then **make a new one**, because others may already have copied it. Empty lines like `OPERATOR_TOKEN=` don't count.
+- it is not a regular file, or is over 1 MiB. It is opened once, never waiting on a pipe.
+
+"Other accounts" means people, not bits: group permissions count only when the group has someone besides you in it. Debian and Ubuntu give each user a private group and umask 002, so a clone there is 0775 and that's fine. Messages name settings, never values. The Quick start now copies the example with `install -m 600` (CI runs it word for word and checks the file is 0600).
+
+Proof: 32 tests in `tests/test_env_file.py` (one runs only as root and uses a real second account, as in the table); **19 fail on the old code**, plus the Quick start run. 19 deliberate breaks of the new code (each rule switched off, read and write bits swapped, the sticky exception dropped or widened, the link's folder skipped, the pipe opened blocking, empty values counted as secrets, values put in messages, the private-group test loosened), **19 caught**. **Limits:** python-dotenv has already read the file when the check runs, so the check stops the start rather than un-reading anything; root and anyone running as you can still read everything; a file root owns is trusted; Windows gets only the plain-file check. Software only.
 
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 
