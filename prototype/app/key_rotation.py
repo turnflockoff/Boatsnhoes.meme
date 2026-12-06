@@ -60,7 +60,7 @@ from typing import Any
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from . import key_lock, secret_file
+from . import durable, key_lock, secret_file
 from .signing import ManifestSigner, SigningKeyError, fingerprint, parse_public_key, \
     verify_manifest
 
@@ -262,7 +262,9 @@ def _write_history(path: Path, rotations: list[dict[str, Any]]) -> None:
             fh.write("\n")
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp, path)
+        # `durable-v1`: flushed before the key swap, so the disk never holds the new key
+        # without the handover that vouches for it.
+        durable.replace(tmp, path)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
@@ -317,7 +319,7 @@ def _rotate_locked(key_path: Path, now: int, handover: ManifestSigner | None,
         pending = ManifestSigner.load_or_create(next_file)
         if rotations and rotations[-1]["new_public_key"] == pending.public_key_hex \
                 and rotations[-1]["old_public_key"] == old.public_key_hex:
-            os.replace(next_file, key_path)  # history already written: finish the swap
+            durable.replace(next_file, key_path)  # history already written: finish the swap
             return rotations[-1]
         next_file.unlink()  # crashed before the history was written: start again
 
@@ -339,7 +341,7 @@ def _rotate_locked(key_path: Path, now: int, handover: ManifestSigner | None,
         entry["handover_fingerprint"] = handover.fingerprint
     check_history(rotations + [entry])
     _write_history(hist_file, rotations + [entry])
-    os.replace(next_file, key_path)  # the old private key is gone after this line
+    durable.replace(next_file, key_path)  # the old private key is gone after this line
     return entry
 
 

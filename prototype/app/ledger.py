@@ -727,6 +727,10 @@ class Ledger:
                                  timeout=10, isolation_level=None)
         else:
             db = sqlite3.connect(self.path, timeout=10, isolation_level=None)
+            # `durable-v1`: every commit is on disk before the reply says "accepted". Some
+            # SQLite builds default to NORMAL, which in WAL mode can lose the last commits
+            # to a power cut.
+            db.execute("PRAGMA synchronous=FULL")
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
         return db

@@ -257,12 +257,12 @@ def test_printing_without_out_is_unchanged(monkeypatch: pytest.MonkeyPatch,
 def test_out_file_imports_no_packages() -> None:
     # The live site check runs on GitHub with nothing installed (site-check.yml has no
     # `pip install`), and site_check writes --out through out_file: it may import only
-    # the standard library and app.screen.
-    for name in ("out_file", "screen", "site_check", "netlify_forms"):
+    # the standard library, app.screen and app.durable (`durable-v1`).
+    for name in ("out_file", "screen", "durable", "site_check", "netlify_forms"):
         tree = ast.parse((PROTOTYPE / "app" / f"{name}.py").read_text())
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.level:
-                assert node.module in ("screen",), (name, node.module)
+                assert node.module in ("screen", "durable"), (name, node.module)
             elif isinstance(node, ast.ImportFrom):
                 top = (node.module or "").split(".")[0]
                 assert top in ("__future__", "app") or top in _stdlib(), (name, top)

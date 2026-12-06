@@ -60,7 +60,7 @@ from typing import Any
 
 from packaging.version import InvalidVersion, Version
 
-from . import json_file, out_file, release_lock, secret_file
+from . import durable, json_file, out_file, release_lock, secret_file
 from .security import canonical_json
 from .signing import (ManifestSigner, SigningKeyError, fingerprint, parse_public_key,
                       verify_manifest)
@@ -135,7 +135,7 @@ def _replace(path: Path, data: bytes) -> None:
     except out_file.OutFileError as exc:
         raise ReleaseError(str(exc)) from None
     try:
-        os.replace(staged, path)
+        durable.replace(staged, path)  # `durable-v1`
     except OSError as exc:
         raise ReleaseError(f"couldn't write {say(str(path))}: {exc.strerror or exc}") from None
     finally:

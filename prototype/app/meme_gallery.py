@@ -65,7 +65,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from app import gallery_lock, json_file, secret_file
+from app import durable, gallery_lock, json_file, secret_file
 from app.screen import say
 
 GALLERY_VERSION = "meme-gallery-v1"
@@ -679,7 +679,7 @@ def _write_atomic(path: Path, data: bytes) -> None:
             f.flush()
             os.fsync(f.fileno())
         os.chmod(tmp, 0o644)  # a public picture
-        os.replace(tmp, path)
+        durable.replace(tmp, path)  # `durable-v1`
     except BaseException:
         try:
             os.unlink(tmp)

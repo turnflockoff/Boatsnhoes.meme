@@ -3558,3 +3558,45 @@ In plain words:
 2. **Two files that belong together should appear together.** Writing one, then the other, leaves a window where only half exists. Preparing both first and only then putting them in place shrinks that window to almost nothing, and if the second one fails, the first is taken back.
 3. **Clean up only what is provably yours.** Before deleting the half-release, the tool checks it's still the very file it created (same "inode", the file's ID number on disk), so it can never delete something another program put there.
 4. **A step that can't fail is a step that can't warn.** Step 1 on the Stay Safe page could only ever say OK about a doctored list. Making step 2 look at step 1's input means the two checks now back each other up.
+
+## 2026-12-06 (UTC): a file a tool says it saved survives a power cut (0.5.135)
+
+**Why this, this hour.** The open PR (#5) has green CI and merges cleanly, and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so this is another "code audit" pass. The last six hours made every tool that writes a *new* file write it whole. I asked the next question: when a tool *replaces* a file, or makes a key file it will keep, is the result still there if the power goes a few seconds after it says "done"?
+
+**Found (on 0.5.134, with a recorder of every name change and flush the code asked the system for):**
+
+```
+key_rotation rotate          history + new key swapped in, folder never flushed  -> the rotated-away key can come back
+secret_file (worker key, pinned coordinator key, first signing key)  folder never flushed -> a new key file can vanish
+model_registry pin / download, challenge_pool, meme_gallery add, 2nd release sign  -> same: old file back, or no file
+publish_report add           0 of 3 files flushed, index never flushed            -> index can name a period with empty files
+ledger (SQLite, WAL)         sync level left to the SQLite build (NORMAL on some) -> last "accepted" results can be lost
+```
+
+In plain words:
+- **Saving a file takes two flushes, and most tools did one.** They pushed the file's *contents* to the disk, but not the *folder*, which is where the file's name lives. Until the folder is flushed, the computer may still be holding the change in memory. A power cut then brings back the old file, or no file.
+- **The worst case is key rotation.** You rotate the coordinator key because the old one may be exposed; a power cut a few seconds later could quietly bring the old key back.
+- **Publishing a report period flushed nothing at all**, so after a power cut the public index could point at files that were still empty, which the checker (and CI) would refuse.
+
+**Shipped (`durable-v1`)**
+- New `app/durable.py` (standard library only): `replace` swaps a file in and then flushes its folder; `flush_folder` and `flush_file` for the other cases.
+- **Key rotation** flushes the handover history *before* swapping in the new key, then flushes the swap, so the disk never holds the new key without the record that vouches for it. The "finish a half-done rotation" path flushes too.
+- **Secret files** (worker keys, the pinned coordinator key, the first signing key): new and replaced key files flush their folder.
+- **Model pin, finished model download, challenge pool, gallery, later release signatures**: same.
+- **`publish_report add`**: the three period files, the period's folder and then the reports folder are flushed before the index changes; the index itself is flushed and swapped in.
+- **The ledger** asks SQLite for `synchronous=FULL` on every connection that can write, so each commit is on disk before the reply says "accepted". This machine's SQLite already defaulted to FULL, so nothing gets slower here; the setting protects builds that default lower.
+- `out_file` now uses the same helper (one rule for every tool). A guard test that keeps `out_file` free of installed packages (the live site check runs on GitHub with nothing installed) now also checks `durable.py`.
+
+**Proof**
+- 16 tests in `tests/test_durable.py`. **12 fail on the old code**; the other 4 check the new helper itself.
+- I broke the new code 20 ways on purpose (each flush removed in turn, the history flushed after the key swap instead of before, flush errors no longer swallowed, the sync setting dropped, `out_file`'s flush removed): **20 of 20 caught.**
+- Lint (ruff): the two new files are clean; the nine changed files show the same 16 old notes as before.
+- **Full suite on the working tree: 3,918 passed, 2 skipped** (the root-only test, and the release check that needs a clean tree), run in two halves. Before this change: 3,902.
+
+**Honest limits:** a flush is a request. A disk or USB stick that lies about having written (cheap drives with write caches do) can still lose data. Some file systems can't flush a folder at all; then the file is saved but not guaranteed, and that is not reported as an error (the same rule `out_file` already had). I did not cut any power: the tests prove the code *asks* the disk to keep what it said it saved, in the right order. Nothing ran on a GPU.
+
+**What you learned**
+1. **"Saved" means two things reached the disk: the contents and the name.** The name lives in the folder, so the folder needs its own flush. Most tools only did the first half.
+2. **Computers lie a little for speed.** When a program writes, the system usually keeps the change in memory and writes it out a few seconds later. `fsync` is how a program says "don't come back until it's really on the disk".
+3. **Order matters when two files belong together.** The key's handover record must be safe on disk *before* the new key replaces the old one, or a crash could leave a key with no paper trail.
+4. **Defaults can differ between machines.** SQLite's safety level is a build choice. Asking for it explicitly means the coordinator behaves the same on your box as on this one.

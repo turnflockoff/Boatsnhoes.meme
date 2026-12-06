@@ -88,7 +88,7 @@ from typing import Any
 
 import httpx
 
-from app import pool_lock, secret_file, tasks
+from app import durable, pool_lock, secret_file, tasks
 from app.operator_client import OperatorClient, ReplyRefused, check_operator_url
 from app.security import sha256_text
 from app.worker_guard import JOB_ID_PATTERN, say
@@ -175,7 +175,7 @@ def save_pool(path: Path, pool: dict[str, Any]) -> None:
                 fh.write("\n")
                 fh.flush()
                 os.fsync(fh.fileno())
-            os.replace(tmp, path)
+            durable.replace(tmp, path)  # `durable-v1`
         finally:
             tmp.unlink(missing_ok=True)  # gone already after a successful swap
 

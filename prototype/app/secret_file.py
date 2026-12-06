@@ -51,6 +51,7 @@ import secrets
 import stat
 from pathlib import Path
 
+from app import durable
 from app.worker_guard import say
 
 SECRET_FILE_VERSION = "secret-file-v1"
@@ -209,6 +210,7 @@ def write_new(path: str | os.PathLike[str], data: bytes, what: str, *,
     finally:
         if fd != -1:
             os.close(fd)
+    durable.flush_folder(path.parent)  # `durable-v1`: the new name too, not only the bytes
 
 
 def replace(path: str | os.PathLike[str], data: bytes, what: str) -> None:
@@ -224,7 +226,7 @@ def replace(path: str | os.PathLike[str], data: bytes, what: str) -> None:
     tmp = path.with_name(f".{path.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp")
     write_new(tmp, data, what, folder=False)
     try:
-        os.replace(tmp, path)
+        durable.replace(tmp, path)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise

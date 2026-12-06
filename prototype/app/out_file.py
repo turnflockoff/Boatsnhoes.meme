@@ -62,8 +62,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-# `screen` only, not `worker_guard` (httpx): the site checker runs in CI with no packages
-# installed (`.github/workflows/site-check.yml`) and writes its --out through here.
+# `screen` and `durable` only (standard library), not `worker_guard` (httpx): the site
+# checker runs in CI with no packages installed (`.github/workflows/site-check.yml`) and
+# writes its --out through here.
+from .durable import flush_folder
 from .screen import say
 
 PUBLIC_MODE = 0o644
@@ -105,16 +107,7 @@ def _write_all(fd: int, data: bytes) -> None:
 
 
 def _fsync_folder(folder: Path) -> None:
-    try:
-        fd = os.open(folder, os.O_RDONLY)
-    except OSError:
-        return
-    try:
-        os.fsync(fd)
-    except OSError:
-        pass
-    finally:
-        os.close(fd)
+    flush_folder(folder)  # one rule for every tool since `durable-v1` (0.5.135)
 
 
 def stage(path: Path, data: bytes, *, mode: int = PUBLIC_MODE) -> Path:

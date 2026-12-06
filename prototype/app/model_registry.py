@@ -74,7 +74,7 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urljoin, urlsplit
 
-from app import registry_lock, secret_file
+from app import durable, registry_lock, secret_file
 from app.json_file import UnsafeJSONError
 from app.json_file import load as load_json
 from app.worker_guard import say
@@ -320,7 +320,7 @@ def _write_registry(reg_path: Path, data: Any) -> None:
             os.chmod(tmp, stat.S_IMODE(os.stat(reg_path).st_mode))
         except OSError:
             pass
-        os.replace(tmp, reg_path)
+        durable.replace(tmp, reg_path)  # `durable-v1`
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
@@ -505,6 +505,7 @@ def download(entry: ModelEntry, dest_dir: Path, *, expect_sha256: str | None = N
         except FileExistsError:
             raise DownloadError(f"{say(str(final), 120)} appeared while downloading; "
                                 "left it alone") from None
+        durable.flush_folder(final.parent)  # `durable-v1`: hours of download, kept
         return Downloaded(final, digest, total, checked)
     except DownloadError:
         raise

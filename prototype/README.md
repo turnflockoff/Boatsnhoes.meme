@@ -1732,6 +1732,28 @@ Now:
 
 After: the same runs give one-line refusals with nothing written, `File too large. The release was not written` with an empty folder and a working retry, and `FAIL  SHA256SUMS ... is not the signed list of files: 1 listed with another hash (mod1.py)` then `NOT OK`. Proof: 26 tests in `tests/test_release_files.py`, **25 fail on the old code** (the 26th checks a missing folder is still made). 16 deliberate breaks of the new code, **15 caught** (the 16th, printing names in the mismatch message without cleaning them, changes nothing visible because the report printer cleans every line again). **Limits:** a `kill -9` in the moment between placing the two files can leave `release.json` alone (`verify` then notes the missing `SHA256SUMS`); `verify` can only say the checksum file isn't the signed one, not who changed it; this guards one machine's mistakes and races, not someone who can already write to the folder. No real release has been made or signed yet. Software only.
 
+## A saved file survives a power cut (0.5.135, `durable-v1`)
+
+Code audit, seventy-first pass: **what's still on the disk if the power goes a few seconds after a tool says "done".** A file is only safe once two things reach the disk: its bytes and its *name*, which lives in the folder. The tools flushed the bytes, but the ones that swap a file into place (`os.replace`), give it its name (`os.link`, `rename`) or create a key file never flushed the folder. Found on 0.5.134 with a recorder of every name change and flush the code asks the system for (`tests/test_durable.py`; nobody can cut the power in a test):
+
+```
+key_rotation rotate          history + new key swapped in, folder never flushed  -> the rotated-away key can come back
+secret_file (worker key, pinned coordinator key, first signing key)  folder never flushed -> a new key file can vanish
+model_registry pin / download, challenge_pool, meme_gallery add, 2nd release sign  -> same: old file back, or no file
+publish_report add           0 of 3 files flushed, index never flushed            -> index can name a period with empty files
+ledger (SQLite, WAL)         sync level left to the SQLite build (NORMAL on some) -> last "accepted" results can be lost
+```
+
+Now (`app/durable.py`, standard library only):
+
+- **`durable.replace`** swaps the file in, then flushes its folder. Used by key rotation (the history is flushed *before* the key swap, so the disk never holds the new key without the handover that vouches for it, and the crash-recovery "finish the swap" path flushes too), `secret_file.replace`, the model registry, the challenge pool, the gallery, and later release signatures.
+- **`secret_file.write_new`** flushes the folder after a new key file; a finished model download flushes its folder after it is linked into place.
+- **`publish_report add`** flushes the three period files, the period's folder, then the reports folder after the rename, all before the index changes; the index itself is flushed and swapped in the same way.
+- **The ledger** asks SQLite for `synchronous=FULL` on every connection that can write: each commit is on disk before the reply says "accepted". (This build already defaulted to FULL, so nothing gets slower here; the setting protects builds that default to NORMAL.)
+- `out_file` (since 0.5.129) now uses the same helper, so there is one rule for every tool. `backup restore` already flushed its folder.
+
+Proof: 16 tests in `tests/test_durable.py`, **12 fail on the old code** (the 4 that pass check the new helper itself). 20 deliberate breaks of the new code (each flush removed, the history flushed after the swap, errors not swallowed, the sync setting dropped), **20 caught**. **Limits:** a flush is a request; a disk or USB stick that lies about having written (cheap drives with write caches do) can still lose data, and some file systems can't flush a folder at all (then the file is saved but not guaranteed; not reported as an error, the same rule `out_file` has kept). No power was actually cut. Software only.
+
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 
 Track F asks to show dispatch to two workers, accepted and rejected receipts, and how the coordinator handles duplicate, malformed, expired and replayed submissions. `python -m app.rehearsal` does that list from the outside, over HTTP, acting as two workers (`<run id>-gpu0`, `<run id>-gpu1`) that each get a one-time enrollment code:

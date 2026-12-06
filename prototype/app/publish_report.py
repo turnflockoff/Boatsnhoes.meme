@@ -86,7 +86,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from . import json_file, publish_lock, rewards, secret_file, tasks
+from . import durable, json_file, publish_lock, rewards, secret_file, tasks
 from .ledger import Ledger
 from .ledger_compare import CompareError, compare_copies
 from .key_rotation import HISTORY_FORMAT, RotationError, check_history
@@ -502,8 +502,10 @@ def _write_json(path: Path, data: Any) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(json.dumps(data, indent=2, sort_keys=True) + "\n")
+            fh.flush()
+            os.fsync(fh.fileno())  # `durable-v1`: before, nothing here reached the disk
         os.chmod(tmp, 0o644)  # published files are public; mkstemp makes them owner-only
-        os.replace(tmp, path)
+        durable.replace(tmp, path)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
@@ -537,7 +539,14 @@ def _publish(report_path: Path, copy_path: Path, folder: Path, public_key: str |
         (staging / SUMS_NAME).write_text(
             f"{entry['files']['report']['sha256']}  {REPORT_NAME}\n"
             f"{entry['files']['ledger_copy']['sha256']}  {COPY_NAME}\n")
+        # `durable-v1`: the three files, their folder, then its new name, all on disk before
+        # the index names the period (a power cut can't leave the index pointing at
+        # empty files, which `check` and CI refuse).
+        for name in (REPORT_NAME, COPY_NAME, SUMS_NAME):
+            durable.flush_file(staging / name)
+        durable.flush_folder(staging)
         staging.rename(final)
+        durable.flush_folder(folder)
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
         raise
