@@ -3478,3 +3478,44 @@ In plain words:
 2. **"Redacted at the end" means "unredacted until the end".** The finished copy was always clean. The danger was the minutes before, and what happens if the program dies in them.
 3. **`.gitignore` is a seatbelt, not the brakes.** The real fix is not leaving the file behind (the next run cleans it up). Ignoring the names in git is the second layer, for the time between a crash and the next run.
 4. **Shared code beats copied code.** Last hour's fix lived inside `backup.py`. Instead of pasting it into a second tool, it's now one module both use, so the next fix to it fixes both.
+
+## 2026-12-06 (UTC): the rig tools never lose a recording to a bad file name (0.5.133)
+
+**Why this, this hour.** The open PR (#5) has green CI and merges cleanly, and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so this is another "code audit" pass. The last four hours made every tool that *publishes* a file (reports, backups, ledger copies, the checkers) check its `--out` name first and write it safely. I asked which tools that save a file were still left out. The answer: the six you'll actually run **on the rig** in Phase 3, which matters because their results come from runs that take minutes and can't be repeated exactly.
+
+**Found (on 0.5.132, real runs with a 3-second fake "GPU test" on a fake amdgpu sysfs):**
+
+```
+gpu_run, --out in a missing folder (3 s test)      -> FileNotFoundError traceback | 3.1 s | report lost
+gpu_run, --out is a link to nothing (3 s test)     -> 2 "refusing to overwrite"   | 3.0 s | report lost
+gpu_sensors --samples 6, missing folder            -> FileNotFoundError traceback | 2.5 s | readings lost
+gpu_sensors, --out is a link to nothing            -> 2 "refusing to overwrite"   | 2.5 s | readings lost
+hw_inventory, --out in a missing folder            -> FileNotFoundError traceback (after reading the rig)
+```
+
+In plain words:
+- **A typo in the folder name cost you the whole run.** The tools only checked "is there already a file here?" before starting, never "does the folder exist?". On the rig, `gpu_run` can record for up to 6 hours. `phase3_check` and the two-worker `rehearsal` had the same gap (the rehearsal would enroll two workers on the coordinator and run 28 checks first).
+- **A link pointing at nothing slipped past the check.** Python's `os.path.exists` says "no" for a dangling link, so the test ran and the tool refused only at the end.
+- **A file saved at the name during the run** made the tool refuse at the end and throw the report away; **a full disk** left a half-written file under the real name, which then blocked the next try.
+
+**Shipped (`rig-out-v1`)**
+- **Checked before anything runs**: `gpu_run`, `gpu_sensors`, `hw_inventory`, `phase3_check`, `rehearsal` and `repeat_check compare` now refuse a name that exists in any form (file, folder, link, link to nothing) or whose folder is missing, in one line, exit 2, ending "Nothing was run or written."
+- **Written whole or not at all, never over or through anything**: all six now use the same `app/out_file.py` helper as the report, backup and checker tools (temporary name of its own, then a hard link that never replaces a name).
+- **Never lost**: if saving still fails at the end (folder removed, disk full, a file appeared), the tool says why and **prints the report on screen** instead, so you can copy it. It's printed with plain ASCII only, because a report can contain a stranger's text (the tail of a command's output) and raw escape codes could mess with your terminal.
+- `repeat_check compare` keeps its owner-only file mode; `repeat_check collect --out-dir` also refuses a dangling link and a missing parent before doing anything.
+
+**Proof**
+- The same runs after the fix: every bad name refused in 0.0 s, before the test started. A folder removed *during* the test: exit 2 and the full report on screen. A file saved meanwhile: kept as `keep me`, report on screen.
+- 17 tests in `tests/test_rig_out.py`. **All 17 fail on the old code** (honestly: 2 of those only because the `save_or_show` helper is new, and 1 because a report saved under a strict umask is now readable by others on purpose).
+- I broke the new code 15 ways on purpose (removed each of the six early checks, `exists` instead of `lexists`, no parent-folder check, fallback prints nothing, fallback prints raw text, `mode` ignored, `compare` report made public, "saved" claimed after a failure, the rehearsal's old writer put back, a half-written temp file left behind): **15 of 15 caught.**
+- One older test expected a raw `FileExistsError` from `rehearsal.write_report`; it now expects the plain-language error.
+- Lint (ruff): the new test file and `out_file.py` are clean; `gpu_sensors.py` and `hw_inventory.py` show the same 3 old notes as before. (Ruff also caught that a literal right-to-left character had slipped into my own test source, the very kind of hidden character the test is about; it's an escape now.)
+- **Full suite: 3,876 passed, 2 skipped** (the root-only test, and the release check that needs a clean tree), run in the foreground in two halves. Before this change: 3,859.
+
+**Honest limits:** this guards against slips and races on one machine, not against someone who can already write to the folder. The on-screen fallback lives only in your terminal, so copy it before closing the window. Nothing ran on a GPU; the "GPU test" here is a fake sysfs tree.
+
+**What you learned**
+1. **Check the cheap things before the expensive thing.** Whether a folder exists costs a microsecond to check; a GPU recording costs minutes or hours. Any check that *can* run first *should* run first.
+2. **"Does this file exist?" has a trick answer.** A link pointing at nothing "doesn't exist" to most checks, but you still can't create a file there. That's why the tools now ask "is *anything* at this name?" (`lexists`).
+3. **When saving fails, show the result rather than throw it away.** A report on screen is clumsy, but it's infinitely better than "error, start over".
+4. **Text from a program's output is a stranger's text.** Even your own rig's command output can contain escape codes; printing it as plain ASCII keeps your terminal yours.

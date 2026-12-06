@@ -40,6 +40,15 @@ snapshot its real name through `place` too, with `mode=0o600` (a backup holds ev
 the ledger holds) for the no-hard-link fallback, which now copies in chunks instead of
 reading the whole file into memory.
 
+Since 0.5.133 (`rig-out-v1`, code audit sixty-ninth pass) the rig tools use it too:
+`gpu_run`, `gpu_sensors`, `hw_inventory`, `phase3_check`, `rehearsal` and `repeat_check
+compare`. They checked only `os.path.exists` (or nothing) before their work, so a recording
+or a sensor watch ran in full and then crashed on a missing folder, or refused a link to
+nothing, and the run's report was lost; a write error left a short file under the real
+name. Now they call `check_new(..., RAN_NOTHING)` before anything runs and `save_or_show`
+at the end: if the file still can't be written, the report is printed instead of lost.
+`repeat_check compare` keeps its owner-only mode (`mode=0o600`).
+
 Honest limits: this guards against mistakes and races on one machine, not against someone
 who can already write to the folder (they could edit the report afterwards anyway; the
 signature is what protects it).
@@ -47,7 +56,9 @@ signature is what protects it).
 from __future__ import annotations
 
 import errno
+import json
 import os
+import sys
 import tempfile
 from pathlib import Path
 
@@ -65,6 +76,7 @@ class OutFileError(ValueError):
 
 SIGNED_NOTHING = "Nothing was signed or changed."
 CHECKED_NOTHING = "Nothing was checked or written."
+RAN_NOTHING = "Nothing was run or written."
 
 
 def check_new(path: Path, nothing: str = SIGNED_NOTHING) -> Path:
@@ -105,8 +117,10 @@ def _fsync_folder(folder: Path) -> None:
         os.close(fd)
 
 
-def stage(path: Path, data: bytes) -> Path:
-    """Write `data` in full under a temporary name next to `path`, flushed to disk."""
+def stage(path: Path, data: bytes, *, mode: int = PUBLIC_MODE) -> Path:
+    """Write `data` in full under a temporary name next to `path`, flushed to disk.
+
+    `mode` is the finished file's mode (0644 by default; `repeat_check` keeps 0600)."""
     path = Path(path)
     try:
         fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.",
@@ -117,7 +131,7 @@ def stage(path: Path, data: bytes) -> Path:
         try:
             _write_all(fd, data)
             if hasattr(os, "fchmod"):  # mkstemp makes it owner-only
-                os.fchmod(fd, PUBLIC_MODE)
+                os.fchmod(fd, mode)
             os.fsync(fd)
         finally:
             os.close(fd)
@@ -187,12 +201,34 @@ def _copy_exclusive(staged: Path, path: Path, mode: int = PUBLIC_MODE,
         raise
 
 
-def write_new(path: Path, data: bytes) -> None:
+def write_new(path: Path, data: bytes, *, mode: int = PUBLIC_MODE) -> None:
     """`stage` then `place`: the whole of `data` under `path`, never replacing anything.
 
     For the checkers' `--out` (`out-file-v2`), which have nothing to record between the two
     steps. Raises OutFileError (nothing left behind) or leaves the complete file."""
-    place(stage(path, data), path)
+    place(stage(path, data, mode=mode), path, mode=mode)
+
+
+def save_or_show(path: Path, data: bytes, *, mode: int = PUBLIC_MODE,
+                 what: str = "report") -> bool:
+    """`write_new`, and if that fails, print the JSON in `data` instead of losing it.
+
+    For the rig tools (`rig-out-v1`), whose result may come from a run that took minutes
+    and can't be repeated exactly. On failure: one line on stderr saying why and that the
+    {what} follows, then the JSON on stdout, re-encoded with only ASCII characters so a
+    stranger's text inside it can't drive the terminal. Returns True when saved."""
+    try:
+        write_new(path, data, mode=mode)
+        return True
+    except OutFileError as exc:
+        print(f"not saved: {exc}. The {what} is printed below instead so it isn't lost; "
+              "copy it into a new file.", file=sys.stderr)
+    try:
+        shown = json.dumps(json.loads(data), indent=2, sort_keys=True, ensure_ascii=True)
+    except ValueError:  # not JSON after all: show it escaped, never raw
+        shown = data.decode("utf-8", "replace").encode("ascii", "backslashreplace").decode()
+    print(shown)
+    return False
 
 
 def discard(staged: Path | None) -> None:

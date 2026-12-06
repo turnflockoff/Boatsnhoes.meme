@@ -13,7 +13,7 @@ from typing import Any
 import httpx
 import pytest
 
-from app import rehearsal
+from app import out_file, rehearsal
 from app.rehearsal import Rehearsal, local_coordinator, main
 from app.tasks import Sha256Task, Verdict
 
@@ -220,7 +220,7 @@ def test_cli_local_writes_a_report_and_never_overwrites(tmp_path: Path,
 def test_write_report_never_overwrites(tmp_path: Path) -> None:
     out = tmp_path / "r.json"
     out.write_text("earlier run")
-    with pytest.raises(FileExistsError):
+    with pytest.raises(out_file.OutFileError, match="kept as it is"):  # `rig-out-v1`
         rehearsal.write_report(out, {"x": 1})
     assert out.read_text() == "earlier run"
 

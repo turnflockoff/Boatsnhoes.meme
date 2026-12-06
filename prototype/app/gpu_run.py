@@ -50,7 +50,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app import child_guard
+from app import child_guard, out_file
 from app import gpu_sensors as gs
 from app.hw_inventory import _redactor
 
@@ -541,8 +541,10 @@ def main(argv: list[str] | None = None, *, sysfs_root: Path = gs.DEFAULT_SYSFS,
         parser.error(f"--interval must be between {MIN_INTERVAL:g} and {MAX_INTERVAL:g}")
     if not min_timeout <= args.timeout <= MAX_TIMEOUT:
         parser.error(f"--timeout must be between {MIN_TIMEOUT:g} and {MAX_TIMEOUT:g}")
-    if os.path.exists(args.out):
-        print(f"refusing to overwrite {args.out}", file=sys.stderr)
+    try:  # `rig-out-v1`: a used or impossible name is refused before the test runs
+        out_file.check_new(Path(args.out), out_file.RAN_NOTHING)
+    except out_file.OutFileError as exc:
+        print(f"refusing: {exc}", file=sys.stderr)
         return 2
     expect_text = None
     if args.expect_file:
@@ -578,11 +580,9 @@ def main(argv: list[str] | None = None, *, sysfs_root: Path = gs.DEFAULT_SYSFS,
         return child_guard.exit_code(exc)
 
     text = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
-    try:
-        with open(args.out, "x", encoding="utf-8") as fh:
-            fh.write(text + "\n")
-    except FileExistsError:
-        print(f"refusing to overwrite {args.out}", file=sys.stderr)
+    # Whole or not at all, never over or through anything; if it still can't be saved
+    # (the folder was removed, the disk filled up), the report is printed, not lost.
+    if not out_file.save_or_show(Path(args.out), (text + "\n").encode("utf-8")):
         return 2
     for f in report["findings"]:
         print(f"[{f['level']}] {f['msg']}")

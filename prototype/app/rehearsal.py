@@ -51,7 +51,7 @@ from typing import Any
 
 import httpx
 
-from app import schemas
+from app import out_file, schemas
 from app.operator_client import OperatorClient, check_operator_url
 from app.security import sha256_text
 from app.signing import fingerprint, parse_public_key
@@ -474,10 +474,14 @@ def summary(report: dict[str, Any]) -> str:
 
 
 def write_report(path: Path, report: dict[str, Any]) -> None:
-    """Never overwrites: the file is created only if it doesn't exist yet."""
-    with open(path, "x", encoding="utf-8") as fh:
-        json.dump(report, fh, indent=2, sort_keys=True)
-        fh.write("\n")
+    """Never overwrites, never writes through a link, whole or not at all (`rig-out-v1`).
+
+    Raises `out_file.OutFileError` with a plain reason; nothing is left behind then."""
+    out_file.write_new(Path(path), report_bytes(report))
+
+
+def report_bytes(report: dict[str, Any]) -> bytes:
+    return (json.dumps(report, indent=2, sort_keys=True) + "\n").encode("utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -496,8 +500,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True, help="report file (never overwritten)")
     args = parser.parse_args(argv)
 
-    if args.out.exists():
-        print(f"Refusing: {args.out} already exists.", file=sys.stderr)
+    try:  # `rig-out-v1`: before any worker is enrolled or job queued
+        out_file.check_new(args.out, "Nothing was run or written; no coordinator was "
+                                     "contacted.")
+    except out_file.OutFileError as exc:
+        print(f"Refusing: {exc}", file=sys.stderr)
         return 2
     if args.local:
         with local_coordinator() as (client, token, clock):
@@ -522,8 +529,10 @@ def main(argv: list[str] | None = None) -> int:
             report = Rehearsal(client, token).run()
         report["coordinator"] = args.url
     report.setdefault("coordinator", "in-process (temporary database)")
-    write_report(args.out, report)
+    saved = out_file.save_or_show(args.out, report_bytes(report))
     print(summary(report))
+    if not saved:
+        return 2
     print(f"Report written to {args.out}")
     return 0 if report["all_passed"] else 1
 

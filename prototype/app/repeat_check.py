@@ -68,7 +68,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app import json_file, llm_runner, tasks
+from app import json_file, llm_runner, out_file, tasks
 from app.screen import say
 
 RULE = "repeat-check-v1"
@@ -466,11 +466,11 @@ def show_differences(folders: list[Folder]) -> list[str]:
 # --------------------------------------------------------------------------- CLI
 
 
-def _write_report(path: Path, report: dict[str, Any]) -> None:
-    try:
-        _write_new(path, (json.dumps(report, indent=2) + "\n").encode())
-    except FileExistsError:
-        raise Refused(f"{say(str(path), 120)} already exists; pick a new name") from None
+def _write_report(path: Path, report: dict[str, Any]) -> bool:
+    """Whole or not at all, never over or through anything, owner-only as before
+    (`rig-out-v1`); printed instead if it can't be saved. True when saved."""
+    return out_file.save_or_show(path, (json.dumps(report, indent=2) + "\n").encode(),
+                                 mode=0o600)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -493,9 +493,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.cmd == "collect":
-            if args.out_dir.exists():
+            if os.path.lexists(args.out_dir):  # a link to nothing counts (`rig-out-v1`)
                 raise Refused(f"{say(str(args.out_dir), 120)} already exists; pick a new "
                               "folder")
+            if not args.out_dir.parent.is_dir():
+                raise Refused(f"folder {say(str(args.out_dir.parent), 120)} does not exist; "
+                              "make it first. Nothing was run or written.")
             try:
                 raw = json_file.read_bytes(args.payload, "payload file", MAX_PAYLOAD_BYTES)
                 text = raw.decode("utf-8")
@@ -514,12 +517,15 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"run {r['n']} failed: {r['error']}")
             print("Next: run `compare` on this folder and the other card's folder.")
             return 0 if ok == len(manifest["runs"]) else 1
-        if args.out and (args.out.exists() or args.out.is_symlink()):
-            raise Refused(f"{say(str(args.out), 120)} already exists; pick a new name")
+        if args.out:  # `rig-out-v1`: the name and its folder, before reading anything
+            try:
+                out_file.check_new(args.out, out_file.CHECKED_NOTHING)
+            except out_file.OutFileError as exc:
+                raise Refused(str(exc)) from None
         folders = [load_folder(p) for p in args.folders]
         report = compare(folders)
-        if args.out:
-            _write_report(args.out, report)
+        if args.out and not _write_report(args.out, report):
+            return 2
         print(f"{report['answers']} answers from {len(folders)} folder(s); "
               f"{report['distinct_exact']} different byte for byte, "
               f"{report['distinct_under_rule']} under the current rule "

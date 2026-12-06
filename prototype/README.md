@@ -1688,6 +1688,25 @@ Same runs after: one copy and one plain refusal in every race (3 paused rounds, 
 
 Proof: 20 tests in `tests/test_copy_export.py` (the working file and its journal owner-only while they hold the secrets, two real processes at once, a real `kill -9`, git ignoring the names), **17 fail on the old code**; 14 of 14 deliberate breaks of the new code caught. **Limits:** advisory `flock`, same machine only; on Windows a killed run's leftover isn't removed. A copy exported under a strict umask used to stay owner-only and is now always `0644` (it's redacted and meant for sharing). Software only.
 
+## The rig tools' `--out` is checked before anything runs (0.5.133, `rig-out-v1`)
+
+Code audit, sixty-ninth pass: the tools you'll run on the rig in Phase 3 save their results with `--out`, and those results come from runs that take minutes and can't be repeated exactly. Shown on 0.5.132 with real runs (`docs/BUILD-LOG.md`):
+
+- `gpu_run --out reports/run.json` with no `reports/` folder **ran the whole test, then crashed with a traceback** and the report was gone. `gpu_sensors --samples ...` did the same after the whole watch, `hw_inventory` after reading the rig, `phase3_check` after checking every report, and `rehearsal` after enrolling two workers and running all 28 checks against the coordinator.
+- A `--out` that was a link to nothing passed the `os.path.exists` check (a dangling link "doesn't exist"), the test ran, and then the tool said "refusing to overwrite": report lost.
+- A file saved at the name during the run made the tool refuse at the end, throwing the report away; a write error (full disk) left a short file under the real name, which then blocked the next try.
+
+Now `gpu_run`, `gpu_sensors`, `hw_inventory`, `phase3_check`, `rehearsal` and `repeat_check compare`:
+
+- **check the name before anything runs**: it must not exist in any form (file, folder, link, a link to nothing) and its folder must exist. Otherwise one line, exit 2, ending `Nothing was run or written.` (`hw_inventory`: `read`; `phase3_check` and `compare`: `checked`; `rehearsal` adds `no coordinator was contacted`).
+- **write through `app/out_file.py`**: the whole file under a temporary name of its own, then a hard link that never replaces a name. Rig reports are `0644` (they're meant to be handed on); `repeat_check compare` keeps its owner-only `0600`.
+- **never lose the result**: if the file still can't be saved at the end (the folder was removed, the disk filled up, a file appeared at the name), the tool says why on stderr and prints the report on screen instead, exit 2. It's printed with ASCII characters only (`\u001b` instead of a raw escape), because a report can hold a stranger's text, such as the tail of a command's output.
+- `repeat_check collect --out-dir` also refuses a link to nothing and a missing parent folder before reading the payload.
+
+Same runs after: every bad name refused in 0.0 s, before the test starts; a folder removed mid-test gives exit 2 and the full report on screen; a file saved meanwhile is kept as it is.
+
+Proof: 17 tests in `tests/test_rig_out.py`, **all 17 fail on the old code** (2 of them because the `save_or_show` helper is new, 1 because a report saved under a strict umask is now `0644`); 15 of 15 deliberate breaks of the new code caught. One older test (`test_rehearsal.py`) expected a raw `FileExistsError` from `write_report`; it now expects the plain-language `OutFileError`. **Limits:** guards against slips and races on one machine, not against someone who can already write to the folder; the printed fallback goes to the terminal, so copy it before closing the window. Software only; nothing ran on a GPU.
+
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 
 Track F asks to show dispatch to two workers, accepted and rejected receipts, and how the coordinator handles duplicate, malformed, expired and replayed submissions. `python -m app.rehearsal` does that list from the outside, over HTTP, acting as two workers (`<run id>-gpu0`, `<run id>-gpu1`) that each get a one-time enrollment code:
@@ -1700,7 +1719,7 @@ Track F asks to show dispatch to two workers, accepted and rejected receipts, an
 
 It runs 28 checks with tiny `demo:sha256` jobs, one job at a time: both workers' honest answers accepted; a tampered and an expired job refused by the worker's own check; a duplicate accepted as a replay and paid once (`200`); a changed answer or another worker's answer after acceptance (`409`); a job leased to someone else (`403`); a bad result hash, a missing field, a body that isn't JSON, impossible timestamps, an unknown receipt version (`422`); no key or a made-up key (`401`); an unknown job (`404`); a valid receipt from job 3 replayed onto job 4 (`422`, job 4 still leased); a wrong answer (`422`, job requeued, then done by the other worker); answering before claiming (`409`); answering after a 10 s deadline (`410`); then the ledger's own consistency checks, no rehearsal job left open, and both workers revoked. Each check records what it sent, the expected and actual status, and the coordinator's message.
 
-Refuses to start if `--out` exists, with `--url` but without `--allow-writes` or without `OPERATOR_TOKEN` in the environment (never on the command line), or while the coordinator has queued jobs. If someone queues a job mid-run and a rehearsal worker is handed it, it stops without running it, and revoking the worker puts that job back in the queue. Worker keys and the operator token never go in the report. Exit code 0 = every check passed, 1 = a check failed or the run stopped early, 2 = refused to start.
+Refuses to start if `--out` exists in any form or its folder is missing (0.5.133), with `--url` but without `--allow-writes` or without `OPERATOR_TOKEN` in the environment (never on the command line), or while the coordinator has queued jobs. If someone queues a job mid-run and a rehearsal worker is handed it, it stops without running it, and revoking the worker puts that job back in the queue. Worker keys and the operator token never go in the report. Exit code 0 = every check passed, 1 = a check failed or the run stopped early, 2 = refused to start.
 
 `proves_gpu` and `proves_inference` are always false: it tests the coordinator's rules, with SHA-256 sums done on the CPU. Run in-process by `tests/test_rehearsal.py` (12 tests, including a coordinator that accepts any answer, which the rehearsal flags) and once against a real `uvicorn` coordinator on this cloud machine (28 of 28, about 11 s because the expiry check really waits). Running two real workers on the two RX 470s is still Track F's own step.
 

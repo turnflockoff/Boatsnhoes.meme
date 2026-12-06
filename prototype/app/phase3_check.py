@@ -48,7 +48,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from app import json_file
+from app import json_file, out_file
 from app.worker_guard import say
 
 SCHEMA_VERSION = "bnh-phase3-check/1"
@@ -487,6 +487,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("runs", nargs="*", help="report files from app.gpu_run")
     parser.add_argument("--out", help="also save the JSON result here (refuses to overwrite)")
     args = parser.parse_args(argv)
+    if args.out:  # `rig-out-v1`: a used or impossible name is refused before checking
+        try:
+            out_file.check_new(Path(args.out), out_file.CHECKED_NOTHING)
+        except out_file.OutFileError as exc:
+            print(f"refusing: {exc}", file=sys.stderr)
+            return 2
 
     try:
         inventory, inv_sha = load_report(Path(args.inventory), INVENTORY_SCHEMA)
@@ -507,11 +513,8 @@ def main(argv: list[str] | None = None) -> int:
     result = check(inventory, runs)
     result["inputs"] = inputs
     if args.out:
-        try:
-            with open(args.out, "x", encoding="utf-8") as fh:
-                fh.write(json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
-        except FileExistsError:
-            print(f"refusing to overwrite {say(args.out, 120)}", file=sys.stderr)
+        data = (json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+        if not out_file.save_or_show(Path(args.out), data.encode("utf-8"), what="result"):
             return 2
 
     for i in result["items"]:

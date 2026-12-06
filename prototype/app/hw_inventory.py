@@ -30,6 +30,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+from app import out_file
+
 SCHEMA_VERSION = "bnh-hw-inventory/1"
 NOTE = ("This is an inventory of what the system reports. It is not proof that a GPU can run "
         "AI inference; that needs a real, reproducible run on each card.")
@@ -316,16 +318,19 @@ def main(argv: list[str] | None = None) -> int:
                                      description="Read-only GPU rig inventory (no sudo, no installs).")
     parser.add_argument("--out", help="write the JSON report here (refuses to overwrite)")
     args = parser.parse_args(argv)
+    if args.out:  # `rig-out-v1`: a used or impossible name is refused before reading anything
+        try:
+            out_file.check_new(Path(args.out), "Nothing was read or written.")
+        except out_file.OutFileError as exc:
+            print(f"refusing: {exc}", file=sys.stderr)
+            return 2
     report = collect_inventory()
     text = json.dumps(report, indent=2, sort_keys=True)
     if not args.out:
         print(text)
         return 0
-    try:
-        with open(args.out, "x", encoding="utf-8") as fh:
-            fh.write(text + "\n")
-    except FileExistsError:
-        print(f"refusing to overwrite {args.out}", file=sys.stderr)
+    if not out_file.save_or_show(Path(args.out), (text + "\n").encode("utf-8"),
+                                 what="inventory"):
         return 2
     for f in report.get("findings", []):
         print(f"[{f['level']}] {f['msg']}")
