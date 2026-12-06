@@ -229,9 +229,9 @@ def test_a_file_another_account_made_stops_the_coordinator(monkeypatch, tmp_path
     as_someone_else(monkeypatch, path)
     with pytest.raises(SettingsNameError) as exc:
         get_settings()
-    [problem] = problems(exc)
-    assert "belongs to another user" in problem and "if you didn't put it there, delete it" \
-        in problem
+    # (Not as root, the folder is "someone else's" too: moving our uid moves both.)
+    assert any("belongs to another user" in p and "if you didn't put it there, delete it" in p
+               for p in problems(exc)), problems(exc)
 
 
 def test_root_owned_file_is_accepted(monkeypatch, home) -> None:
