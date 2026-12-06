@@ -78,7 +78,7 @@
       <div class="cmd"><div><b>1 · Same files we published?</b><code>sha256sum -c SHA256SUMS</code></div></div>
       <div class="cmd"><div><b>2 · Signed by enough of the listed people?</b><code>python -m app.release verify release.json --signers signers.json --root .</code></div></div>
     </div>
-    <p class="fine" style="margin-top:14px">Both only read files. If either one says anything other than OK, don't run the software, and tell us (below).</p>
+    <p class="fine" style="margin-top:14px">Both only read files. Step 2 also checks that your SHA256SUMS is the list the signers approved, so a copy rewritten to match a swapped file is caught. If either one says anything other than OK, don't run the software, and tell us (below).</p>
   </div>
 </section>
 

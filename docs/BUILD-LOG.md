@@ -3519,3 +3519,42 @@ In plain words:
 2. **"Does this file exist?" has a trick answer.** A link pointing at nothing "doesn't exist" to most checks, but you still can't create a file there. That's why the tools now ask "is *anything* at this name?" (`lexists`).
 3. **When saving fails, show the result rather than throw it away.** A report on screen is clumsy, but it's infinitely better than "error, start over".
 4. **Text from a program's output is a stranger's text.** Even your own rig's command output can contain escape codes; printing it as plain ASCII keeps your terminal yours.
+
+## 2026-12-06 (UTC): a release is written whole, and its checksum file is checked against the signatures (0.5.134)
+
+**Why this, this hour.** The open PR (#5) has green CI and merges cleanly, and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so this is another "code audit" pass. The last five hours moved every tool that saves a file onto one safe writer. One was still left out: `release make`, which writes the two files a rig owner will download first (`release.json` and `SHA256SUMS`). And while reading it I noticed the Stay Safe page's **step 1** (`sha256sum -c SHA256SUMS`) trusts a file nobody signs.
+
+**Found (on 0.5.133, real runs on a 40-file git folder):**
+
+```
+--out release.json is a link to nothing   -> FileExistsError traceback (exit 1)
+SHA256SUMS is a link to nothing           -> traceback after release.json was written; retry: "already exists"
+write cut short (4 KB file size limit)    -> OSError traceback; truncated release.json left; retry refused
+mod1.py swapped + SHA256SUMS rewritten    -> sha256sum -c: all OK;  release verify (no --root): "OK", not a word
+```
+
+In plain words:
+- **`make` could leave half a release behind**, and then refuse to try again because "it already exists". It only asked "is there a file here?" (which says no for a link pointing nowhere), and wrote straight under the real names.
+- **Step 1 on the Stay Safe page can be fooled.** Anyone handing out a doctored download can swap a file *and* rewrite `SHA256SUMS` to match; `sha256sum -c` then says OK. Step 2 (`release verify --root`) did still catch the swapped file, but it never said "this SHA256SUMS isn't the one the signers approved", and without `--root` it said plain OK.
+
+**Shipped (`release-files-v1`)**
+- **Names checked first**: `release.json`, `SHA256SUMS` and `release.sigs.json` must not exist in any form (links to nothing included), `--out` can't be called `SHA256SUMS` or sit inside a file. One line, exit 2, "Nothing was hashed or written." A missing folder is still created (the README's own example relies on that).
+- **Both files whole, or neither**: each is written in full under a temporary name of its own, then linked into place without ever replacing a name (`app/out_file.py`, the same helper as the last five passes). If `SHA256SUMS` can't be placed, the `release.json` this run just placed is taken back (only if it is still the same file), so the retry works.
+- **The signature file** is written the same way (before, later signatures went through one shared `release.sigs.json.tmp` name that followed a link planted there).
+- **`release verify` now checks `SHA256SUMS`** (next to the manifest, or `--sums`): it must be byte for byte the list made from the signed manifest. Otherwise it fails and says how ("1 listed with another hash (mod1.py)", files left out, extra files, odd lines). It never follows a link, never waits on a pipe and never reads more than it needs. A missing `SHA256SUMS` is only a note.
+- **Stay Safe page**: one added sentence under the two steps: "Step 2 also checks that your SHA256SUMS is the list the signers approved, so a copy rewritten to match a swapped file is caught." No other wording changed; checked at 390 px (no sideways scroll), site and accessibility checkers pass.
+
+**Proof**
+- The same runs after the fix: one-line refusals with nothing written; "File too large. The release was not written" with an empty folder, and the retry works; the doctored download gives `FAIL  SHA256SUMS ... is not the signed list of files: 1 listed with another hash (mod1.py)` and `NOT OK`.
+- 26 tests in `tests/test_release_files.py`. **25 fail on the old code**; the 26th checks something that must stay true (a missing folder is still made).
+- I broke the new code 16 ways on purpose (name check back to `exists`, each refusal removed, hashing before checking, no take-back, take-back ignoring which file it is, the old direct write, the old shared temp name, `verify` ignoring the result, following links, blocking on a pipe, reading a huge file whole, failing on a missing file, swallowing a write error, raw names): **15 of 16 caught.** The 16th (names in the mismatch message not cleaned) changes nothing visible, because the report printer cleans every line again.
+- Lint (ruff): the new test file is clean; `release.py` shows the same 2 old notes as before.
+- **Full suite on the working tree: 3,902 passed, 2 skipped** (the root-only test, and the release check that needs a clean tree), run in two halves. Before this change: 3,876.
+
+**Honest limits:** a `kill -9` in the instant between placing the two files can leave `release.json` alone (`verify` then notes the missing `SHA256SUMS`). `verify` can say the checksum file isn't the signed one, not who changed it. No real release has been made or signed yet (no signers chosen). Nothing ran on a GPU.
+
+**What you learned**
+1. **A checksum file only proves something if you trust where it came from.** `SHA256SUMS` says "these files have these fingerprints", but whoever hands you the files can hand you a matching list too. The *signatures* are what tie the list to real people; now the signed check also vouches for the plain list.
+2. **Two files that belong together should appear together.** Writing one, then the other, leaves a window where only half exists. Preparing both first and only then putting them in place shrinks that window to almost nothing, and if the second one fails, the first is taken back.
+3. **Clean up only what is provably yours.** Before deleting the half-release, the tool checks it's still the very file it created (same "inode", the file's ID number on disk), so it can never delete something another program put there.
+4. **A step that can't fail is a step that can't warn.** Step 1 on the Stay Safe page could only ever say OK about a doctored list. Making step 2 look at step 1's input means the two checks now back each other up.

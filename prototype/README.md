@@ -1171,7 +1171,8 @@ signed it with their own Ed25519 key.
   (`bnh-release/1`, sorted, with the source commit) and writes a plain `SHA256SUMS` next to
   it (`sha256sum -c` works without this tool). Untracked files such as `.env`, keys and
   databases are never swept in. Refuses uncommitted changes to tracked files, symlinks, and
-  overwriting an existing release.
+  overwriting an existing release. Since 0.5.134 (`release-files-v1`) it checks every name
+  first (a link to nothing included) and writes both files whole or neither (section below).
 - `sign` adds one signature to `release.sigs.json` (`bnh-release-signatures/1`) over the
   release's sha256 with its own `purpose`, so a job or report signature can't stand in for
   it. Never creates a key; refuses a key file others can read, a second signature from the
@@ -1193,7 +1194,9 @@ signed it with their own Ed25519 key.
   load is byte-for-byte what it builds from the checked source; other extra files are
   notes; `data/`, `venv`, `node_modules` and hidden folders are skipped).
   Signatures from people not on the list are noted and not counted. `--not-older-than`
-  refuses an old signed release (rollback). Exit 0 ok, 1 not ok, 2 unusable input.
+  refuses an old signed release (rollback). Since 0.5.134 it also fails when the
+  `SHA256SUMS` next to the manifest (or `--sums`) isn't exactly the signed list (a missing
+  one is a note). Exit 0 ok, 1 not ok, 2 unusable input.
 
 **Limits:** it proves enough named people agreed to ship exactly these files, not that the
 code is safe or that a signer's computer was clean. It checks Python files the worker runs,
@@ -1706,6 +1709,28 @@ Now `gpu_run`, `gpu_sensors`, `hw_inventory`, `phase3_check`, `rehearsal` and `r
 Same runs after: every bad name refused in 0.0 s, before the test starts; a folder removed mid-test gives exit 2 and the full report on screen; a file saved meanwhile is kept as it is.
 
 Proof: 17 tests in `tests/test_rig_out.py`, **all 17 fail on the old code** (2 of them because the `save_or_show` helper is new, 1 because a report saved under a strict umask is now `0644`); 15 of 15 deliberate breaks of the new code caught. One older test (`test_rehearsal.py`) expected a raw `FileExistsError` from `write_report`; it now expects the plain-language `OutFileError`. **Limits:** guards against slips and races on one machine, not against someone who can already write to the folder; the printed fallback goes to the terminal, so copy it before closing the window. Software only; nothing ran on a GPU.
+
+## `release make` writes whole releases, `verify` vouches for SHA256SUMS (0.5.134, `release-files-v1`)
+
+Code audit, seventieth pass: **the two files `release make` writes, and the one the Stay Safe page's step 1 trusts.** Shown on 0.5.133 with real runs on a 40-file git folder:
+
+```
+--out release.json is a link to nothing   -> FileExistsError traceback (exit 1)
+SHA256SUMS is a link to nothing           -> traceback after release.json was written; retry: "already exists"
+write cut short (4 KB file size limit)    -> OSError traceback; truncated release.json left; retry refused
+mod1.py swapped + SHA256SUMS rewritten    -> `sha256sum -c`: all OK; `verify` (no --root): OK, not a word
+```
+
+`make` asked only `Path.exists` (which says "no" for a link to nothing), after hashing, and wrote each file straight under its real name. Nothing signs `SHA256SUMS`, and `verify` never looked at it, so a copy rewritten to match a swapped file passed step 1. (Step 2 with `--root` did catch the swapped file itself.)
+
+Now:
+
+- **Every name is checked first**: `release.json`, `SHA256SUMS` and `release.sigs.json` must not exist in any form, `--out` can't be named `SHA256SUMS`, and `--out` can't sit inside a file. A refusal is one line, exit 2, "Nothing was hashed or written." A missing folder is still made, as the example above expects.
+- **Both files whole or neither**: each is staged in full under a name of its own and linked into place without replacing anything (`app/out_file.py`). If `SHA256SUMS` can't be placed (a file appeared there, the disk filled up), the `release.json` this run just placed is taken back (only if it's still the same file), so the retry works. Both are 0644 whatever the umask.
+- **The signature file** is written the same way: the first signature through `out_file`, later ones staged under a name of their own and swapped in (before, through one shared `release.sigs.json.tmp` that followed a link planted there).
+- **`verify` checks `SHA256SUMS`** (next to the manifest, or `--sums`): it must be byte for byte the list `make` writes from the signed manifest. If not, it fails and says how (files with another hash, files not in the release, signed files left out, lines that aren't `hash  file`, much too long), names printed without terminal codes. It never follows a link, never waits on a pipe, and reads at most the expected length plus 64 KiB. A missing `SHA256SUMS` is only a note. The report has `sha256sums` (`match`, `missing` or `differs`) and `files_rule`.
+
+After: the same runs give one-line refusals with nothing written, `File too large. The release was not written` with an empty folder and a working retry, and `FAIL  SHA256SUMS ... is not the signed list of files: 1 listed with another hash (mod1.py)` then `NOT OK`. Proof: 26 tests in `tests/test_release_files.py`, **25 fail on the old code** (the 26th checks a missing folder is still made). 16 deliberate breaks of the new code, **15 caught** (the 16th, printing names in the mismatch message without cleaning them, changes nothing visible because the report printer cleans every line again). **Limits:** a `kill -9` in the moment between placing the two files can leave `release.json` alone (`verify` then notes the missing `SHA256SUMS`); `verify` can only say the checksum file isn't the signed one, not who changed it; this guards one machine's mistakes and races, not someone who can already write to the folder. No real release has been made or signed yet. Software only.
 
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 

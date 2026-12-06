@@ -27,7 +27,15 @@ signed exactly this manifest, every signature present is valid, and (with `--roo
 file on disk matches and nothing else in the folder could be imported by Python
 (`release-folder-v1`: no extra `.py`/`.pyc`/`.so`/`.pth`, no links, and every
 `__pycache__` file Python might load is byte-for-byte what this Python builds from the
-checked source). It never runs, installs or downloads anything.
+checked source), and the `SHA256SUMS` next to the manifest (or `--sums`), if there is one,
+is exactly the signed list (`release-files-v1`, 0.5.134: nothing signs that file, so a copy
+rewritten to match a swapped file made `sha256sum -c` say OK). It never runs, installs or
+downloads anything.
+
+`make` (since `release-files-v1`) checks all three names in any form, links to nothing
+included, before hashing anything, and writes `release.json` and `SHA256SUMS` through
+`app/out_file.py`: both whole or neither, never replacing a name. The signature file is
+written the same way.
 
 What it does not prove: that the signed code is safe (only that enough named people agreed
 to ship it), or that a signer's machine wasn't compromised when they signed.
@@ -35,6 +43,7 @@ to ship it), or that a signer's machine wasn't compromised when they signed.
 from __future__ import annotations
 
 import argparse
+import errno
 import hashlib
 import importlib.machinery
 import importlib.util
@@ -51,7 +60,7 @@ from typing import Any
 
 from packaging.version import InvalidVersion, Version
 
-from . import json_file, release_lock, secret_file
+from . import json_file, out_file, release_lock, secret_file
 from .security import canonical_json
 from .signing import (ManifestSigner, SigningKeyError, fingerprint, parse_public_key,
                       verify_manifest)
@@ -64,6 +73,10 @@ SIGNERS_FORMAT = "bnh-release-signers/1"
 CHECK_FORMAT = "bnh-release-check/1"
 SIGN_PURPOSE = "bnh-release-signature/1"  # separate from job and report signatures
 SUMS_NAME = "SHA256SUMS"
+# release-files-v1 (code audit seventieth pass): `make` checks every name first and writes
+# release.json + SHA256SUMS whole or not at all; `verify` checks SHA256SUMS is the signed list.
+FILES_RULE = "release-files-v1"
+MADE_NOTHING = "Nothing was hashed or written."
 MIN_THRESHOLD = 2
 MAX_FILES = 5000
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}\Z")
@@ -99,17 +112,34 @@ def inside_git_folder(path: Path) -> Path | None:
 
 
 def _write_new(path: Path, data: bytes, mode: int = 0o644) -> None:
-    """Write a file that must not exist yet (never overwrite)."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
-    with os.fdopen(fd, "wb") as fh:
-        fh.write(data)
+    """Write a file that must not exist yet (never overwrite), whole or not at all.
+
+    Since `release-files-v1` through `app/out_file.py`: staged under a name of its own, then
+    linked into place. Raises FileExistsError if something has the name (kept as it is),
+    ReleaseError for any other write problem (nothing left behind)."""
+    path = Path(path)
+    try:
+        out_file.write_new(path, data, mode=mode)
+    except out_file.OutFileError as exc:
+        if os.path.lexists(path):
+            raise FileExistsError(errno.EEXIST, "File exists", str(path)) from None
+        raise ReleaseError(str(exc)) from None
 
 
 def _replace(path: Path, data: bytes) -> None:
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_bytes(data)
-    os.replace(tmp, path)
+    """Swap in a new version of `path` whole. Before `release-files-v1` this wrote through
+    one shared `<path>.tmp` name with `write_bytes`, which follows a link planted there."""
+    path = Path(path)
+    try:
+        staged = out_file.stage(path, data)
+    except out_file.OutFileError as exc:
+        raise ReleaseError(str(exc)) from None
+    try:
+        os.replace(staged, path)
+    except OSError as exc:
+        raise ReleaseError(f"couldn't write {say(str(path))}: {exc.strerror or exc}") from None
+    finally:
+        out_file.discard(staged)
 
 
 def _dump(value: Any) -> bytes:
@@ -262,15 +292,74 @@ def sums_text(manifest: dict[str, Any]) -> str:
     return "".join(f"{f['sha256']}  {f['path']}\n" for f in manifest["files"])
 
 
-def write_release(manifest: dict[str, Any], out: Path) -> Path:
+def check_release_names(out: Path) -> tuple[Path, Path, Path]:
+    """Refuse `--out` before anything is hashed (`release-files-v1`).
+
+    Before 0.5.134 only `Path.exists` was asked, after hashing: a link to nothing at
+    `release.json`, `SHA256SUMS` or `release.sigs.json` passed it and the write then crashed
+    with a traceback, in the SHA256SUMS case after release.json was already written (so the
+    retry was refused as "already exists"). Every name is checked in any form now."""
     out = Path(out)
-    sums = out.with_name(SUMS_NAME)
-    for path in (out, sums, sigs_path_for(out)):
-        if path.exists():
-            raise ReleaseError(f"{path} already exists; releases are never overwritten")
-    _write_new(out, _dump(manifest))
-    _write_new(sums, sums_text(manifest).encode("utf-8"))
+    if out.name == SUMS_NAME:
+        raise ReleaseError(f"--out can't be named {SUMS_NAME}: that name is the checksum file "
+                           f"written next to it. {MADE_NOTHING}")
+    names = (out, out.with_name(SUMS_NAME), sigs_path_for(out))
+    for path in names:
+        if os.path.lexists(path):
+            kind = ("a link" if path.is_symlink() else "a folder" if path.is_dir()
+                    else "a file")
+            raise ReleaseError(f"{say(str(path))} already exists ({kind}); releases are never "
+                               f"overwritten. Pick an empty --out folder. {MADE_NOTHING}")
+    for folder in (out.parent, *out.parent.parents):
+        if os.path.lexists(folder):
+            if not folder.is_dir():
+                raise ReleaseError(f"{say(str(folder))} is not a folder, so --out can't go "
+                                   f"inside it. {MADE_NOTHING}")
+            break
+    return names
+
+
+def write_release(manifest: dict[str, Any], out: Path) -> Path:
+    """Write release.json and SHA256SUMS whole, or neither (`release-files-v1`).
+
+    Both are staged in full first, then linked into place without replacing any name. If
+    SHA256SUMS can't be placed (a file appeared there, the disk filled up), the release.json
+    this call just placed is taken back, so a retry isn't refused and no manifest sits
+    beside someone else's checksum file. Returns the SHA256SUMS path."""
+    out, sums, _sigs = check_release_names(out)
+    try:
+        out.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise ReleaseError(f"can't make folder {say(str(out.parent))}: "
+                           f"{exc.strerror or exc}. {MADE_NOTHING}") from None
+    staged_manifest = staged_sums = None
+    try:
+        staged_manifest = out_file.stage(out, _dump(manifest))
+        staged_sums = out_file.stage(sums, sums_text(manifest).encode("utf-8"))
+        out_file.place(staged_manifest, out, what="the release")
+        placed = os.lstat(out)
+        try:
+            out_file.place(staged_sums, sums, what="the release")
+        except out_file.OutFileError:
+            _take_back(out, placed)
+            raise
+    except out_file.OutFileError as exc:
+        raise ReleaseError(f"{exc}. The release was not written; fix that and run make "
+                           "again.") from None
+    finally:
+        out_file.discard(staged_manifest)
+        out_file.discard(staged_sums)
     return sums
+
+
+def _take_back(path: Path, placed: os.stat_result) -> None:
+    """Remove the file this run just placed at `path`, only if it is still that file."""
+    try:
+        now = os.lstat(path)
+        if (now.st_dev, now.st_ino) == (placed.st_dev, placed.st_ino):
+            path.unlink()
+    except OSError:
+        pass
 
 
 # ---- signer list ------------------------------------------------------------------------
@@ -664,8 +753,98 @@ def check_files(manifest: dict[str, Any], root: Path) -> tuple[list[str], list[s
     return problems, notes
 
 
+SUMS_EXTRA_BYTES = 64 * 1024  # how much past the expected length is read to describe a mismatch
+
+
+def _read_sums(path: Path, limit: int) -> tuple[str, bytes]:
+    """("missing" | "unsafe:<why>" | "read", bytes). Never follows a link, never blocks on a
+    pipe, never reads more than `limit` bytes."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) \
+        | getattr(os, "O_CLOEXEC", 0)
+    try:
+        fd = os.open(path, flags)
+    except FileNotFoundError:
+        return "missing", b""
+    except OSError as exc:
+        if exc.errno == errno.ELOOP or os.path.islink(path):
+            return "unsafe:is a link (a link can point at any file)", b""
+        return f"unsafe:can't be read ({exc.strerror or exc})", b""
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return "unsafe:is not a plain file", b""
+        chunks, left = [], limit
+        while left > 0:
+            chunk = os.read(fd, min(left, 1 << 16))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            left -= len(chunk)
+        return "read", b"".join(chunks)
+    except OSError as exc:
+        return f"unsafe:can't be read ({exc.strerror or exc})", b""
+    finally:
+        os.close(fd)
+
+
+def check_sums(manifest: dict[str, Any], sums_path: Path) -> tuple[str, list[str], list[str]]:
+    """Is the SHA256SUMS next to the release exactly the signed list (`release-files-v1`)?
+
+    The Stay Safe page's step 1 is `sha256sum -c SHA256SUMS`, but nothing signs that file: a
+    copy rewritten to match a swapped file says "OK" there. Before 0.5.134 `verify` never
+    looked at it. Returns (status, problems, notes); status is "match", "missing" or
+    "differs". A missing file is only a note (step 2 checks the files itself)."""
+    expected = sums_text(manifest).encode("utf-8")
+    how, data = _read_sums(sums_path, len(expected) + SUMS_EXTRA_BYTES)
+    name = say(str(sums_path))
+    if how == "missing":
+        note = (f"no {SUMS_NAME} at {name}: step 1 (`sha256sum -c`) has nothing to check; "
+                "the signed release.json still lists every file")
+        return "missing", [], [note]
+    if how.startswith("unsafe:"):
+        return "differs", [f"{SUMS_NAME} at {name} {how[7:]}; don't use it for step 1"], []
+    if data == expected:
+        return "match", [], []
+    want = {f["path"]: f["sha256"] for f in manifest["files"]}
+    seen: dict[str, str] = {}
+    odd = 0
+    for line in data.decode("utf-8", "replace").splitlines():
+        digest, sep, path = line.partition("  ")
+        if not sep:
+            digest, sep, path = line.partition(" *")  # sha256sum's binary-mode marker
+        if not sep or not HEX64.match(digest.lower()):
+            odd += 1
+            continue
+        seen[path] = digest.lower()
+    changed = sorted(p for p in seen if p in want and seen[p] != want[p])
+    extra = sorted(p for p in seen if p not in want)
+    missing = sorted(p for p in want if p not in seen)
+
+    def some(paths: list[str]) -> str:
+        shown = ", ".join(say(p, 80) for p in paths[:3])
+        return shown + (f" and {len(paths) - 3} more" if len(paths) > 3 else "")
+
+    detail = []
+    if changed:
+        detail.append(f"{len(changed)} listed with another hash ({some(changed)})")
+    if extra:
+        detail.append(f"{len(extra)} not in the signed release ({some(extra)})")
+    if missing:
+        detail.append(f"{len(missing)} signed files left out ({some(missing)})")
+    if odd:
+        detail.append(f"{odd} lines that aren't 'hash  file'")
+    if len(data) > len(expected) + SUMS_EXTRA_BYTES - 1:
+        detail.append("much longer than the signed list")
+    if not detail:
+        detail.append("same files and hashes, written differently")
+    problem = (f"{SUMS_NAME} at {name} is not the signed list of files: " + "; ".join(detail)
+               + ". Step 1 (`sha256sum -c`) can't be trusted with this copy: it was changed, "
+               "or belongs to another release")
+    return "differs", [problem], []
+
+
 def verify_release(manifest_path: Path, signers_path: Path, *, sigs_path: Path | None = None,
-                   root: Path | None = None, not_older_than: str | None = None) -> dict[str, Any]:
+                   root: Path | None = None, not_older_than: str | None = None,
+                   sums_path: Path | None = None) -> dict[str, Any]:
     """Full check. Returns a `bnh-release-check/1` report; `ok` is True only if every check
     passed. Raises ReleaseError for unusable inputs (missing files, bad signer list)."""
     signers = load_signers(signers_path)
@@ -729,6 +908,12 @@ def verify_release(manifest_path: Path, signers_path: Path, *, sigs_path: Path |
         if Version(manifest["version"]) < floor:
             problems.append(f"version {manifest['version']} is older than {not_older_than} "
                             "(an old signed release could bring back a fixed bug)")
+    sums_path = Path(sums_path) if sums_path else Path(manifest_path).with_name(SUMS_NAME)
+    sums_status, sums_problems, sums_notes = check_sums(manifest, sums_path)
+    problems += sums_problems
+    notes += sums_notes
+    report["sha256sums"] = sums_status
+    report["files_rule"] = FILES_RULE
     if root is not None:
         file_problems, file_notes = check_files(manifest, root)
         problems += file_problems
@@ -786,6 +971,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--sigs", type=Path, default=None)
     p.add_argument("--root", type=Path, default=None)
     p.add_argument("--not-older-than", default=None)
+    p.add_argument("--sums", type=Path, default=None,
+                   help="the SHA256SUMS to compare with the signed list (default: next to "
+                        "the manifest)")
     p.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     try:
@@ -799,6 +987,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "make":
             if not NAME_RE.match(args.name):
                 raise ReleaseError("--name must be lowercase letters, digits, '-' or '_'")
+            check_release_names(args.out)  # before hashing anything (release-files-v1)
             manifest = make_manifest(args.root, args.name, args.version)
             sums = write_release(manifest, args.out)
             print(f"Wrote {args.out} and {sums}: {len(manifest['files'])} files from commit "
@@ -812,7 +1001,8 @@ def main(argv: list[str] | None = None) -> int:
                   f"(key {fingerprint(entry['public_key'])}).")
             return 0
         report = verify_release(args.manifest, args.signers, sigs_path=args.sigs,
-                                root=args.root, not_older_than=args.not_older_than)
+                                root=args.root, not_older_than=args.not_older_than,
+                                sums_path=args.sums)
         print(json.dumps(report, indent=2, sort_keys=True) if args.json else report_text(report))
         return 0 if report["ok"] else 1
     except ReleaseError as exc:
