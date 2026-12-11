@@ -21,6 +21,7 @@ import resource
 import signal
 import socket
 import sys
+import threading
 import time
 from collections.abc import Iterator
 from typing import Any
@@ -165,6 +166,138 @@ def _close_ledgers() -> Iterator[None]:
     _opened.clear()  # ledgers made while collecting (module level) aren't this test's
     yield
     close_opened_ledgers()
+
+
+# ---- `test-leftovers-v1`: nothing a test started is still running when it ends -------------
+#
+# A test that starts a program (a fake llama-cli, a worker, a coordinator) or a thread and
+# doesn't stop it leaves it running for the rest of the run: it holds files, a port or a
+# card, takes CPU from later tests, and on a real rig a leftover llama-cli would keep the
+# GPU busy. Every test now gets a short grace period for what it started to finish on its
+# own; anything still running after that fails the test by name. Leftover programs are then
+# stopped (SIGTERM, then SIGKILL) so they can't affect later tests. A thread can't be
+# stopped from outside in Python, so a leftover thread is only named.
+#
+# Not counted: helpers that are meant to outlive a single test and are shared by all of
+# them. AnyIO's idle worker threads (Starlette's TestClient reuses them and they exit by
+# themselves after a few idle seconds), and multiprocessing's resource tracker or fork
+# server, started once per process by the first test that uses multiprocessing.
+LEFTOVER_RULE = "test-leftovers-v1"
+GRACE_SECONDS = 2.0
+SHARED_THREADS = {"AnyIO worker thread"}
+SHARED_PROGRAMS = ("multiprocessing.resource_tracker", "multiprocessing.forkserver")
+# Tests swap these for fakes; the guard needs the real ones.
+_real_getpid, _monotonic, _sleep = os.getpid, time.monotonic, time.sleep
+
+
+def _proc_text(pid: int, name: str) -> str | None:
+    try:
+        with open(f"/proc/{pid}/{name}", "rb") as f:
+            return f.read().decode(errors="replace")
+    except OSError:
+        return None
+
+
+def running_children() -> set[int]:
+    """This process's direct child processes that are still running (zombies excluded).
+
+    Empty where /proc doesn't list children (macOS, or a kernel without it): the check is
+    then simply skipped, never failed."""
+    pid = _real_getpid()
+    try:
+        tids = os.listdir(f"/proc/{pid}/task")
+    except OSError:
+        return set()
+    kids: set[int] = set()
+    for tid in tids:
+        text = _proc_text(pid, f"task/{tid}/children")
+        if text:
+            kids.update(int(x) for x in text.split())
+    alive = set()
+    for kid in kids:
+        stat = _proc_text(kid, "stat")
+        # The state letter follows the ")" that ends the program name; Z = exited, not reaped.
+        if stat and stat[stat.rfind(")") + 2:stat.rfind(")") + 3] not in ("Z", "X"):
+            alive.add(kid)
+    return alive
+
+
+def program_name(pid: int) -> str:
+    """Just the program's file name: its arguments may hold a prompt, a path or a token,
+    and this goes into CI logs (the same reason the environment check shows no values)."""
+    argv = (_proc_text(pid, "cmdline") or "").split("\0")
+    if argv[0]:
+        return os.path.basename(argv[0])
+    # Empty while the program is still being started (or already exiting): fall back to
+    # the kernel's short name for it, which never holds arguments either.
+    return (_proc_text(pid, "comm") or "").strip() or "?"
+
+
+def _is_shared_program(pid: int) -> bool:
+    cmdline = _proc_text(pid, "cmdline") or ""
+    return any(name in cmdline for name in SHARED_PROGRAMS)
+
+
+def _thread_name(thread: threading.Thread) -> str:
+    target = getattr(thread, "_target", None)
+    where = f", running {getattr(target, '__qualname__', '?')}" if target else ""
+    return f"thread {thread.name!r}{where}"
+
+
+def leftovers(threads_before: set[int], children_before: set[int],
+              grace: float = GRACE_SECONDS) -> tuple[list[threading.Thread], list[int]]:
+    """Threads and child processes started since the snapshot and still running after the
+    grace period, shared helpers excluded."""
+    deadline = _monotonic() + grace
+    while True:
+        threads = [t for t in threading.enumerate()
+                   if t.ident not in threads_before and t.is_alive()
+                   and t.name not in SHARED_THREADS]
+        kids = sorted(p for p in running_children() - children_before
+                      if not _is_shared_program(p))
+        if (not threads and not kids) or _monotonic() >= deadline:
+            return threads, kids
+        for t in threads:
+            t.join(min(0.05, max(0.0, deadline - _monotonic())))
+        if not threads:
+            _sleep(0.05)
+
+
+def stop_program(pid: int, wait: float = 2.0) -> str:
+    """SIGTERM, then SIGKILL if it's still there, and reap it if it's ours to reap.
+    Returns what it took, in words, for the failure message."""
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.kill(pid, sig)
+        except ProcessLookupError:
+            return "ended on its own" if sig == signal.SIGTERM else "stopped by SIGTERM"
+        deadline = _monotonic() + wait
+        while _monotonic() < deadline:
+            try:
+                done, _ = os.waitpid(pid, os.WNOHANG)
+            except ChildProcessError:  # reaped elsewhere (a Popen object), or not ours
+                done = pid if pid not in running_children() else 0
+            if done:
+                return ("stopped by SIGTERM" if sig == signal.SIGTERM
+                        else "ignored SIGTERM, stopped by SIGKILL")
+            _sleep(0.02)
+    return "still running even after SIGKILL"
+
+
+@pytest.fixture(autouse=True)
+def _no_leftovers() -> Iterator[None]:
+    threads_before = {t.ident for t in threading.enumerate()}
+    children_before = running_children()
+    yield
+    threads, kids = leftovers(threads_before, children_before)
+    if not threads and not kids:
+        return
+    names = {p: program_name(p) for p in kids}  # before stopping: gone afterwards
+    found = [f"program {names[p]!r} (pid {p}): {stop_program(p)}" for p in kids]
+    found += [f"{_thread_name(t)} (can't be stopped from outside; it keeps running)"
+              for t in threads]
+    pytest.fail(f"[{LEFTOVER_RULE}] this test left something running after it ended "
+                f"(waited {GRACE_SECONDS:g} s):\n  " + "\n  ".join(found), pytrace=False)
 
 
 @pytest.fixture(autouse=True)

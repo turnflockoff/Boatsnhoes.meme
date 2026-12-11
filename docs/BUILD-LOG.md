@@ -3893,3 +3893,34 @@ In plain words: a program inherits "ignore this signal" from whoever started it.
 2. **"It closes itself when it's freed" only works if it's actually freed.** One cache somewhere still pointing at an object keeps it, and its files, alive forever. Closing things on purpose beats waiting for cleanup.
 3. **CI's machine isn't your machine.** GitHub's runner allows thousands of open files, so this never showed there. Testing under your real limits (`ulimit -n 1024`, umask 002) is what found it.
 4. **Measure only what your test is about.** Counting every open file in the process failed because of other tests; counting the files in the test's own folder checks exactly the thing in question.
+
+## 2026-12-11 — 0.5.144: a test that leaves a program or thread running now fails by name (`test-leftovers-v1`)
+
+**Why this, this hour.** CI on 0.5.143 (`f73b9c7`) is green, `main` hasn't moved, and every unchecked task still needs the rig or a decision from you. Last hour's "honest limits" left two checks open: programs or threads a test leaves running, and the whole suite under the stricter umasks. I did both.
+
+**Measured first.** A small counter after every test of the full suite (4 in parallel) recorded anything the test had started that was still running. Result: **nothing that matters.** 4 AnyIO worker threads (Starlette's TestClient keeps them in a pool and they exit on their own after a few idle seconds) and 1 multiprocessing "resource tracker" (a helper Python starts once per process). So today's suite is clean; what was missing was a fence to keep it that way.
+
+**Shipped (tests only; no change to `app/`)**
+- **A guard (`tests/conftest.py`).** After every test it looks for child processes and threads the test started. It gives them **2 seconds** to finish on their own, then fails the test with their names. A leftover program is stopped (SIGTERM, then SIGKILL if it ignores that) and the message says which it took. A thread can't be stopped from outside in Python, so it's only named.
+- **Nothing secret in the message.** A program is shown by file name and pid only, never its arguments (a prompt or a token can be in there), the same rule as the environment check.
+- **Shared helpers are allowed:** AnyIO's idle worker threads and multiprocessing's resource tracker / fork server.
+- Programs that already exited but weren't collected yet ("zombies") don't count as running.
+- **A flake in my own new test, found and fixed before pushing.** One run of the new tests failed once; I'd cut the output short (the same mistake as two hours ago), so I reran them 15 times with two CPU-burning programs alongside: **8 of 15 failed**, all the same line. `Popen` can hand back a new program a few milliseconds before the kernel has finished swapping it in, and in that gap its name reads as empty. The test now waits for the name, and the guard falls back to the kernel's short name (`/proc/<pid>/comm`, no arguments either). After the fix: **15 of 15 passed** under the same load.
+- 8 new tests (`tests/test_leftovers.py`), including one that runs real leaking tests in a separate pytest and checks the program is gone before the next test starts.
+
+**Proof**
+- Broke the guard on purpose 7 ways (no failure raised, zombies counted, no grace period, shared threads counted, no SIGKILL step, full command line shown, leftover not stopped): **7 of 7 caught**.
+- Lint (ruff): clean on the changed files.
+- **Full suite, 4 in parallel, umask 022: 4,041 passed, 4 skipped, 0 failed** with the guard on (before the new tests were added), and 5 m 15 s versus 5 m 45 s for the same run without it, so the check costs nothing you'd notice.
+- **Final full suite after the flake fix, 2 in parallel, umask 022: 4,049 passed, 4 skipped, 0 failed.** Before: 4,041.
+- **Full suite, 3 in parallel, umask 077: 4,049 passed, 4 skipped, 0 failed.**
+- **Full suite in one process like CI, umask 002, `ulimit -n 1024`: 4,049 passed, 4 skipped, 0 failed** (14 min; both runs at the same time on a 2-core machine, so also a check under a busy CPU). That closes last hour's open check.
+
+**Honest limits.** Only *direct* children are seen: a program started by a program the test started (a grandchild) isn't. Threads are only named, not stopped. The check reads Linux's `/proc`; on a Mac it's skipped. One warning remains in every run: `test_code_files.py` calls `fork()` while another thread exists (most likely one of the allowed AnyIO idle threads); it passes, and I didn't chase it. Nothing ran on a GPU.
+
+**What you learned**
+1. **A "child process" is a program your program started.** If nobody stops it, it keeps running after the test that started it is long gone, holding files, ports, or on the rig a GPU.
+2. **A finished child is a "zombie" until its parent collects it.** It's not running; it's just waiting for someone to read how it ended. That's why the guard ignores zombies.
+3. **SIGTERM asks, SIGKILL makes.** A program can ignore SIGTERM (a polite "please stop"); it can't ignore SIGKILL. Stopping things properly means asking first, then insisting.
+4. **Measure before you build.** The measurement showed today's suite is clean, so this is a fence, not a fix, and the docs say so.
+5. **A test that fails 1 time in 27 at rest can fail 8 times in 15 under load.** Making the computer busy on purpose turns a "random" failure into one you can see and fix.
