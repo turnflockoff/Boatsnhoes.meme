@@ -105,10 +105,16 @@ def test_writes_the_whole_result_readable_with_nothing_left_over(
         tool: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[str] = []
     _stub(monkeypatch, calls)
-    monkeypatch.setattr(os, "umask", os.umask)  # restored after the test
-    os.umask(0o077)  # the result is a report to read or publish, whatever the umask
     out = tmp_path / "result.json"
-    assert _run(tool, out) == 0
+    # The result is a report to read or publish, whatever the umask. Before 0.5.142 this
+    # test "restored" the umask with `monkeypatch.setattr(os, "umask", os.umask)`, which
+    # puts back the *function*, not the value, so every later test in the same process
+    # ran with 077 (`test-leaks-v1`, tests/conftest.py).
+    old = os.umask(0o077)
+    try:
+        assert _run(tool, out) == 0
+    finally:
+        os.umask(old)
     assert calls == [tool]
     assert json.loads(out.read_text())["format"] == f"stub/{tool}"
     assert stat.S_IMODE(out.stat().st_mode) == 0o644

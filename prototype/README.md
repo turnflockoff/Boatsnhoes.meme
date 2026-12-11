@@ -1211,6 +1211,8 @@ exist yet and no release has been signed: choosing the signers is an owner step.
 
 A GitHub Actions workflow runs these tests on pushes and pull requests affecting prototype files, site files or workflows.
 
+**Tests may not leave the process changed (`test-leaks-v1`, 0.5.142).** `tests/conftest.py` takes a snapshot before every test of what one test could leave behind for all later tests in the same Python process: the umask, the working folder, environment variables, signal handlers, resource limits, the socket timeout, `logging.disable`, `sys.path`, and a dozen library functions tests swap for fakes (`time.time`, `os.replace`, `socket.socket` and so on). A test that leaves any of them changed fails at teardown with what changed (variable *names* only, never their values) and the change is put back so the next test starts clean. `monkeypatch` changes are undone first and never count. It found two: `tests/test_check_out.py` left umask 077 behind (it restored the `os.umask` *function*, not the value), which made `test_sqlites_own_backup_would_have_been_readable_by_everyone` fail whenever it ran later in the same process; and `tests/test_settings_names.py` left a misspelled `BNH_COORDINATOR_KY` set. Not covered: threads or child processes a test leaves running, open files, and module-level variables inside `app/`.
+
 ## API outline
 
 - `GET /v1/coordinator/key` — public: the coordinator's Ed25519 public key, fingerprint, signed key handovers (`rotations`) and, if set, the announced offline handover key (`handover_key`).

@@ -3831,3 +3831,30 @@ In plain words: a program inherits "ignore this signal" from whoever started it.
 2. **A program inherits "ignore" from its parent.** That's how `nohup` works, and why `cmd &` in a script can't be stopped with Ctrl-C.
 3. **A test should set up the world it checks, not borrow it.** These tests silently took the signals from whoever launched pytest; now they set them on purpose.
 4. **Check the explanation before you write it down.** "It fails under load" sounded right but didn't reproduce; "it fails when started in the background" did, every time. Reproducing it is what tells the two apart.
+
+## 2026-12-11 — 0.5.142: a test that leaves the process changed now fails by name (`test-leaks-v1`)
+
+**Why this, this hour.** CI on 0.5.141 (`1ab2260`) is green, `main` hasn't moved, and every unchecked task still needs the rig or a decision from you. Last hour's "honest limits" said I hadn't looked for other tests that depend on the world around them. Then my own baseline run (4 in parallel) had **1 failure that CI never showed**, so I went looking.
+
+**How tests can break each other.** pytest runs many tests in one Python process. Some tests change something process-wide on purpose: the umask (who may read new files), the environment, what Ctrl-C does. If one forgets to put it back, every later test in that process runs in a changed world. Which tests share a process changes from run to run, so the failure looks random and lands far from the cause.
+
+**Shipped**
+- **A guard (`tests/conftest.py`).** Before every test it takes a snapshot of the umask, working folder, environment, signal handlers, resource limits, socket timeout, `logging.disable`, `sys.path`, and a dozen library functions tests swap for fakes (`time.time`, `os.replace`, `socket.socket`...). Afterwards it compares. Anything left changed fails *that* test, naming what changed (variable names only, never values, so a leaked token can't land in a CI log), and puts it back so the next test starts clean.
+- **Leak 1, umask 077 (`test_check_out.py`).** Its comment said "restored after the test", but `monkeypatch.setattr(os, "umask", os.umask)` restores the *function*, not the *value*. **Shown on 0.5.141:** `test_backup_restore.py` passes alone (33 passed), but run after `test_check_out.py` in one process: **1 failed** (`test_sqlites_own_backup_would_have_been_readable_by_everyone`). Fixed both ends: the leaking test now saves and restores the value, and the backup test sets the umask it checks instead of borrowing the caller's (it passes under umask 077 now too).
+- **Leak 2, a misspelled setting (`test_settings_names.py`).** The fixture put back only the correctly spelled setting names, so the typo `BNH_COORDINATOR_KY` the test writes on purpose stayed in the environment. The fixture now puts back the whole environment.
+- 7 new tests for the guard (`tests/test_test_leaks.py`), including one that runs a real leaking test in a separate pytest and checks it fails by name while the next test starts clean.
+
+**Proof**
+- Guard on, before the fixes: **6 errors** in `test_check_out.py` (one per tool), all "umask: was 0o22, left as 0o77"; the full suite then found the one in `test_settings_names.py`.
+- Broke the guard on purpose 6 ways (no restore, umask not watched, compare always "same", pytest's own variable counted, values shown, a signal not watched): **6 of 6 caught**.
+- Lint (ruff): clean on the new files.
+- **Full suite, 2 in parallel: 4,037 passed, 4 skipped, 0 failed.** Before: 4,030.
+- **Full suite in one process (the way CI runs it, umask 022, no `.pyc`): 4,038 passed, 3 skipped, 0 failed** (one skip differs from the parallel run because it depends on how the tests are split up).
+
+**Honest limits.** The one failure from my first run (`test_guess_slots.py::test_after_the_burst_the_client_is_locked_out_even_with_the_real_token`) **did not come back** in 26 more tries (a second full parallel run, 12 runs under busy CPUs, 24 copies six at a time). I didn't see its message (I'd cut the output short), so I don't know the cause. The lock-out logic records each failure before the reply leaves, and neither leak found here touches it. One guess: its last request uses httpx's 5-second default timeout while the burst uses 30 s. I did **not** change it on a guess; if it shows up again, the error text will say. Not covered by the guard: threads or child processes a test leaves running, open files, and module-level variables inside `app/`. I didn't run the full suite under a different umask (077) to find other tests that borrow 022. Nothing ran on a GPU.
+
+**What you learned**
+1. **"Restored" has to mean the value, not the tool.** Putting back `os.umask` (the function) did nothing; putting back `0o022` (the setting) is what counts. A comment saying "restored" isn't proof. A check that compares before and after is.
+2. **A test can fail because of a different test.** If a test passes alone but fails in the full run, look at what ran *before* it in the same process.
+3. **Make the computer catch the whole class, not just this bug.** Fixing two leaks helps today. The guard catches the next one the moment someone writes it, and names the guilty test.
+4. **Don't fix what you can't reproduce.** One failure stayed unexplained. Writing down what was ruled out is better than a "fix" that might hide it.

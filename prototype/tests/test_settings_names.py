@@ -205,18 +205,23 @@ def test_warnings_are_logged_and_on_the_operator_health_page(dotenv, caplog,
 
 @pytest.fixture
 def worker_dotenv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    # The worker loads .env into the real environment; setenv-then-delenv makes monkeypatch
-    # put every name back as it was afterwards, so nothing leaks into other tests.
+    # The worker loads .env into the real environment. Every known name starts out unset;
+    # afterwards the whole environment is put back. Before 0.5.142 only the known names
+    # were put back, so the misspelled BNH_COORDINATOR_KY a test wrote on purpose stayed
+    # set for every later test in the process (`test-leaks-v1`, tests/conftest.py).
+    saved = dict(os.environ)
     for name in KNOWN_SETTINGS | {"MY_NOTES"}:
-        monkeypatch.setenv(name, "")
-        monkeypatch.delenv(name)
+        os.environ.pop(name, None)
     path = tmp_path / ".env"
     monkeypatch.setattr(demo_worker, "find_dotenv", lambda: str(path))
 
     def write(text: str) -> None:
         path.write_text(text, encoding="utf-8")
         path.chmod(0o600)  # `env-file-v1`
-    return write
+    yield write
+    for name in [n for n in os.environ if n not in saved]:
+        del os.environ[name]
+    os.environ.update(saved)
 
 
 def test_the_worker_stops_on_a_typo_before_trusting_any_key(worker_dotenv, monkeypatch,

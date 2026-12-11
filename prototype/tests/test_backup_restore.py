@@ -148,11 +148,16 @@ def test_a_backup_is_owner_only_self_contained_and_checks_clean(story) -> None:
 
 
 def test_sqlites_own_backup_would_have_been_readable_by_everyone(tmp_path: Path) -> None:
-    """Why `make` creates the file itself first: SQLite makes new files 0644."""
+    """Why `make` creates the file itself first: SQLite makes new files 0644 (under the
+    usual umask 022, which this test sets for itself instead of borrowing the caller's)."""
     live = tmp_path / "data" / "db.sqlite3"
     Ledger(live)
-    with sqlite3.connect(live) as src, sqlite3.connect(tmp_path / "raw.sqlite3") as dst:
-        src.backup(dst)
+    old = os.umask(0o022)
+    try:
+        with sqlite3.connect(live) as src, sqlite3.connect(tmp_path / "raw.sqlite3") as dst:
+            src.backup(dst)
+    finally:
+        os.umask(old)
     assert os.stat(tmp_path / "raw.sqlite3").st_mode & 0o044
     with pytest.raises(backup.BackupError, match="read by other users"):
         backup.vet(tmp_path / "raw.sqlite3")
