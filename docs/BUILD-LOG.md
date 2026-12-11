@@ -3798,3 +3798,36 @@ In plain words:
 2. **A test that passes on your machine and fails in CI often means timing.** A slower or busier machine opens gaps a fast one usually closes. The fix is to handle the gap, not to re-run until it's green.
 3. **Reproduce it on purpose first.** By making the gap 0.3 s long in a test, the bug fails every time instead of once in a while, so you can prove the fix works.
 4. **Wait only where it's harmless.** The lock decision stays instant; we only wait (at most 1 s) to make the error message more useful.
+
+## 2026-12-11 — 0.5.141: the stop-signal tests no longer depend on how they're started (`test-signals-v1`)
+
+**Why this, this hour.** CI on 0.5.140 (`29d243a`) is green, so PR #5 has nothing to fix. Every unchecked task still needs the rig or a decision from you. But the last three build logs each said "four timing tests in `test_child_stop.py` failed under load and passed when re-run on their own". A test that fails now and then can turn your PR red for no real reason, so I went after the cause instead of re-running.
+
+**Found: it wasn't load.** I ran the file under six busy CPU loops: 16 of 16 passed. Then I started it the way the earlier runs were started (unchanged 0.5.140 code):
+
+```
+pytest &   (background job in a script)  -> 1 failed: the Ctrl-C test
+nohup pytest                              -> 3 failed: the hang-up (SIGHUP) tests
+both, in two parallel background halves  -> the "4 failures" from earlier logs
+```
+
+In plain words: a program inherits "ignore this signal" from whoever started it. `nohup` hands down "ignore hang-up"; a script's background job (`cmd &`) hands down "ignore Ctrl-C". The worker deliberately leaves an ignored signal alone (that's how `nohup` keeps a worker alive after you close the terminal). So the tests were really checking how *pytest* had been started, not the worker.
+
+**Shipped (tests only; the worker code is unchanged)**
+- Every helper "worker" in the tests now starts with the signals a terminal gives (hang-up and `kill` at their defaults, Ctrl-C on). Tests that want something else (the `nohup` test) still say so.
+- The two tests that run inside pytest itself reset those signals for their own run and put them back afterwards.
+- One new test covers the real-life background case: a worker started with `&` from a script **ignores Ctrl-C** (left alone, as designed) but a plain `kill` still stops llama-cli, deletes the hidden test's prompt file and exits 143 with "Stopped (SIGTERM)".
+
+**Proof**
+- `tests/test_child_stop.py` started four ways (foreground, background, `nohup`, `nohup` in the background): **17 of 17 passed each time**.
+- I broke things on purpose 7 ways (no terminal start under `nohup`, the same in the background, the in-process reset doing nothing, the background start not applied, the guard dropping SIGTERM, the guard switching an ignored Ctrl-C back on, the guard replacing ignored handlers): **7 of 7 caught**.
+- Lint (ruff): clean.
+- **Full suite: 4,030 passed, 4 skipped, 0 failed** (Python 3.13, umask 022, no `.pyc` files, 2 parallel workers), and I started it with `nohup` in the background on purpose, the kind of start that used to fail 4. Before: 4,029.
+
+**Honest limits.** Only these signal tests were looked at; I didn't hunt for other tests that depend on the outside environment. Correction to earlier entries: the 4 failures they put down to "load" were this. Nothing ran on a GPU.
+
+**What you learned**
+1. **Signals are messages from the system to a program:** SIGTERM is a polite "please stop" (`kill`), SIGHUP is "your terminal went away", SIGINT is Ctrl-C, SIGKILL is "stop now" and can't be caught.
+2. **A program inherits "ignore" from its parent.** That's how `nohup` works, and why `cmd &` in a script can't be stopped with Ctrl-C.
+3. **A test should set up the world it checks, not borrow it.** These tests silently took the signals from whoever launched pytest; now they set them on purpose.
+4. **Check the explanation before you write it down.** "It fails under load" sounded right but didn't reproduce; "it fails when started in the background" did, every time. Reproducing it is what tells the two apart.

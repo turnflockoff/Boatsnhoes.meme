@@ -75,15 +75,29 @@ sys.exit(gpu_run.main(["--card", "card0", "--out", str(Path(TMP) / "run.json"), 
 }
 
 
-def _start(tmp_path: Path, kind: str, *, sleep_s: float = 60,
-           ignore_hup: bool = False) -> tuple[subprocess.Popen, int, str]:
+# test-signals-v1: a child inherits "ignore this signal" from whoever started it. Under
+# `nohup pytest` SIGHUP arrives ignored, and a script's background job (`pytest &`) gets
+# SIGINT ignored, so Python never installs its Ctrl-C handler. The worker leaves ignored
+# signals alone on purpose (that's how nohup works), so these tests failed depending on how
+# the suite was started, not on the code. Each helper therefore starts the way a worker
+# typed into a terminal does, and the tests that want something else say so.
+TERMINAL_START = ("signal.signal(signal.SIGHUP, signal.SIG_DFL)\n"
+                  "signal.signal(signal.SIGTERM, signal.SIG_DFL)\n"
+                  "signal.signal(signal.SIGINT, signal.default_int_handler)\n")
+BACKGROUND_START = "signal.signal(signal.SIGINT, signal.SIG_IGN)\n"  # `worker &` in a script
+
+
+def _start(tmp_path: Path, kind: str, *, sleep_s: float = 60, ignore_hup: bool = False,
+           background: bool = False) -> tuple[subprocess.Popen, int, str]:
     fake = _fake(tmp_path, sleep_s)
     helper = tmp_path / f"helper_{kind}.py"
     helper.write_text(
         "import signal, sys\nfrom pathlib import Path\n"
         f"sys.path.insert(0, {str(PROTOTYPE)!r})\n"
         f"TMP = {str(tmp_path)!r}\nFAKE = {str(fake)!r}\n"
+        + TERMINAL_START
         + ("signal.signal(signal.SIGHUP, signal.SIG_IGN)\n" if ignore_hup else "")
+        + (BACKGROUND_START if background else "")
         + HELPERS[kind])
     proc = subprocess.Popen([sys.executable, str(helper)], cwd=tmp_path,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -185,6 +199,24 @@ def test_nohup_worker_survives_a_closed_terminal(tmp_path, cleanup):
     assert "The Salty Gull" in out
 
 
+@linux_only
+def test_background_worker_ignores_ctrl_c_but_still_stops_cleanly_on_kill(tmp_path, cleanup):
+    """A worker started with `&` from a script has Ctrl-C switched off by the shell. That is
+    left alone, but a plain `kill` (SIGTERM) must still stop llama-cli and delete the prompt."""
+    proc, pid, prompt_file = _start(tmp_path, "worker", background=True)
+    cleanup.append(pid)
+    proc.send_signal(signal.SIGINT)
+    time.sleep(0.5)
+    assert proc.poll() is None and _alive(pid), "an ignored Ctrl-C still stopped the worker"
+    proc.send_signal(signal.SIGTERM)
+    out, err = proc.communicate(timeout=15)
+    assert _gone_within(pid)
+    assert not os.path.exists(prompt_file)
+    assert proc.returncode == 143
+    assert "Stopped (SIGTERM)" in out
+    assert "Traceback" not in err
+
+
 # ------------------------------------------------------------------ gpu_run's test command
 
 @linux_only
@@ -213,7 +245,19 @@ def test_gpu_run_killed_outright_takes_the_test_with_it(tmp_path, cleanup):
 
 # ------------------------------------------------------------------ the pieces
 
-def test_stop_signals_raise_stopped_and_restore_the_old_handlers():
+@pytest.fixture
+def terminal_signals():
+    """These tests run inside pytest itself: start them from the defaults a terminal gives,
+    whatever pytest was started with (`nohup` hands it SIGHUP ignored), and put it back."""
+    old = {s: signal.signal(s, signal.SIG_DFL) for s in child_guard.STOP_SIGNALS}
+    try:
+        yield
+    finally:
+        for s, h in old.items():
+            signal.signal(s, h)
+
+
+def test_stop_signals_raise_stopped_and_restore_the_old_handlers(terminal_signals):
     before = {s: signal.getsignal(s) for s in child_guard.STOP_SIGNALS}
     assert all(h is signal.SIG_DFL for h in before.values())
     with child_guard.stop_signals():
@@ -244,7 +288,7 @@ def test_stop_signals_leave_ignored_and_custom_handlers_alone():
         signal.signal(signal.SIGTERM, old_term)
 
 
-def test_stop_signals_do_nothing_outside_the_main_thread():
+def test_stop_signals_do_nothing_outside_the_main_thread(terminal_signals):
     seen: list[object] = []
 
     def body():
