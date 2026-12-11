@@ -168,7 +168,7 @@ def _close_ledgers() -> Iterator[None]:
     close_opened_ledgers()
 
 
-# ---- `test-leftovers-v1`: nothing a test started is still running when it ends -------------
+# ---- `test-leftovers-v1`/`-v2`: nothing a test started is still running when it ends ----
 #
 # A test that starts a program (a fake llama-cli, a worker, a coordinator) or a thread and
 # doesn't stop it leaves it running for the rest of the run: it holds files, a port or a
@@ -178,16 +178,53 @@ def _close_ledgers() -> Iterator[None]:
 # stopped (SIGTERM, then SIGKILL) so they can't affect later tests. A thread can't be
 # stopped from outside in Python, so a leftover thread is only named.
 #
+# v2 (0.5.145) also sees *grandchildren*: programs started by a program the test started.
+# v1 only looked one level down, which missed the case this project cares about most: a
+# test starts a worker, the worker starts llama-cli, the test stops the worker and
+# llama-cli keeps running. Two ways that can look:
+#   * the worker is still running too: every process below this one is walked, at any
+#     depth, and each is named with the program that started it;
+#   * the worker ended and llama-cli carried on alone: Linux normally hands such an orphan
+#     to process 1 (init), where no test can see it. This process registers as a "child
+#     subreaper" (`prctl(PR_SET_CHILD_SUBREAPER)`), so orphans of anything it started are
+#     handed here instead, and show up as running children like any other.
+# Orphans that finish are collected (reaped) here, so they don't pile up as zombies; a child
+# a `subprocess.Popen` or `multiprocessing` object still owns is left for that object.
+#
 # Not counted: helpers that are meant to outlive a single test and are shared by all of
 # them. AnyIO's idle worker threads (Starlette's TestClient reuses them and they exit by
 # themselves after a few idle seconds), and multiprocessing's resource tracker or fork
 # server, started once per process by the first test that uses multiprocessing.
-LEFTOVER_RULE = "test-leftovers-v1"
+LEFTOVER_RULE = "test-leftovers-v2"
 GRACE_SECONDS = 2.0
 SHARED_THREADS = {"AnyIO worker thread"}
 SHARED_PROGRAMS = ("multiprocessing.resource_tracker", "multiprocessing.forkserver")
+PR_SET_CHILD_SUBREAPER = 36  # from <linux/prctl.h>, Linux 3.4+
 # Tests swap these for fakes; the guard needs the real ones.
 _real_getpid, _monotonic, _sleep = os.getpid, time.monotonic, time.sleep
+
+
+def _become_subreaper() -> bool:
+    """Ask Linux to hand orphans of our descendants to this process instead of init.
+
+    Not inherited by the programs tests start (the kernel clears it on fork), so the worker,
+    coordinator and llama-cli under test behave exactly as they do outside the tests. False
+    where there is no such setting (macOS, an old kernel): grandchildren that outlive their
+    parent are then not seen, and nothing else changes."""
+    if not sys.platform.startswith("linux"):
+        return False
+    try:
+        import ctypes
+        prctl = ctypes.CDLL(None, use_errno=True).prctl
+    except (OSError, AttributeError):  # pragma: no cover - a libc without prctl
+        return False
+    prctl.restype = ctypes.c_int
+    prctl.argtypes = [ctypes.c_int, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong,
+                      ctypes.c_ulong]
+    return prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) == 0
+
+
+SUBREAPER = _become_subreaper()
 
 
 def _proc_text(pid: int, name: str) -> str | None:
@@ -198,12 +235,21 @@ def _proc_text(pid: int, name: str) -> str | None:
         return None
 
 
-def running_children() -> set[int]:
-    """This process's direct child processes that are still running (zombies excluded).
+def _state(pid: int) -> str:
+    """The kernel's one-letter state ("R", "S", "Z" = exited, not reaped yet, ...), or ""
+    when the process is gone. The letter follows the ")" that ends the program name."""
+    stat = _proc_text(pid, "stat")
+    if not stat or ")" not in stat:
+        return ""
+    return stat[stat.rfind(")") + 2:stat.rfind(")") + 3]
 
-    Empty where /proc doesn't list children (macOS, or a kernel without it): the check is
-    then simply skipped, never failed."""
-    pid = _real_getpid()
+
+def _is_running(pid: int) -> bool:
+    return _state(pid) not in ("", "Z", "X")
+
+
+def _children_of(pid: int) -> set[int]:
+    """Every child of `pid`, running or not. Linux lists them per thread of the parent."""
     try:
         tids = os.listdir(f"/proc/{pid}/task")
     except OSError:
@@ -213,13 +259,34 @@ def running_children() -> set[int]:
         text = _proc_text(pid, f"task/{tid}/children")
         if text:
             kids.update(int(x) for x in text.split())
-    alive = set()
-    for kid in kids:
-        stat = _proc_text(kid, "stat")
-        # The state letter follows the ")" that ends the program name; Z = exited, not reaped.
-        if stat and stat[stat.rfind(")") + 2:stat.rfind(")") + 3] not in ("Z", "X"):
-            alive.add(kid)
-    return alive
+    return kids
+
+
+def running_children() -> set[int]:
+    """This process's direct child processes that are still running (zombies excluded).
+
+    Empty where /proc doesn't list children (macOS, or a kernel without it): the check is
+    then simply skipped, never failed."""
+    return {kid for kid in _children_of(_real_getpid()) if _is_running(kid)}
+
+
+def running_descendants() -> dict[int, int]:
+    """Every process below this one, at any depth, still running: pid -> its parent's pid.
+
+    Zombies are skipped (a finished program isn't running; its own children were handed on
+    when it ended, so there is nothing below one)."""
+    found: dict[int, int] = {}
+    todo = [_real_getpid()]
+    seen = set(todo)
+    while todo:
+        parent = todo.pop()
+        for kid in _children_of(parent):
+            if kid in seen or not _is_running(kid):
+                continue
+            seen.add(kid)
+            found[kid] = parent
+            todo.append(kid)
+    return found
 
 
 def program_name(pid: int) -> str:
@@ -246,14 +313,14 @@ def _thread_name(thread: threading.Thread) -> str:
 
 def leftovers(threads_before: set[int], children_before: set[int],
               grace: float = GRACE_SECONDS) -> tuple[list[threading.Thread], list[int]]:
-    """Threads and child processes started since the snapshot and still running after the
-    grace period, shared helpers excluded."""
+    """Threads and programs (at any depth below this process) started since the snapshot
+    and still running after the grace period, shared helpers excluded."""
     deadline = _monotonic() + grace
     while True:
         threads = [t for t in threading.enumerate()
                    if t.ident not in threads_before and t.is_alive()
                    and t.name not in SHARED_THREADS]
-        kids = sorted(p for p in running_children() - children_before
+        kids = sorted(p for p in set(running_descendants()) - children_before
                       if not _is_shared_program(p))
         if (not threads and not kids) or _monotonic() >= deadline:
             return threads, kids
@@ -265,7 +332,8 @@ def leftovers(threads_before: set[int], children_before: set[int],
 
 def stop_program(pid: int, wait: float = 2.0) -> str:
     """SIGTERM, then SIGKILL if it's still there, and reap it if it's ours to reap.
-    Returns what it took, in words, for the failure message."""
+    Works on a grandchild too (its own parent reaps it). Returns what it took, in words,
+    for the failure message."""
     for sig in (signal.SIGTERM, signal.SIGKILL):
         try:
             os.kill(pid, sig)
@@ -276,7 +344,7 @@ def stop_program(pid: int, wait: float = 2.0) -> str:
             try:
                 done, _ = os.waitpid(pid, os.WNOHANG)
             except ChildProcessError:  # reaped elsewhere (a Popen object), or not ours
-                done = pid if pid not in running_children() else 0
+                done = 0 if _is_running(pid) else pid
             if done:
                 return ("stopped by SIGTERM" if sig == signal.SIGTERM
                         else "ignored SIGTERM, stopped by SIGKILL")
@@ -284,16 +352,78 @@ def stop_program(pid: int, wait: float = 2.0) -> str:
     return "still running even after SIGKILL"
 
 
+def _owned_pids() -> set[int]:
+    """Children a `subprocess.Popen` or `multiprocessing` object will still wait for.
+    Reaping one of those here would steal its exit code (Popen would then report 0)."""
+    import gc
+    import subprocess
+    kinds: list[type] = [subprocess.Popen]
+    if "multiprocessing.popen_fork" in sys.modules:
+        kinds.append(sys.modules["multiprocessing.popen_fork"].Popen)
+    owned = set()
+    for obj in gc.get_objects():
+        if isinstance(obj, tuple(kinds)) and getattr(obj, "returncode", None) is None:
+            pid = getattr(obj, "pid", None)
+            if isinstance(pid, int):
+                owned.add(pid)
+    return owned
+
+
+def reap_orphans() -> list[int]:
+    """Collect finished orphans the kernel handed to this process (see `_become_subreaper`).
+    Nobody else will: their own parent is gone. Children a Popen or multiprocessing object
+    owns are left alone."""
+    zombies = [p for p in _children_of(_real_getpid()) if _state(p) == "Z"]
+    if not zombies:
+        return []
+    owned = _owned_pids()
+    reaped = []
+    for pid in zombies:
+        if pid in owned:
+            continue
+        try:
+            done, _ = os.waitpid(pid, os.WNOHANG)
+        except ChildProcessError:
+            continue
+        if done:
+            reaped.append(pid)
+    return reaped
+
+
+def describe(pid: int, parents: dict[int, int]) -> str:
+    """`program 'sleep' (pid 12, started by 'python3' pid 11)`; the parent is only named
+    when it isn't this test process."""
+    parent = parents.get(pid)
+    by = (f", started by {program_name(parent)!r} pid {parent}"
+          if parent is not None and parent != _real_getpid() else "")
+    return f"program {program_name(pid)!r} (pid {pid}{by})"
+
+
+def stop_order(kids: list[int], parents: dict[int, int]) -> list[int]:
+    """Deepest first, so stopping a parent never hands a still-running child on to us
+    half way through (its own clean-up may still stop it, which is fine either way)."""
+    def depth(pid: int) -> int:
+        n = 0
+        while pid in parents and n < 1000:
+            pid, n = parents[pid], n + 1
+        return n
+    return sorted(kids, key=lambda p: (-depth(p), p))
+
+
 @pytest.fixture(autouse=True)
 def _no_leftovers() -> Iterator[None]:
     threads_before = {t.ident for t in threading.enumerate()}
-    children_before = running_children()
+    children_before = set(running_descendants())
     yield
     threads, kids = leftovers(threads_before, children_before)
+    found: list[str] = []
+    if kids:
+        parents = running_descendants()
+        names = {p: describe(p, parents) for p in kids}  # before stopping: gone afterwards
+        found = [f"{names[p]}: {stop_program(p)}" for p in stop_order(kids, parents)]
+    reap_orphans()
     if not threads and not kids:
         return
-    names = {p: program_name(p) for p in kids}  # before stopping: gone afterwards
-    found = [f"program {names[p]!r} (pid {p}): {stop_program(p)}" for p in kids]
     found += [f"{_thread_name(t)} (can't be stopped from outside; it keeps running)"
               for t in threads]
     pytest.fail(f"[{LEFTOVER_RULE}] this test left something running after it ended "

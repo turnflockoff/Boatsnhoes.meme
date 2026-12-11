@@ -3924,3 +3924,33 @@ In plain words: a program inherits "ignore this signal" from whoever started it.
 3. **SIGTERM asks, SIGKILL makes.** A program can ignore SIGTERM (a polite "please stop"); it can't ignore SIGKILL. Stopping things properly means asking first, then insisting.
 4. **Measure before you build.** The measurement showed today's suite is clean, so this is a fence, not a fix, and the docs say so.
 5. **A test that fails 1 time in 27 at rest can fail 8 times in 15 under load.** Making the computer busy on purpose turns a "random" failure into one you can see and fix.
+
+## 2026-12-11 — 0.5.145: the leftover guard sees grandchildren and orphans; no more bare `fork()` (`test-leftovers-v2`, `test-fork-v1`)
+
+**Why this, this hour.** CI on 0.5.144 (`6e890d9`) is green (test, vulns, Netlify checks), PR #5 has no conflicts, `main` hasn't moved, and every unchecked task still needs the rig or a decision from you. Last hour's "honest limits" left two things open: the guard only saw *direct* children, and one `fork()` warning in every run. Both point at the thing this project cares about most: a llama-cli left running on a card.
+
+**Measured first.** I ran the whole suite with the test process set as a Linux "child subreaper" and a recorder after every test listing every new process below it, at any depth. Result: **all 4,049 passed with the setting on, and no test leaves a grandchild running.** 7 tests create orphans on purpose (they `kill -9` a worker and check its llama-cli dies too); all of those orphans had already ended. So, like last hour, this is a fence, not a fix.
+
+**Shipped (tests only; no change to `app/`)**
+- **Grandchildren (`tests/conftest.py`).** The guard now walks every process below the test, not just its direct children. Each leftover is named with the program that started it, e.g. `program 'sleep' (pid 12, started by 'sh' pid 11)`, and leftovers are stopped deepest first.
+- **Orphans.** When a worker ends but the llama-cli it started keeps going, Linux normally hands that llama-cli to process 1 (init), where no test can see it. The test process now registers as a *child subreaper* (`prctl(PR_SET_CHILD_SUBREAPER)`), so such orphans are handed to it instead and caught like any other leftover. The programs tests start don't inherit the setting (checked), so the worker and coordinator behave exactly as on a rig.
+- **No zombie pile-up.** Orphans that finish on their own are collected. A child that a `subprocess.Popen` or `multiprocessing` object still owns is left alone: collecting it would steal its exit code (Popen would then say 0). A test proves the real exit code (3) still arrives.
+- **`stop_program` on a grandchild** now reads "stopped" from `/proc` rather than trusting `waitpid` (only its own parent can collect it); a grandchild that ignores SIGTERM is reported as "ignored SIGTERM, stopped by SIGKILL", not falsely as stopped.
+- **The `fork()` warning is gone (`test-fork-v1`).** The `nobody` test in `test_code_files.py` used a bare `os.fork()` and then ran Python in the copy. It now switches account through `subprocess` (`user=65534`, `/bin/sh` writes the file), where fork and exec happen in C. A new check fails any `os.fork`, `os.forkpty`, `pty.fork` or multiprocessing "fork" context under `app/`, `tests/` or `demo_worker.py`; shown failing on the old file (`test_code_files.py:393 os.fork`).
+- **A dead end, noted.** I first tried turning that warning into an error in `pyproject.toml`. It made things *worse*: CPython raises it from inside `os.fork()` where it can't propagate, so it was swallowed and the test passed with no warning at all. Reverted; the source check above replaces it.
+- 9 new tests in `tests/test_leftovers.py`, including an end-to-end run of a separate pytest where one test leaves a worker and its llama-cli both running and another leaves only the orphaned llama-cli: both fail by name, everything is stopped before the next test, a finished orphan is collected, and the secret-looking argument never reaches the output.
+
+**Proof**
+- Broke the guard on purpose 9 ways (setting off, direct children only, parent not named, wrong stop order, grandchild "stopped" trusted from `waitpid`, orphans never collected, owned children collected too, zombies counted as running, the old direct-only list used): **9 of 9 caught**.
+- Lint (ruff): clean on the changed files.
+- **Full suite, 2 in parallel: 4,058 passed, 4 skipped, 0 failed**, and the fork warning no longer appears (only Starlette's httpx notice). Before: 4,049.
+- **Full suite in one process like CI, umask 002, `ulimit -n 1024`: 4,058 passed, 4 skipped, 0 failed** (10 m 33 s; one warning, Starlette's httpx notice).
+
+**Honest limits.** The orphan check is Linux only (3.4+); on a Mac orphans still go unseen (a test fails on Linux if the setting is missing, so it can't quietly switch off there). A program that starts its own subreaper or moves into another PID namespace (a container) would hide its children; nothing here does. The fork check reads the code, so a fork hidden behind another name (`from os import fork as f`) isn't caught. CI runs Python 3.11, which never printed the warning, so the code check is what holds the line there. Nothing ran on a GPU.
+
+**What you learned**
+1. **When a parent program dies, its children don't.** Linux "re-parents" them, normally to process 1. That's exactly how a llama-cli can keep a card busy after its worker is gone.
+2. **A "subreaper" is a program that volunteers to adopt those orphans** for everything started below it. Docker's init and systemd do the same; here the test process does it so it can see them.
+3. **Collect only what's yours to collect.** Reaping a finished child that a `Popen` object is still waiting for would make it report "exit code 0" even if the program failed. The guard checks who owns each child first.
+4. **`fork()` + threads = possible hang.** Forking copies one thread but all the locks; if another thread held one, the copy waits forever. Start programs with `subprocess`, which does the risky part in C.
+5. **A fix that makes a warning disappear isn't always a fix.** My first try silenced the warning instead of failing on it. Checking that the alarm actually rings (the old code must fail) is what caught that.

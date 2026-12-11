@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import stat
+import subprocess
 import zipfile
 from pathlib import Path
 
@@ -390,17 +391,17 @@ def replay_nobody(tree: Path) -> None:
     cache.chmod(0o777)
     planted = cache / "screen.cpython-313.pyc"
     planted.unlink()
-    pid = os.fork()
-    if pid == 0:  # pragma: no cover - child
-        try:
-            os.setgid(65534)
-            os.setuid(65534)
-            planted.write_bytes(b"\0" * 16)
-            os._exit(0)
-        except BaseException:  # noqa: BLE001 - the child must always exit
-            os._exit(1)
-    _, status = os.waitpid(pid, 0)
-    assert os.waitstatus_to_exitcode(status) == 0
+    # `test-fork-v1`: a plain `os.fork()` here copied the whole test process, with its other
+    # threads (Starlette's idle AnyIO workers) frozen wherever they were, and then ran Python
+    # code in the copy. A lock one of them held (in malloc, an import, logging) stays locked
+    # in the copy forever, so the child can hang; Python 3.12+ warns about exactly this on
+    # every run. `subprocess` switches account and starts `/bin/sh` in C, between fork and
+    # exec, with no Python code in the copy.
+    done = subprocess.run(["/bin/sh", "-c", 'head -c 16 /dev/zero > "$1"', "sh", str(planted)],
+                          user=65534, group=65534, extra_groups=[], cwd="/",
+                          env={"PATH": "/usr/bin:/bin"}, capture_output=True, timeout=30,
+                          check=False)
+    assert done.returncode == 0, done.stderr
     assert planted.stat().st_uid == 65534
     found = check(tree)
     assert any(f"other users can add files to {cache}" in p for p in found)

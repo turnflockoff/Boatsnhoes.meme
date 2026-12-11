@@ -93,6 +93,7 @@ This roadmap separates implemented repository assets from proposed work. A check
 - [x] Keep tests from changing the world for the tests after them. *(`test-leaks-v1`, 0.5.142: a guard in `tests/conftest.py` fails any test that leaves the umask, environment, signal handlers, working folder, resource limits or a swapped library function changed, and puts it back. 2 leaks found and fixed. 7 tests.)*
 - [x] Keep the test suite inside a normal machine's open-file limit. *(`test-open-files-v1`, 0.5.143: every ledger a test opens is closed when the test ends; before, test coordinators kept up to 1,670 files open in one process, past Ubuntu's usual 1,024. 4 tests.)*
 - [x] Make sure no test leaves a program or thread running. *(`test-leftovers-v1`, 0.5.144: a guard in `tests/conftest.py` waits 2 s, then fails the test naming what's left, and stops leftover programs. Nothing in today's suite was left running; 8 tests.)*
+- [x] Also catch programs a test's program started (grandchildren), even after their parent ended. *(`test-leftovers-v2`, 0.5.145: the test process is a Linux child subreaper, so orphans come to it instead of init. No test leaves one today; 9 new tests, including a check that no code forks the Python process itself.)*
 
 ## Track E — Verification and accounting
 - [x] Implement schema, input hash, model hash, and job-version checks. *(Signed `schema_version` and `model_sha256` on jobs; receipts must echo matching versions, input hash and model hash or get `422`. Catches mistakes, not liars. 8 tests, software only.)*
