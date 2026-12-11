@@ -73,6 +73,46 @@ def hold_in_child(db: Path, note: bytes | None = None) -> subprocess.Popen[str]:
 
 
 @needs_posix
+def test_a_holder_that_has_not_written_its_note_yet_is_still_named(tmp_path: Path) -> None:
+    # Two uvicorn workers start at the same moment: the winner locks the file and only then
+    # writes "pid=... since=...". A loser that arrives in that gap waits briefly for the note.
+    db = tmp_path / "db.sqlite3"
+    path = coordinator_lock.lock_path(db)
+    code = ("import fcntl, os, time\n"
+            f"fd = os.open({str(path)!r}, os.O_RDWR | os.O_CREAT, 0o600)\n"
+            "fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)\n"
+            "print('held', flush=True)\n"
+            "time.sleep(0.3)\n"
+            "os.pwrite(fd, f'pid={os.getpid()} since=2026-12-11T00:00:00Z\\n'.encode(), 0)\n"
+            "time.sleep(120)\n")
+    child = subprocess.Popen([sys.executable, "-c", code], text=True,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        assert child.stdout is not None and child.stdout.readline().strip() == "held"
+        with pytest.raises(CoordinatorRunning) as caught:
+            coordinator_lock.take(db)
+    finally:
+        child.send_signal(signal.SIGKILL)
+        child.wait(timeout=10)
+    assert f"(process {child.pid}, started 2026-12-11T00:00:00Z)" in str(caught.value)
+
+
+@needs_posix
+def test_a_holder_that_never_writes_a_note_is_refused_quickly(tmp_path: Path) -> None:
+    db = tmp_path / "db.sqlite3"
+    child = hold_in_child(db, note=b"not a note " * 6 + b"\n")  # longer than the real note
+    try:
+        started_at = time.monotonic()
+        with pytest.raises(CoordinatorRunning) as caught:
+            coordinator_lock.take(db)
+        assert time.monotonic() - started_at < 3  # the wait for a note is bounded
+    finally:
+        child.send_signal(signal.SIGKILL)
+        child.wait(timeout=10)
+    assert str(caught.value).startswith("another coordinator is already running on this ledger. ")
+
+
+@needs_posix
 def test_a_second_coordinator_on_the_same_ledger_refuses_to_start(tmp_path: Path) -> None:
     db = tmp_path / "db.sqlite3"
     first = started(db)

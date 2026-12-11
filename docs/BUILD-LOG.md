@@ -3773,3 +3773,28 @@ In plain words:
 2. **With a list, the group letters change meaning.** They become the mask, the ceiling for everyone named on the list. That's why `chmod go-w` still fixes it: lowering the mask takes write away from every name on the list at once.
 3. **A folder's default list beats your umask.** Your umask says "new files: not writable by others", but a default list on the folder wins. If files keep "coming back" open after you fixed them, check the folder with `getfacl`.
 4. **When a check can't read something, it should assume the worst.** If the list can't be read, the code counts it as open. The fix it prints works either way, so failing closed costs you one `chmod`, not a break-in.
+
+## 2026-12-11 — 0.5.140: CI fix, two coordinators starting at the same instant
+
+**Why this, this hour.** PR #5's CI went red on `dd16614`: **1 failed, 4,025 passed**. Fixing a red PR comes before any new work. The failing test was `test_real_uvicorn_with_several_workers_refuses_to_start`: it starts a real `uvicorn --workers 2` and expects the second worker to refuse with "another coordinator is already running on this ledger (process ...". On GitHub the server did stop as it should ("Stopping parent process" is in the log), but the refusal said only "...on this ledger." with no process named.
+
+**Root cause (found before fixing).** Taking the one-coordinator lock is two steps: (1) lock the file, (2) write a note `pid=1234 since=...` into it. Two uvicorn workers start at practically the same moment, so the loser can bump into the lock between steps 1 and 2. It then reads an empty file and can't say who holds it. Nothing was broken about the lock itself (the second coordinator still refused to start); only the message lost a detail. It passed here before because this machine is fast enough that the gap is usually missed.
+
+**Reproduced.** A new test holds the lock in a child process *without* a note, writes the note 0.3 s later, and starts a second coordinator in between. On 0.5.139 it failed with exactly the message GitHub printed.
+
+**Shipped.** When the loser finds no readable note, it re-reads the note every 0.05 s for up to 1 s (`_holder_soon` in `app/coordinator_lock.py`). The lock itself still never waits; only the message does. A second new test checks that a holder whose note is never readable is still refused quickly (under 3 s) with the plain message.
+
+**Proof**
+- The gap test fails on the old code, passes on the new.
+- The real two-worker uvicorn test and the gap test, run 10 times in a row: 10 of 10 passed.
+- All 15 tests in `tests/test_one_coordinator.py` pass.
+- **Full suite: 4,029 passed, 4 skipped** (umask 022, no `.pyc` files, as CI runs it).
+- Lint (ruff): clean on the changed files.
+
+**Honest limits.** If an *old* note from a previous run is still in the file, a loser in that same gap could briefly name the old process. The lock is still correct; only the name in the message could be stale. Software only; nothing ran on a GPU.
+
+**What you learned**
+1. **A "race" is two things happening at nearly the same time where the order matters.** Here: "lock the file" and "write who I am" are two steps, and someone can look in between.
+2. **A test that passes on your machine and fails in CI often means timing.** A slower or busier machine opens gaps a fast one usually closes. The fix is to handle the gap, not to re-run until it's green.
+3. **Reproduce it on purpose first.** By making the gap 0.3 s long in a test, the bug fails every time instead of once in a while, so you can prove the fix works.
+4. **Wait only where it's harmless.** The lock decision stays instant; we only wait (at most 1 s) to make the error message more useful.

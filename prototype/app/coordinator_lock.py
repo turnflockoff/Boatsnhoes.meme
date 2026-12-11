@@ -27,6 +27,7 @@ import contextlib
 import datetime as dt
 import os
 import re
+import time
 from pathlib import Path
 
 from . import secret_file
@@ -69,6 +70,16 @@ def _holder(fd: int) -> str:
     return f" (process {match.group(1)}, started {match.group(2)})" if match else ""
 
 
+def _holder_soon(fd: int, wait: float = 1.0) -> str:
+    """The holder locks the file first and writes its note just after, so a second process
+    that arrives in that gap (two uvicorn workers starting together) reads an empty file.
+    Re-read for a short, bounded time; the lock itself never waits."""
+    deadline = time.monotonic() + wait
+    while not (holder := _holder(fd)) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    return holder
+
+
 def _refusal(path: Path, holder: str) -> CoordinatorRunning:
     return CoordinatorRunning(
         f"another coordinator is already running on this ledger{holder}. Run one "
@@ -103,7 +114,7 @@ class CoordinatorLock:
             try:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
-                raise _refusal(self.path, _holder(fd)) from None
+                raise _refusal(self.path, _holder_soon(fd)) from None
             when = (dt.datetime.now(dt.UTC) if now is None else
                     dt.datetime.fromtimestamp(now, dt.UTC)).strftime("%Y-%m-%dT%H:%M:%SZ")
             note = f"pid={os.getpid()} since={when}\n".encode("ascii")
