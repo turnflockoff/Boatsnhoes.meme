@@ -61,12 +61,13 @@ jobs:
             sudo chmod go-w "$folder"
           done
           python -m app.code_files
-      # umask 022: new files (like the .pyc caches Python writes while importing) are
-      # writable only by their owner; the runner's default lets its shared group write
-      # them, which reopens what the step above closed (code-files-v1).
+      # Python writes new .pyc caches while importing, and new files under the runner's
+      # Python come out writable by others even with umask 022, reopening what the step
+      # above closed (code-files-v1). So the tests write no .pyc files at all.
       - name: Run tests
         run: |
           umask 022
+          export PYTHONDONTWRITEBYTECODE=1
           pytest -q
       - name: Re-check published reports (reports/)
         run: python -m app.publish_report check

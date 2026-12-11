@@ -78,9 +78,12 @@ def test_a_careful_rig_has_no_problems(tree: Path) -> None:
     assert check(tree) == []
 
 
-def test_this_test_run_s_own_python_is_safe() -> None:
+def test_this_test_run_s_own_python_is_safe(monkeypatch) -> None:
     # The Python running these tests (and CI's) must pass, or the worker can't start here.
-    assert code_files.problems() == []
+    # Unfolded, so a failure names every path.
+    monkeypatch.setattr(code_files, "FOLD_OVER", 10**9)
+    found = code_files.problems()
+    assert found == [], "\n".join(found[:60])
 
 
 # --- 1. folders Python loads code from ------------------------------------------------
