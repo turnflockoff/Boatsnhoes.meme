@@ -8,15 +8,20 @@ coordinator half of that list from the outside, over HTTP, exactly like real wor
     # Anywhere, no setup: a throwaway in-process coordinator with a temporary database
     python -m app.rehearsal --local --out rehearsal.json
 
-    # Against a running coordinator (for example on the rig, before the real workers start).
-    # Use a SEPARATE test database: the rehearsal enrolls two workers and queues jobs.
-    OPERATOR_TOKEN=... python -m app.rehearsal --url http://127.0.0.1:8000 \\
+    # Against a running TEST coordinator: a second one with its own DATABASE_PATH (and
+    # port), never the real one. The rehearsal enrolls two workers and queues jobs that earn
+    # simulated points, so that ledger is a test ledger from then on.
+    OPERATOR_TOKEN=... python -m app.rehearsal --url http://127.0.0.1:8001 \\
         --allow-writes --out rehearsal.json
 
 What it does, in order:
 1. Refuses to start if --out exists, or (with --url) without --allow-writes, without
    OPERATOR_TOKEN in the environment, or while the coordinator has queued jobs (rehearsal
-   workers would otherwise take someone's real work).
+   workers would otherwise take someone's real work). `rehearsal-target-v1`: also while any
+   rig is registered and not revoked (it could take a rehearsal job) or the ledger holds a
+   result from any worker that isn't a rehearsal worker (rehearsal points would sit beside
+   real ones in the next signed report). A ledger that only ever saw rehearsals can be
+   rehearsed on again and again.
 2. Pins the coordinator's public key, enrolls two workers (`<id>-gpu0`, `<id>-gpu1`) with
    one-time codes, and queues small `demo:sha256` jobs one at a time.
 3. Runs about 20 checks. Each one says what it sent, which answer it expected (status code)
@@ -39,6 +44,7 @@ import argparse
 import json
 import logging
 import os
+import re
 import secrets
 import sys
 import tempfile
@@ -58,6 +64,15 @@ from app.signing import fingerprint, parse_public_key
 from app.worker_guard import JOB_ID_PATTERN, say
 
 REHEARSAL_VERSION = "bnh-rehearsal/1"
+TARGET_RULE = "rehearsal-target-v1"
+# The only worker ids this tool ever makes: `<run id>-gpu0` and `-gpu1`, run id
+# `rehearsal-<letters/digits>`. Anything else in the ledger is someone's real work.
+REHEARSAL_WORKER = re.compile(r"rehearsal-[A-Za-z0-9]{1,40}-gpu[01]\Z")
+RUN_ID = re.compile(r"rehearsal-[A-Za-z0-9]{1,40}\Z")
+SCAN_PAGE = 1000   # results per ledger page read by the preflight (the coordinator's maximum)
+SCAN_PAGES = 20    # past this many pages it is not a test ledger
+TEST_COORDINATOR = ("Run it against a test coordinator with its own DATABASE_PATH, "
+                    "never the real one")
 TASK = "demo:sha256"
 EXPIRY_TTL = 10  # the shortest job lifetime the coordinator allows (JobCreate.ttl_seconds)
 NOTE = ("Software rehearsal: tiny SHA-256 jobs run on the CPU by this tool, acting as two "
@@ -83,6 +98,9 @@ class Rehearsal:
         self.now = now
         self.wait = wait
         self.run_id = run_id or f"rehearsal-{secrets.token_hex(3)}"
+        if not RUN_ID.fullmatch(self.run_id):
+            # `rehearsal-target-v1`: later runs only recognise this shape as a rehearsal's.
+            raise ValueError("run_id must look like rehearsal-<letters and digits>")
         self.workers = [f"{self.run_id}-gpu0", f"{self.run_id}-gpu1"]
         self.keys: dict[str, str] = {}
         self.jobs: dict[str, dict[str, Any]] = {}  # job_id -> envelope, rehearsal jobs only
@@ -202,6 +220,47 @@ class Rehearsal:
             # `pause-v1`: every claim would get 503 and the run would only report failures.
             raise RehearsalAbort("the coordinator is paused (python -m app.incident status); "
                                  "resume it first, or rehearse against a test coordinator")
+        # `rehearsal-target-v1`: a live rig could be handed a rehearsal job between "queue"
+        # and "claim", and is a sign this is the real coordinator. Rigs that registered but
+        # haven't asked for work yet count too.
+        workers = health.json()["workers"]
+        live = int(workers["registered"]) - int(workers["revoked"])
+        if live:
+            raise RehearsalAbort(
+                f"{live} rig(s) are registered and not revoked on this coordinator: one could "
+                "take a rehearsal job, and the rehearsal's points would sit beside real ones in "
+                f"the next signed report. {TEST_COORDINATOR}. (Workers left by an interrupted "
+                "rehearsal count too: python -m app.workers revoke <worker_id>)")
+        self.only_rehearsal_results()
+
+    def only_rehearsal_results(self) -> None:
+        """`rehearsal-target-v1`: refuse a ledger with anyone else's accepted results (a rig
+        that did real work and was later revoked still has points in the next report)."""
+        after: str | None = None
+        for _ in range(SCAN_PAGES):
+            params: dict[str, Any] = {"limit": SCAN_PAGE}
+            if after:
+                params["after"] = after
+            response = self.request("GET", "/v1/ledger", params=params, headers=self.op)
+            if response.status_code != 200:
+                raise RehearsalAbort(f"could not read /v1/ledger ({response.status_code})")
+            page = response.json()
+            others = sum(1 for e in page["entries"]
+                         if not (isinstance(e.get("worker_id"), str)
+                                 and REHEARSAL_WORKER.fullmatch(e["worker_id"])))
+            if others:
+                raise RehearsalAbort(
+                    f"this coordinator's ledger has {others} result(s) from workers that "
+                    "aren't rehearsal workers, so it holds real work and the rehearsal's "
+                    f"points would land in its next signed report. {TEST_COORDINATOR}.")
+            after = page.get("next_after")
+            if not after:
+                return
+            if not isinstance(after, str):
+                raise RehearsalAbort("the coordinator's ledger page had an unexpected shape")
+        raise RehearsalAbort(f"this coordinator's ledger has more than "
+                             f"{SCAN_PAGE * SCAN_PAGES} results, so it isn't a test ledger. "
+                             f"{TEST_COORDINATOR}.")
 
     def setup(self) -> None:
         from demo_worker import check_manifest  # noqa: F401  (fail early if it's missing)
@@ -414,6 +473,7 @@ class Rehearsal:
             "all_passed": aborted is None and passed == len(self.checks) and passed > 0,
             "proves_gpu": False,
             "proves_inference": False,
+            "target_rule": TARGET_RULE,
             "note": NOTE,
         }
 
@@ -470,6 +530,10 @@ def summary(report: dict[str, Any]) -> str:
     if report["aborted"]:
         lines.append(f"  STOPPED: {say(report['aborted'], 400)}")
     lines.append("This tests the coordinator's rules only; it says nothing about the GPUs.")
+    if str(report.get("coordinator", "")).startswith(("http://", "https://")) \
+            and report["checks"]:
+        lines.append("That coordinator's ledger now holds rehearsal workers and points: keep "
+                     "it for rehearsals, and run the real one with its own DATABASE_PATH.")
     return "\n".join(lines)
 
 
@@ -513,7 +577,8 @@ def main(argv: list[str] | None = None) -> int:
         if not args.allow_writes:
             print("Refusing: --url changes that coordinator's database (two workers, a few "
                   "jobs, simulated points). Point it at a test coordinator with its own "
-                  "DATABASE_PATH and add --allow-writes.", file=sys.stderr)
+                  "DATABASE_PATH (never the real one) and add --allow-writes.",
+                  file=sys.stderr)
             return 2
         token = os.getenv("OPERATOR_TOKEN") or ""
         if not token:

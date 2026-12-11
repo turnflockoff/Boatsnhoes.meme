@@ -4167,3 +4167,37 @@ How that happens for real: one `.env` copied to both rigs, or no card number on 
 3. **Lock first, then write your name, leaves a gap.** Anyone who looks in between sees an empty name tag, or yesterday's. The fix is to look again briefly and ignore name tags of people who already left.
 4. **A test that fails only sometimes is still a real bug.** One failure appeared in one CI run but not the other. That's timing, and timing bugs are the ones that show up on real rigs under load.
 5. **Check your tests by breaking the code.** Breaking the pattern check showed an old test wasn't testing what its name said. One extra test closed that gap.
+
+## 2026-12-11 — 0.5.152: the rehearsal only runs on a test coordinator (`rehearsal-target-v1`, code audit seventy-eighth pass)
+
+**Why this, this hour.** CI on 0.5.151 (`fc5ac36`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts and `main` is already merged in. Every unchecked task still needs the rig or a decision from you, so another audit pass. This time: the operator tool you'd reach for first when the rig is set up, `python -m app.rehearsal --url`. It enrolls two pretend workers and queues small jobs that earn simulated points. Its own help text said to run it "on the rig, before the real workers start". What if it's pointed at the *real* coordinator?
+
+**What was wrong (shown on 0.5.151 before any fix)**
+- Its only safety check was "nothing queued right now". With a real rig registered and polling (and the queue empty at that moment), it ran all 28 checks. A polling rig could be handed a rehearsal job between "queue" and "claim".
+- Afterwards the real ledger held two made-up owners (`rehearsal-...-owner0/1`) with **5 confirmed points**. `GET /v1/rewards/report` listed them right beside the real rig, ready to be signed and posted in the public logbook.
+- A rig that had done real work and was then revoked didn't stop it either.
+
+**What shipped**
+- `app/rehearsal.py`: before enrolling anything, it now refuses (exit 1, `STOPPED: ...`, nothing enrolled, nothing queued) while **any rig is registered and not revoked** (polling, just registered, or offline for days), or while the ledger holds **any accepted result from a worker that isn't a rehearsal worker** (only the exact shape `rehearsal-<id>-gpu0/1` counts). It reads the operator's live ledger 1,000 results a page; more than 20,000 results means "not a test ledger".
+- Leftover workers from an interrupted rehearsal count as live too, and the message gives the fix (`python -m app.workers revoke <worker_id>`).
+- A ledger that only ever saw rehearsals can be rehearsed on again and again.
+- After a `--url` run the summary says: "That coordinator's ledger now holds rehearsal workers and points: keep it for rehearsals, and run the real one with its own DATABASE_PATH." Reports carry `target_rule: rehearsal-target-v1`.
+- Help text, README and USER_TODO now say: a separate test coordinator (own `DATABASE_PATH`, e.g. port 8001), never the real one.
+
+**Proof**
+- `tests/test_rehearsal_target.py`: **11 tests, 10 fail on 0.5.151** (the 11th, three runs in a row on one test ledger, passes on both, as it should).
+- **Broke the new code on purpose 13 ways** (live-rig check off, results scan skipped, every result counted as a rehearsal's, any `gpuN` accepted, only page 1 read, the size limit passing, `run_id` unchecked, summary line dropped, revoked rigs counted as live, only "active" rigs counted, `target_rule` dropped, message not naming `DATABASE_PATH`, `$` instead of `\Z`): **12 of 13 caught.** The 13th changes nothing because the pattern is only used with `fullmatch`. The first round missed "only active rigs counted"; a new test case (a rig offline for two days) now catches it.
+- **Real `uvicorn` coordinator** on this cloud machine: 3 rehearsals in a row, 28 of 28 each; a real demo worker registered and did a job, the 4th was refused ("1 rig(s) are registered and not revoked"); after revoking it, the 5th was refused ("1 result(s) from workers that aren't rehearsal workers"). No tracebacks in the coordinator log.
+- Lint (ruff): changed files clean.
+- **Also fixed a test that failed in every venv** (`test-venv-v1`). The first full run here had 1 failure: `test_gpu_run_holds_every_card_while_the_test_runs_and_frees_them_after`. `gpu_run` starts its test command through the program's real path with an empty environment (on purpose), so inside a venv (the Quick start uses one) `python3` became the system Python and the probe couldn't import `httpx`. CI doesn't use a venv, so it passed there. Reproduced 5 of 5 times before the fix; the probe now carries the test run's import path, 3 of 3 passes after. Test-only change.
+- **Full suite (one process, in a venv, umask 022, `ulimit -n 1024`): 4,144 passed, 4 skipped, 0 failed** (12 m 51 s; 4,133 before + the 11 new ones).
+
+**Honest limits.** It trusts what the coordinator tells it, so it stops a slip, not a lie. An enrollment code made but not yet used doesn't stop it (a rig registering *during* the run is only caught if it's handed a rehearsal job, which already made it stop). A real coordinator that has never had a rig passes, and then the rehearsal's results stay in its ledger; that's why the docs now say "separate `DATABASE_PATH`". Software only; nothing ran on a GPU.
+
+**What you learned**
+1. **A test tool is a real client.** The rehearsal pretends to be two rigs, but the coordinator can't tell pretend from real, so its points were real (simulated) points in the real books.
+2. **Check where you are before you act.** "Nothing queued right now" was a snapshot of one second. "Has anyone real ever been here?" (rigs, results) is a much better sign of which coordinator you're talking to.
+3. **"Active" isn't the same as "exists".** A rig that's offline for two days isn't active, but it will come back and it's still in the books. The first version of the fix counted only active rigs and a deliberate break proved the tests didn't notice, so a test was added.
+4. **Help text is part of the safety.** The old help said "on the rig, before the real workers start", which pointed people straight at the mistake. Fixing the words matters as much as fixing the code.
+5. **Keep test data and real data in separate files.** One `DATABASE_PATH` per purpose is the simplest rule that makes this whole class of mix-ups impossible.
+6. **Where you run tests changes what they test.** A test passed on GitHub and failed in every venv, because one program deliberately starts with a clean environment and a venv's packages live in that environment. Run the suite the way your users will, too.

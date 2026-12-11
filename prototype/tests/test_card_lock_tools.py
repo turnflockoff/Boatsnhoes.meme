@@ -36,9 +36,15 @@ from tests.test_gpu_sensors import make_card
 from tests.test_repeat_check import payload, pinned  # noqa: F401  (pinned is a fixture)
 
 PROTOTYPE = Path(__file__).resolve().parents[1]
+# The test run's own import path, for the probe below. `gpu_run` starts its command through
+# the program's real path with an empty environment (on purpose), so when the tests run in a
+# venv (as in the Quick start) the venv's python3 resolves to the system one and httpx,
+# which `card_lock` needs, was missing: this test failed in every venv and passed in CI.
+_RUNNER_PATH = repr([p for p in sys.path if p]).replace("{", "{{").replace("}", "}}")
 PROBE = """
 import sys
 sys.path.insert(0, {prototype!r})
+sys.path.extend(""" + _RUNNER_PATH + """)
 from pathlib import Path
 from app import card_lock
 seen = []

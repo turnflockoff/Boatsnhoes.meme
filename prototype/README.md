@@ -1938,6 +1938,25 @@ CI on 0.5.150 failed 2 of 4,129 tests (they pass here because this machine runs 
 
 **Limits:** a process id can be reused by an unrelated program, so in rare cases a stale note could still name a live but unrelated process. A refused run with an unreadable note now takes up to 1 s longer to print its message.
 
+## The rehearsal only runs on a test coordinator (0.5.152, `rehearsal-target-v1`)
+
+Code audit, seventy-eighth pass: **`python -m app.rehearsal --url` pointed at the real coordinator.** The rehearsal enrolls two workers and queues small jobs that earn simulated points. Its only safety check was "no queued jobs", and its own help text suggested running it "on the rig, before the real workers start". Shown on 0.5.151 with an in-process coordinator and with a real `uvicorn` one:
+
+- With a real rig registered and polling (nothing queued at that moment), the rehearsal ran all 28 checks. The rig could have been handed a rehearsal job between "queue" and "claim".
+- After it, the real ledger held two made-up owners (`rehearsal-...-owner0/1`) with 5 confirmed points between them. `GET /v1/rewards/report` listed them beside the real rig, ready to be signed and published in the public logbook.
+- A rig that had done real work and was then revoked didn't stop it either.
+
+Now, before enrolling anything, the rehearsal also refuses (exit 1, `STOPPED: ...`, nothing enrolled or queued):
+
+- while **any rig is registered and not revoked**: polling, just registered, or offline for days (it will come back). Workers an interrupted rehearsal left behind count too; the message says `python -m app.workers revoke <worker_id>`;
+- while the ledger holds **any accepted result from a worker that isn't a rehearsal worker** (only the exact shape `rehearsal-<letters/digits>-gpu0` or `-gpu1` counts). It pages through the operator's live `/v1/ledger`, 1,000 results a page, and calls a ledger with more than 20,000 results "not a test ledger".
+
+A ledger that only ever saw rehearsals stays usable: real `uvicorn` run, 3 rehearsals in a row passed 28 of 28; after a real rig registered the 4th was refused ("1 rig(s) are registered and not revoked"); after that rig was revoked the 5th was refused ("1 result(s) from workers that aren't rehearsal workers"). After a `--url` run the summary adds "That coordinator's ledger now holds rehearsal workers and points: keep it for rehearsals". The report carries `target_rule: rehearsal-target-v1`. A `run_id` the check wouldn't recognise is refused when the tool is built in code.
+
+**Proof:** `tests/test_rehearsal_target.py`, 11 tests, **10 fail on 0.5.151** (the 11th, three runs in a row on one test ledger, passes on both). Deliberate breaks: live-rig check off, results scan skipped, every result counted as a rehearsal's, any `gpuN` accepted, only the first page read, the too-big limit passing, `run_id` unchecked, the summary line dropped, revoked rigs counted as live, only "active" rigs counted, `target_rule` dropped, the message not naming `DATABASE_PATH`, and `$` instead of `\Z`: **12 of 13 caught**; the 13th changes nothing (the pattern is only used with `fullmatch`).
+
+**Limits:** it reads what the coordinator says, so it guards against a slip, not a lie. An enrollment code made but not yet used doesn't stop it, so a rig that registers *during* the run is only caught if it is handed a rehearsal job (it then stops, as before). A real ledger that has never had a rig (the real coordinator started early) passes, and the rehearsal's results stay in it: start the real coordinator with its own `DATABASE_PATH`. Software only.
+
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 
 Track F asks to show dispatch to two workers, accepted and rejected receipts, and how the coordinator handles duplicate, malformed, expired and replayed submissions. `python -m app.rehearsal` does that list from the outside, over HTTP, acting as two workers (`<run id>-gpu0`, `<run id>-gpu1`) that each get a one-time enrollment code:
@@ -1945,12 +1964,13 @@ Track F asks to show dispatch to two workers, accepted and rejected receipts, an
     # Anywhere, no setup: a throwaway coordinator with a temporary database
     python -m app.rehearsal --local --out rehearsal.json
 
-    # Against a running coordinator with its OWN test database (it enrolls workers and queues jobs)
-    OPERATOR_TOKEN=... python -m app.rehearsal --url http://127.0.0.1:8000 --allow-writes --out rehearsal.json
+    # Against a running TEST coordinator with its OWN database, never the real one
+    # (it enrolls workers and queues jobs that earn simulated points)
+    OPERATOR_TOKEN=... python -m app.rehearsal --url http://127.0.0.1:8001 --allow-writes --out rehearsal.json
 
 It runs 28 checks with tiny `demo:sha256` jobs, one job at a time: both workers' honest answers accepted; a tampered and an expired job refused by the worker's own check; a duplicate accepted as a replay and paid once (`200`); a changed answer or another worker's answer after acceptance (`409`); a job leased to someone else (`403`); a bad result hash, a missing field, a body that isn't JSON, impossible timestamps, an unknown receipt version (`422`); no key or a made-up key (`401`); an unknown job (`404`); a valid receipt from job 3 replayed onto job 4 (`422`, job 4 still leased); a wrong answer (`422`, job requeued, then done by the other worker); answering before claiming (`409`); answering after a 10 s deadline (`410`); then the ledger's own consistency checks, no rehearsal job left open, and both workers revoked. Each check records what it sent, the expected and actual status, and the coordinator's message.
 
-Refuses to start if `--out` exists in any form or its folder is missing (0.5.133), with `--url` but without `--allow-writes` or without `OPERATOR_TOKEN` in the environment (never on the command line), or while the coordinator has queued jobs. If someone queues a job mid-run and a rehearsal worker is handed it, it stops without running it, and revoking the worker puts that job back in the queue. Worker keys and the operator token never go in the report. Exit code 0 = every check passed, 1 = a check failed or the run stopped early, 2 = refused to start.
+Refuses to start if `--out` exists in any form or its folder is missing (0.5.133), with `--url` but without `--allow-writes` or without `OPERATOR_TOKEN` in the environment (never on the command line), while the coordinator has queued jobs, or (0.5.152, `rehearsal-target-v1`) while any rig is registered and not revoked or the ledger holds a result from a worker that isn't a rehearsal worker. If someone queues a job mid-run and a rehearsal worker is handed it, it stops without running it, and revoking the worker puts that job back in the queue. Worker keys and the operator token never go in the report. Exit code 0 = every check passed, 1 = a check failed or the run stopped early, 2 = refused to start.
 
 `proves_gpu` and `proves_inference` are always false: it tests the coordinator's rules, with SHA-256 sums done on the CPU. Run in-process by `tests/test_rehearsal.py` (12 tests, including a coordinator that accepts any answer, which the rehearsal flags) and once against a real `uvicorn` coordinator on this cloud machine (28 of 28, about 11 s because the expiry check really waits). Running two real workers on the two RX 470s is still Track F's own step.
 
