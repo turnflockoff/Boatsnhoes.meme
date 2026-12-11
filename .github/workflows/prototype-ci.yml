@@ -40,6 +40,20 @@ jobs:
           cache-dependency-path: prototype/requirements.lock
       - name: Install dependencies (exact versions, sha256-checked)
         run: pip install --require-hashes -r requirements.lock
+      # code-files-v1: GitHub's preinstalled Python (/opt/hostedtoolcache) and the folders
+      # above it can be written by other accounts on the runner, so the worker and the
+      # coordinator would (rightly) refuse to start. Close them with the fix the check
+      # prints, after installing, then run the check on its own.
+      - name: Close CI's Python to other accounts, then check it (code-files-v1)
+        run: |
+          py_home="$(python -c 'import sys; print(sys.base_prefix)')"
+          sudo chmod -R go-w "$py_home"
+          folder="$py_home"
+          while [ "$folder" != "/" ]; do
+            folder="$(dirname "$folder")"
+            sudo chmod go-w "$folder"
+          done
+          python -m app.code_files
       - name: Check the lock, requirements.txt and reviewed licenses agree
         run: python -m app.deps_check lock
       - name: Check installed packages match the lock and their declared licenses
