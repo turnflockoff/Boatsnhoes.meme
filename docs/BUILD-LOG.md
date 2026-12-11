@@ -3749,7 +3749,7 @@ setfacl -d -m u:nobody:rwx on app/                -> the .pyc Python wrote there
 In plain words:
 - An **access list** (ACL) is an extra list on a file: "also let *this* account read/write". `ls -l` shows it only as a `+` at the end of the letters (`-rw-rw-r--+`).
 - Once a file has one, the middle three letters (the "group" letters) stop meaning the group. They become the list's **mask**: the most anyone named on the list can get. Our checks ignore the group letters when the group is just you, so a list naming a stranger looked harmless.
-- A folder can also carry a **default list**: what every *new* file made inside gets. That beats the umask. It's a likely explanation for last hour's CI mystery (new files under GitHub's Python came out open "whatever the umask"), but I haven't confirmed that GitHub's runner has one: the next CI run will print the count.
+- A folder can also carry a **default list**: what every *new* file made inside gets. That beats the umask. It's the likely explanation for last hour's CI mystery (new files under GitHub's Python came out open "whatever the umask"); see the CI line under Proof.
 
 **Shipped (`acl-v1`)**
 - New `app/acl.py` reads the list straight from the file (`system.posix_acl_access`, and `system.posix_acl_default` for folders) and decodes it.
@@ -3764,6 +3764,7 @@ In plain words:
 - Lint (ruff): clean on the new and changed files.
 - Start-up time of the code check: about 0.2 s, the same as before within noise (it only reads a file's list when its group letters could hide one).
 - **Full suite on the working tree: 4,029 passed, 2 skipped** (the same 2 skips as before), run in two parallel halves. Before this change: 4,002. Four timing tests in `test_child_stop.py` failed under that load and passed when re-run on their own (16 of 16), the same ones as the last two hours; I didn't touch that code.
+- **CI is green** (both runs on `bf308d5`): GitHub ran **4,026 passed, 5 skipped**. The new step printed `files and folders under /opt/hostedtoolcache/Python/3.11.18/x64 with access lists (acl-v1): 3446`. So GitHub's own Python *does* carry access lists, which very likely explains why `umask 022` didn't help last hour. After removing them the check said `OK (code-files-v1)`.
 
 **Honest limits:** Linux POSIX access lists only. Network drives with NFSv4 lists, macOS (`chmod +a`) and Windows keep their own kind and aren't read. Like the checks it fixes, this guards against *other accounts*, not root or anything running as you. Nothing ran on a GPU.
 
