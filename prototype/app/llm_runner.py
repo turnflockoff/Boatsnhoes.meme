@@ -143,20 +143,11 @@ def run(binary: str, model_path: Path, prompt: str, *, max_tokens: int, seed: in
             fh.write(prompt_bytes)
         cmd = build_command(binary, model_path, prompt_file, max_tokens=max_tokens, seed=seed,
                             config=config)
-        try:
-            proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                    stderr=subprocess.DEVNULL, env=child_env(config, env),
-                                    cwd=tmp, start_new_session=True,
-                                    preexec_fn=child_guard.die_with_parent())  # noqa: PLW1509 (see child_guard)
-        except OSError as exc:
-            raise RunError(f"could not start llama-cli ({exc.strerror or type(exc).__name__})") \
-                from None
-
         chunks: list[bytes] = []
         too_much = threading.Event()
 
-        def read_output() -> None:
-            assert proc.stdout is not None
+        def read_output() -> None:  # only started once `proc` is set
+            assert proc is not None and proc.stdout is not None
             size = 0
             while chunk := proc.stdout.read(8192):
                 size += len(chunk)
@@ -170,8 +161,21 @@ def run(binary: str, model_path: Path, prompt: str, *, max_tokens: int, seed: in
                 chunks.append(chunk)
 
         reader = threading.Thread(target=read_output, daemon=True)
-        reader.start()
+        proc: subprocess.Popen[bytes] | None = None
+        # `stop-gap-v1`: llama-cli is started *inside* the `try`, so a stop (Ctrl-C, SIGTERM,
+        # SIGHUP) that lands while the reader thread is being started still goes through
+        # `_stop` and takes llama-cli's whole process group with it. Before 0.5.146 only the
+        # die-with-parent backstop caught that case, and it stops llama-cli alone.
         try:
+            try:
+                proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                        stderr=subprocess.DEVNULL, env=child_env(config, env),
+                                        cwd=tmp, start_new_session=True,
+                                        preexec_fn=child_guard.die_with_parent())  # noqa: PLW1509 (see child_guard)
+            except OSError as exc:
+                raise RunError("could not start llama-cli "
+                               f"({exc.strerror or type(exc).__name__})") from None
+            reader.start()
             proc.wait(timeout=timeout_s)
             try:  # anything llama-cli started and left behind goes too
                 os.killpg(proc.pid, signal.SIGKILL)
@@ -181,11 +185,13 @@ def run(binary: str, model_path: Path, prompt: str, *, max_tokens: int, seed: in
             raise RunError(f"llama-cli took longer than {timeout_s:g} s and was stopped") \
                 from None
         finally:
-            if proc.poll() is None:  # timed out, or Ctrl-C while waiting
+            if proc is not None and proc.poll() is None:  # timed out, or a stop while running
                 _stop(proc)
-            reader.join(timeout=5)
-            if proc.stdout is not None:
+            if reader.ident is not None:  # a stop can come before the reader was started
+                reader.join(timeout=5)
+            if proc is not None and proc.stdout is not None:
                 proc.stdout.close()
+        assert proc is not None  # a failed start raised above
         if too_much.is_set():
             raise RunError(f"llama-cli printed more than {MAX_STDOUT_BYTES // 1024} KiB and "
                            "was stopped")

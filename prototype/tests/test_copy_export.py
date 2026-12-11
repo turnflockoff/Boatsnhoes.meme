@@ -177,15 +177,23 @@ def test_a_second_export_to_the_same_name_leaves_the_first_ones_file_alone(
     assert scratch(out.parent) == []
 
 
+# PAUSE: sleep that long mid-redaction (after writing READY). WAIT_FOR (test-overlap-v1,
+# 0.5.146): instead of a fixed pause, wait mid-redaction until that file exists (at most 60 s),
+# so "the other export is mid-copy too" is a fact, not a guess about how fast a busy machine
+# starts a second Python. READY alone just says "I am mid-redaction now".
 DRIVER = (
     "import os, sys, time\n"
     "from app import ledger_copy\n"
     "pause = float(os.environ.get('PAUSE', '0'))\n"
-    "if pause:\n"
+    "wait_for = os.environ.get('WAIT_FOR')\n"
+    "if pause or wait_for or os.environ.get('READY'):\n"
     "    real = ledger_copy._redact\n"
     "    def slow(*a, **k):\n"
     "        open(os.environ['READY'], 'w').close()\n"
     "        time.sleep(pause)\n"
+    "        deadline = time.monotonic() + 60\n"
+    "        while wait_for and not os.path.exists(wait_for) and time.monotonic() < deadline:\n"
+    "            time.sleep(0.02)\n"
     "        return real(*a, **k)\n"
     "    ledger_copy._redact = slow\n"
     f"ledger_copy.time.time = lambda: {float(NOW)}\n"
@@ -207,14 +215,18 @@ def test_two_real_exports_at_once_make_one_copy_and_one_plain_refusal(
     out = tmp_path / "pub" / "copy.sqlite3"
     out.parent.mkdir()
     ready = tmp_path / "ready"
-    # The first pauses mid-redaction so the second always overlaps it.
-    a = cli(live, out, PAUSE="2", READY=str(ready))
+    b_ready = tmp_path / "b-ready"
+    # The first waits mid-redaction until the second is mid-redaction too, so they always
+    # overlap. Before 0.5.146 it slept a fixed 2 s; on a busy machine the second Python took
+    # longer than that to start, found the finished copy and gave the up-front "already
+    # exists" refusal instead (also correct, but not the case this test is about).
+    a = cli(live, out, READY=str(ready), WAIT_FOR=str(b_ready))
     deadline = time.monotonic() + 60
     while not ready.exists():
         assert a.poll() is None, a.communicate()
         assert time.monotonic() < deadline
         time.sleep(0.02)
-    b = cli(live, out)
+    b = cli(live, out, READY=str(b_ready))
     outs = [p.communicate(timeout=120) for p in (a, b)]
     codes = sorted(p.returncode for p in (a, b))
     text = "".join(o + e for o, e in outs)

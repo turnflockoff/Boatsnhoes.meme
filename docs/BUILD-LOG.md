@@ -3954,3 +3954,34 @@ In plain words: a program inherits "ignore this signal" from whoever started it.
 3. **Collect only what's yours to collect.** Reaping a finished child that a `Popen` object is still waiting for would make it report "exit code 0" even if the program failed. The guard checks who owns each child first.
 4. **`fork()` + threads = possible hang.** Forking copies one thread but all the locks; if another thread held one, the copy waits forever. Start programs with `subprocess`, which does the risky part in C.
 5. **A fix that makes a warning disappear isn't always a fix.** My first try silenced the warning instead of failing on it. Checking that the alarm actually rings (the old code must fail) is what caught that.
+
+## 2026-12-11 — 0.5.146: a stop the moment the GPU program starts is handled properly (`stop-gap-v1`, `test-overlap-v1`)
+
+**Why this, this hour.** CI on 0.5.145 (`394f02f`) is green (test, vulns, Netlify checks), PR #5 has no conflicts, `main` hasn't moved, and every unchecked task still needs the rig or a decision from you. Last session left one unexplained failure from a *parallel* run, so I ran the suite in a way nobody had yet: **4 test processes on this 2-core machine**. It failed 2 tests, neither the one I was looking for.
+
+**Found 1: a real gap in the worker and `gpu_run` (product fix).** Both started the GPU program (llama-cli, or the test command) one step *before* the `try` that handles a stop, then started their output-reader thread(s). A stop (`kill`, a closed SSH session, Ctrl-C) landing in that gap skipped the proper stop. The kill-with-parent backstop from 0.5.83 still took the program itself down, but **not anything the program had started**, and `gpu_run` printed "stopped before the test started; no report written" although the test had started. On a busy CPU the gap lasts long enough to hit (starting a thread can wait for the scheduler).
+- **Reproduced every time, not by luck:** a new test makes the first thread start after the launch wait on purpose, sends SIGTERM, and has the fake GPU program start a helper of its own. **On 0.5.145: both cases fail** (worker and `gpu_run`; the helper keeps running). **After the fix: both pass.**
+- **Fix:** the program is started *inside* the `try` in `app/gpu_run.py` and `app/llm_runner.py`; a reader thread that never started isn't waited for.
+- The old `gpu_run` stop test now prints the exit code and `gpu_run`'s own message if the report is missing. This time I had to infer the cause; next time it will say.
+
+**Found 2: a timing guess in a test (test fix).** `test_two_real_exports_at_once_make_one_copy_and_one_plain_refusal` paused export A for a fixed 2 s and assumed export B (a new Python) would be mid-copy by then. Under load B started later, A finished first, and B gave the *other* correct refusal ("already exists"). A now waits until B says it is mid-copy (at most 60 s). **Shown:** with B started 2.5 s late on purpose, old test 3 of 3 fail, new test 3 of 3 pass.
+
+**Proof**
+- `tests/test_child_stop.py`: 19 passed (2 new). Under two CPU-burning programs, the changed tests: **20 of 20 runs passed**.
+- Lint (ruff): clean on the 4 changed files.
+- **Full suite in one process like CI (umask 002, `ulimit -n 1024`): 4,060 passed, 4 skipped, 0 failed** (14 min, while a second full run used the same 2 cores).
+- Full suite, 4 in parallel: before the fixes **2 failed** (the two above); after, both pass, but 2 *other* tests failed in that run (below), which ran alongside the CI-style run, so far heavier load than any earlier session used.
+
+**Honest limits / leads for next time**
+- **`test_guess_slots`, now with data.** Last session's mystery came back as a sibling: `test_a_burst_of_wrong_operator_tokens_is_checked_at_most_limit_times` saw **9** wrong tokens checked instead of 10. The captured log has exactly 9 "operator auth refused" lines, so one request took a guess slot and **never reached the token check**, yet it held the slot long enough for others to be turned away. Nothing in the code runs between the two except the route on a worker thread. I don't know why yet; not patched blind. Its effect, if real, is on the safe side (fewer guesses checked, not more).
+- **`test_registry_lock.py::test_with_replace_the_later_pin_wins_and_says_so`** failed once in that same overloaded run (second `pin` exited 2). Not investigated this hour.
+- Earlier today: no repeat of the old `test_guess_slots` failure in 30 tries under load; open-file limits ruled out (20,000 here, peak use was 1,670).
+- A stop that lands *inside* `subprocess.Popen` itself still relies on the backstop alone; that window closes before the program runs any code of its own.
+- Nothing ran on a GPU.
+
+**What you learned**
+1. **A "race" is two things whose order isn't guaranteed.** Here: "the stop arrives" vs "the code that handles stops is ready". If the stop can win, sooner or later it will.
+2. **Start the risky thing inside the safety net, not just before it.** One line of code between "started the program" and "now I'm watching for stops" was enough of a hole.
+3. **To catch a rare bug, make it happen every time.** Holding the gap open on purpose turned a 1-in-4,000 failure into a test that fails 2 of 2 on the old code.
+4. **Wait for the thing, not for a number of seconds.** "Sleep 2 s and hope the other program is ready" breaks on a slow machine; "wait until it says it's ready" doesn't.
+5. **A busier machine finds more bugs.** Every load level tried so far (2 parallel, 4 parallel, 4 parallel plus a second suite) found something new, and each one was real.

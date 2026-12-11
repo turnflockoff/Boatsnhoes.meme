@@ -28,13 +28,20 @@ linux_only = pytest.mark.skipif(not sys.platform.startswith("linux"),
                                 reason="PR_SET_PDEATHSIG is Linux only")
 
 
-def _fake(tmp_path: Path, sleep_s: float = 60) -> Path:
+def _fake(tmp_path: Path, sleep_s: float = 60, grandchild: bool = False) -> Path:
     """A fake llama-cli / GPU test: writes `<pid> <prompt file or ->` to child.pid, sleeps,
-    then prints an answer."""
+    then prints an answer. With `grandchild`, it first starts a program of its own (in its
+    process group, like a helper llama-cli might start) and writes that one's pid to
+    grandchild.pid."""
     script = tmp_path / "fake-gpu-program"
+    start_grandchild = (
+        "import subprocess\n"
+        "g = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+        f"open({str(tmp_path / 'grandchild.pid')!r}, 'w').write(str(g.pid))\n"
+        if grandchild else "")
     script.write_text(f"""#!{sys.executable}
 import os, sys, time
-argv = sys.argv[1:]
+{start_grandchild}argv = sys.argv[1:]
 pf = argv[argv.index("-f") + 1] if "-f" in argv else "-"
 tmp = {str(tmp_path / "child.pid.tmp")!r}
 open(tmp, "w").write(f"{{os.getpid()}} {{pf}}")
@@ -86,10 +93,27 @@ TERMINAL_START = ("signal.signal(signal.SIGHUP, signal.SIG_DFL)\n"
                   "signal.signal(signal.SIGINT, signal.default_int_handler)\n")
 BACKGROUND_START = "signal.signal(signal.SIGINT, signal.SIG_IGN)\n"  # `worker &` in a script
 
+# test-stop-gap-v1: on a busy machine the first thread start right after the GPU program was
+# launched (the output reader) can wait a long time for the scheduler. This holds it open on
+# purpose: the main thread's first `Thread.start()` sleeps (a stop signal interrupts it) before
+# really starting the thread, so a stop arrives in exactly that gap every time.
+SLOW_THREAD_START = """
+import threading, time
+_real_start = threading.Thread.start
+_held = []
+def _slow_start(self, *a, **k):
+    if threading.current_thread() is threading.main_thread() and not _held:
+        _held.append(1)
+        time.sleep(60)
+    return _real_start(self, *a, **k)
+threading.Thread.start = _slow_start
+"""
+
 
 def _start(tmp_path: Path, kind: str, *, sleep_s: float = 60, ignore_hup: bool = False,
-           background: bool = False) -> tuple[subprocess.Popen, int, str]:
-    fake = _fake(tmp_path, sleep_s)
+           background: bool = False, grandchild: bool = False,
+           slow_thread_start: bool = False) -> tuple[subprocess.Popen, int, str]:
+    fake = _fake(tmp_path, sleep_s, grandchild)
     helper = tmp_path / f"helper_{kind}.py"
     helper.write_text(
         "import signal, sys\nfrom pathlib import Path\n"
@@ -98,6 +122,7 @@ def _start(tmp_path: Path, kind: str, *, sleep_s: float = 60, ignore_hup: bool =
         + TERMINAL_START
         + ("signal.signal(signal.SIGHUP, signal.SIG_IGN)\n" if ignore_hup else "")
         + (BACKGROUND_START if background else "")
+        + (SLOW_THREAD_START if slow_thread_start else "")
         + HELPERS[kind])
     proc = subprocess.Popen([sys.executable, str(helper)], cwd=tmp_path,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -225,13 +250,41 @@ def test_gpu_run_stop_signal_stops_the_test_and_still_writes_the_report(tmp_path
     proc, pid, _ = _start(tmp_path, "gpu_run")
     cleanup.append(pid)
     proc.send_signal(sig)
-    out, _ = proc.communicate(timeout=30)
+    out, err = proc.communicate(timeout=30)
     assert _gone_within(pid), f"the GPU test kept running after {sig.name} to gpu_run"
+    # If this fails, say why: exit code and gpu_run's own words (0.5.146 lost both).
+    assert (tmp_path / "run.json").exists(), (proc.returncode, out, err)
     report = json.loads((tmp_path / "run.json").read_text())
     assert report["run"]["stopped_early"] is True
     assert report["evidence"]["exit_ok"] is False
     assert proc.returncode == 1
     assert "Stopped before the command finished" in out
+
+
+@linux_only
+@pytest.mark.parametrize("kind", ["worker", "gpu_run"])
+def test_a_stop_just_after_the_gpu_program_started_still_stops_it_properly(
+        tmp_path, cleanup, kind):
+    """test-stop-gap-v1: before 0.5.146 the program was started before the `try` that handles
+    a stop. A SIGTERM landing while the output reader thread was being started skipped the
+    proper stop: the program's own helpers were left running, and gpu_run said "stopped
+    before the test started; no report written" although the test had started."""
+    proc, pid, _ = _start(tmp_path, kind, grandchild=True, slow_thread_start=True)
+    cleanup.append(pid)
+    grandchild = int((tmp_path / "grandchild.pid").read_text())
+    cleanup.append(grandchild)
+    proc.send_signal(signal.SIGTERM)
+    out, err = proc.communicate(timeout=30)
+    assert _gone_within(pid), "the GPU program kept running"
+    assert _gone_within(grandchild), "a program the GPU program started kept running"
+    assert "Traceback" not in err, err
+    if kind == "gpu_run":
+        assert "no report written" not in err, err
+        report = json.loads((tmp_path / "run.json").read_text())
+        assert report["run"]["stopped_early"] is True
+        assert report["evidence"]["exit_ok"] is False
+        assert proc.returncode == 1, (out, err)
+        assert "Stopped before the command finished" in out
 
 
 @linux_only

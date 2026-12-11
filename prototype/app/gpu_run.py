@@ -253,15 +253,20 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
     timed_out = stopped_early = False
     started_wall = wall_clock()
     t0 = time.monotonic()
-    proc = subprocess.Popen([str(program_path), *command[1:]], stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=child_env,
-                            start_new_session=True, shell=False,
-                            preexec_fn=child_guard.die_with_parent())  # noqa: PLW1509 (see child_guard)
-    pumps = [threading.Thread(target=_pump, args=(proc.stdout, out_cap), daemon=True),
-             threading.Thread(target=_pump, args=(proc.stderr, err_cap), daemon=True)]
-    for t in pumps:
-        t.start()
+    proc: subprocess.Popen | None = None
+    pumps: list[threading.Thread] = []
+    # `stop-gap-v1`: the program is started *inside* the `try`. Before 0.5.146 it was started
+    # just before it, and a stop landing while the reader threads were being started (they can
+    # wait a while for a busy CPU) skipped `_stop` and the report.
     try:
+        proc = subprocess.Popen([str(program_path), *command[1:]], stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=child_env,
+                                start_new_session=True, shell=False,
+                                preexec_fn=child_guard.die_with_parent())  # noqa: PLW1509 (see child_guard)
+        pumps = [threading.Thread(target=_pump, args=(proc.stdout, out_cap), daemon=True),
+                 threading.Thread(target=_pump, args=(proc.stderr, err_cap), daemon=True)]
+        for t in pumps:
+            t.start()
         while True:
             try:
                 proc.wait(timeout=interval)
@@ -280,11 +285,14 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
                 _stop(proc)
                 break
     except KeyboardInterrupt:
+        if proc is None:  # stopped inside `Popen` itself: nothing to stop or report here
+            raise
         stopped_early = True
         _stop(proc)
     duration = time.monotonic() - t0
     for t in pumps:
-        t.join(timeout=STOP_GRACE_SECONDS)
+        if t.ident is not None:  # a stop can come before a reader was started
+            t.join(timeout=STOP_GRACE_SECONDS)
     for stream in (proc.stdout, proc.stderr):
         try:
             stream.close()
