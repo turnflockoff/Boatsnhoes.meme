@@ -40,12 +40,19 @@ jobs:
           cache-dependency-path: prototype/requirements.lock
       - name: Install dependencies (exact versions, sha256-checked)
         run: pip install --require-hashes -r requirements.lock
+      - name: Check the lock, requirements.txt and reviewed licenses agree
+        run: python -m app.deps_check lock
+      - name: Check installed packages match the lock and their declared licenses
+        run: python -m app.deps_check installed
+      - name: Check workflow actions are pinned to commits, tokens read-only
+        run: python -m app.workflow_check
       # code-files-v1: GitHub's preinstalled Python (/opt/hostedtoolcache) and the folders
       # above it can be written by other accounts on the runner, so the worker and the
       # coordinator would (rightly) refuse to start. Close them with the fix the check
-      # prints, after installing, then run the check on its own.
+      # prints, after installing and just before the tests, then run the check on its own.
       - name: Close CI's Python to other accounts, then check it (code-files-v1)
         run: |
+          umask 022
           py_home="$(python -c 'import sys; print(sys.base_prefix)')"
           sudo chmod -R go-w "$py_home"
           folder="$py_home"
@@ -54,14 +61,13 @@ jobs:
             sudo chmod go-w "$folder"
           done
           python -m app.code_files
-      - name: Check the lock, requirements.txt and reviewed licenses agree
-        run: python -m app.deps_check lock
-      - name: Check installed packages match the lock and their declared licenses
-        run: python -m app.deps_check installed
-      - name: Check workflow actions are pinned to commits, tokens read-only
-        run: python -m app.workflow_check
+      # umask 022: new files (like the .pyc caches Python writes while importing) are
+      # writable only by their owner; the runner's default lets its shared group write
+      # them, which reopens what the step above closed (code-files-v1).
       - name: Run tests
-        run: pytest -q
+        run: |
+          umask 022
+          pytest -q
       - name: Re-check published reports (reports/)
         run: python -m app.publish_report check
       - name: Check site pages, links and headers (static, reads files only)
