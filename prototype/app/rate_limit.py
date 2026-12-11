@@ -253,27 +253,36 @@ class RateLimiter:
             return None
 
     def finish_guess(self, client: str) -> None:
-        """Give back a slot taken by `start_guess`."""
+        """Give back a slot taken by `start_guess` (unless `record_auth_failure` already
+        turned it into a failure with `slot_taken=True`)."""
         if not self.auth_failure_limit:
             return
         key = self.key(client)
         with self._lock:
-            held = self._overflow_guesses.get(key, 0)
-            if held and self._overflow is not None:
-                # The slot was taken on the overflow entry; give it back there.
-                if held == 1:
-                    del self._overflow_guesses[key]
-                else:
-                    self._overflow_guesses[key] = held - 1
-                if self._overflow.guessing > 0:
-                    self._overflow.guessing -= 1
-                return
-            entry = self._clients.get(key)
-            if entry is not None and entry.guessing > 0:
-                entry.guessing -= 1
+            self._give_back_slot(key)
 
-    def record_auth_failure(self, client: str) -> bool:
-        """Count one wrong credential. Returns True if this failure locked the client out."""
+    def _give_back_slot(self, key: str) -> None:
+        """Caller holds the lock."""
+        held = self._overflow_guesses.get(key, 0)
+        if held and self._overflow is not None:
+            # The slot was taken on the overflow entry; give it back there.
+            if held == 1:
+                del self._overflow_guesses[key]
+            else:
+                self._overflow_guesses[key] = held - 1
+            if self._overflow.guessing > 0:
+                self._overflow.guessing -= 1
+            return
+        entry = self._clients.get(key)
+        if entry is not None and entry.guessing > 0:
+            entry.guessing -= 1
+
+    def record_auth_failure(self, client: str, slot_taken: bool = False) -> bool:
+        """Count one wrong credential. Returns True if this failure locked the client out.
+        `guess-slot-v2`: with `slot_taken=True` the request's guess slot becomes the failure
+        in the same locked step (the caller must then NOT call `finish_guess`). Under v1 the
+        failed request kept its slot until the middleware gave it back, so for that moment
+        it counted twice and a burst got fewer checks than the limit."""
         key = self.key(client)
         with self._lock:
             t = self.clock()
@@ -281,6 +290,8 @@ class RateLimiter:
             self.auth_failures += 1
             if not self.auth_failure_limit:
                 return False
+            if slot_taken:
+                self._give_back_slot(key)
             self._drop_old_failures(entry, t)
             entry.failures.append(t)
             return len(entry.failures) == self.auth_failure_limit

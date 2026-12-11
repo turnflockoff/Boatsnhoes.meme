@@ -274,3 +274,77 @@ def test_slots_are_thread_safe() -> None:
     for t in threads:
         t.join()
     assert got.count(True) == 7
+
+
+# -- `guess-slot-v2`: a checked token counts once, not twice ---------------------------------
+# Under v1 a request that had just failed held its slot until the middleware gave it back,
+# so for that moment it counted twice (as a failure and as a slot in use). A burst on a busy
+# machine then got 8 or 9 wrong tokens checked against a limit of 10 (shown 6 times in a few
+# hundred bursts with 4 CPU burners). Safe side, but the "limit" wasn't the limit, and the
+# right token could be turned away "at once" by a client that wasn't really at its limit.
+
+def test_a_failure_recorded_with_its_slot_frees_the_slot_in_the_same_step() -> None:
+    lim = RateLimiter(per_minute=0, auth_failure_limit=2, auth_failure_window=600,
+                      clock=Clock(100.0))
+    assert lim.start_guess("a") is None
+    assert lim.record_auth_failure("a", slot_taken=True) is False
+    assert lim._clients["a"].guessing == 0
+    assert lim.start_guess("a") is None  # v1: ("too_many_at_once", 1) after 1 check of 2
+    assert lim.start_guess("a") == ("too_many_at_once", 1)  # 1 failure + 1 slot = limit
+    assert lim.record_auth_failure("a", slot_taken=True) is True  # second check locks
+    assert lim._clients["a"].guessing == 0
+
+
+def test_a_failure_without_a_slot_leaves_other_slots_alone() -> None:
+    lim = RateLimiter(per_minute=0, auth_failure_limit=5, auth_failure_window=600,
+                      clock=Clock(100.0))
+    assert lim.start_guess("a") is None
+    lim.record_auth_failure("a")  # a worker key or code: it never took a slot
+    assert lim._clients["a"].guessing == 1
+
+
+def test_a_slot_taken_on_the_shared_overflow_entry_is_freed_there() -> None:
+    lim = RateLimiter(per_minute=0, auth_failure_limit=3, auth_failure_window=600,
+                      clock=Clock(100.0), max_clients=1)
+    assert lim.start_guess("first") is None   # fills the table
+    assert lim.start_guess("second") is None  # goes to the overflow entry
+    assert lim._overflow is not None and lim._overflow.guessing == 1
+    lim.record_auth_failure("second", slot_taken=True)
+    assert lim._overflow.guessing == 0
+    assert "second" not in lim._overflow_guesses
+    lim.finish_guess("second")  # nothing left to give back; must not touch "first"
+    assert lim._clients["first"].guessing == 1
+
+
+def test_through_the_app_the_slot_is_gone_the_moment_the_failure_is_counted(
+        tmp_path: Path) -> None:
+    app = create_app(settings(tmp_path, limit=3))
+    limiter = app.state.limiter
+    seen: list[int] = []
+    real = limiter.record_auth_failure
+
+    def record(client: str, slot_taken: bool = False) -> bool:
+        locked = real(client, slot_taken=slot_taken) if slot_taken else real(client)
+        seen.append(limiter._clients[limiter.key(client)].guessing)
+        return locked
+
+    limiter.record_auth_failure = record
+    client = TestClient(app, base_url="http://127.0.0.1:8000")
+    assert client.get("/v1/audits", headers={"X-Operator-Token": wrong(1)}).status_code == 403
+    assert seen == [0]  # v1: [1], the failed request still held its slot here
+    assert limiter._clients["testclient"].guessing == 0
+    assert limiter.snapshot()["since_start"]["auth_failures"] == 1
+
+
+def test_through_the_app_a_slot_is_never_given_back_twice(tmp_path: Path) -> None:
+    app = create_app(settings(tmp_path, limit=4))
+    limiter = app.state.limiter
+    assert limiter.start_guess("testclient") is None  # another request in flight
+    client = TestClient(app, base_url="http://127.0.0.1:8000")
+    for i in range(2):
+        assert client.get("/v1/audits", headers={"X-Operator-Token": wrong(i)}).status_code == 403
+    assert client.get("/v1/audits", headers={"X-Operator-Token": OPERATOR}).status_code == 200
+    # Twice would have taken the other request's slot too (and let one more guess through).
+    assert limiter._clients["testclient"].guessing == 1
+    limiter.finish_guess("testclient")
+    assert limiter._clients["testclient"].guessing == 0

@@ -28,7 +28,10 @@ PROTOTYPE = Path(__file__).resolve().parents[1]
 BUSY = "another model_registry pin is changing this registry"
 
 # `model_registry` as its own process, like a second terminal. The first one can pause after
-# hashing (a big model file takes that long anyway), or right after it takes the lock.
+# hashing (a big model file takes that long anyway) until the test says go, or for `pause`
+# seconds right after it takes the lock. `test-overlap-v2`: "after hashing" used to be a
+# fixed 1-1.5 s sleep, which assumed the second pin (a new Python) finished inside it; on
+# a busy machine it started later, the first pin won, and the second exited 2.
 CLI = ("import sys, time\n"
        "from app import model_registry as mr, registry_lock as rl\n"
        "where, pause = sys.argv[1], float(sys.argv[2])\n"
@@ -37,7 +40,7 @@ CLI = ("import sys, time\n"
        "    def slow(*a, **k):\n"
        "        r = orig(*a, **k)\n"
        "        print('hashed', flush=True)\n"
-       "        time.sleep(pause)\n"
+       "        sys.stdin.readline()\n"
        "        return r\n"
        "    mr.hash_file = slow\n"
        "elif where == 'write':\n"
@@ -78,8 +81,15 @@ def pins(reg: Path) -> dict[str, str | None]:
 def start(reg: Path, where: str, pause: float, *args: str) -> subprocess.Popen[str]:
     env = {**os.environ, "PYTHONPATH": str(PROTOTYPE), "MODEL_REGISTRY": str(reg)}
     return subprocess.Popen([sys.executable, "-c", CLI, where, str(pause), *args],
-                            cwd=PROTOTYPE, env=env, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, text=True)
+                            cwd=PROTOTYPE, env=env, stdin=subprocess.PIPE,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+
+def go(proc: subprocess.Popen[str]) -> None:
+    """Let a pin paused after hashing carry on (it waits for this, not for a clock)."""
+    assert proc.stdin is not None
+    proc.stdin.write("go\n")
+    proc.stdin.flush()
 
 
 def pin_args(model_id: str, file: Path, *extra: str) -> list[str]:
@@ -127,10 +137,11 @@ class Holder:
 
 def test_two_pins_of_different_models_at_once_both_stay_pinned(reg: Path) -> None:
     d = reg.parent
-    first = start(reg, "hash", 1.5, *pin_args("a", d / "a1.gguf"))
+    first = start(reg, "hash", 0, *pin_args("a", d / "a1.gguf"))
     wait_for(first, "hashed")
     second = start(reg, "none", 0, *pin_args("b", d / "b1.gguf"))
     assert finish(second)[0] == 0
+    go(first)
     assert finish(first)[0] == 0
     assert pins(reg) == {"a": sha(d / "a1.gguf"), "b": sha(d / "b1.gguf")}
     assert json.loads(reg.read_text())["_notice"] == "keep me"
@@ -139,10 +150,11 @@ def test_two_pins_of_different_models_at_once_both_stay_pinned(reg: Path) -> Non
 def test_a_second_file_for_the_same_model_needs_replace_even_at_the_same_time(
         reg: Path) -> None:
     d = reg.parent
-    first = start(reg, "hash", 1.5, *pin_args("a", d / "a1.gguf"))
+    first = start(reg, "hash", 0, *pin_args("a", d / "a1.gguf"))
     wait_for(first, "hashed")
     second = start(reg, "none", 0, *pin_args("a", d / "a2.gguf"))
     code2, out2, _ = finish(second)
+    go(first)
     code1, out1, err1 = finish(first)
     assert code2 == 0 and sha(d / "a2.gguf") in out2
     assert code1 == 2 and out1 == ""
@@ -153,9 +165,10 @@ def test_a_second_file_for_the_same_model_needs_replace_even_at_the_same_time(
 
 def test_with_replace_the_later_pin_wins_and_says_so(reg: Path) -> None:
     d = reg.parent
-    first = start(reg, "hash", 1.5, *pin_args("a", d / "a1.gguf", "--replace"))
+    first = start(reg, "hash", 0, *pin_args("a", d / "a1.gguf", "--replace"))
     wait_for(first, "hashed")
     assert finish(start(reg, "none", 0, *pin_args("a", d / "a2.gguf")))[0] == 0
+    go(first)
     code, out, _ = finish(first)
     assert code == 0 and sha(d / "a1.gguf") in out
     assert pins(reg)["a"] == sha(d / "a1.gguf")  # what the last terminal printed
@@ -163,9 +176,10 @@ def test_with_replace_the_later_pin_wins_and_says_so(reg: Path) -> None:
 
 def test_the_same_file_pinned_twice_at_once_is_fine(reg: Path) -> None:
     d = reg.parent
-    first = start(reg, "hash", 1.0, *pin_args("a", d / "a1.gguf"))
+    first = start(reg, "hash", 0, *pin_args("a", d / "a1.gguf"))
     wait_for(first, "hashed")
     assert finish(start(reg, "none", 0, *pin_args("a", d / "a1.gguf")))[0] == 0
+    go(first)
     assert finish(first)[0] == 0
     assert pins(reg)["a"] == sha(d / "a1.gguf")
 

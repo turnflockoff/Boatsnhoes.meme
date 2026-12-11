@@ -329,6 +329,9 @@ def create_app(settings: Settings | None = None,
         if guess:
             blocked = limiter.start_guess(client_of(request))
             guess = blocked is None
+            # `guess-slot-v2`: the AuthRefused handler sees this (same request scope), turns
+            # the slot into the failure in one step and clears it, so it is given back once.
+            request.state.guess_slot = guess
         try:
             if blocked:
                 reason, retry_after = blocked
@@ -345,7 +348,7 @@ def create_app(settings: Settings | None = None,
             access_log.exception("request failed", extra=fields | {"status": 500})
             raise
         finally:
-            if guess:
+            if guess and getattr(request.state, "guess_slot", False):
                 limiter.finish_guess(client_of(request))
         duration_ms = round((time.perf_counter() - started) * 1000, 2)
         response.headers["X-Request-ID"] = request_id
@@ -356,7 +359,9 @@ def create_app(settings: Settings | None = None,
 
     @app.exception_handler(AuthRefused)
     async def count_auth_failure(request: Request, exc: AuthRefused) -> JSONResponse:
-        if limiter.record_auth_failure(client_of(request)):
+        slot_taken = bool(getattr(request.state, "guess_slot", False))
+        request.state.guess_slot = False  # given back below, never again by the middleware
+        if limiter.record_auth_failure(client_of(request), slot_taken=slot_taken):
             log.warning("client locked out", extra={
                 "reason": "too many failed logins",
                 "window_seconds": settings.auth_failure_window_seconds,
