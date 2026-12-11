@@ -21,13 +21,17 @@ def test_nothing_changed_is_no_leak() -> None:
 
 
 def test_a_changed_umask_is_named_with_both_values() -> None:
+    # Change it to something it isn't already: someone running the tests under umask 077
+    # (a hardened account) must not turn "changed to 077" into "no change" (test-umask-v1).
     before = guard.snapshot()
-    old = os.umask(0o077)
+    old = os.umask(0)
+    new = 0o027 if old == 0o077 else 0o077
+    os.umask(new)
     try:
         found = guard.leaks(before, guard.snapshot())
     finally:
         os.umask(old)
-    assert found == [f"umask: was {oct(old)}, left as 0o77"]
+    assert found == [f"umask: was {oct(old)}, left as {oct(new)}"]
 
 
 def test_a_left_behind_variable_is_named_and_its_value_never_shown() -> None:

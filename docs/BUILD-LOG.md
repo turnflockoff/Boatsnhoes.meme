@@ -3858,3 +3858,38 @@ In plain words: a program inherits "ignore this signal" from whoever started it.
 2. **A test can fail because of a different test.** If a test passes alone but fails in the full run, look at what ran *before* it in the same process.
 3. **Make the computer catch the whole class, not just this bug.** Fixing two leaks helps today. The guard catches the next one the moment someone writes it, and names the guilty test.
 4. **Don't fix what you can't reproduce.** One failure stayed unexplained. Writing down what was ruled out is better than a "fix" that might hide it.
+
+## 2026-12-11 — 0.5.143: the test suite no longer runs out of open files (`test-open-files-v1`)
+
+**Why this, this hour.** CI on 0.5.142 (`a558743`) is green, `main` hasn't moved, and every unchecked task still needs the rig or a decision from you. Last hour's "honest limits" listed two things the new guard didn't cover: open files, and the suite under a stricter umask. I ran both.
+
+**Found 1: tests that borrow the outside world (small).**
+- Full suite under umask 077: **1 failed**, the guard's own umask test. It changed the umask *to* 077 and expected a change, but under 077 that's no change at all. It now picks a value different from the current one.
+- Full suite under umask 002 (Ubuntu's usual setting for a normal user): **1 failed**, `test_a_lock_file_others_can_change_or_a_pipe_is_refused`. It counted *every* file the process had open (expected 1,069, got 1,065). That's what led to the big one.
+
+**Found 2: the suite piles up open files (big).** 1,069 open files in one test process is far too many. A counter on every test showed about 3,000 left open across the run, a few per test, peaking at **1,670 in one process**. Almost all were ledger files: the database, its `-wal`/`-shm` side files and the lock file.
+
+**Root cause (traced, not guessed).** The ledger closes its files when Python frees it, but these were never freed. Following the references from a dropped test coordinator back to something permanent led to FastAPI itself: `fastapi.dependencies.models` keeps a module-level cache (up to 4,096 entries) keyed by each route function. Our route functions hold the ledger, so the last few hundred test coordinators all stay alive, files open. A real coordinator builds one app per process, so **this only ever affected the tests**, not a running coordinator or worker.
+
+**Why it matters to you.** A stock Ubuntu terminal lets one program have **1,024** files open (`ulimit -n`). GitHub's runner allows far more, so CI never saw it. **Shown on 0.5.142:** the full suite in one process under `ulimit -n 1024`: failures start at 12%, **2,963 failed or errored, 1,073 passed**, then pytest itself crashed with "Too many open files". So anyone running the full test suite on a stock Ubuntu machine (your rig included) would most likely have seen it fail for a reason that has nothing to do with the code being tested.
+
+**Shipped (tests only; no change to `app/`)**
+- `tests/conftest.py`: every `Ledger` opened during a test is noted, and closed once the test and all its fixtures finish. `Ledger.close()` is documented as safe: the ledger keeps working, it just lets go of its files.
+- `tests/test_open_files.py`, 4 new tests, including one that runs **60 coordinators in a separate pytest under a 160-file limit**: it fails with "Too many open files" without the fix.
+- The two "a refusal closes its file" checks in `test_one_coordinator.py` now count only the files in the test's own folder, so garbage collection closing some other test's file can't move the number. My own first version of the new test made the same mistake and failed once in the full run; fixed the same way.
+- The umask test fix above.
+
+**Proof**
+- Open files left after `test_ledger_pages.py` + `test_browser_guard.py`: **~460 before, 12 after** (and those two files run 5 s faster).
+- Broke it on purpose 3 ways (fixture doesn't close, close step skipped, a refusal leaving its lock file open): **3 of 3 caught**.
+- `test_one_coordinator.py` under umask 022, 002 and 077: 15 of 15 each. The guard tests under 022, 077, 002 and 027: 7 of 7 each.
+- Lint (ruff): clean on the changed files.
+- **Full suite, one process like CI, under `ulimit -n 1024`: 4,041 passed, 4 skipped, 0 failed.** Before: 2,963 failures and a crash in the same conditions.
+
+**Honest limits.** I didn't rerun the *whole* suite under umask 002 and 077 after the fixes (only the files that failed there). FastAPI's cache still keeps old test coordinators in *memory*; only their files are let go. Child processes or threads a test leaves running are still not checked. Nothing ran on a GPU.
+
+**What you learned**
+1. **Every open file uses a "file descriptor", and each program gets a limited number.** `ulimit -n` shows yours (usually 1,024 on Ubuntu). Run out and opening anything fails, even pytest writing its own report.
+2. **"It closes itself when it's freed" only works if it's actually freed.** One cache somewhere still pointing at an object keeps it, and its files, alive forever. Closing things on purpose beats waiting for cleanup.
+3. **CI's machine isn't your machine.** GitHub's runner allows thousands of open files, so this never showed there. Testing under your real limits (`ulimit -n 1024`, umask 002) is what found it.
+4. **Measure only what your test is about.** Counting every open file in the process failed because of other tests; counting the files in the test's own folder checks exactly the thing in question.

@@ -49,12 +49,23 @@ def started(db: Path) -> TestClient:
     return client
 
 
-def open_files() -> int | None:
-    """How many files this process has open (Linux), to check refusals close theirs."""
+def open_files(folder: Path) -> int | None:
+    """How many files this process has open inside `folder` (Linux), to check refusals close
+    theirs. Only the test's own folder counts: a whole-process count also moves when garbage
+    collection closes some earlier test's file mid-test (`test-open-files-v1`)."""
     try:
-        return len(os.listdir("/proc/self/fd"))
+        fds = os.listdir("/proc/self/fd")
     except OSError:
         return None
+    inside = 0
+    for fd in fds:
+        try:
+            target = os.readlink(f"/proc/self/fd/{fd}")
+        except OSError:  # closed while we looked
+            continue
+        if target.startswith(f"{folder.resolve()}{os.sep}"):
+            inside += 1
+    return inside
 
 
 def hold_in_child(db: Path, note: bytes | None = None) -> subprocess.Popen[str]:
@@ -197,11 +208,11 @@ def test_the_holder_is_named_from_another_process_and_freed_by_kill_9(tmp_path: 
     db = tmp_path / "db.sqlite3"
     child = hold_in_child(db)
     try:
-        before = open_files()
+        before = open_files(tmp_path)
         for _ in range(3):
             with pytest.raises(CoordinatorRunning, match=f"process {child.pid}, started 20"):
                 coordinator_lock.take(db)
-        assert open_files() == before  # a refusal closes what it opened
+        assert open_files(tmp_path) == before  # a refusal closes what it opened
         with pytest.raises(CoordinatorRunning):
             started(db)
     finally:
@@ -249,7 +260,7 @@ def test_a_lock_file_others_can_change_or_a_pipe_is_refused(tmp_path: Path) -> N
     path = coordinator_lock.lock_path(db)
     path.write_text("")
     path.chmod(0o666)
-    before = open_files()
+    before = open_files(tmp_path)
     with pytest.raises(UnsafeFileError, match="changed by other users"):
         coordinator_lock.take(db)
     path.unlink()
@@ -258,7 +269,7 @@ def test_a_lock_file_others_can_change_or_a_pipe_is_refused(tmp_path: Path) -> N
     with pytest.raises(UnsafeFileError, match="not a regular file"):
         coordinator_lock.take(db)
     assert time.monotonic() - started_at < 5  # never hangs on a pipe
-    assert open_files() == before  # a refusal closes what it opened
+    assert open_files(tmp_path) == before  # a refusal closes what it opened
 
 
 @needs_posix

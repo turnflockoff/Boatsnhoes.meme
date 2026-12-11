@@ -114,6 +114,59 @@ def leaks(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
     return found
 
 
+# ---- `test-open-files-v1`: ledgers a test opened are closed when it ends -----------------
+#
+# Each ledger keeps about five files open (the database, its -wal and -shm side files, an
+# idle connection and the run lock) until it's closed or garbage collected. A coordinator
+# built by `create_app` is never garbage collected in a long test run: FastAPI keeps a
+# module-level cache (up to 4,096 entries, `fastapi.dependencies.models`) keyed by each
+# route function, and our route functions hold the ledger. So the last few hundred test
+# coordinators all stayed open at once: one test process reached 1,670 open files, more than
+# the 1,024 a normal Ubuntu shell allows (`ulimit -n`), which ends in "Too many open files".
+# A real coordinator builds one app per process, so this only ever affected the tests.
+# `Ledger.close()` is safe to call on a ledger something still holds: it keeps working,
+# without its idle connection and run lock.
+try:
+    from app.ledger import Ledger as _Ledger
+except ImportError:  # this file copied elsewhere on its own (tests/test_test_leaks.py)
+    _Ledger = None  # type: ignore[assignment,misc]
+
+_opened: list[Any] = []  # weak references to every ledger opened while a test runs
+
+if _Ledger is not None and not getattr(_Ledger.__init__, "_bnh_tracked", False):
+    import weakref
+
+    _ledger_init = _Ledger.__init__
+
+    def _tracked_init(self: Any, *args: Any, **kwargs: Any) -> None:
+        _opened.append(weakref.ref(self))
+        _ledger_init(self, *args, **kwargs)
+
+    _tracked_init._bnh_tracked = True  # type: ignore[attr-defined]
+    _Ledger.__init__ = _tracked_init  # type: ignore[method-assign]
+
+
+def close_opened_ledgers() -> int:
+    """Close every ledger opened since the last call; returns how many were still open."""
+    closed = 0
+    while _opened:
+        ledger = _opened.pop()()
+        if ledger is not None and (getattr(ledger, "_keeper", None) is not None
+                                   or getattr(ledger, "_run_lock", None) is not None):
+            ledger.close()
+            closed += 1
+    return closed
+
+
+@pytest.fixture(autouse=True)
+def _close_ledgers() -> Iterator[None]:
+    # Set up before `_no_leaks` and the fixtures a test asks for, so this runs after all of
+    # their teardowns: nothing still needs the ledger's files by then.
+    _opened.clear()  # ledgers made while collecting (module level) aren't this test's
+    yield
+    close_opened_ledgers()
+
+
 @pytest.fixture(autouse=True)
 def _no_leaks(request: pytest.FixtureRequest) -> Iterator[None]:
     # Autouse fixtures are set up before the ones a test asks for, so this teardown runs
