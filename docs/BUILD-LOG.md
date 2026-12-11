@@ -3729,3 +3729,45 @@ In plain words:
 3. **The sticky bit protects existing files, not empty names.** In `/tmp` nobody can delete or rename your file, but anyone can *create* a new one. For a folder Python imports from, creating `json.py` is all an attacker needs. So the sticky-folder exception from last hour is right for folders *above* the code and wrong for the code folders themselves.
 4. **A program can't fully check itself after it has started.** By the time the check runs, Python has already loaded some code. That's why the real fix is the `chmod` (prevention), and the check is how you find out (detection).
 5. **Even professional setups have this.** GitHub's own preinstalled Python can be written by other accounts on its test machines. It's harmless there because each machine runs one job and is thrown away, but on a rig that stays up for months the same open folder would be a real way in.
+
+## 2026-12-11 (UTC): access lists the permission bits don't show (0.5.139)
+
+**Why this, this hour.** First, last hour's CI fix worked: the run on `69a4b0d` (tests with no `.pyc` files) passed, so PR #5 is green again and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so this is another "code audit" pass. The last three passes all ask one question: "can another account on this machine change (or read) this file?" They answer it from the nine `rwxrwxrwx` letters. Linux has a second way to hand out access, and I wanted to know if it slips past.
+
+**Found (on 0.5.138, real runs with two accounts: `rigowner` with its own private group runs the rig, `nobody` is the stranger):**
+
+```
+setfacl -m u:nobody:rwx  on the llama-cli folder  -> nobody put a file next to llama-cli
+setfacl -m u:nobody:rw   on tiny.gguf             -> nobody changed the model file
+setfacl -m u:nobody:rw   on .env                  -> nobody appended OPERATOR_TOKEN=x
+                                                     env-file-v1, run-files-v1, code-files-v1: "no problems" for all three
+setfacl -d -m u:nobody:rwx on app/                -> the .pyc Python wrote there next could be changed by nobody,
+                                                     even with umask 022
+```
+
+In plain words:
+- An **access list** (ACL) is an extra list on a file: "also let *this* account read/write". `ls -l` shows it only as a `+` at the end of the letters (`-rw-rw-r--+`).
+- Once a file has one, the middle three letters (the "group" letters) stop meaning the group. They become the list's **mask**: the most anyone named on the list can get. Our checks ignore the group letters when the group is just you, so a list naming a stranger looked harmless.
+- A folder can also carry a **default list**: what every *new* file made inside gets. That beats the umask. It's a likely explanation for last hour's CI mystery (new files under GitHub's Python came out open "whatever the umask"), but I haven't confirmed that GitHub's runner has one: the next CI run will print the count.
+
+**Shipped (`acl-v1`)**
+- New `app/acl.py` reads the list straight from the file (`system.posix_acl_access`, and `system.posix_acl_default` for folders) and decodes it.
+- The shared checks now read the list whenever the group letters could be hiding one, and count an entry for any account other than the owner, you or root (or a group with someone else in it). If the list can't be read, it counts as open.
+- Code folders (`code-files-v1`) also may not have a default list that opens new files to others. The message says `setfacl -k <folder>`.
+- CI's "close the runner's Python" step now counts the access lists under it, prints the number, removes them, then runs the usual `chmod`.
+
+**Proof**
+- Same runs after: all four refused with their usual messages. Then I ran exactly the printed fixes (`chmod go-w`, `chmod 600`, `setfacl -k`): `nobody` got "Permission denied" on all of them and every check came back clean.
+- 27 tests in `tests/test_acl.py`. **The 6 end-to-end ones fail on the old code** (the others call the new helper directly). 2 of them use real `setfacl` on this disk.
+- I broke the new code 20 ways on purpose (mask ignored, default "other" or "group" ignored, version, length or size not checked, read errors swallowed, stranger allowed, owner counted, named groups ignored, failing open, read check using write, list always read, default list never read, code files or folders skipping it, no folding, wrong path read): **20 of 20 caught.**
+- Lint (ruff): clean on the new and changed files.
+- Start-up time of the code check: about 0.2 s, the same as before within noise (it only reads a file's list when its group letters could hide one).
+- **Full suite on the working tree: 4,029 passed, 2 skipped** (the same 2 skips as before), run in two parallel halves. Before this change: 4,002. Four timing tests in `test_child_stop.py` failed under that load and passed when re-run on their own (16 of 16), the same ones as the last two hours; I didn't touch that code.
+
+**Honest limits:** Linux POSIX access lists only. Network drives with NFSv4 lists, macOS (`chmod +a`) and Windows keep their own kind and aren't read. Like the checks it fixes, this guards against *other accounts*, not root or anything running as you. Nothing ran on a GPU.
+
+**What you learned**
+1. **`ls -l` doesn't tell the whole story.** A `+` after the permission letters means there's an access list; `getfacl <file>` shows who's on it.
+2. **With a list, the group letters change meaning.** They become the mask, the ceiling for everyone named on the list. That's why `chmod go-w` still fixes it: lowering the mask takes write away from every name on the list at once.
+3. **A folder's default list beats your umask.** Your umask says "new files: not writable by others", but a default list on the folder wins. If files keep "coming back" open after you fixed them, check the folder with `getfacl`.
+4. **When a check can't read something, it should assume the worst.** If the list can't be read, the code counts it as open. The fix it prints works either way, so failing closed costs you one `chmod`, not a break-in.

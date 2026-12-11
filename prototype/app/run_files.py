@@ -76,7 +76,7 @@ def _folder_problem(folder: Path, what: str) -> str | None:
     if not _ours(info):
         return (f"the folder {_shown(folder)} above the {what} belongs to another user "
                 f"(uid {info.st_uid}), who could swap the {what}; keep it in your own folder")
-    if _others(info, 0o222) and not info.st_mode & stat.S_ISVTX:
+    if _others(info, 0o222, folder) and not info.st_mode & stat.S_ISVTX:
         return (f"other users can add or swap files in {_shown(folder)}, above the {what}; "
                 f"run: chmod go-w {_shown(folder)}")
     return None
@@ -98,7 +98,7 @@ def problems(path: str | os.PathLike[str], what: str) -> list[str]:
     if not _ours(info):
         found.append(f"the {what} ({_shown(path)}) belongs to another user (uid "
                      f"{info.st_uid}), who can change it; use your own copy")
-    elif _others(info, 0o222):
+    elif _others(info, 0o222, path):
         found.append(f"other users can change the {what} ({_shown(path)}); run: chmod go-w "
                      f"{_shown(path.resolve())}, then check it is still the file you meant")
     for folder in _folders(path):

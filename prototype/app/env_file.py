@@ -47,9 +47,11 @@ from __future__ import annotations
 
 import os
 import stat
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from . import acl
 
 RULE = "env-file-v1"
 
@@ -93,12 +95,49 @@ def _private_group(gid: int, uid: int) -> bool:
     return not any(acct.pw_gid == gid and acct.pw_uid != uid for acct in everyone)
 
 
-def _others(info: os.stat_result, bits: int) -> int:
-    """The `bits` (0o222 write, 0o444 read) other accounts have on this file or folder."""
+def _others(info: os.stat_result, bits: int, where: str | os.PathLike[str] | int) -> int:
+    """The `bits` (0o222 write, 0o444 read) other accounts have on this file or folder.
+    `where` (its path, or an open descriptor) is where an access list is read from."""
+    group = bits & 0o070
     mask = bits & 0o007
     if not _private_group(info.st_gid, info.st_uid):
-        mask |= bits & 0o070
-    return info.st_mode & mask
+        mask |= group
+    found = info.st_mode & mask
+    # acl-v1: with an access list, the group bits are its mask, the most any account named
+    # on the list can get. They are only worth reading when they hold the bits asked about.
+    if not found and info.st_mode & group:
+        perm = acl.READ if bits & 0o444 else acl.WRITE
+        if acl_others(where, info, perm, _private_group):
+            found = info.st_mode & group
+    return found
+
+
+def acl_others(where: str | os.PathLike[str] | int, info: os.stat_result, perm: int,
+               private_group: Callable[[int, int], bool], *, default: bool = False) -> bool:
+    """True when the access list on `where` (`default`: the list a folder gives new files)
+    gives `perm` (acl.READ or acl.WRITE) to an account other than the owner, this user or
+    root, or to a group with someone else in it (acl-v1). A list that can't be read or
+    decoded counts as True: the fix the callers print (chmod go-w) works either way."""
+    try:
+        entries = acl.read(where, acl.DEFAULT if default else acl.ACCESS)
+    except (OSError, acl.AclError):
+        return True
+    if not entries:
+        return False
+    me = os.geteuid()
+    for entry in acl.granted(entries, perm, default=default):
+        if entry.tag == acl.USER and entry.ident not in (info.st_uid, me, 0):
+            return True
+        if entry.tag == acl.GROUP and not (private_group(entry.ident, info.st_uid)
+                                           or private_group(entry.ident, me)):
+            return True
+        if entry.tag == acl.GROUP_OBJ:  # default list: the new file's group
+            gid = info.st_gid if info.st_mode & stat.S_ISGID else os.getegid()
+            if not (private_group(gid, info.st_uid) or private_group(gid, me)):
+                return True
+        if entry.tag == acl.OTHER:
+            return True
+    return False
 
 
 def read(path: str | os.PathLike[str]) -> EnvFile:
@@ -146,7 +185,7 @@ def secret_problems(path: str | os.PathLike[str], found: EnvFile,
     names = sorted(set(secret_names))
     if not _POSIX or not names or found.info is None:
         return []
-    if not _others(found.info, 0o444):
+    if not _others(found.info, 0o444, path):
         return []
     listed = ", ".join(names)
     shown = _shown(path)
@@ -161,7 +200,7 @@ def _owner_and_write_problems(path: Path, info: os.stat_result) -> list[str]:
         return [(f".env ({shown}) belongs to another user (uid {info.st_uid}), who can change "
                 "every setting in it; if you didn't put it there, delete it, else make your "
                 "own copy (chmod 600)")]
-    if _others(info, 0o222):
+    if _others(info, 0o222, path):
         return [(f"other users can change .env ({shown}) and so switch protections off; "
                 f"run: chmod 600 {shown}, then check its settings are still yours")]
     return []
@@ -185,7 +224,7 @@ def _folder_problems(folder: Path) -> list[str]:
     if not _ours(info):
         return [(f"the folder of .env ({_shown(folder)}) belongs to another user, who could "
                 "swap the file; keep .env in your own folder")]
-    if _others(info, 0o222) and not info.st_mode & stat.S_ISVTX:
+    if _others(info, 0o222, folder) and not info.st_mode & stat.S_ISVTX:
         return [(f"other users can add or swap files in the folder of .env "
                 f"({_shown(folder)}); run: chmod go-w {_shown(folder)}")]
     return []

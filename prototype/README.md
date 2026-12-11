@@ -1820,6 +1820,23 @@ Proof: same runs after: the worker stopped with `Stopped: other users on this ma
 
 CI note: GitHub's runner ships its Python (`/opt/hostedtoolcache/...`) open to other accounts, so the first CI run after this change refused to start the coordinator and the worker. `prototype-ci.yml` now closes that Python with `sudo chmod go-w` (after installing packages) and runs `python -m app.code_files` as its own step. The next CI runs showed one more thing: the tests reopened 31 files, because Python writes new `.pyc` caches while importing and new files under the runner's Python come out writable by others even with `umask 022`. The test step now sets `PYTHONDONTWRITEBYTECODE=1`, and the self-test lists every path if it fails. If the check keeps coming back on your machine after you ran its `chmod`, new files there are being made open: try `umask 022` in your shell profile.
 
+## Access lists the permission bits don't show (0.5.139, `acl-v1`)
+
+Code audit, seventy-fifth pass: **Linux access lists (ACLs).** `env-file-v1`, `run-files-v1` and `code-files-v1` read the nine `rwxrwxrwx` bits and forgive the group bits when the group holds only the owner (Debian and Ubuntu give each account a private group). Linux has a second way to grant access, `setfacl -m u:someone:rw <file>`, which `ls -l` shows only as a `+`; once a file has a list, its group bits become the list's *mask*. Found on 0.5.138 with real accounts (`rigowner`, private group; `nobody`):
+
+```
+setfacl -m u:nobody:rwx  llama-cli folder   nobody put a file next to llama-cli         all three checks:
+setfacl -m u:nobody:rw   tiny.gguf          nobody changed the model file               "no problems"
+setfacl -m u:nobody:rw   .env               nobody appended OPERATOR_TOKEN=x
+setfacl -d -m u:nobody:rwx app/             the .pyc Python wrote there next was changeable by nobody, despite umask 022
+```
+
+Now (`app/acl.py`, used by `env_file` and `code_files`): when a file's group bits hold the bit being checked and its group is private, its access list (`system.posix_acl_access`) is read, and an entry for an account other than the owner, you or root, or for a group with someone else in it, counts as "other users can change (or read) it" after the mask. A list that can't be read or decoded counts as open. Code folders also may not carry a default list (`system.posix_acl_default`) that would give other accounts write access to new files; the message says `setfacl -k <folder>` (or `setfacl -R -k` when many). The existing fixes work for access lists: `chmod go-w` (or `chmod 600`) lowers the mask, which takes the extra write (or read) away from every entry on the list.
+
+Proof: same runs after: all four cases refused with their usual message; after running the printed `chmod go-w`, `chmod 600` and `setfacl -k`, `nobody` could no longer write any of them and every check was clean. 27 tests in `tests/test_acl.py`; the 6 end-to-end ones fail on the old code, 2 use real `setfacl` on disk (skipped where it is missing). 20 deliberate breaks (mask ignored, default other/group ignored, version, length and size unchecked, all read errors swallowed, stranger or owner miscounted, named groups ignored, failing open, read check using write, list always read, default list never read, code files or folders not checking, no folding, wrong path read), **20 caught**. Start-up time of the code check: about 0.2 s, the same as before within noise. CI's close step now counts the access lists under the runner's Python (printed in the log) and removes them before `chmod`.
+
+**Limits:** Linux POSIX ACLs only. NFSv4 access lists (some network drives), macOS (`chmod +a`) and Windows keep their own and are not read. Same as the three checks it fixes: other *accounts* only, not root or anything running as you. Nothing ran on a GPU.
+
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 
 Track F asks to show dispatch to two workers, accepted and rejected receipts, and how the coordinator handles duplicate, malformed, expired and replayed submissions. `python -m app.rehearsal` does that list from the outside, over HTTP, acting as two workers (`<run id>-gpu0`, `<run id>-gpu1`) that each get a one-time enrollment code:

@@ -64,7 +64,7 @@ import sys
 from collections.abc import Iterable
 from pathlib import Path
 
-from . import env_file, run_files
+from . import acl, env_file, run_files
 
 RULE = "code-files-v1"
 
@@ -92,11 +92,22 @@ def _ours(info: os.stat_result) -> bool:
     return info.st_uid in (os.geteuid(), 0)
 
 
-def _others_write(info: os.stat_result) -> bool:
+def _others_write(info: os.stat_result, where: str | os.PathLike[str]) -> bool:
     mask = 0o002
     if not _private_group(info.st_gid, info.st_uid):
         mask |= 0o020
-    return bool(info.st_mode & mask)
+    if info.st_mode & mask:
+        return True
+    # acl-v1: a group-writable file in a private group may still name other accounts on
+    # its access list (the group bits are then the list's mask).
+    return bool(info.st_mode & 0o020) and env_file.acl_others(where, info, acl.WRITE,
+                                                              _private_group)
+
+
+def _new_files_open(folder: Path, info: os.stat_result) -> bool:
+    """acl-v1: the folder's default access list makes new files in it (Python's .pyc
+    caches, a package pip adds) writable by other accounts, whatever the umask."""
+    return env_file.acl_others(folder, info, acl.WRITE, _private_group, default=True)
 
 
 _shown = env_file._shown
@@ -108,9 +119,13 @@ def _code_folder(folder: Path, info: os.stat_result) -> str | None:
         return (f"the folder {_shown(folder)}, which Python loads code from, belongs to "
                 f"another user (uid {info.st_uid}), who can add or change that code; use "
                 f"your own copy")
-    if _others_write(info):
+    if _others_write(info, folder):
         return (f"other users can add files to {_shown(folder)}, which Python loads code "
                 f"from; run: chmod go-w {_shown(folder)}")
+    if _new_files_open(folder, info):
+        return (f"new files made in {_shown(folder)}, which Python loads code from, would "
+                f"be writable by other users (its default access list says so); run: "
+                f"setfacl -k {_shown(folder)}")
     return None
 
 
@@ -120,7 +135,7 @@ def _code_file(path: Path, info: os.stat_result) -> str | None:
         return (f"{_shown(path)}, which Python may load, belongs to another user (uid "
                 f"{info.st_uid}); if you didn't put it there, delete it, and treat this "
                 f"machine's keys as seen")
-    if _others_write(info):
+    if _others_write(info, path):
         return (f"other users can change {_shown(path)}, which Python may load; run: "
                 f"chmod go-w {_shown(path)}")
     return None
@@ -201,13 +216,18 @@ def _fold(root: Path, inside: list[str]) -> list[str]:
     """Files planted by another account are listed one by one (they need looking at);
     many "others can write" problems under one path entry become one `chmod -R` line."""
     writes = [p for p in inside if p.startswith("other users can")]
-    if len(writes) <= FOLD_OVER:
-        return inside
-    rest = [p for p in inside if not p.startswith("other users can")]
-    folded = (f"other users can change {len(writes)} files and folders under "
-              f"{_shown(root)}, which Python loads code from; run: chmod -R go-w "
-              f"{_shown(root)}")
-    return [*rest, folded]
+    if len(writes) > FOLD_OVER:
+        inside = [p for p in inside if not p.startswith("other users can")]
+        inside.append(f"other users can change {len(writes)} files and folders under "
+                      f"{_shown(root)}, which Python loads code from; run: chmod -R go-w "
+                      f"{_shown(root)}")
+    lists = [p for p in inside if p.startswith("new files made in")]
+    if len(lists) > FOLD_OVER:
+        inside = [p for p in inside if not p.startswith("new files made in")]
+        inside.append(f"new files made in {len(lists)} folders under {_shown(root)}, which "
+                      f"Python loads code from, would be writable by other users (their "
+                      f"default access lists say so); run: setfacl -R -k {_shown(root)}")
+    return inside
 
 
 def _missing(entry: Path) -> list[str]:
@@ -224,7 +244,7 @@ def _missing(entry: Path) -> list[str]:
         found.append(f"Python looks for code in {_shown(entry)}, which doesn't exist, and "
                      f"{_shown(parent)} belongs to another user (uid {info.st_uid}), who "
                      f"could create it")
-    elif _others_write(info):
+    elif _others_write(info, parent):
         found.append(f"Python looks for code in {_shown(entry)}, which doesn't exist, and "
                      f"other users can create it in {_shown(parent)}; run: chmod go-w "
                      f"{_shown(parent)}")

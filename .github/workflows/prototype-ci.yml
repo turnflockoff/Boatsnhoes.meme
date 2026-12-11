@@ -54,10 +54,19 @@ jobs:
         run: |
           umask 022
           py_home="$(python -c 'import sys; print(sys.base_prefix)')"
+          # acl-v1: an access list can give other accounts write access that the mode bits
+          # don't show, and a folder's default list overrides the umask for new files.
+          # Count them (evidence for the build log), then remove them.
+          if command -v getfacl >/dev/null && command -v setfacl >/dev/null; then
+            listed="$(sudo getfacl -R -s -p "$py_home" 2>/dev/null | grep -c '^# file:' || true)"
+            echo "files and folders under $py_home with access lists (acl-v1): $listed"
+            sudo setfacl -R -b "$py_home"
+          fi
           sudo chmod -R go-w "$py_home"
           folder="$py_home"
           while [ "$folder" != "/" ]; do
             folder="$(dirname "$folder")"
+            if command -v setfacl >/dev/null; then sudo setfacl -b "$folder"; fi
             sudo chmod go-w "$folder"
           done
           python -m app.code_files
