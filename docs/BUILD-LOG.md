@@ -4201,3 +4201,37 @@ How that happens for real: one `.env` copied to both rigs, or no card number on 
 4. **Help text is part of the safety.** The old help said "on the rig, before the real workers start", which pointed people straight at the mistake. Fixing the words matters as much as fixing the code.
 5. **Keep test data and real data in separate files.** One `DATABASE_PATH` per purpose is the simplest rule that makes this whole class of mix-ups impossible.
 6. **Where you run tests changes what they test.** A test passed on GitHub and failed in every venv, because one program deliberately starts with a clean environment and a venv's packages live in that environment. Run the suite the way your users will, too.
+
+## 2026-12-11 — 0.5.153: the rehearsal waits for unused enrollment codes and reports rigs that join mid-run (`rehearsal-target-v2`, code audit seventy-ninth pass)
+
+**Why this, this hour.** CI on 0.5.152 (`f9d161e`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it only waits for your review) and `main` is already merged in. Every unchecked task still needs the rig or a decision from you. Last hour's entry left one gap under "Honest limits": an enrollment code made but not yet used didn't stop the rehearsal. This closes it.
+
+**The problem, in plain words.** You make a code for a friend's rig (`python -m app.workers enroll --owner friend`) and send it to them. Until they use it, the coordinator has no rig and no results, so last hour's checks said "this looks like a test coordinator" and let the rehearsal run. If your friend's rig registered during those ~10 seconds, it could take a rehearsal job and earn points next to the two made-up rehearsal owners, and the report would still say "all passed".
+
+**Shown before (0.5.152), by the new tests.** With one unused code waiting: the rehearsal ran all 28 checks. A rig that registered in the middle of the run, or a code made during it: report still "all passed". Operator health had no way to see waiting codes at all. **All 11 new tests fail on 0.5.152.**
+
+**What shipped**
+- `app/ledger.py`: operator health (`GET /v1/operator/health`) has a new read-only `enrollments` block: `unused` (made, not used, not expired) and `last_expires_at`.
+- `app/rehearsal.py` (`rehearsal-target-v2`):
+  - **Refuses while a code waits** (exit 1, `STOPPED: ...`; nothing enrolled, nothing queued, not even a code made). The message gives the expiry time, for a test coordinator where that's the only reason.
+  - **A coordinator that doesn't report the block is refused too.** It can't rule out a waiting code, and "not known" should mean "careful".
+  - **Looks again at the end.** After revoking its own workers, a rig that registered or a code made during the run fails the new `no_rig_joined` check. Its own workers whose revoke failed aren't blamed on a joiner (`workers_revoked` already reports those). If that last read fails, the run stops with a clear "... at the end" message instead of crashing.
+  - **Its own codes last 60 s** (the shortest allowed; was 600 s). A code left by a run cut off between "make code" and "register" now blocks the next rehearsal for one minute, not ten.
+  - 29 checks per run now (28 + `no_rig_joined`).
+- Docs: prototype README (new section, check count, refusal list), USER_TODO (what `no_rig_joined` failing means for you), TASKS, ROADMAP, changelog.
+
+**Proof**
+- `tests/test_rehearsal_codes.py`: **11 tests, 11 fail on 0.5.152.** Health counts only unused, unexpired codes. A friend's code refuses the run with nothing changed. The run works once the code expires. Used codes never block (3 runs in a row). Its own codes last 60 s, and a leftover one clears after a minute. An older coordinator without the block is refused. A rig registering mid-run fails `no_rig_joined`, and so does a code made mid-run. A clean run passes it. A failed revoke isn't blamed on a joiner. An unreadable health page at the end stops cleanly, with the workers still revoked.
+- **Broke the new code on purpose 11 ways** (code refusal off, missing block accepted, expired codes counted, used codes counted, 600 s codes, own unrevoked workers counted as joiners, unused codes ignored at the end, end check never run, end-of-run stop turned into a crash, old rule name, expiry time dropped from the message). **11 of 11 caught.** The first round caught 10. "End-of-run stop turned into a crash" slipped through, so I added the last test (unreadable page at the end).
+- **Real `uvicorn` coordinator** on this cloud machine, with its own `DATABASE_PATH` on port 8001. 2 rehearsals passed 29 of 29. Then `python -m app.workers enroll --owner alice --ttl 60`, and the 3rd was refused: "this coordinator has 1 unused enrollment code(s) ... (If it's a test coordinator, wait until the last code expires: 2026-12-11 23:15:14 UTC)". 62 s later the 4th passed 29 of 29. No tracebacks in the coordinator log.
+- Lint (ruff): `app/rehearsal.py` and the new and changed tests are clean. The `ledger.py` warnings are older ones in lines I didn't touch.
+- **Full suite (one process, in a venv, umask 022, `ulimit -n 1024`):** **4,155 passed, 4 skipped, 0 failed** (9 m 15 s; 4,144 before + the 11 new ones). The 761 tests that read the docs or `.env.example` were run again after the doc edits: all pass.
+
+**Honest limits.** It still trusts what the coordinator tells it. A rig that registers during the run is now *reported* afterwards, not *prevented*: the run doesn't stop the moment it joins. (If that rig is handed a rehearsal job, the run already stopped before, and still does.) A real coordinator that has never had a rig, a result or a code still passes, so keep the real one on its own `DATABASE_PATH`. Software only. Nothing ran on a GPU.
+
+**What you learned**
+1. **Read your own "limits" list as a to-do list.** Last hour wrote down the gap ("an unused code doesn't stop it"). Writing limits down honestly is what made this hour's fix obvious.
+2. **A promise counts as much as a person.** An unused enrollment code is a rig that *will* exist soon. Checking only for rigs that already exist misses the one that's on its way.
+3. **Check before and after.** The check at the start covers one moment. Checking again at the end catches anything that changed while the run was going. It can't undo the change, but it stops the report from saying "all clear".
+4. **Short-lived leftovers hurt less.** Making the rehearsal's own codes last 1 minute instead of 10 means a crashed run blocks the next one only briefly. Shrinking how long something lives is often easier than making sure it's always cleaned up.
+5. **A deliberate break that "passes" means a missing test.** One break, letting the end-of-run error crash the tool, wasn't caught at first. One extra test fixed that. This is why every session breaks the new code on purpose.

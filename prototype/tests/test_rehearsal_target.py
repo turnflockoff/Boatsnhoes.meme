@@ -81,7 +81,7 @@ def test_refuses_while_a_real_rig_is_registered(rig: str) -> None:
         assert "DATABASE_PATH" in report["aborted"]
         assert report["checks"] == [] and report["all_passed"] is False
         assert counts(client) == before  # nobody enrolled, nothing queued, nothing paid
-        assert report["target_rule"] == "rehearsal-target-v1"
+        assert report["target_rule"] == "rehearsal-target-v2"
 
 
 def test_refuses_a_ledger_with_real_results_even_after_the_rig_left() -> None:

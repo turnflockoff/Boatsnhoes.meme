@@ -21,14 +21,16 @@ What it does, in order:
    rig is registered and not revoked (it could take a rehearsal job) or the ledger holds a
    result from any worker that isn't a rehearsal worker (rehearsal points would sit beside
    real ones in the next signed report). A ledger that only ever saw rehearsals can be
-   rehearsed on again and again.
+   rehearsed on again and again. `rehearsal-target-v2`: also while an enrollment code is
+   made but not used yet (its rig could register in the middle of the run).
 2. Pins the coordinator's public key, enrolls two workers (`<id>-gpu0`, `<id>-gpu1`) with
    one-time codes, and queues small `demo:sha256` jobs one at a time.
 3. Runs about 20 checks. Each one says what it sent, which answer it expected (status code)
    and what it got. Honest results must be accepted; duplicates must be paid once; another
    worker's, malformed, replayed, wrong, late and unauthenticated submissions must be refused;
    a tampered or expired job must be refused by the worker's own check.
-4. Revokes both rehearsal workers and writes a versioned JSON report.
+4. Revokes both rehearsal workers, checks that no other rig registered (and no code was
+   made) while it ran (`no_rig_joined`), and writes a versioned JSON report.
 
 It never sends the operator token or worker keys anywhere but the coordinator, and never
 writes them into the report. The operator token is read from the environment only, so it
@@ -64,7 +66,7 @@ from app.signing import fingerprint, parse_public_key
 from app.worker_guard import JOB_ID_PATTERN, say
 
 REHEARSAL_VERSION = "bnh-rehearsal/1"
-TARGET_RULE = "rehearsal-target-v1"
+TARGET_RULE = "rehearsal-target-v2"
 # The only worker ids this tool ever makes: `<run id>-gpu0` and `-gpu1`, run id
 # `rehearsal-<letters/digits>`. Anything else in the ledger is someone's real work.
 REHEARSAL_WORKER = re.compile(r"rehearsal-[A-Za-z0-9]{1,40}-gpu[01]\Z")
@@ -75,6 +77,10 @@ TEST_COORDINATOR = ("Run it against a test coordinator with its own DATABASE_PAT
                     "never the real one")
 TASK = "demo:sha256"
 EXPIRY_TTL = 10  # the shortest job lifetime the coordinator allows (JobCreate.ttl_seconds)
+# `rehearsal-target-v2`: its own codes last the shortest time allowed
+# (EnrollmentCreate.ttl_seconds), so one left by a run cut off before registering blocks the
+# next run for a minute, not ten.
+CODE_TTL = 60
 NOTE = ("Software rehearsal: tiny SHA-256 jobs run on the CPU by this tool, acting as two "
         "workers. It shows how the coordinator answers good and bad submissions. It says "
         "nothing about the GPUs or AI inference.")
@@ -231,6 +237,25 @@ class Rehearsal:
                 "take a rehearsal job, and the rehearsal's points would sit beside real ones in "
                 f"the next signed report. {TEST_COORDINATOR}. (Workers left by an interrupted "
                 "rehearsal count too: python -m app.workers revoke <worker_id>)")
+        # `rehearsal-target-v2`: a code made for a rig that hasn't registered yet. That rig
+        # could join in the middle of the run, and a waiting code is a sign this is the real
+        # coordinator. A coordinator that doesn't say can't rule it out: refuse.
+        codes = health.json().get("enrollments")
+        if not isinstance(codes, dict) or not isinstance(codes.get("unused"), int):
+            raise RehearsalAbort(
+                "this coordinator doesn't report unused enrollment codes (older code?), so a "
+                "rig could still register during the run. Update it, or rehearse against a "
+                "test coordinator with its own DATABASE_PATH")
+        if codes["unused"]:
+            last = codes.get("last_expires_at")
+            when = (datetime.fromtimestamp(last, UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
+                    if isinstance(last, int) and not isinstance(last, bool)
+                    and 0 < last < 2**33 else "when its time runs out")
+            raise RehearsalAbort(
+                f"this coordinator has {codes['unused']} unused enrollment code(s): a rig "
+                "could register with one in the middle of the run and take a rehearsal job, "
+                f"and a waiting code means real rigs are expected here. {TEST_COORDINATOR}. "
+                f"(If it's a test coordinator, wait until the last code expires: {when})")
         self.only_rehearsal_results()
 
     def only_rehearsal_results(self) -> None:
@@ -279,7 +304,8 @@ class Rehearsal:
         self.coordinator_key = key.strip().lower()
         for n, worker in enumerate(self.workers):
             code = self.request("POST", "/v1/enrollments", headers=self.op,
-                                json={"owner": f"{self.run_id}-owner{n}", "ttl_seconds": 600})
+                                json={"owner": f"{self.run_id}-owner{n}",
+                                      "ttl_seconds": CODE_TTL})
             if code.status_code != 200:
                 raise RehearsalAbort(f"could not create an enrollment code ({code.status_code})")
             reg = self.request("POST", "/v1/workers/register", json={
@@ -437,6 +463,29 @@ class Rehearsal:
         self.check("workers_revoked", "Both rehearsal workers are revoked at the end, so their "
                    "keys are useless afterwards.", sorted(self.keys), sorted(revoked),
                    sorted(revoked) == sorted(self.keys))
+        self.nobody_joined(len(self.keys) - len(revoked))
+
+    def nobody_joined(self, own_left: int) -> None:
+        """`rehearsal-target-v2`: the preflight is one moment. A rig that registered, or a
+        code made, while the run went on means this wasn't a quiet test coordinator after
+        all, and such a rig may have been paid for rehearsal work. `own_left` = this run's
+        workers whose revoke failed (`workers_revoked` already reports those)."""
+        health = self.request("GET", "/v1/operator/health", headers=self.op)
+        if health.status_code != 200:
+            raise RehearsalAbort(f"could not read /v1/operator/health at the end "
+                                 f"({health.status_code})")
+        body = health.json()
+        live = int(body["workers"]["registered"]) - int(body["workers"]["revoked"]) - own_left
+        codes = body.get("enrollments")
+        unused = codes.get("unused") if isinstance(codes, dict) else None
+        got = {"live_rigs": live, "unused_codes": unused}
+        self.check("no_rig_joined", "No other rig registered and no enrollment code was made "
+                   "while the rehearsal ran (otherwise a real rig may have taken rehearsal "
+                   "work: check its results before signing the next report).",
+                   {"live_rigs": 0, "unused_codes": 0}, got, live == 0 and unused == 0,
+                   detail=("" if live == 0 and unused == 0 else
+                           "this coordinator is not a quiet test coordinator; "
+                           "python -m app.workers list shows who joined"))
 
     def run(self) -> dict[str, Any]:
         aborted = None
@@ -457,6 +506,11 @@ class Rehearsal:
                 except (httpx.HTTPError, ValueError) as exc:
                     aborted = aborted or (f"lost contact while revoking the rehearsal workers "
                                           f"({type(exc).__name__}); revoke them by hand")
+                except RehearsalAbort as exc:  # the end-of-run `no_rig_joined` look
+                    aborted = aborted or str(exc)
+                except (KeyError, TypeError, AttributeError) as exc:
+                    aborted = aborted or (f"the coordinator's reply had an unexpected shape "
+                                          f"at the end ({type(exc).__name__})")
         passed = sum(1 for c in self.checks if c["passed"])
         return {
             "rehearsal_version": REHEARSAL_VERSION,

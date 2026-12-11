@@ -2703,6 +2703,14 @@ class Ledger:
                                   now - self.active_seconds),
                     "revoked": one("SELECT COUNT(*) FROM workers WHERE revoked_at IS NOT NULL"),
                 },
+                # `rehearsal-target-v2`: codes made but not used yet, so a rig may still
+                # register (the rehearsal refuses to run while there is one).
+                "enrollments": {
+                    "unused": one("SELECT COUNT(*) FROM enrollments WHERE used_at IS NULL "
+                                  "AND expires_at>?", now),
+                    "last_expires_at": one("SELECT MAX(expires_at) FROM enrollments WHERE "
+                                           "used_at IS NULL AND expires_at>?", now),
+                },
                 "queue": {
                     "queued": one("SELECT COUNT(*) FROM jobs WHERE status='queued' "
                                   "AND release_at IS NULL"),
