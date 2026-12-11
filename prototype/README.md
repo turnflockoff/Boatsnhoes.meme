@@ -1793,6 +1793,31 @@ Now (`app/run_files.py`), before every AI job and when the worker starts, the pr
 
 Proof: same runs after: both refused with `other users can add or swap files in /srv/llama.cpp/bin, above the llama-cli program; run: chmod go-w /srv/llama.cpp/bin` (and the same for the model), the fake llama-cli never started; after the suggested `chmod go-w`, the job ran and used the pinned model. 20 tests in `tests/test_run_files.py`, **11 fail on the old code** (the other 9 check the new rule itself); they pass as root and as an ordinary account. 15 deliberate breaks of the new code (sticky exception dropped, only the nearest folder checked, link target or link folder skipped, each owner and write check dropped, model never checked, check only at start or only per job, no startup note, links not followed), **15 caught**. **Limits:** guards against *other accounts*, not root or anything running as you; the model is still opened by name after its hash, so you (or root) could swap it in between, which is what re-checks and hidden tests are for; a llama.cpp installed by a different account (a shared Homebrew owned by `linuxbrew`, say) is refused, so use your own copy or a root-installed one. Nothing ran on a GPU.
 
+## Who else can change the Python code that runs (0.5.138, `code-files-v1`)
+
+Code audit, seventy-fourth pass: **the worker's and coordinator's own code.** `env-file-v1` and `run-files-v1` closed `.env`, llama-cli and the model file to other accounts; the Python files themselves, the packages they import and the Python program were still unchecked. Found on 0.5.137 with real accounts (`rigowner` running `demo_worker.py` from a venv, `nobody` as the other account):
+
+```
+app/__pycache__ open to others   nobody wrote its own .pyc for app/screen.py -> next start ran it AS rigowner
+                                 (it listed rigowner's home folder); app/screen.py untouched, still read-only
+venv open to others ("shared")   nobody dropped zz_helper.pth into site-packages -> Python ran its line AS
+                                 rigowner at every start; no warning either time
+```
+
+Python runs a cached `.pyc` whenever its header matches the source file's time and size, so the code you can read isn't always the code that runs. A `.pth` file in site-packages may hold an `import` line that Python runs at every start. And the same open folder lets anyone replace a package, or certifi's certificate list, which decides whom the worker's https trusts.
+
+Now (`app/code_files.py`), once at start, before the worker reads its key or contacts anyone, and before the coordinator takes the ledger lock:
+
+1. every folder on Python's import path (`sys.path`: the program's folder, the standard library, site-packages) and every folder inside it (hidden ones like `.git` skipped) belongs to you or root and nobody else can add files to it. **The sticky bit doesn't excuse these**: in `/tmp` others can't swap your files, but they can add a new `json.py`;
+2. every file in them (code, `.pyc`, `.pth`, shared libraries, data such as certificate lists) belongs to you or root and nobody else can change it;
+3. folders above follow `run-files-v1` (sticky ones are fine there);
+4. a path entry that doesn't exist yet (Python lists some, like `python313.zip`) can't be created by others;
+5. the Python program follows `run-files-v1`, and a venv's `pyvenv.cfg` follows rule 2.
+
+Problems stop the start and say how to fix them: many open files under one folder become one `chmod -R go-w <folder>` line, and files another account owns are listed one by one ("if you didn't put it there, delete it"). Linked folders and files are checked where they point. To check without starting anything: `python -m app.code_files` (exit 1 on a problem). It took about 0.2 s on this machine, both for the rig's venv (about 3,000 files and folders in site-packages) and for a system Python with about 46,000 code files on its path.
+
+Proof: same runs after: the worker stopped with `Stopped: other users on this machine can change code the worker runs (code-files-v1) ... chmod -R go-w /srv/rig/prototype ... zz_helper.pth ... belongs to another user (uid 65534)` before reading a key; after the printed `chmod` and deleting the planted files it started and went on to contact the coordinator. 32 tests in `tests/test_code_files.py`; **the 2 start-up tests fail on the old worker and coordinator** (the other 30 check the new rule itself, one with the real `nobody` account when run as root). 21 deliberate breaks of the new code (sticky allowed on code folders, files or file owners not checked, subfolders not walked, hidden folders walked, links not followed, missing entries skipped or sticky-excused, folders above skipped, `pyvenv.cfg`, program or archives skipped, planted files folded away, no size cap, control characters shown, group bits ignored, remembering a failed check, not remembering a clean one, the worker or the coordinator not checking), **21 caught**. **Limits:** it runs after Python has started, so code already planted has run once; it finds the open door and stops before keys and work, it can't undo that run (close the door, and make new keys if others really had access). Start only, not before every job. Only the worker and coordinator check; the one-off operator tools don't. Guards against *other accounts*, not root or anything running as you. Nothing ran on a GPU.
+
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 
 Track F asks to show dispatch to two workers, accepted and rejected receipts, and how the coordinator handles duplicate, malformed, expired and replayed submissions. `python -m app.rehearsal` does that list from the outside, over HTTP, acting as two workers (`<run id>-gpu0`, `<run id>-gpu1`) that each get a one-time enrollment code:

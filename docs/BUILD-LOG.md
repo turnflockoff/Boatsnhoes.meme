@@ -3683,3 +3683,46 @@ In plain words:
 2. **Running a program means trusting everyone who can change it.** The program runs with *your* rights, so its safety is only as good as the weakest folder on its path.
 3. **"Check, then use" leaves a gap.** Checking a file's fingerprint and then opening it again by name gives someone a moment to swap it. You close the gap by making sure nobody else *can* swap it.
 4. **The sticky bit is why `/tmp` is safe to share.** Everyone can create files there, but only the owner can delete or rename theirs. That one bit is the difference between "shared" and "anyone can replace your stuff".
+
+## 2026-12-11 (UTC): the worker's own Python code can't be changed by other accounts (0.5.138)
+
+**Why this, this hour.** The open PR (#5) has green CI and merges cleanly, and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so this is another "code audit" pass. The last two passes asked who else on the machine can change `.env` (0.5.136) and the llama-cli program and model file (0.5.137). The obvious next question: who else can change **the worker's own Python code**, the packages it imports, and the Python program that runs it?
+
+**Found (on 0.5.137, real runs with two accounts: `rigowner` runs `demo_worker.py` from a venv, `nobody` is the stranger):**
+
+```
+(1) app/__pycache__ open to others  -> nobody wrote its own .pyc for app/screen.py; the next start ran it
+                                       AS rigowner (uid 30033; it listed rigowner's home folder).
+                                       app/screen.py itself: untouched, still read-only (sha256 unchanged)
+(2) venv open to others ("shared")  -> nobody dropped a one-line zz_helper.pth into site-packages;
+                                       Python ran it AS rigowner (uid 30033) at start
+```
+
+In plain words:
+- **(1) is the sneaky one.** Python saves a compiled copy of each module in `__pycache__` and runs that copy whenever its header matches the source file's time and size. So reading `screen.py` tells you nothing if someone else can write to the cache folder: the code you can read isn't the code that runs.
+- **(2)** `.pth` files in site-packages are meant to add folders to Python's search path, but a line starting with `import` gets *run* at every start. A venv made "shared" so others can `pip install` lets anyone add one. The same open folder also lets anyone replace a package, or certifi's list of trusted certificate authorities, which decides whom the worker's https connections trust.
+
+**Shipped (`code-files-v1`)**
+- New `app/code_files.py`, run once when the worker starts (right after `.env`, **before it reads its key or contacts anyone**) and when the coordinator starts (before it takes the ledger lock). It checks:
+  - every folder Python loads code from (`sys.path`) and everything inside it: yours or root's, and nobody else can add or change files. **The sticky bit (like `/tmp`) doesn't excuse a code folder**, because adding a new file *is* the attack;
+  - the folders above (same rule as last hour, sticky ones fine);
+  - path entries that don't exist yet (Python lists some, like `python313.zip`) can't be created by others;
+  - the Python program and the venv's `pyvenv.cfg`.
+- The message tells you the fix: one `chmod -R go-w <folder>` line when lots of files are open, and files another account owns listed one by one ("if you didn't put it there, delete it").
+- `python -m app.code_files` runs the same check on its own.
+
+**Proof**
+- Same runs after: the worker stopped with `Stopped: other users on this machine can change code the worker runs (code-files-v1)`, listing `chmod -R go-w /srv/rig/prototype` and `zz_helper.pth ... belongs to another user (uid 65534)`, before reading a key. After running the printed `chmod` and deleting the planted files, it started normally and went on to contact the coordinator.
+- 32 tests in `tests/test_code_files.py`. **The 2 start-up tests fail on the old worker and coordinator**; the other 30 check the new rule itself. One of them uses the real `nobody` account when run as root.
+- I broke the new code 21 ways on purpose (sticky allowed on code folders, files or file owners not checked, subfolders not walked, hidden folders walked, links not followed, missing entries skipped or sticky-excused, folders above skipped, `pyvenv.cfg`/program/archives skipped, planted files folded away, no size cap, control characters shown, group bits ignored, a failed check remembered as clean, a clean one not remembered, the worker or the coordinator not checking): **21 of 21 caught.**
+- Lint (ruff): the new files are clean; the changed files show the same 3 old notes as before.
+- It takes about 0.2 s at start on this machine, both for the rig's venv and for a system Python with about 46,000 code files on its path.
+- **Full suite on the working tree: 4,002 passed, 2 skipped** (the same 2 skips as before), run in four parallel parts. Before this change: 3,970. The tests that read the docs were run again after the doc edits (538 passed, 2 skipped).
+
+**Honest limits:** the check runs *after* Python has started, so code that was already planted has run once by then. It finds the open door and stops before keys and work, but it can't undo that run. Close the door, and if other people really had access, make new keys. It runs at start only, not before every job. The one-off operator tools don't check. It guards against other *accounts*, not root or anything running as you. Nothing ran on a GPU.
+
+**What you learned**
+1. **The code you can read isn't always the code that runs.** Python runs the cached `.pyc` in `__pycache__` if its header matches the source. Whoever can write the cache folder controls the program, even if the `.py` file is locked down.
+2. **Some "config" files are really code.** A `.pth` file looks like a list of folders, but any line starting with `import` gets run. The same goes for `pyvenv.cfg`, which picks which Python a venv uses. Treat them like programs.
+3. **The sticky bit protects existing files, not empty names.** In `/tmp` nobody can delete or rename your file, but anyone can *create* a new one. For a folder Python imports from, creating `json.py` is all an attacker needs. So the sticky-folder exception from last hour is right for folders *above* the code and wrong for the code folders themselves.
+4. **A program can't fully check itself after it has started.** By the time the check runs, Python has already loaded some code. That's why the real fix is the `chmod` (prevention), and the check is how you find out (detection).

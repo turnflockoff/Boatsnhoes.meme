@@ -34,7 +34,7 @@ from urllib.parse import urlsplit
 import httpx
 from dotenv import find_dotenv, load_dotenv
 
-from app import (child_guard, model_registry, run_files, schemas, secret_file,
+from app import (child_guard, code_files, model_registry, run_files, schemas, secret_file,
                  settings_names, tasks)
 from app.key_rotation import RotationError, check_announcement, follow_chain
 from app.security import sha256_text
@@ -515,8 +515,19 @@ def load_settings_file(environ: dict[str, str] | None = None) -> None:
         print(f"Note ({settings_names.RULE}): {note}", file=sys.stderr, flush=True)
 
 
+def check_code_files() -> None:
+    """`code-files-v1`: stop before reading keys or taking work when other accounts on
+    this machine can change the code this worker runs (its own files, the packages it
+    imports, the Python program)."""
+    try:
+        code_files.enforce("worker")
+    except code_files.CodeFilesError as exc:
+        raise SystemExit(f"Stopped: {exc}") from None
+
+
 def _main(argv: list[str] | None = None) -> None:
     load_settings_file()
+    check_code_files()
     parser = argparse.ArgumentParser(description="Local deterministic demo worker")
     parser.add_argument("--url", default="http://127.0.0.1:8000")
     parser.add_argument("--worker-id", default="demo-worker-01")

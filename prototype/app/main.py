@@ -18,8 +18,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
-from . import (audit_policy, browser_guard, client_address, coordinator_lock, input_limits,
-               key_lock, key_rotation, model_registry, observability, owners, points, public_counts,
+from . import (audit_policy, browser_guard, client_address, code_files, coordinator_lock,
+               input_limits, key_lock, key_rotation, model_registry, observability, owners, points, public_counts,
                rate_limit, review, rewards, schemas, secret_file, storage, tasks, vouches,
                workers)
 from .ledger import (MAX_JOB_EVENTS, MAX_PAGE, PAUSE_VERSION, PUBLIC_EVENTS_RULE,
@@ -166,7 +166,15 @@ def create_app(settings: Settings | None = None,
         `one-coordinator-v1` (app/coordinator_lock.py): first, take the ledger's
         coordinator lock, so a second serving process on the same ledger (uvicorn
         `--workers 4`, a second `uvicorn`) refuses to start instead of multiplying the
-        limits, lock-outs and timer that live in this process's memory."""
+        limits, lock-outs and timer that live in this process's memory.
+        `code-files-v1` (app/code_files.py) comes before all of it: when other accounts
+        can change the code this coordinator runs, it doesn't start."""
+        try:
+            code_files.enforce("coordinator")
+        except code_files.CodeFilesError as exc:
+            log.error("coordinator not started", extra={"reason": str(exc),
+                                                        "rule": code_files.RULE})
+            raise
         try:
             held = coordinator_lock.take(settings.database_path)
         except (coordinator_lock.CoordinatorRunning, secret_file.UnsafeFileError) as exc:
