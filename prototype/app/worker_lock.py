@@ -27,8 +27,9 @@ leaves the rig locked out.
 
 Honest limits: advisory `flock`, same machine only; no lock on Windows; not reliable for a
 key file on a network drive. Two workers with *different* keys pointed at the same card
-(`LLM_VK_DEVICE` the same or unset on both) are not stopped by this; that is a separate
-check. A copy of the key file under another name is another lock.
+(`LLM_VK_DEVICE` the same or unset on both) are stopped by the separate card lock
+(`app.card_lock`, `card-lock-v1`, 0.5.149). A copy of the key file under another name is
+another lock.
 """
 from __future__ import annotations
 
@@ -66,7 +67,7 @@ def lock_path(key_file: str | os.PathLike[str]) -> Path:
     return key_file.with_name(key_file.name + ".lock")
 
 
-def _holder(fd: int) -> str:
+def holder(fd: int) -> str:
     """Who holds the lock, from the note it wrote, or '' if the note isn't one of ours.
     Read once, capped, and only a strict pattern is ever shown."""
     try:
@@ -80,6 +81,36 @@ def _holder(fd: int) -> str:
     return f" (process {match.group(1)}, started {match.group(2)})" if match else ""
 
 
+_holder = holder  # older name
+
+
+def open_lock_file(path: Path, what: str) -> int:
+    """Open (or create, 0600) a lock file the safe way and return it: never through a
+    planted link, never blocking on a pipe, close-on-exec, and refused if it isn't a plain
+    file of ours or others can change it. Shared with `app.card_lock`."""
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | _O_NOFOLLOW | _O_CLOEXEC | _O_NONBLOCK,
+                     0o600)
+    except OSError as exc:  # a planted link (ELOOP), a folder, no permission
+        raise secret_file.UnsafeFileError(
+            f"{what} {say(str(path), 160)} can't be opened "
+            f"({exc.strerror or 'error'}); it must be a plain file of yours, not a link: "
+            "remove it and start the worker again") from None
+    try:
+        secret_file.check_open_file(fd, path, what, secret=False)
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
+
+
+def write_note(fd: int) -> None:
+    """Write this process's `pid=... since=...` note into a lock it holds exclusively."""
+    when = dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    os.ftruncate(fd, 0)
+    os.pwrite(fd, f"pid={os.getpid()} since={when}\n".encode("ascii"), 0)
+
+
 def take(key_file: str | os.PathLike[str]) -> int | None:
     """Lock this rig's key file for this process and return the open lock (pass it to
     `release`), or None where there are no advisory locks (Windows). Never waits.
@@ -91,28 +122,18 @@ def take(key_file: str | os.PathLike[str]) -> int | None:
     # The key's folder is created owner-only on the first run anyway (save_key); the lock
     # comes first now, so it makes the folder the same way and checks an existing one.
     secret_file.make_private_folder(path.parent, "the worker key folder")
+    fd = open_lock_file(path, "the worker lock file")
     try:
-        fd = os.open(path, os.O_RDWR | os.O_CREAT | _O_NOFOLLOW | _O_CLOEXEC | _O_NONBLOCK,
-                     0o600)
-    except OSError as exc:  # a planted link (ELOOP), a folder, no permission
-        raise secret_file.UnsafeFileError(
-            f"the worker lock file {say(str(path), 160)} can't be opened "
-            f"({exc.strerror or 'error'}); it must be a plain file of yours, not a link: "
-            "remove it and start the worker again") from None
-    try:
-        secret_file.check_open_file(fd, path, "the worker lock file", secret=False)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise WorkerBusy(
                 f"another worker with this key is already running on this machine"
-                f"{_holder(fd)}. Nothing was done; this run is skipped. Two at once would "
+                f"{holder(fd)}. Nothing was done; this run is skipped. Two at once would "
                 "put two AI jobs on the same card. If you start the worker from cron or a "
                 "loop, this is normal while the last run is still busy. Lock file: "
                 f"{say(str(path), 160)} ({RULE})") from None
-        when = dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-        os.ftruncate(fd, 0)
-        os.pwrite(fd, f"pid={os.getpid()} since={when}\n".encode("ascii"), 0)
+        write_note(fd)
     except BaseException:
         os.close(fd)  # closing drops a lock we may have taken
         raise

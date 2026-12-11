@@ -15,12 +15,15 @@ comparison, so they never count as leaks.
 """
 from __future__ import annotations
 
+import atexit
 import logging
 import os
 import resource
+import shutil
 import signal
 import socket
 import sys
+import tempfile
 import threading
 import time
 from collections.abc import Iterator
@@ -29,6 +32,15 @@ from typing import Any
 import pytest
 
 RULE = "test-leaks-v1"
+
+# `card-lock-v1`: workers that tests start (in this process or as child programs, which
+# inherit this) keep their card locks in a folder of this test run, never in the real
+# ~/.local/state/bnh/cards, so two test runs at once, or a real rig on this machine, can't
+# make each other's workers stop as "card busy". Set before any test, so the leak guard
+# below sees it as the starting state.
+_CARD_LOCKS = tempfile.mkdtemp(prefix="bnh-card-locks-")
+os.environ["BNH_CARD_LOCK_DIR"] = _CARD_LOCKS
+atexit.register(shutil.rmtree, _CARD_LOCKS, True)
 
 # Signals whose handling the worker, the coordinator or the tests change on purpose.
 SIGNALS = [s for s in ("SIGINT", "SIGTERM", "SIGHUP", "SIGPIPE", "SIGXFSZ", "SIGALRM",

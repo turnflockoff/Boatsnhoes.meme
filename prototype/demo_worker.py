@@ -39,8 +39,8 @@ from urllib.parse import urlsplit
 import httpx
 from dotenv import find_dotenv, load_dotenv
 
-from app import (child_guard, code_files, model_registry, run_files, schemas, secret_file,
-                 settings_names, tasks, worker_lock)
+from app import (card_lock, child_guard, code_files, llm_runner, model_registry, run_files,
+                 schemas, secret_file, settings_names, tasks, worker_lock)
 from app.key_rotation import RotationError, check_announcement, follow_chain
 from app.security import sha256_text
 from app.signing import fingerprint, parse_public_key, verify_manifest
@@ -581,14 +581,40 @@ def _main(argv: list[str] | None = None) -> None:
     except secret_file.UnsafeFileError as exc:
         raise SystemExit(f"Stopped: {exc}") from None
     try:
-        _run(args, key_file, expect, first_contact)
+        # Decided once, under the lock: what this run offers is exactly what it locked for.
+        capabilities = sorted(supported_tasks())
+        cards = take_card_lock(capabilities)
+        try:
+            _run(args, key_file, expect, first_contact, capabilities)
+        finally:
+            card_lock.release(cards)
     finally:
         worker_lock.release(lock)
 
 
+def take_card_lock(capabilities: list[str]) -> list[int] | None:
+    """`card-lock-v1`: a run that will offer AI jobs on a GPU holds its card (see
+    `app.card_lock`), so two rigs with different keys can't both put a job on one card.
+    Nothing to lock when it can't run AI jobs or runs them on the CPU (LLM_GPU_LAYERS=0).
+    A busy card stops this run (exit 2) before it contacts the coordinator."""
+    if "llm:generate" not in capabilities:
+        return None
+    try:
+        config = llm_runner.config_from_env()
+        if config.gpu_layers == 0:
+            return None
+        return card_lock.take(config.vk_device)
+    except card_lock.CardBusy as exc:
+        print(f"Stopped: {exc}", file=sys.stderr, flush=True)
+        raise SystemExit(card_lock.BUSY_EXIT) from None
+    except (secret_file.UnsafeFileError, ValueError) as exc:
+        raise SystemExit(f"Stopped: {say(str(exc))}") from None
+
+
 def _run(args: argparse.Namespace, key_file: Path, expect: str | None,
-         first_contact: str) -> None:
-    """Everything that talks to the coordinator; only ever runs under the worker lock."""
+         first_contact: str, capabilities: list[str]) -> None:
+    """Everything that talks to the coordinator; only ever runs under the worker lock (and
+    the card lock when it offers AI jobs on a GPU)."""
     with httpx.Client(base_url=args.url, timeout=10) as client:
         coordinator_key = load_or_pin_coordinator_key(client, args.coordinator_key_file,
                                                       args.coordinator_key, args.handover_key,
@@ -596,7 +622,7 @@ def _run(args: argparse.Namespace, key_file: Path, expect: str | None,
         for note in run_file_notes():
             print(f"Note: {say(note, 2000)}", file=sys.stderr, flush=True)
         key = load_or_enroll(client, args.worker_id, key_file, args.enrollment_code,
-                             sorted(supported_tasks()))
+                             capabilities)
         client.headers["Authorization"] = f"Bearer {key}"
         refusals = 0
         while True:

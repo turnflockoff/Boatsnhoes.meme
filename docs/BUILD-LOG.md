@@ -4061,3 +4061,47 @@ started 2026-12-11T18:12:53Z). Nothing was done; this run is skipped. ...
 3. **Skip, don't queue.** If the second run waited in line, a backlog of runs would pile onto the card the moment it was free. For a timer-driven job, "skipped this turn" (exit 2) is the right answer.
 4. **Fail before you touch anything.** The second run stops before it sends its key or takes a job, so nothing needs cleaning up afterwards.
 5. **Some deliberate breaks change nothing, and that's worth knowing.** Removing the close-on-exec flag didn't break a test because Python already sets it. That tells you which protection is actually doing the work.
+
+## 2026-12-11 — 0.5.149: one AI worker per GPU card (`card-lock-v1`, code audit seventy-seventh pass)
+
+**Why this, this hour.** CI on 0.5.148 (`6eed51d`) is green (test, vulns, Netlify checks), PR #5 has no conflicts (it only waits for your review), `main` hasn't moved, and every other unchecked task needs the rig or a decision from you. Last hour left one lead: the key lock stops the *same* rig running twice, but not two rigs with *their own* keys pointed at the same card.
+
+**Shown before (0.5.148), with real processes.** Real uvicorn coordinator, two real workers (`rig-a`, `rig-b`, each enrolled with its own key), a fake llama-cli that logs each run (1.5 s each), 4 AI jobs, both rigs started together:
+
+```
+both LLM_VK_DEVICE=0      exit codes [0, 0]
+  card=0  0.00s ->  1.50s
+  card=0  0.01s ->  1.51s     <- two llama-cli runs on card 0 at once
+  card=0  1.54s ->  3.04s
+  card=0  1.55s ->  3.05s     <- and again
+both unset                exit codes [0, 0]   (same pattern, llama.cpp picks the card)
+```
+
+How that happens for real: one `.env` copied to both rigs, or no card number on either on the two-card box. On a 4 GB RX 470 that's two copies of the model in one card's memory: the second fails to load, or both crawl past the time limit and the jobs bounce.
+
+**Fix (`app/card_lock.py`, `demo_worker.py`).** A worker that will offer AI jobs on a GPU locks its card from before its first request until it exits:
+- `LLM_VK_DEVICE=N` → locks card N only. Rigs on different cards still run side by side.
+- Unset → locks **every card** (llama.cpp may use any of them).
+- No AI jobs, or CPU only (`LLM_GPU_LAYERS=0`) → locks nothing.
+- A second rig for a busy card **stops at once, before contacting the coordinator**, exit **2**, with a message naming the card and the process using it, and what to change (`LLM_VK_DEVICE=1` for the other rig).
+- The locks live in one folder per Linux account (`~/.local/state/bnh/cards`, or `BNH_CARD_LOCK_DIR`), so it works whatever folder each rig runs from.
+- What a run offers the coordinator is now decided once, under the lock, so a model pinned a moment later can't sneak AI jobs into a run that holds no card.
+- Same safety rules as the key lock: owner-only, no planted links or pipes, only a strict `pid=... since=...` note printed, never inherited by llama-cli, dropped by the OS on any exit.
+- Small refactor: the key lock's safe "open a lock file" and "write the note" steps are now shared helpers (`worker_lock.open_lock_file`, `write_note`, `holder`); its 15 tests pass unchanged.
+
+**Proof**
+- **Same run after the fix:** card 0: exit codes `[0, 2]`, runs at 0.00, 1.54, 3.08, 4.61 s (one at a time, all 4 jobs done). Unset: `[0, 2]`, same. Cards 0 and 1: both exit 0, both cards used.
+- `tests/test_card_lock.py`: **31 tests; 7 fail on the old worker**, including all 3 real-process runs (both card 0, both unset, card 0 + unset). The rest test the lock itself (other process and same process refused, different cards fine, unset blocks every card and is blocked by any card, freed after SIGTERM and `kill -9`, owner-only, not inherited, planted links, pipes, files and folders others can change, hostile notes never printed, relative folder refused) and the worker (busy card → exit 2 with nothing sent; card held while working and freed after; CPU-only and no-AI rigs take no lock; offers decided once; unsafe lock folder → plain "Stopped:" message).
+- **Broke the new code on purpose 15 ways** (card rig locks every card; unset rig locks shared or nothing; one file for all cards; no folder check; links followed; raw note printed; busy card never named; relative folder accepted; setting ignored; CPU-only or no-AI rig still locks; offers decided again after the lock; lock dropped before the work; exit 1 instead of 2): **15 of 15 caught.**
+- `tests/conftest.py` now points every test run's card locks at its own temporary folder, so two test runs at once (or a real rig on the same machine) can't make each other's workers stop.
+- Lint (ruff): new module, new tests, `worker_lock.py` and `conftest.py` clean.
+- **Full suite (one process, umask 022, `ulimit -n 1024`): 4,111 passed, 4 skipped, 0 failed** (11 m 10 s; before: 4,080 + the 31 new ones).
+
+**Honest limits / lead for next time.** Same machine and same Linux account only. Card numbers are Vulkan's (`LLM_VK_DEVICE`), not the `card0`/`card1` names `gpu_run` uses. `repeat_check collect` and `gpu_run` don't take the card lock yet (new unchecked line in TASKS and ROADMAP), so don't run them on a card a worker is using. Nothing ran on a GPU.
+
+**What you learned**
+1. **Fix the whole class, not just the example.** Last hour fixed "same rig twice". The real danger was "two jobs on one card", and a different rig can cause that too. Ask what the *resource* is (the card) and lock that.
+2. **"Not set" should mean "the cautious thing".** With no card number, llama.cpp might use any card, so the lock treats it as "every card". Guessing "probably card 0" would leave a hole.
+3. **Shared vs exclusive locks are like a meeting room and a building.** Card rigs each book one room (exclusive) and show a pass at the front door (shared). The "every card" rig needs the whole building, so it can't get in while anyone has a pass, and nobody gets a pass while it's inside.
+4. **Decide once, then act on that decision.** The worker used to ask "what can I run?" twice. If the answer changed in between, it could lock nothing and still offer AI jobs. Asking once closes that gap.
+5. **Tests must never touch the real thing.** The test run now keeps its locks in a throwaway folder, so running tests on the rig can't block the real workers (and the other way round).

@@ -65,6 +65,7 @@ COORDINATOR_SETTINGS = frozenset({
 WORKER_SETTINGS = frozenset({
     "LLAMA_CLI", "MODEL_DIR", "MODEL_REGISTRY", "LLM_VK_DEVICE", "LLM_GPU_LAYERS",
     "LLM_THREADS", "BNH_ENROLLMENT_CODE", "BNH_COORDINATOR_KEY", "BNH_HANDOVER_KEY",
+    "BNH_CARD_LOCK_DIR",
 })
 # No longer used; `config.get_settings` has its own message for it.
 RETIRED_SETTINGS = frozenset({"PROTOTYPE_SECRET"})

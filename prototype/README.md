@@ -1868,7 +1868,35 @@ It never waits in line: a queue of waiting runs would all pile onto the card the
 
 Proof: the same run after: one run took the jobs one at a time, the other printed the message above and exited 2 having sent nothing; the log shows one llama-cli at a time. 15 tests in `tests/test_worker_lock.py`; the **4 that run the worker fail on the old code** (including the real-process run above, kept as a test: real uvicorn, real worker processes, a fake llama-cli that also checks it doesn't hold the lock); the other 11 check the lock itself (another process and the same process refused, different keys fine, freed after SIGTERM and `kill -9`, owner-only file and folder, planted link, pipe, file or folder others can change, a hostile note never printed). 12 deliberate breaks of the new code (shared lock, links followed, no file or folder checks, raw note printed, one lock for every key, no note, exit 1 instead of 2, lock dropped before the work, never released, unsafe file ignored, close-on-exec removed): **11 caught**; the 12th changes nothing, because Python opens every file close-on-exec already (the flag stays as a second fence).
 
-**Limits:** advisory `flock`, same machine only; no lock on Windows; not reliable for a key file on a network drive. Two workers with *different* keys pointed at the same card (`LLM_VK_DEVICE` the same, or unset on both on a two-card box) are not stopped by this; that is a separate check, not built yet. A copy of the key file under another name is another lock. Nothing ran on a GPU.
+**Limits:** advisory `flock`, same machine only; no lock on Windows; not reliable for a key file on a network drive. Two workers with *different* keys pointed at the same card (`LLM_VK_DEVICE` the same, or unset on both on a two-card box) are not stopped by this; the card lock below (0.5.149, `card-lock-v1`) does that. A copy of the key file under another name is another lock. Nothing ran on a GPU.
+
+## One AI worker per GPU card (0.5.149, `card-lock-v1`)
+
+Code audit, seventy-seventh pass: **two rigs with their own keys on one card.** The key lock above stops the *same* rig running twice. It doesn't stop `rig-a` and `rig-b` both set to `LLM_VK_DEVICE=0` (a copy-pasted `.env`), or both with it unset on the two-card box, where llama.cpp picks the card itself.
+
+Shown on 0.5.148 with a real uvicorn coordinator, two real workers with their own keys and a fake llama-cli that logs each run (1.5 s each, 4 AI jobs): both rigs took jobs and **two llama-cli runs were on the same card at the same moment, twice** (card 0: runs at 0.00 s and 0.01 s, then 1.54 s and 1.55 s; the same with both unset). On a 4 GB RX 470 that's two copies of the model in one card's memory.
+
+Now (`app/card_lock.py`): a worker that will offer AI jobs on a GPU holds a lock for its card from before its first request until it exits.
+
+- `LLM_VK_DEVICE=N` locks `card-N.lock`. Rigs on different cards don't block each other.
+- `LLM_VK_DEVICE` unset means "llama.cpp may use any card", so it locks **every card**: it can't start beside any card's rig, and no card's rig can start beside it.
+- A rig that can't run AI jobs, or runs them on the CPU (`LLM_GPU_LAYERS=0`), locks nothing.
+
+A second rig for a busy card **stops at once, before contacting the coordinator**, with exit code **2** (like a busy key) and:
+
+    Stopped: another worker on this machine is already using card 0 (process 1881, started
+    2026-12-11T19:19:10Z). Nothing was done; this run is skipped. Two AI jobs on one card don't
+    fit in its memory. Give each rig its own card (LLM_VK_DEVICE=0 for one, LLM_VK_DEVICE=1 for
+    the next); if they already have their own, this is normal while the other run is busy.
+    Lock file: /home/you/.local/state/bnh/cards/card-0.lock (card-lock-v1)
+
+(A real message from this machine; only the lock folder is shown as the default one.)
+
+The locks live in **one folder per account**, the same for every rig whatever folder it runs from: `~/.local/state/bnh/cards`, or `BNH_CARD_LOCK_DIR` (an absolute path; leave it unset normally). What a run offers the coordinator is decided once, under the lock, so a model pinned a second later can't add AI jobs to a run that holds no card. The files follow the key lock's rules: owner-only folder and files, no planted links or pipes, nothing others can change, only a strict `pid=... since=...` note ever printed, never held by llama-cli, dropped by the OS on any exit (`kill -9` tested).
+
+Proof: the same run after: one rig did the 4 jobs one at a time (0.00, 1.54, 3.08, 4.61 s), the other printed the message above and exited 2 having sent nothing. Two rigs on cards 0 and 1 both run. 31 tests in `tests/test_card_lock.py`; **7 fail on the old worker**, including all 3 real-process runs (both on card 0, both unset, one on card 0 and one unset). 15 deliberate breaks of the new code (card rig locks every card, unset rig locks shared or nothing, one file for all cards, no folder check, links followed, raw note printed, busy card never named, relative folder accepted, setting ignored, CPU-only or no-AI rig still locks, offers decided again after the lock, lock dropped before the work, exit 1): **15 caught**. The test run keeps its locks in a folder of its own (`tests/conftest.py`), never the real one.
+
+**Limits:** advisory `flock`, same machine **and same Linux account** only (rigs under two accounts each have their own folder; give them separate cards). Card numbers are Vulkan's (`LLM_VK_DEVICE`), not the sysfs `card0`/`card1` names `gpu_run` uses. A `GGML_VK_VISIBLE_DEVICES` set by hand isn't read (unset `LLM_VK_DEVICE` already locks every card, the safe side). `repeat_check collect` and `gpu_run` don't take the card lock yet, so don't run them on a card while a worker is using it. No lock on Windows. Nothing ran on a GPU.
 
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 
