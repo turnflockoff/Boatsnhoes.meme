@@ -4016,3 +4016,48 @@ In plain words: a program inherits "ignore this signal" from whoever started it.
 3. **Rare bugs need volume and pressure to show up.** 60 tries on a calm machine: nothing. Hundreds of tries with the CPU flooded: a handful. Then a tiny deterministic test that holds the gap open makes it fail every time.
 4. **A test that waits for a clock is guessing; a test that waits for a signal knows.** "Sleep 1.5 s and hope the other program is done" became "wait until I say go".
 5. **Check what a test actually protects.** Removing the lock didn't break the four overlap tests — because they guard the *re-read after the hash*, and other tests guard the lock. Knowing which test covers which part tells you where the gaps are.
+
+## 2026-12-11 — 0.5.148: one worker per rig key at a time (`worker-lock-v1`, code audit seventy-sixth pass)
+
+**Why this, this hour.** CI on 0.5.147 (`acb4467`) is green (test, vulns, Netlify checks), PR #5 has no conflicts, `main` hasn't moved, and every unchecked task still needs the rig or a decision from you. So, another audit pass, this time on how a rig owner will actually *run* the worker. It stops when the queue is empty ("No queued jobs."), so you'd naturally restart it from cron every minute, a `while true` loop, or a second terminal. An AI job can take minutes. What happens when the next start lands while the last run is still busy?
+
+**Shown before (0.5.147), with real processes.** Real uvicorn coordinator, the real `demo_worker.py`, a fake llama-cli that logs each run (3 s each, `LLM_VK_DEVICE=0`), 4 AI jobs. After enrolling `rig-a`, two runs of it started together:
+
+```
+start 839 ...93.60 card=0
+start 841 ...93.62 card=0      <- two llama-cli runs on card 0 at the same moment
+most llama-cli runs on card 0 at the same moment: 2
+```
+
+Both runs got AI jobs with the same key. The coordinator gives one rig id as many leases as it asks for. On a real RX 470 that's two copies of the model in one card's memory: the second fails to load, or both crawl and time out. Then the leases run out, the coordinator sees one rig holding two jobs at once, and the model files the rig reports with each request (`rig-fit-v1`) flip between whatever each run said last.
+
+**Fix (`app/worker_lock.py`, `demo_worker.py`).** The worker holds an exclusive lock on `<key file>.lock` (default `data/worker-<id>.key.lock`) from before its first request until it exits. A second run with the same key **stops at once, before contacting the coordinator**, exit code **2**:
+
+```
+Stopped: another worker with this key is already running on this machine (process 910,
+started 2026-12-11T18:12:53Z). Nothing was done; this run is skipped. ...
+```
+
+- **It doesn't queue up and wait.** A line of waiting runs would all jump onto the card the moment the first finished.
+- **The lock file follows the same rules as the other locks:** owner-only, planted links refused, pipes refused, files or folders others can change refused, only a strict `pid=... since=...` note ever printed.
+- **llama-cli never inherits it** (close-on-exec).
+- **The OS drops it when the worker ends for any reason**, `kill -9` included, so a crash never locks the rig out.
+- **One key per card still works:** rigs with different keys don't block each other.
+
+**Proof**
+- **Same run after the fix:** one run did all the jobs one at a time; the other printed the message above, exited 2 and sent nothing. Log: one llama-cli at a time.
+- `tests/test_worker_lock.py`: **15 tests.**
+  - **The 4 that run the worker fail on the old code**, including the real-process run above, kept as a test (real uvicorn, two real worker processes, a fake llama-cli that also checks it isn't holding the lock).
+  - The other 11 test the lock itself: refusing another process and the same process; different keys being fine; freed after SIGTERM and `kill -9`; owner-only file and new folder; not inherited; planted link; pipe; file or folder others can change; a hostile note never printed.
+- **Broke the new code on purpose 12 ways:** shared instead of exclusive, links followed, no file checks, no folder checks, raw note printed, one lock for all keys, no note, exit 1 instead of 2, lock dropped before the work, never released, unsafe file ignored, close-on-exec removed. **11 caught.** The 12th changes nothing, because Python already opens every file close-on-exec (checked: `os.get_inheritable` is `False` without the flag), so the flag is just a second fence.
+- Lint (ruff): the new module and test file are clean. `demo_worker.py` only shows its existing import-layout note (CI doesn't run ruff).
+- **Full suite (one process, `ulimit -n 1024`): 4,080 passed, 4 skipped, 0 failed** (13 m 42 s; before: 4,065 + the 15 new ones). Doc-reading tests re-run after the doc edits: pass.
+
+**Honest limits / lead for next time.** Advisory `flock`: same machine only, no lock on Windows, not reliable for a key file on a network drive. **Not covered: two rigs with *different* keys pointed at the same card** (`LLM_VK_DEVICE` the same, or unset on both on a two-card box). That's the next slice (new unchecked line in TASKS and ROADMAP). A copy of the key file under another name gets its own lock. Nothing ran on a GPU.
+
+**What you learned**
+1. **Think about how people will really run your program, not just what it does once.** "It stops when the queue is empty" quietly means "people will restart it on a timer", and timers don't wait for the last run to finish.
+2. **A lock file is a "someone's in here" sign on a door.** The first run hangs the sign; the second run sees it and leaves. The OS takes the sign down when the first run ends, even if it crashes.
+3. **Skip, don't queue.** If the second run waited in line, a backlog of runs would pile onto the card the moment it was free. For a timer-driven job, "skipped this turn" (exit 2) is the right answer.
+4. **Fail before you touch anything.** The second run stops before it sends its key or takes a job, so nothing needs cleaning up afterwards.
+5. **Some deliberate breaks change nothing, and that's worth knowing.** Removing the close-on-exec flag didn't break a test because Python already sets it. That tells you which protection is actually doing the work.

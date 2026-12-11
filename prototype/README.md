@@ -1851,6 +1851,25 @@ Proof: same runs after: all four cases refused with their usual message; after r
 
 **Limits:** Linux POSIX ACLs only. NFSv4 access lists (some network drives), macOS (`chmod +a`) and Windows keep their own and are not read. Same as the three checks it fixes: other *accounts* only, not root or anything running as you. Nothing ran on a GPU.
 
+## One worker per rig key at a time (0.5.148, `worker-lock-v1`)
+
+Code audit, seventy-sixth pass: **the same rig started twice.** The worker stops when the queue is empty ("No queued jobs."), so a rig owner naturally starts it over and over: cron every minute, a `while true` loop, a systemd timer, or a second terminal. An AI job can run for minutes, so the next start often lands while the last run is still busy. Nothing stopped that, and the coordinator hands one rig id as many leases as it asks for.
+
+Shown on 0.5.147 with a real uvicorn coordinator, the real worker and a fake llama-cli that logs every run (card 0, 3 s each): after enrolling `rig-a`, two runs of it started together. Both were given AI jobs and **two llama-cli runs were on card 0 at the same moment** (log: `start 839 ...93.60 card=0`, `start 841 ...93.62 card=0`). On a real rig that is two copies of the model in one card's memory: the second fails to load or both crawl and time out, the leases run out, and the coordinator sees one rig with two jobs at once. The model files a rig reports with each request (`rig-fit-v1`) also flip between whatever each run last said.
+
+Now (`app/worker_lock.py`): the worker holds an exclusive lock on `<key file>.lock` (default `data/worker-<id>.key.lock`) from before its first request until it exits. A second run with the same key **stops at once, before contacting the coordinator**, with exit code **2** and:
+
+    Stopped: another worker with this key is already running on this machine (process 910,
+    started 2026-12-11T18:12:53Z). Nothing was done; this run is skipped. Two at once would put
+    two AI jobs on the same card. If you start the worker from cron or a loop, this is normal
+    while the last run is still busy. Lock file: data/worker-rig-a.key.lock (worker-lock-v1)
+
+It never waits in line: a queue of waiting runs would all pile onto the card the moment the first one finished. For cron, exit 2 means "skipped this turn". The lock file is owner-only, never followed through a planted link, refused if it isn't a plain file of yours that only you can change, and its folder is made (or must already be) owner-only. Only a strict `pid=... since=...` note is ever printed from it. llama-cli and other child programs never hold it (close-on-exec), and the operating system drops it when the worker ends for any reason, `kill -9` included, so a crash never locks the rig out. Rigs with their own keys (one per card) don't block each other.
+
+Proof: the same run after: one run took the jobs one at a time, the other printed the message above and exited 2 having sent nothing; the log shows one llama-cli at a time. 15 tests in `tests/test_worker_lock.py`; the **4 that run the worker fail on the old code** (including the real-process run above, kept as a test: real uvicorn, real worker processes, a fake llama-cli that also checks it doesn't hold the lock); the other 11 check the lock itself (another process and the same process refused, different keys fine, freed after SIGTERM and `kill -9`, owner-only file and folder, planted link, pipe, file or folder others can change, a hostile note never printed). 12 deliberate breaks of the new code (shared lock, links followed, no file or folder checks, raw note printed, one lock for every key, no note, exit 1 instead of 2, lock dropped before the work, never released, unsafe file ignored, close-on-exec removed): **11 caught**; the 12th changes nothing, because Python opens every file close-on-exec already (the flag stays as a second fence).
+
+**Limits:** advisory `flock`, same machine only; no lock on Windows; not reliable for a key file on a network drive. Two workers with *different* keys pointed at the same card (`LLM_VK_DEVICE` the same, or unset on both on a two-card box) are not stopped by this; that is a separate check, not built yet. A copy of the key file under another name is another lock. Nothing ran on a GPU.
+
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 
 Track F asks to show dispatch to two workers, accepted and rejected receipts, and how the coordinator handles duplicate, malformed, expired and replayed submissions. `python -m app.rehearsal` does that list from the outside, over HTTP, acting as two workers (`<run id>-gpu0`, `<run id>-gpu1`) that each get a one-time enrollment code:

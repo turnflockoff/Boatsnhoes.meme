@@ -1,0 +1,135 @@
+"""One worker process per rig key on a machine (`worker-lock-v1`, code audit seventy-sixth
+pass).
+
+The worker stops when the queue is empty, so a rig owner naturally starts it again and again:
+from cron every minute, a `while true` loop, a systemd timer, or by hand in a second terminal.
+An AI job may run for minutes, so the next start often comes while the last one is still busy.
+Before 0.5.148 nothing stopped that. Shown on 0.5.147 with a real uvicorn coordinator, the
+real worker and a fake llama-cli that logs each run (docs/BUILD-LOG.md): two runs of rig
+`rig-a` started together both asked for work with the same key, both were given AI jobs,
+and **two llama-cli runs were on card 0 at the same moment**. On a real rig that is two
+copies of the model in one card's memory (the second one fails or both crawl and time out),
+two leases the coordinator believes are one rig's, and the rig's reported model files
+(`rig-fit-v1`) flipping between whatever each run last said.
+
+So the worker holds an exclusive lock on `<key file>.lock` (default
+`data/worker-<id>.key.lock`) from before its first request until it exits. A second worker
+with the same key file stops at once, before contacting the coordinator, with a plain
+message naming the process that holds it, and exit code 2 (cron: "skipped this turn").
+It never waits: a queue of waiting workers would all pile onto the card the moment the first
+one finished.
+
+The lock file is empty except for a short note (`pid=... since=...`), owner-only, never
+followed through a planted link, and refused if others can change it. It is opened
+close-on-exec, so llama-cli and other child programs never hold it. The operating system
+drops the lock when the worker ends for any reason (crash, `kill -9`), so a crash never
+leaves the rig locked out.
+
+Honest limits: advisory `flock`, same machine only; no lock on Windows; not reliable for a
+key file on a network drive. Two workers with *different* keys pointed at the same card
+(`LLM_VK_DEVICE` the same or unset on both) are not stopped by this; that is a separate
+check. A copy of the key file under another name is another lock.
+"""
+from __future__ import annotations
+
+import contextlib
+import datetime as dt
+import os
+import re
+from collections.abc import Iterator
+from pathlib import Path
+
+from . import secret_file
+from .screen import say
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows: no advisory locks
+    fcntl = None  # type: ignore[assignment]
+
+RULE = "worker-lock-v1"
+BUSY_EXIT = 2
+
+_O_CLOEXEC = getattr(os, "O_CLOEXEC", 0)
+_O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+_O_NONBLOCK = getattr(os, "O_NONBLOCK", 0)
+_NOTE_BYTES = 200
+_NOTE = re.compile(r"pid=(\d{1,10}) since=(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)\n?\Z")
+
+
+class WorkerBusy(RuntimeError):
+    """Another worker on this machine is running with this key. The message says what to do."""
+
+
+def lock_path(key_file: str | os.PathLike[str]) -> Path:
+    key_file = Path(key_file)
+    return key_file.with_name(key_file.name + ".lock")
+
+
+def _holder(fd: int) -> str:
+    """Who holds the lock, from the note it wrote, or '' if the note isn't one of ours.
+    Read once, capped, and only a strict pattern is ever shown."""
+    try:
+        raw = os.pread(fd, _NOTE_BYTES + 1, 0)
+    except OSError:
+        return ""
+    try:
+        match = _NOTE.fullmatch(raw.decode("ascii")) if len(raw) <= _NOTE_BYTES else None
+    except UnicodeDecodeError:
+        match = None
+    return f" (process {match.group(1)}, started {match.group(2)})" if match else ""
+
+
+def take(key_file: str | os.PathLike[str]) -> int | None:
+    """Lock this rig's key file for this process and return the open lock (pass it to
+    `release`), or None where there are no advisory locks (Windows). Never waits.
+    Raises WorkerBusy if another process holds it, secret_file.UnsafeFileError for a lock
+    file that is a link, a pipe, someone else's or changeable by others."""
+    if fcntl is None:
+        return None
+    path = lock_path(key_file)
+    # The key's folder is created owner-only on the first run anyway (save_key); the lock
+    # comes first now, so it makes the folder the same way and checks an existing one.
+    secret_file.make_private_folder(path.parent, "the worker key folder")
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | _O_NOFOLLOW | _O_CLOEXEC | _O_NONBLOCK,
+                     0o600)
+    except OSError as exc:  # a planted link (ELOOP), a folder, no permission
+        raise secret_file.UnsafeFileError(
+            f"the worker lock file {say(str(path), 160)} can't be opened "
+            f"({exc.strerror or 'error'}); it must be a plain file of yours, not a link: "
+            "remove it and start the worker again") from None
+    try:
+        secret_file.check_open_file(fd, path, "the worker lock file", secret=False)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise WorkerBusy(
+                f"another worker with this key is already running on this machine"
+                f"{_holder(fd)}. Nothing was done; this run is skipped. Two at once would "
+                "put two AI jobs on the same card. If you start the worker from cron or a "
+                "loop, this is normal while the last run is still busy. Lock file: "
+                f"{say(str(path), 160)} ({RULE})") from None
+        when = dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        os.ftruncate(fd, 0)
+        os.pwrite(fd, f"pid={os.getpid()} since={when}\n".encode("ascii"), 0)
+    except BaseException:
+        os.close(fd)  # closing drops a lock we may have taken
+        raise
+    return fd
+
+
+def release(fd: int | None) -> None:
+    """Drop the lock (closing the file drops it; the note is overwritten next time)."""
+    if fd is not None:
+        os.close(fd)
+
+
+@contextlib.contextmanager
+def hold(key_file: str | os.PathLike[str]) -> Iterator[None]:
+    """Hold this rig's lock for the `with` block; see `take`."""
+    fd = take(key_file)
+    try:
+        yield
+    finally:
+        release(fd)

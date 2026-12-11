@@ -19,6 +19,11 @@ Everything the coordinator sends goes through app/worker_guard.py (`worker-input
 size and time limits on every reply, no compressed replies, no crashes on broken JSON,
 nothing printed with terminal control codes, no worker key over plain http to another
 machine (unless --allow-plain-http), and a growing wait after refused jobs.
+
+One worker per key at a time (`worker-lock-v1`, 0.5.148): a run holds `<key file>.lock` and
+a second run with the same key stops at once (exit 2) before contacting the coordinator, so
+cron or a loop starting the worker while the last run is still busy never puts two AI jobs
+on one card.
 """
 from __future__ import annotations
 
@@ -35,7 +40,7 @@ import httpx
 from dotenv import find_dotenv, load_dotenv
 
 from app import (child_guard, code_files, model_registry, run_files, schemas, secret_file,
-                 settings_names, tasks)
+                 settings_names, tasks, worker_lock)
 from app.key_rotation import RotationError, check_announcement, follow_chain
 from app.security import sha256_text
 from app.signing import fingerprint, parse_public_key, verify_manifest
@@ -568,7 +573,22 @@ def _main(argv: list[str] | None = None) -> None:
         except ValueError as exc:
             raise SystemExit(f"Stopped: {exc}") from None
     first_contact = first_contact_mode(args.url, args.trust_first_contact)
+    try:
+        lock = worker_lock.take(key_file)
+    except worker_lock.WorkerBusy as exc:
+        print(f"Stopped: {exc}", file=sys.stderr, flush=True)
+        raise SystemExit(worker_lock.BUSY_EXIT) from None
+    except secret_file.UnsafeFileError as exc:
+        raise SystemExit(f"Stopped: {exc}") from None
+    try:
+        _run(args, key_file, expect, first_contact)
+    finally:
+        worker_lock.release(lock)
 
+
+def _run(args: argparse.Namespace, key_file: Path, expect: str | None,
+         first_contact: str) -> None:
+    """Everything that talks to the coordinator; only ever runs under the worker lock."""
     with httpx.Client(base_url=args.url, timeout=10) as client:
         coordinator_key = load_or_pin_coordinator_key(client, args.coordinator_key_file,
                                                       args.coordinator_key, args.handover_key,
