@@ -44,6 +44,10 @@ The report holds hashes, counts and positions, never answer text, so it can be s
 the terminal, `--show` prints a few words around each first difference (yours to look at).
 Don't use a hidden test's prompt here: the answers are written to plain files.
 
+`collect` holds the card lock (`card-lock-v2`, the worker's own rule: card N, every card
+when `LLM_VK_DEVICE` is unset, nothing when `LLM_GPU_LAYERS=0`); a busy card is refused
+(exit 2) before anything is run or written.
+
 It refuses (exit code 2) folders made for different jobs or with different model files,
 two folders with the same label, an answer file that doesn't match its recorded sha256
 (edited or swapped), and anything `json_file` refuses. Exit code 0 = at least two answers
@@ -68,7 +72,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app import json_file, llm_runner, out_file, tasks
+from app import card_lock, json_file, llm_runner, out_file, secret_file, tasks
 from app.screen import say
 
 RULE = "repeat-check-v1"
@@ -128,6 +132,27 @@ def collect(payload_text: str, runs: int, out_dir: Path, label: str,
         config = llm_runner.config_from_env()
     except llm_runner.RunError as exc:  # available() checks this too; kept for clarity
         raise Refused(say(str(exc))) from None
+    # `card-lock-v2`: the worker's own card rule (card N, every card when unset, nothing on
+    # the CPU), taken before anything is made and held until the record is written, so a
+    # repeat check never loads a second model copy onto a card a worker (or gpu_run) uses.
+    on_gpu = config.gpu_layers != 0
+    try:
+        cards = card_lock.take(config.vk_device) if on_gpu else None
+    except card_lock.CardBusy as exc:
+        raise Refused(str(exc)) from None
+    except (secret_file.UnsafeFileError, ValueError) as exc:
+        raise Refused(f"{say(str(exc))}. Nothing was run or written.") from None
+    try:
+        return _collect_on_card(executor, standard, model_sha, config, runs, out_dir, label,
+                                card_lock.card_name(config.vk_device) if on_gpu
+                                else "none (CPU only)")
+    finally:
+        card_lock.release(cards)
+
+
+def _collect_on_card(executor: tasks.TaskExecutor, standard: str, model_sha: str | None,
+                     config: llm_runner.RunnerConfig, runs: int, out_dir: Path, label: str,
+                     cards: str) -> dict[str, Any]:
     try:
         out_dir.mkdir(mode=0o700)
     except FileExistsError:
@@ -162,6 +187,7 @@ def collect(payload_text: str, runs: int, out_dir: Path, label: str,
         "card_setting": {"LLM_VK_DEVICE": config.vk_device,
                          "LLM_GPU_LAYERS": config.gpu_layers,
                          "LLM_THREADS": config.threads},
+        "card_lock": {"rule": card_lock.RULE, "cards": cards},
         "started_at": started,
         "finished_at": _now(),
         "runs": records,

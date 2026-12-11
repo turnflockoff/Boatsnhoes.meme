@@ -30,6 +30,14 @@ rules as the worker lock (no planted links, no pipes, nothing others can change,
 strict `pid=... since=...` note ever printed, close-on-exec so llama-cli never holds them,
 dropped by the OS when the worker ends for any reason).
 
+`card-lock-v2` (0.5.150): the two rig tools that also put work on a card take the same lock.
+`python -m app.repeat_check collect` runs llama-cli exactly like a worker, so it follows the
+worker's rule above. `python -m app.gpu_run` locks *every* card: its `card0`/`card1` names are
+sysfs names that don't reliably match Vulkan's numbers, and its readings of every card (which
+one was busy?) are the point of the recording, so work on any other card would spoil them.
+Refused, either one runs nothing, writes nothing and exits 2. The busy message no longer
+assumes the holder is a worker, since it can be one of these tools.
+
 Honest limits: advisory `flock`, same machine *and same account* only (rigs under two
 different Linux accounts each have their own folder; give them separate cards); no lock on
 Windows. Card numbers are Vulkan's (`LLM_VK_DEVICE`), not the sysfs `card0`/`card1` names
@@ -48,7 +56,7 @@ from . import secret_file
 from .screen import say
 from .worker_lock import BUSY_EXIT, fcntl, holder, open_lock_file, write_note
 
-RULE = "card-lock-v1"
+RULE = "card-lock-v2"
 SETTING = "BNH_CARD_LOCK_DIR"
 ALL_CARDS = "all-cards.lock"
 MAX_CARD = 15  # same range as llm_runner.MAX_VK_DEVICE
@@ -76,15 +84,19 @@ def folder(env: Mapping[str, str] | None = None) -> Path:
 
 
 def card_name(vk_device: int | None) -> str:
-    return "every card (LLM_VK_DEVICE not set)" if vk_device is None else f"card {vk_device}"
+    """What a lock covers, in words: `card N`, or `every card` (a worker or repeat check with
+    `LLM_VK_DEVICE` unset, or a `gpu_run` recording)."""
+    return "every card" if vk_device is None else f"card {vk_device}"
 
 
 def _busy(what: str, who: str, path: Path) -> CardBusy:
     return CardBusy(
-        f"another worker on this machine is already using {what}{who}. Nothing was done; "
-        "this run is skipped. Two AI jobs on one card don't fit in its memory. Give each "
-        "rig its own card (LLM_VK_DEVICE=0 for one, LLM_VK_DEVICE=1 for the next); if they "
-        "already have their own, this is normal while the other run is busy. Lock file: "
+        f"another worker or rig tool (gpu_run, repeat_check collect) on this machine is "
+        f"already using {what}{who}. Nothing was done; this run is skipped. Two AI jobs on "
+        "one card don't fit in its memory, and a gpu_run recording needs every card to "
+        "itself. Give each rig its own card (LLM_VK_DEVICE=0 for one, LLM_VK_DEVICE=1 for "
+        "the next); if they already have their own, this is normal while the other run is "
+        "busy: wait for it to end, or stop the worker before a recording. Lock file: "
         f"{say(str(path), 160)} ({RULE})")
 
 

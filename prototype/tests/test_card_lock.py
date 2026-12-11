@@ -68,7 +68,7 @@ def test_a_second_rig_on_the_same_card_is_refused_and_named(tmp_path: Path) -> N
         message = str(err.value)
         assert f"already using card 0 (process {child.pid}, started " in message
         assert "Nothing was done" in message and "LLM_VK_DEVICE=1" in message
-        assert "card-lock-v1" in message and printable(message)
+        assert card_lock.RULE in message and printable(message)
     finally:
         stop(child)
     free(tmp_path, 0)  # and free once it ended
@@ -106,7 +106,7 @@ def test_a_rig_with_no_card_set_blocks_every_card_rig(tmp_path: Path, card: int)
     try:
         with pytest.raises(card_lock.CardBusy) as err:
             card_lock.take(card, where=tmp_path)
-        assert f"every card (LLM_VK_DEVICE not set) (process {child.pid}, started " \
+        assert f"every card (process {child.pid}, started " \
                in str(err.value)
         with pytest.raises(card_lock.CardBusy):
             card_lock.take(None, where=tmp_path)  # nor a second one with no card set
@@ -264,7 +264,7 @@ def test_a_worker_for_a_busy_card_stops_before_contacting_the_coordinator(
     finally:
         stop(child)
     assert code == card_lock.BUSY_EXIT == 2
-    assert f"another worker on this machine is already using card 0 (process {child.pid}" in out
+    assert f"on this machine is already using card 0 (process {child.pid}" in out
     assert asked == []  # no key sent, no job taken, nothing pinned
     assert not (tmp_path / "data" / "coordinator.pub").exists()
     # and its own key lock was given back
@@ -478,7 +478,7 @@ def test_two_real_rigs_sharing_a_card_never_run_ai_jobs_on_it_together(
     assert sorted(rc for _, _, rc in results) == [0, 2], results
     refused = next(out for _, out, rc in results if rc == 2)
     winner = next(pid for pid, _, rc in results if rc == 0)
-    assert "another worker on this machine is already using " in refused
+    assert "on this machine is already using " in refused
     assert f"(process {winner}, started " in refused and "this run is skipped" in refused
     assert len(spans) == 4  # every job was done, by the rig that held the card
     assert never_together(spans), spans

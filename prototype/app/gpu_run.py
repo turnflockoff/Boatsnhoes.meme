@@ -8,15 +8,18 @@ Run it on the Ubuntu machine that holds the cards, putting your own test command
 What it does, in order:
 1. Refuses to start if --out already exists, if the command is sudo/su/doas/pkexec/runuser,
    or if an --env name looks like a secret (TOKEN, SECRET, PASSWORD, KEY, ...).
-2. Hashes the program and every argument that names an existing file (for example the model),
+2. Locks every card (`card-lock-v2`), so no worker or `repeat_check collect` can use any
+   card during the recording; if one already is, it stops here (exit 2), naming the card
+   and process. Stop the worker (or wait for it) before recording.
+3. Hashes the program and every argument that names an existing file (for example the model),
    so the report says exactly which files were used.
-3. Takes one sensor reading of every card, starts your command (no shell, no sudo, stdin
+4. Takes one sensor reading of every card, starts your command (no shell, no sudo, stdin
    closed), reads every card again every --interval seconds until it ends or --timeout
    passes (then it is stopped), and takes one last reading. If gpu_run itself is stopped
    (Ctrl-C, `kill`, a dropped SSH session) the command is stopped too and the report is
    still written, marked as stopped early; if gpu_run is killed outright, Linux kills the
    command with it (`child-stop-v1`), so no test keeps a card busy into the next recording.
-4. Writes a versioned JSON report: exit code, duration, a hash and the last lines of the
+5. Writes a versioned JSON report: exit code, duration, a hash and the last lines of the
    output, whether the output matched what you expected (--expect-sha256 or --expect-file),
    and, per card, temperature, power, VRAM and busy % before, during and after.
 
@@ -50,9 +53,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app import child_guard, out_file
+from app import card_lock, child_guard, out_file, secret_file
 from app import gpu_sensors as gs
 from app.hw_inventory import _redactor
+from app.screen import say
 
 SCHEMA_VERSION = "bnh-gpu-run/1"
 NOTE = ("This is a record of one run on one machine. It is not proof that a GPU ran AI "
@@ -241,6 +245,31 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
         raise RunRefused(f"program not found: {command[0]!r}")
     program_path = Path(program).resolve()
 
+    # `card-lock-v2`: a recording holds *every* card. Its `cardN` names are sysfs names that
+    # don't reliably match Vulkan's numbers, and its readings of every card are the point of
+    # it: a worker or repeat check busy on any card would spoil "which card did the work".
+    try:
+        held = card_lock.take(None)
+    except card_lock.CardBusy as exc:  # its message already says nothing was done
+        raise RunRefused(str(exc)) from None
+    except (secret_file.UnsafeFileError, ValueError) as exc:
+        raise RunRefused(f"{say(str(exc))}. Nothing was run or written.") from None
+    try:
+        return _record(command, program_path, card=card, sysfs_root=sysfs_root,
+                       timeout=timeout, interval=interval, extra_env=extra_env,
+                       expect_sha256=expect_sha256, expect_text=expect_text, label=label,
+                       hostname=hostname, username=username, wall_clock=wall_clock,
+                       on_reading=on_reading)
+    finally:
+        card_lock.release(held)
+
+
+def _record(command: list[str], program_path: Path, *, card: str, sysfs_root: Path,
+            timeout: float, interval: float, extra_env: dict[str, str],
+            expect_sha256: str | None, expect_text: str | None, label: str | None,
+            hostname: str | None, username: str | None, wall_clock: Callable[[], float],
+            on_reading: Callable[[int, list[dict[str, Any]]], None] | None) -> dict[str, Any]:
+    """`run` after its checks, with every card held."""
     program_sha = _sha256_file(program_path)
     files = _argument_files(command)
     child_env = dict(os.environ)
@@ -357,6 +386,7 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
         "proves_inference": False,
         "note": NOTE,
         "label": label,
+        "card_lock": {"rule": card_lock.RULE, "cards": card_lock.card_name(None)},
         "target_card": card,
         "command": {
             "argv": [str(program_path), *command[1:]],

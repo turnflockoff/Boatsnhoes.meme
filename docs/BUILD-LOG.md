@@ -4105,3 +4105,36 @@ How that happens for real: one `.env` copied to both rigs, or no card number on 
 3. **Shared vs exclusive locks are like a meeting room and a building.** Card rigs each book one room (exclusive) and show a pass at the front door (shared). The "every card" rig needs the whole building, so it can't get in while anyone has a pass, and nobody gets a pass while it's inside.
 4. **Decide once, then act on that decision.** The worker used to ask "what can I run?" twice. If the answer changed in between, it could lock nothing and still offer AI jobs. Asking once closes that gap.
 5. **Tests must never touch the real thing.** The test run now keeps its locks in a throwaway folder, so running tests on the rig can't block the real workers (and the other way round).
+
+## 2026-12-11 — 0.5.150: repeat checks and GPU recordings wait their turn for a card (`card-lock-v2`)
+
+**Why this, this hour.** CI on 0.5.149 (`7ad6ca8`) is green (test, vulns, Netlify checks), PR #5 has no conflicts (it only waits for your review), `main` hasn't moved, and every other unchecked task needs the rig or a decision from you. Last hour left one lead: the card lock covered workers, but not the two rig tools that also put work on a card.
+
+**The problem, in plain words.** Two tools run things on a card besides the worker:
+- `repeat_check collect` runs the AI model N times, exactly like a worker. Next to a worker on the same card, that's two copies of the model in one 4 GB card.
+- `gpu_run` records a test while reading every card's sensors, to answer "which card actually did the work?". If a worker was busy on the *other* card at the time, the recording said "other cards were busy too" or "the test most likely ran on the other card": wrong evidence from the tool whose job is evidence.
+
+**Shown before (0.5.149), by the new tests.** Another process held card 0's lock. `repeat_check collect` ran anyway; a fake llama-cli that, from its own process, tried to take cards 0 and 1 *during* the repeat check answered `card0=free card1=free`, so nothing stopped another program joining in. `gpu_run` ran its test with card 0, card 1 or every card held. **16 of the 19 new tests fail on 0.5.149.**
+
+**Fix (`app/repeat_check.py`, `app/gpu_run.py`, `app/card_lock.py`).**
+- `repeat_check collect` uses **the worker's own rule**: `LLM_VK_DEVICE=N` locks card N, unset locks every card, CPU only (`LLM_GPU_LAYERS=0`) locks nothing. Taken after the job is checked and before the answers folder is made; held until the record is written; freed on any exit.
+- `gpu_run` locks **every card**. Two reasons: its `card0`/`card1` names come from Linux (sysfs) and don't reliably match the Vulkan numbers the lock uses, and it reads every card, so work on *any* card spoils the reading.
+- A busy card: **nothing runs, nothing is written** (no answers folder, no report), exit **2**, the card and process named.
+- The busy message used to say "another worker... every card (LLM_VK_DEVICE not set)". Wrong when the holder is a recording, so it now says "another worker or rig tool (gpu_run, repeat_check collect)" and "every card", and tells you to stop the worker before a recording. Rule renamed `card-lock-v2`.
+- Both records now say which lock they held (`"card_lock": {"rule": "card-lock-v2", "cards": "card 0"}`). Old repeat-check folders still load.
+
+**Proof**
+- **Real command line, this machine:** with card 0 held by another process, `python -m app.gpu_run --card card1 --out run1.json -- /bin/true` printed `refused: another worker or rig tool (gpu_run, repeat_check collect) on this machine is already using card 0 (process 2075, started 2026-12-11T20:17:46Z). Nothing was done; ...` and exited **2**, no report written. Once the holder ended, the same command exited 0 and the report says `"card_lock": {"cards": "every card", "rule": "card-lock-v2"}`.
+- `tests/test_card_lock_tools.py`: **19 tests, 16 fail on 0.5.149.** Repeat check refused on a busy card in 4 combinations (same card, unset vs card 0, card 1 vs unset, both unset) with no folder made and llama-cli never started; `main` exits 2 and names the process; another card still runs; while it runs, the fake llama-cli sees its card busy (and both cards busy when unset); the card is freed after a stop; CPU-only takes nothing; an unsafe lock folder is a plain refusal and a planted link's target is untouched. `gpu_run` refused while card 0, card 1 or every card is held, `main` exits 2 with no report; the test command sees both cards busy while it runs; both are free after. The old tests' 3 wording checks were updated to the new message.
+- **Broke the new code on purpose 14 ways** (unset locks nothing, CPU-only still locks, lock dropped before running, always card 0, busy card as a traceback, unsafe folder ignored, repeat-check record missing the lock, `gpu_run` locking only its own sysfs number, no lock at all, lock dropped before the test, `gpu_run` report missing the lock, the two old wordings): **14 of 14 caught.**
+- Lint (ruff): changed modules and tests clean.
+- **Full suite (one process, umask 022, `ulimit -n 1024`): 4,130 passed, 4 skipped, 0 failed** (13 m 52 s; before: 4,111 + the 19 new ones). The 567 tests that read the docs or `.env.example` were run again after the doc edits: all pass.
+
+**Honest limits.** Same as the card lock: advisory, same machine and same Linux account, no Windows. Don't wrap a worker or `repeat_check collect` inside `gpu_run` (record llama-cli directly): the recording already holds every card, so the inner one would be refused. Nothing ran on a GPU.
+
+**What you learned**
+1. **A lock only works if everyone who uses the thing takes it.** Last hour's lock covered workers; two other tools used the card without asking. Before trusting a lock, list *every* program that touches the resource.
+2. **Measuring needs a quiet room.** `gpu_run` isn't just "using a card", it's watching all of them. So it takes every card, the way you'd clear a room before recording sound.
+3. **When names don't match, take the safe, bigger lock.** Linux calls a card `card1`, Vulkan might call it device 0. Rather than guess the mapping, `gpu_run` locks them all.
+4. **Error messages should fit every case they can appear in.** "Another worker... LLM_VK_DEVICE not set" was true last hour and misleading now. When a new program can cause a message, reread the message.
+5. **Prove a lock is held from the outside.** The fake llama-cli tried to grab the cards from its own process during the run. That shows what a *different* program sees, which is what matters.
