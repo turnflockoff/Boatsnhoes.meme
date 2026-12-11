@@ -37,6 +37,7 @@ import contextlib
 import datetime as dt
 import os
 import re
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -67,9 +68,25 @@ def lock_path(key_file: str | os.PathLike[str]) -> Path:
     return key_file.with_name(key_file.name + ".lock")
 
 
-def holder(fd: int) -> str:
-    """Who holds the lock, from the note it wrote, or '' if the note isn't one of ours.
-    Read once, capped, and only a strict pattern is ever shown."""
+def _alive(pid: int) -> bool:
+    """Whether a process with this id exists now (signal 0 checks without sending).
+    Another user's process answers 'not permitted', which still means it exists."""
+    if pid <= 0:  # 0 and below mean process groups to kill(), never one process
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
+def _note_once(fd: int) -> str:
+    """The holder's note read once, capped, only a strict pattern, and only if the process
+    it names still exists; otherwise ''."""
     try:
         raw = os.pread(fd, _NOTE_BYTES + 1, 0)
     except OSError:
@@ -78,7 +95,26 @@ def holder(fd: int) -> str:
         match = _NOTE.fullmatch(raw.decode("ascii")) if len(raw) <= _NOTE_BYTES else None
     except UnicodeDecodeError:
         match = None
-    return f" (process {match.group(1)}, started {match.group(2)})" if match else ""
+    if not match or not _alive(int(match.group(1))):
+        return ""
+    return f" (process {match.group(1)}, started {match.group(2)})"
+
+
+# How long a refused run re-reads the note (`holder-note-v1`, 0.5.151). The winner locks
+# first and writes its note just after, so a run refused in that gap finds an empty file, or
+# the note of the last run, which has ended. Seen in CI on 0.5.150: a refused worker named
+# nobody. The lock itself never waits; only this message does, for at most this long.
+NOTE_WAIT = 1.0
+
+
+def holder(fd: int) -> str:
+    """Who holds the lock, from the note it wrote: ' (process N, started T)', or '' if there
+    is no current note of ours after a short, bounded wait. A note naming a process that no
+    longer exists is left over from an earlier run and is never shown."""
+    deadline = time.monotonic() + NOTE_WAIT
+    while not (found := _note_once(fd)) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    return found
 
 
 _holder = holder  # older name

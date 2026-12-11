@@ -177,7 +177,8 @@ def test_wrong_driver_on_the_target_card_does_not_count(inventory, tmp_path):
 
 
 def test_root_is_a_note_not_a_failure(inventory, rig, monkeypatch):
-    monkeypatch.setattr(gr.os, "geteuid", lambda: 0)
+    # Fake root for the record only; patching os.geteuid would also fool the folder checks.
+    monkeypatch.setattr(gr, "running_as_root", lambda: True)
     r = p3.check(inventory, [run_on(rig, "card0")])["runs"][0]
     assert r["passes"] is True and r["notes"]
 

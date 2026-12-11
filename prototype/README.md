@@ -1927,6 +1927,17 @@ Now:
 
 **Limits:** the same as the card lock above (advisory, same machine and Linux account, no Windows). Nothing ran on a GPU.
 
+## Busy messages name the right process (0.5.151, `holder-note-v1`)
+
+CI on 0.5.150 failed 2 of 4,129 tests (they pass here because this machine runs tests as root). Both were reproduced before fixing:
+
+- **A refused worker named nobody.** The winner takes the lock first and writes its `pid=... since=...` note just after. A run refused in that gap read an empty file. It could also read the *previous* run's note, still in the file, and name a process that had already ended. Now the refused run re-reads the note for up to 1 second (`worker_lock.NOTE_WAIT`) and shows it only when it is exactly `pid=N since=T` **and** process N still exists. This covers the worker lock and the card lock (they share the code). The lock itself still never waits; only the message does.
+- **A test faked root too widely.** `test_root_is_a_note_not_a_failure` swapped `os.geteuid` for the whole program. Since 0.5.150 `gpu_run` checks the card-lock folder is yours, and on a non-root runner that check now saw "you are root, the folder belongs to uid 1001" and refused. `gpu_run.running_as_root()` is now its own function and the test fakes only that. Reproduced here by pretending the whole run is user `nobody` with a folder `nobody` owns: the old test fails with CI's exact message, the new one passes.
+
+**Proof:** `tests/test_worker_lock.py` 3 new tests (a finished run's note is never shown; plain text around a real note is never shown; a holder that writes its note 0.2 s late is still named). 2 fail on 0.5.150; the third covers a pre-existing gap (the older strange-note test is stopped by its non-ASCII text before the pattern is ever checked). Deliberate breaks: no liveness check, no re-read, "every process is alive", a loose pattern instead of an exact one: **4 of 4 caught.**
+
+**Limits:** a process id can be reused by an unrelated program, so in rare cases a stale note could still name a live but unrelated process. A refused run with an unreadable note now takes up to 1 s longer to print its message.
+
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 
 Track F asks to show dispatch to two workers, accepted and rejected receipts, and how the coordinator handles duplicate, malformed, expired and replayed submissions. `python -m app.rehearsal` does that list from the outside, over HTTP, acting as two workers (`<run id>-gpu0`, `<run id>-gpu1`) that each get a one-time enrollment code:

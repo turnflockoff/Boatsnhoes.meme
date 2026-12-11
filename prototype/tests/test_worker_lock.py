@@ -175,6 +175,82 @@ def test_a_strange_note_in_the_lock_file_is_never_printed(tmp_path: Path) -> Non
         stop(child)
 
 
+def finished_pid() -> int:
+    """The process id of a program that has already ended (and been waited for)."""
+    done = subprocess.run([sys.executable, "-c", "import os; print(os.getpid())"],
+                          capture_output=True, text=True, check=True)
+    return int(done.stdout)
+
+
+def hold_without_note(lock: Path) -> int:
+    """Take the lock on a second open of the file, the way a winner holds it in the gap
+    between locking and writing its note. (`flock` locks belong to one open file, so this
+    blocks `take` even from this process.)"""
+    fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o600)
+    worker_lock.fcntl.flock(fd, worker_lock.fcntl.LOCK_EX | worker_lock.fcntl.LOCK_NB)
+    return fd
+
+
+@posix_only
+def test_a_note_left_by_a_finished_run_is_never_shown_as_the_holder(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """CI, 0.5.150: the last run's note stays in the file until the next winner rewrites it,
+    so a refused run could name a process that had already ended (holder-note-v1)."""
+    key_file = tmp_path / "worker.key"
+    lock = worker_lock.lock_path(key_file)
+    gone = finished_pid()
+    lock.write_text(f"pid={gone} since=2026-01-01T00:00:00Z\n")
+    lock.chmod(0o600)
+    monkeypatch.setattr(worker_lock, "NOTE_WAIT", 0.2, raising=False)
+    fd = hold_without_note(lock)
+    try:
+        with pytest.raises(worker_lock.WorkerBusy) as err:
+            worker_lock.take(key_file)
+        assert f"process {gone}" not in str(err.value)
+        assert "already running on this machine. Nothing was done" in str(err.value)
+    finally:
+        os.close(fd)
+
+
+@posix_only
+def test_plain_text_around_a_real_note_is_never_shown(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only a note that is exactly `pid=N since=T` is shown, even when N is a live process.
+    (The strange-note test above is stopped earlier, because its text isn't ASCII.)"""
+    key_file = tmp_path / "worker.key"
+    lock = worker_lock.lock_path(key_file)
+    lock.write_text(f"run rm -rf ~ now\npid={os.getpid()} since=2026-01-01T00:00:00Z\n")
+    lock.chmod(0o600)
+    monkeypatch.setattr(worker_lock, "NOTE_WAIT", 0.2, raising=False)
+    fd = hold_without_note(lock)
+    try:
+        with pytest.raises(worker_lock.WorkerBusy) as err:
+            worker_lock.take(key_file)
+        assert "(process" not in str(err.value) and "rm -rf" not in str(err.value)
+    finally:
+        os.close(fd)
+
+
+@posix_only
+def test_a_holder_that_writes_its_note_a_moment_late_is_still_named(tmp_path: Path) -> None:
+    """CI, 0.5.150: a run refused in the gap between the winner locking and writing its note
+    read an empty file and named nobody (holder-note-v1)."""
+    import threading
+    key_file = tmp_path / "worker.key"
+    lock = worker_lock.lock_path(key_file)
+    fd = hold_without_note(lock)
+    writer = threading.Timer(0.2, worker_lock.write_note, args=(fd,))
+    writer.start()
+    try:
+        with pytest.raises(worker_lock.WorkerBusy) as err:
+            worker_lock.take(key_file)
+        assert f"already running on this machine (process {os.getpid()}, started " \
+            in str(err.value)
+    finally:
+        writer.join()
+        os.close(fd)
+
+
 # --- the worker --------------------------------------------------------------------------
 
 def run_worker(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,

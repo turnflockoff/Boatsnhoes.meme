@@ -4138,3 +4138,32 @@ How that happens for real: one `.env` copied to both rigs, or no card number on 
 3. **When names don't match, take the safe, bigger lock.** Linux calls a card `card1`, Vulkan might call it device 0. Rather than guess the mapping, `gpu_run` locks them all.
 4. **Error messages should fit every case they can appear in.** "Another worker... LLM_VK_DEVICE not set" was true last hour and misleading now. When a new program can cause a message, reread the message.
 5. **Prove a lock is held from the outside.** The fake llama-cli tried to grab the cards from its own process during the run. That shows what a *different* program sees, which is what matters.
+
+## 2026-12-11 — 0.5.151: CI fix, busy messages name the right process (`holder-note-v1`, `test-root-v1`)
+
+**Why this session:** the open PR (#5) had failing CI. On GitHub the 0.5.150 push ran the 4,129 tests twice: one run had **2 failures**, the other **1** (the root test failed in both; the lock-message test in only one, so it was timing-dependent). Rule from the task list: fix failing CI first. The suite passes on this machine because tests run here as root, which hid both.
+
+**What was wrong (both reproduced before any fix)**
+1. `test_root_is_a_note_not_a_failure`: the test pretended to be root by swapping Python's `os.geteuid` for the *whole program*. Since 0.5.150, `gpu_run` also checks that the card-lock folder belongs to you. On GitHub's non-root runner that check now saw "you are root (fake), the folder belongs to uid 1001 (real)" and refused. **Reproduced** by pretending the whole run is user `nobody` with a folder `nobody` owns: the old test fails with CI's exact message.
+2. `test_two_real_runs_of_one_rig_...`: two workers started at once; the loser's message should name the winner's process, but said nobody. The winner locks the file first and writes its `pid=... since=...` note a moment later; the loser read the file in that gap. Worse, the *previous* run's note sits in the file until the winner overwrites it, so the loser could also name a process that had already ended. **Reproduced** with a test that holds the lock and writes the note 0.2 s late: fails on 0.5.150 with CI's exact message.
+
+**What shipped**
+- `app/worker_lock.py`: a refused run re-reads the holder's note for up to 1 s (`NOTE_WAIT`) and shows it only if it's exactly `pid=N since=T` **and** process N still exists (checked with signal 0, which tests without sending anything). Shared by the worker lock and the card lock. The lock itself still never waits.
+- `app/gpu_run.py`: `running_as_root()` is its own small function; the test fakes only that.
+- `tests/test_worker_lock.py`: 3 new tests. A finished run's note is never shown; plain text around a real note is never shown (closes an older gap: the strange-note test's text is non-ASCII, so it was stopped before the pattern was ever checked); a note written 0.2 s late is still named.
+
+**Proof**
+- New tests: **2 of 3 fail on 0.5.150** (the third covers the older gap). Root test: old version fails, new passes, under the "run as `nobody`" emulation.
+- **Broke the fix on purpose 4 ways** (no "still exists" check, no re-read, "every process exists", a loose pattern instead of an exact one): **4 of 4 caught.**
+- The two end-to-end lock tests (real coordinator, real workers, fake llama-cli) run **5 times in a row: 5 of 5 passed.**
+- Lint (ruff): changed files clean.
+- **Full suite (one process, umask 022, `ulimit -n 1024`): 4,133 passed, 4 skipped, 0 failed** (10 m 27 s; 4,130 before + the 3 new ones).
+
+**Honest limits.** Process ids get reused, so a very old note could in rare cases name a live but unrelated program. A refused run whose note can't be read now takes up to 1 s longer to print. Test and message fix only: nothing about *what* is locked changed. Nothing ran on a GPU.
+
+**What you learned**
+1. **"Works on my machine" can be because of who you are.** These tests passed here because this machine runs as root, and failed on GitHub, which doesn't. If a check is about *who owns a file*, test as a normal user too.
+2. **Fake as little as possible.** Pretending the whole program is root also fooled an unrelated safety check. Faking one small function (`running_as_root`) changes only what the test is about.
+3. **Lock first, then write your name, leaves a gap.** Anyone who looks in between sees an empty name tag, or yesterday's. The fix is to look again briefly and ignore name tags of people who already left.
+4. **A test that fails only sometimes is still a real bug.** One failure appeared in one CI run but not the other. That's timing, and timing bugs are the ones that show up on real rigs under load.
+5. **Check your tests by breaking the code.** Breaking the pattern check showed an old test wasn't testing what its name said. One extra test closed that gap.

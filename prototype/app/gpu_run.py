@@ -77,6 +77,13 @@ _SECRET_NAME = re.compile(r"TOKEN|SECRET|PASS|KEY|CREDENTIAL|AUTH|COOKIE", re.IG
 _SHA256 = re.compile(r"^[0-9a-f]{64}\Z")
 
 
+def running_as_root() -> bool:
+    """Whether this recording runs as root (noted in the record, never refused). Its own
+    function so a test can fake root here alone: faking `os.geteuid` itself also fools the
+    ownership checks on the card lock folder (CI, 0.5.150)."""
+    return hasattr(os, "geteuid") and os.geteuid() == 0
+
+
 class RunRefused(ValueError):
     """The run was refused before anything started."""
 
@@ -401,7 +408,7 @@ def _record(command: list[str], program_path: Path, *, card: str, sysfs_root: Pa
             "exit_code": exit_code,
             "timed_out": timed_out,
             "stopped_early": stopped_early,
-            "ran_as_root": hasattr(os, "geteuid") and os.geteuid() == 0,
+            "ran_as_root": running_as_root(),
         },
         "output": {
             "stdout_sha256": out_cap.sha.hexdigest(),
