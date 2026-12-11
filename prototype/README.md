@@ -1777,6 +1777,22 @@ Now (`app/env_file.py`, called by the `.env` check the coordinator and the worke
 
 Proof: 32 tests in `tests/test_env_file.py` (one runs only as root and uses a real second account, as in the table); **19 fail on the old code**, plus the Quick start run. 19 deliberate breaks of the new code (each rule switched off, read and write bits swapped, the sticky exception dropped or widened, the link's folder skipped, the pipe opened blocking, empty values counted as secrets, values put in messages, the private-group test loosened), **19 caught**. **Limits:** python-dotenv has already read the file when the check runs, so the check stops the start rather than un-reading anything; root and anyone running as you can still read everything; a file root owns is trusted; Windows gets only the plain-file check. Software only.
 
+## Who else can change the program and model a rig runs (0.5.137, `run-files-v1`)
+
+Code audit, seventy-third pass: **the files an AI job runs.** Every `llm:generate` job starts a third-party program (`llama-cli`, from `LLAMA_CLI` or `PATH`) on a model file (`MODEL_DIR/<file>`). The worker hashed the model before each run but asked nothing about who else could change either file. Found on 0.5.136 with real accounts (`rigowner` running the worker, `nobody` as the other account), using a fake llama-cli:
+
+```
+llama.cpp folder 0777 ("chmod -R 777" / a shared /opt)  nobody replaced llama-cli -> next AI job ran it AS rigowner
+                                                          (it listed rigowner's private 0700 folder); no warning
+model folder 0777                                         nobody swapped tiny.gguf right after the worker hashed it
+                                                          -> the run used nobody's file (answer from ec06faaab5da,
+                                                          not the pinned 8bbb76bc378b); no warning
+```
+
+Now (`app/run_files.py`), before every AI job and when the worker starts, the program and the model file must pass four rules: the real file (after links) is a regular file; it belongs to you or root; nobody else can change it; and **every folder from `/` down to it**, along the path as written and along the real path behind a link, belongs to you or root and nobody else can add or swap files in it (a sticky folder like `/tmp` is fine). A problem means the job is refused before llama-cli starts, and the rig stops offering AI jobs (at start the worker prints `Note: llm:generate is not offered: run-files-v1: ...` with each fix, usually `chmod go-w <path>`). Group bits count only when the group has someone else in it, as in `env-file-v1`. Paths in messages are printable ASCII only.
+
+Proof: same runs after: both refused with `other users can add or swap files in /srv/llama.cpp/bin, above the llama-cli program; run: chmod go-w /srv/llama.cpp/bin` (and the same for the model), the fake llama-cli never started; after the suggested `chmod go-w`, the job ran and used the pinned model. 20 tests in `tests/test_run_files.py`, **11 fail on the old code** (the other 9 check the new rule itself); they pass as root and as an ordinary account. 15 deliberate breaks of the new code (sticky exception dropped, only the nearest folder checked, link target or link folder skipped, each owner and write check dropped, model never checked, check only at start or only per job, no startup note, links not followed), **15 caught**. **Limits:** guards against *other accounts*, not root or anything running as you; the model is still opened by name after its hash, so you (or root) could swap it in between, which is what re-checks and hidden tests are for; a llama.cpp installed by a different account (a shared Homebrew owned by `linuxbrew`, say) is refused, so use your own copy or a root-installed one. Nothing ran on a GPU.
+
 ## Two-worker rehearsal (Track F prep, `bnh-rehearsal/1`)
 
 Track F asks to show dispatch to two workers, accepted and rejected receipts, and how the coordinator handles duplicate, malformed, expired and replayed submissions. `python -m app.rehearsal` does that list from the outside, over HTTP, acting as two workers (`<run id>-gpu0`, `<run id>-gpu1`) that each get a one-time enrollment code:

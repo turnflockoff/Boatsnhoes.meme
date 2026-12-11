@@ -3646,3 +3646,40 @@ In plain words:
 2. **A settings file is part of your security.** Whoever can edit it can turn your protections off, so "who can write this file" matters as much as "who can read it".
 3. **Tools that search for files can find the wrong one.** python-dotenv walks up through parent folders; that's convenient, but it means a file you never made can be picked up. Checking who *owns* the file catches that.
 4. **Tests can leak into each other.** One test changing the environment can break a totally different test later. When a test fails only in the full run, suspect shared state left behind, then prove it by running just the two files together.
+
+## 2026-12-11 (UTC): the program and model file a rig runs can't be changed by other accounts (0.5.137)
+
+**Why this, this hour.** The open PR (#5) has green CI and merges cleanly, and `main` has nothing the drafts branch lacks. Every unchecked task still needs the rig or a decision from you, so this is another "code audit" pass. Last hour's pass (0.5.136) asked who else on the machine can read or change `.env`. I asked the same question of the two files every AI job actually *runs*: the `llama-cli` program and the model file.
+
+**Found (on 0.5.136, real runs with two accounts on this machine: `rigowner` runs the worker, `nobody` is the stranger; fake llama-cli, no GPU):**
+
+```
+(1) llama.cpp folder 0777, nobody replaces llama-cli   -> next AI job ran nobody's script AS rigowner
+                                                          ran-as: uid=30033(rigowner); it listed rigowner's private folder
+(2) model folder 0777, nobody swaps tiny.gguf just     -> result: "answer from model ec06faaab5da" (nobody's file)
+    after the worker hashed it                            the pinned file is 8bbb76bc378b; no warning
+```
+
+In plain words:
+- **(1) is the serious one.** A folder anyone can write is a folder anyone can put their own program in. The worker then started that program with all of the rig owner's rights: their worker key, their files, everything. People make folders world-writable by accident all the time (`chmod -R 777` to "fix" a permission error, or a shared `/opt` folder).
+- **(2) is a "time of check, time of use" gap.** The worker checked the model's fingerprint, then llama-cli opened the file again by name a moment later. In between, a stranger who can write to the folder can switch files. An honest rig would then fail its re-checks and lose points, and a deliberately broken model file is how bugs in llama.cpp's file reader get reached.
+
+**Shipped (`run-files-v1`)**
+- New `app/run_files.py`. Before every AI job, and when the worker starts, the program and the model file must pass four rules: a regular file; owned by you or root; nobody else can change it; and **every folder from `/` down to it** (along the path as written *and* the real path behind any link) is yours or root's and closed to other accounts' writes. Sticky shared folders like `/tmp` are fine, because others can't move your file there.
+- If anything fails, the job is refused **before llama-cli starts**, the rig stops offering AI jobs, and the worker prints a note at start saying exactly which `chmod go-w ...` fixes it.
+- Same "other accounts" rule as last hour: group permissions only count when the group has someone besides you in it.
+
+**Proof**
+- Same runs after: both refused with `other users can add or swap files in /srv/llama.cpp/bin, above the llama-cli program; run: chmod go-w /srv/llama.cpp/bin` (and the same for the model folder); the stranger's script never ran (`/tmp/ran-as.txt` was never written). After running the suggested `chmod go-w`, the job ran and used the pinned model (`8bbb76bc378b`).
+- 20 tests in `tests/test_run_files.py`; **11 fail on the old code** (the other 9 test the new rule on its own). They pass as root and as an ordinary account (the way GitHub runs them).
+- I broke the new code 15 ways on purpose (sticky-folder exception dropped, only the nearest folder checked, link target skipped, link's own folder skipped, each owner and write check dropped, model never checked, checked only at start, checked only per job, no startup note, links not followed): **15 of 15 caught.** The first round caught 14; the miss (folder owner check) got its own test.
+- Lint (ruff): the new files are clean; the changed files show the same one old note as before.
+- **Full suite on the working tree: 3,970 passed, 2 skipped** (the same 2 skips as before), run in four parallel parts. Four timing tests in `test_child_stop.py` failed under that load and passed when re-run on their own (16 of 16); they test stop signals with short waits, and I didn't touch that code. Before this change: 3,950.
+
+**Honest limits:** this guards against *other accounts* on the rig, not root or anything running as you. The model is still opened by name after its hash, so you (or root) could swap it in that gap; re-checks and hidden tests are what catch that. A llama.cpp installed by a different account (for example a shared Homebrew owned by a `linuxbrew` user) is refused: use your own copy or a root-installed one. Nothing ran on a GPU.
+
+**What you learned**
+1. **A folder's permissions protect the files inside it.** Even if `llama-cli` itself is read-only, anyone who can write to its folder can rename it away and put a new file with the same name there. That's why the check walks every folder up to `/`.
+2. **Running a program means trusting everyone who can change it.** The program runs with *your* rights, so its safety is only as good as the weakest folder on its path.
+3. **"Check, then use" leaves a gap.** Checking a file's fingerprint and then opening it again by name gives someone a moment to swap it. You close the gap by making sure nobody else *can* swap it.
+4. **The sticky bit is why `/tmp` is safe to share.** Everyone can create files there, but only the owner can delete or rename theirs. That one bit is the difference between "shared" and "anyone can replace your stuff".

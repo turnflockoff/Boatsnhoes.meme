@@ -34,7 +34,8 @@ from urllib.parse import urlsplit
 import httpx
 from dotenv import find_dotenv, load_dotenv
 
-from app import child_guard, model_registry, schemas, secret_file, settings_names, tasks
+from app import (child_guard, model_registry, run_files, schemas, secret_file,
+                 settings_names, tasks)
 from app.key_rotation import RotationError, check_announcement, follow_chain
 from app.security import sha256_text
 from app.signing import fingerprint, parse_public_key, verify_manifest
@@ -47,6 +48,18 @@ SIGNED_FIELDS = schemas.SIGNED_FIELDS
 def supported_tasks() -> set[str]:
     """Task types this machine can actually run right now."""
     return {name for name, ex in tasks.EXECUTORS.items() if ex.available()[0]}
+
+
+def run_file_notes() -> list[str]:
+    """`run-files-v1`: why a task this machine is set up for isn't offered because another
+    account could change its program or model file. Printed when the worker starts, so a
+    rig owner isn't left wondering why no AI jobs arrive."""
+    notes = []
+    for name, ex in sorted(tasks.EXECUTORS.items()):
+        ok, why = ex.available()
+        if not ok and why.startswith(f"{run_files.RULE}:"):
+            notes.append(f"{name} is not offered: {why}")
+    return notes
 
 
 def local_pins() -> list[str]:
@@ -549,6 +562,8 @@ def _main(argv: list[str] | None = None) -> None:
         coordinator_key = load_or_pin_coordinator_key(client, args.coordinator_key_file,
                                                       args.coordinator_key, args.handover_key,
                                                       expect, first_contact, args.url)
+        for note in run_file_notes():
+            print(f"Note: {say(note, 2000)}", file=sys.stderr, flush=True)
         key = load_or_enroll(client, args.worker_id, key_file, args.enrollment_code,
                              sorted(supported_tasks()))
         client.headers["Authorization"] = f"Bearer {key}"

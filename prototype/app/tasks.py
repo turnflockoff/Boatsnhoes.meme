@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import llm_runner, model_registry
+from . import llm_runner, model_registry, run_files
 
 
 class TaskError(ValueError):
@@ -581,7 +581,13 @@ class LlmGenerateTask(TaskExecutor):
         present = [m for m in pinned if self._model_path(m).is_file()]
         if not present:
             return False, "no pinned model files in MODEL_DIR"
-        return True, f"{len(present)} model(s) ready"
+        # `run-files-v1`: a program or model file other accounts can change is not offered.
+        binary = self._binary()
+        safe = [m for m in present if not run_files.check(binary, self._model_path(m))]
+        if not safe:
+            first = present[0]
+            return False, run_files.reason(run_files.check(binary, self._model_path(first)))
+        return True, f"{len(safe)} model(s) ready"
 
     def execute(self, payload: str) -> str:
         """Run the job through `llm_runner` (rule `llm-run-v1`): prompt in a private file,
@@ -590,10 +596,15 @@ class LlmGenerateTask(TaskExecutor):
         spec = self.validate(payload)
         entry = self.registry[spec.model_id]
         path = self._model_path(entry)
+        binary = self._binary()
+        # `run-files-v1`: checked before the hash and before every run, so a file another
+        # account could change (or swap in the gap after the hash) is never run.
+        found = run_files.check(binary, path) if binary and path.exists() else []
+        if found:
+            raise TaskError(run_files.reason(found))
         ok, why = model_registry.verify_file(entry, path)
         if not ok:
             raise TaskError(why)
-        binary = self._binary()
         if not binary:
             raise TaskError("llama-cli not available")
         try:
