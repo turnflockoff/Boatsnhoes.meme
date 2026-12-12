@@ -88,7 +88,7 @@ def test_refuses_while_a_friends_code_is_unused() -> None:
         assert "expires" in report["aborted"] and "DATABASE_PATH" in report["aborted"]
         assert report["checks"] == [] and report["all_passed"] is False
         assert state(client) == before  # no code made, nobody enrolled, nothing queued
-        assert report["target_rule"] == "rehearsal-target-v2"
+        assert report["target_rule"] == "rehearsal-target-v3"
 
 
 def test_runs_once_the_code_has_expired() -> None:

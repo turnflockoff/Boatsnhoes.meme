@@ -105,6 +105,12 @@ class ReportError(ValueError):
     pass
 
 
+# `practice-ledger-v1` (app/practice_ledger.py)
+PRACTICE_REFUSAL = ("this report comes from a practice ledger (made for rehearsals): its "
+                    "points are never signed or published. Sign the real coordinator's "
+                    "ledger instead (check DATABASE_PATH)")
+
+
 def report_hash(report: dict[str, Any]) -> str:
     body = {k: v for k, v in report.items() if k not in UNHASHED}
     return sha256_text(canonical_json(body).decode("utf-8"))
@@ -190,6 +196,10 @@ def build_report(ledger: Ledger, since: int, until: int,
         "checks": {"consistency_problems": problems, "worker_sums_match_totals": balanced,
                    "ok": balanced and not problems},
     }
+    if ledger.is_practice():
+        # `practice-ledger-v1`: only on practice ledgers, so real reports keep their exact
+        # shape (and hashes). Covered by report_sha256, so it can't be edited out unseen.
+        report["practice_ledger"] = True
     report["report_sha256"] = report_hash(report)
     return report
 
@@ -208,7 +218,10 @@ def signed_fields(report: dict[str, Any]) -> dict[str, Any]:
 def sign_report(report: dict[str, Any], signer: ManifestSigner, now: int) -> dict[str, Any]:
     """Return a signed copy. Refuses a period that hasn't ended yet (its numbers can still
     change, and a live per-job view can reveal hidden tests, threat model #14), a report
-    that fails its own checks, and a report whose hash doesn't match its body."""
+    that fails its own checks, a report whose hash doesn't match its body, and (since
+    `practice-ledger-v1`) a report from a practice ledger: rehearsal points never get signed."""
+    if "practice_ledger" in report:
+        raise ReportError(PRACTICE_REFUSAL)
     try:
         until = int(report["period"]["until"])
     except (KeyError, TypeError, ValueError) as exc:

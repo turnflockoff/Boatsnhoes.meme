@@ -198,6 +198,12 @@ def _database_path() -> Path:
     return Path(os.getenv("DATABASE_PATH", "./data/prototype.sqlite3"))
 
 
+def database_path_setting() -> Path:
+    """The ledger the coordinator would open: DATABASE_PATH from the environment or `.env`,
+    else ./data/prototype.sqlite3 (`practice-ledger-v1` keeps the practice mark off it)."""
+    return _database_path()
+
+
 def default_signing_key_path() -> Path:
     raw = os.getenv("COORDINATOR_SIGNING_KEY_FILE")
     return Path(raw) if raw else _database_path().parent / "coordinator-signing.key"

@@ -342,6 +342,8 @@ def plan(report_path: Path, copy_path: Path, folder: Path, public_key: str | Non
         raise PublishError(f"{report_path.name} is not a reward report")
     if "signature" not in report:
         raise PublishError("the report is not signed; make it with `rewards report --sign`")
+    if "practice_ledger" in report:  # `practice-ledger-v1`: signed some other way
+        raise PublishError(rewards.PRACTICE_REFUSAL)
     rotations = _folder_history(folder)
     # `reports-key-v1`: the key you trust also vouches for the keys handed over to it.
     named = (report.get("signature") or {}).get("public_key") \

@@ -4235,3 +4235,33 @@ How that happens for real: one `.env` copied to both rigs, or no card number on 
 3. **Check before and after.** The check at the start covers one moment. Checking again at the end catches anything that changed while the run was going. It can't undo the change, but it stops the report from saying "all clear".
 4. **Short-lived leftovers hurt less.** Making the rehearsal's own codes last 1 minute instead of 10 means a crashed run blocks the next one only briefly. Shrinking how long something lives is often easier than making sure it's always cleaned up.
 5. **A deliberate break that "passes" means a missing test.** One break, letting the end-of-run error crash the tool, wasn't caught at first. One extra test fixed that. This is why every session breaks the new code on purpose.
+
+## 2026-12-12 — 0.5.154: the rehearsal only runs on a practice ledger, and practice points are never signed (`practice-ledger-v1` / `rehearsal-target-v3`, code audit eightieth pass)
+
+**Why this, this hour.** CI on 0.5.153 (`f5c7d91`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it only waits for your review) and `main` is already merged in. Every unchecked task still needs the rig or a decision from you. Last hour's entry left one gap under "Honest limits": "a real coordinator that has never had a rig, a result or a code still passes". This closes it.
+
+**The problem, in plain words.** On day one, before your first rig joins, your real coordinator has no rigs, no results and no codes. From the outside it looks exactly like a test coordinator, so all of the rehearsal's checks said "fine". **Shown on 0.5.153** with a script: the rehearsal ran **29 of 29** on a brand-new real ledger, and `GET /v1/rewards/report?sign=true` then returned a **signed** report paying the two made-up rehearsal workers **5 points**, ready for the public logbook.
+
+**What shipped**
+- **New tool `app/practice_ledger.py`**: `python -m app.practice_ledger make --db ./data/practice.sqlite3` makes a new practice ledger (one record inside it says so, for good); `status` says whether a file is one. `make` **only creates new files**: it refuses any file that already exists (even an empty one), the real `DATABASE_PATH` (from the environment, `.env`, or the default `./data/prototype.sqlite3`), and backups. The ledger itself also refuses the mark once it holds any rig, code, job or result.
+- **The rehearsal (`rehearsal-target-v3`)** first checks operator health for the new `practice_ledger: true` field, before anything is enrolled or queued. A coordinator that doesn't report it is refused. All the older checks still apply. `--local` uses a practice ledger too.
+- **Practice points can't be signed or published.** A report from a practice ledger carries `practice_ledger: true` (inside its hash). `rewards report --sign` and `?sign=true` refuse it and record nothing; `publish_report` refuses it even if it was signed some other way. Real reports keep their exact shape and hashes.
+- **The opposite mix-up gets a warning**: a coordinator started on a practice ledger logs "serving a practice ledger ... check DATABASE_PATH".
+- Docs: prototype README (new section, updated rehearsal commands), USER_TODO (the new one-time step, only when you want to rehearse against a running coordinator), TASKS, ROADMAP, changelog.
+
+**Proof**
+- `tests/test_practice_ledger.py`: **23 tests.** The whole file errors on 0.5.153 (the tool didn't exist); the core case was shown on 0.5.153 by the script above.
+- **Found during the real run, fixed the same hour.** The first version of `make` accepted an existing *empty* ledger. On two real `uvicorn` coordinators it happily marked the real one (empty, because its rehearsal had been refused) **while that coordinator was serving it**. Now `make` only creates new files, and a test reproduces exactly that case.
+- **Broke the new code on purpose 16 ways: 15 of 16 caught.** The 16th (dropping `status`'s "file exists" check) changes nothing, because opening a missing file read-only already refuses and creates nothing. Honest note: the first round *looked* like 16 of 16, but two old tests still expected the old rule name and failed for every break. With those updated, 5 were missed; three new tests closed four of them.
+- **Real `uvicorn` coordinators** on this cloud machine (real one on 8000, practice one on 8001): the brand-new real one was refused ("this coordinator's ledger isn't a practice ledger ..."); the practice one passed **29 of 29 twice**; signing it was refused by the CLI (exit 2) and by `?sign=true` (422); its log shows the warning. No tracebacks.
+- Lint (ruff): new and changed files clean except older warnings in lines I didn't touch.
+- **Full suite (one process, in a venv, umask 022, `ulimit -n 1024`): 4,178 passed, 4 skipped, 0 failed** (9 m 46 s; 4,155 before + the 23 new ones).
+
+**Honest limits.** The mark lives in the ledger file, so a coordinator that lies on its health page still fools the rehearsal (it stops a slip, not a liar). If a different `DATABASE_PATH` is set in the shell where you run `make`, it can't recognise your real path; the real coordinator then warns when it starts. There's no "unmark": a practice ledger stays one. Software only; nothing ran on a GPU.
+
+**What you learned**
+1. **Don't guess what something is from how empty it looks.** A brand-new real coordinator and a test one look the same from outside. A label you put on purpose (the practice mark) is a much stronger sign than "nothing here yet".
+2. **Block the bad outcome at the last gate too.** Even if a rehearsal somehow ran on the wrong ledger, its points still can't be signed or published now. Two locks on two doors.
+3. **"Only new files" beats "only empty files".** The first version let you mark an empty file, and the real coordinator's file *is* empty on day one. The live test caught it. Making a new file is something you can only do on purpose.
+4. **Old tests can fake a perfect score.** Two tests that checked the old rule name failed on *every* deliberate break, so the first round looked flawless. Always check *which* test caught a break.
+5. **Keep real reports exactly as they were.** The new field only appears on practice reports, so every report already signed or published keeps the same hash.

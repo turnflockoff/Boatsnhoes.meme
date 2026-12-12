@@ -130,6 +130,9 @@ COPY_MADE_EVENT = "ledger_copy_made"
 # `ledger-clock-v1` (app/ledger_clock.py): a reward report was signed; its time is at or
 # after the report's `until`, so nothing is written into a signed period afterwards.
 REPORT_SIGNED_EVENT = "reward_report_signed"
+# `practice-ledger-v1` (app/practice_ledger.py): this ledger was made for rehearsals. Its
+# points are never signed or published, and only a practice ledger is rehearsed on.
+PRACTICE_EVENT = "practice_ledger_marked"
 
 
 class HiddenTestRevealed(ValueError):
@@ -140,6 +143,10 @@ class HiddenTestRevealed(ValueError):
         super().__init__("hidden test input already revealed by a ledger copy")
         self.revealed_until = revealed_until
         self.match = match  # "exact" or "near-copy" (test-reuse-v2)
+
+
+class NotEmptyLedger(ValueError):
+    """`practice-ledger-v1`: refused to mark a ledger that already has history."""
 
 
 class CoordinatorPaused(Exception):
@@ -786,6 +793,33 @@ class Ledger:
         same reason) is already in the audit trail. Since this process started."""
         with self._repeats_lock:
             return dict(sorted(self._repeats.items()))
+
+    # -- what the ledger is for (`practice-ledger-v1`) ---------------------------------
+    def is_practice(self) -> bool:
+        """True if this ledger was made as a practice ledger (app/practice_ledger.py)."""
+        with closing(self._connect()) as db:
+            return db.execute("SELECT 1 FROM events WHERE event=? LIMIT 1",
+                              (PRACTICE_EVENT,)).fetchone() is not None
+
+    def mark_practice(self, now: int) -> str:
+        """Mark this ledger as a practice ledger, for good. Returns "marked" or "already".
+        Raises NotEmptyLedger if it holds any rig, enrollment code, job or result: those
+        belong to a real ledger, and a real ledger marked this way could never sign its
+        points again. Checked in the same transaction as the mark."""
+        with self._tx() as db:
+            if db.execute("SELECT 1 FROM events WHERE event=? LIMIT 1",
+                          (PRACTICE_EVENT,)).fetchone() is not None:
+                return "already"
+            found = [what for what, table in (("rig", "workers"),
+                                              ("enrollment code", "enrollments"),
+                                              ("job", "jobs"), ("result", "submissions"))
+                     if db.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone() is not None]
+            if found:
+                raise NotEmptyLedger(
+                    "it already holds at least one " + ", ".join(found) + ", so it is (or "
+                    "was) a real ledger. Make a new practice ledger in a new file instead")
+            self._event(db, now, PRACTICE_EVENT, detail="rule=practice-ledger-v1")
+            return "marked"
 
     # -- workers and enrollment ------------------------------------------------------
     # Only sha256 hashes of enrollment codes and worker keys are stored. Both are 256-bit
@@ -2696,6 +2730,9 @@ class Ledger:
             oldest = one("SELECT MIN(created_at) FROM jobs WHERE status='queued' "
                          "AND release_at IS NULL")
             snapshot = {
+                # `practice-ledger-v1`: the rehearsal only runs where this is true.
+                "practice_ledger": bool(one("SELECT EXISTS(SELECT 1 FROM events WHERE "
+                                            "event=?)", PRACTICE_EVENT)),
                 "workers": {
                     "registered": one("SELECT COUNT(*) FROM workers"),
                     "active": one("SELECT COUNT(*) FROM workers WHERE revoked_at IS NULL AND "

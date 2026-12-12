@@ -8,9 +8,12 @@ coordinator half of that list from the outside, over HTTP, exactly like real wor
     # Anywhere, no setup: a throwaway in-process coordinator with a temporary database
     python -m app.rehearsal --local --out rehearsal.json
 
-    # Against a running TEST coordinator: a second one with its own DATABASE_PATH (and
-    # port), never the real one. The rehearsal enrolls two workers and queues jobs that earn
-    # simulated points, so that ledger is a test ledger from then on.
+    # Against a running PRACTICE coordinator: a second one on a practice ledger with its
+    # own DATABASE_PATH (and port), never the real one. The rehearsal enrolls two workers
+    # and queues jobs that earn simulated points; on a practice ledger those points can
+    # never be signed or published (`practice-ledger-v1`, app/practice_ledger.py).
+    python -m app.practice_ledger make --db ./data/practice.sqlite3
+    DATABASE_PATH=./data/practice.sqlite3 uvicorn app.main:app --port 8001
     OPERATOR_TOKEN=... python -m app.rehearsal --url http://127.0.0.1:8001 \\
         --allow-writes --out rehearsal.json
 
@@ -23,6 +26,9 @@ What it does, in order:
    real ones in the next signed report). A ledger that only ever saw rehearsals can be
    rehearsed on again and again. `rehearsal-target-v2`: also while an enrollment code is
    made but not used yet (its rig could register in the middle of the run).
+   `rehearsal-target-v3`: first of all, unless the coordinator's ledger is a practice
+   ledger (its health page says `practice_ledger: true`). A real coordinator on day one
+   has no rigs, results or codes either; only the mark tells them apart.
 2. Pins the coordinator's public key, enrolls two workers (`<id>-gpu0`, `<id>-gpu1`) with
    one-time codes, and queues small `demo:sha256` jobs one at a time.
 3. Runs about 20 checks. Each one says what it sent, which answer it expected (status code)
@@ -66,15 +72,18 @@ from app.signing import fingerprint, parse_public_key
 from app.worker_guard import JOB_ID_PATTERN, say
 
 REHEARSAL_VERSION = "bnh-rehearsal/1"
-TARGET_RULE = "rehearsal-target-v2"
+TARGET_RULE = "rehearsal-target-v3"
 # The only worker ids this tool ever makes: `<run id>-gpu0` and `-gpu1`, run id
 # `rehearsal-<letters/digits>`. Anything else in the ledger is someone's real work.
 REHEARSAL_WORKER = re.compile(r"rehearsal-[A-Za-z0-9]{1,40}-gpu[01]\Z")
 RUN_ID = re.compile(r"rehearsal-[A-Za-z0-9]{1,40}\Z")
 SCAN_PAGE = 1000   # results per ledger page read by the preflight (the coordinator's maximum)
 SCAN_PAGES = 20    # past this many pages it is not a test ledger
-TEST_COORDINATOR = ("Run it against a test coordinator with its own DATABASE_PATH, "
-                    "never the real one")
+MAKE_PRACTICE = ("python -m app.practice_ledger make --db ./data/practice.sqlite3, then "
+                 "start a second coordinator with DATABASE_PATH=./data/practice.sqlite3 on "
+                 "its own port")
+TEST_COORDINATOR = ("Run it against a practice coordinator with its own DATABASE_PATH, "
+                    f"never the real one ({MAKE_PRACTICE})")
 TASK = "demo:sha256"
 EXPIRY_TTL = 10  # the shortest job lifetime the coordinator allows (JobCreate.ttl_seconds)
 # `rehearsal-target-v2`: its own codes last the shortest time allowed
@@ -222,6 +231,15 @@ class Rehearsal:
         if health.status_code != 200:
             raise RehearsalAbort(f"the operator token was refused ({health.status_code}); "
                                  "check OPERATOR_TOKEN")
+        # `rehearsal-target-v3`: only a ledger made for rehearsals. A real coordinator before
+        # its first rig has no rigs, results or codes either; the checks below can't tell
+        # it from a test one. A coordinator that doesn't say (older code) is refused.
+        if health.json().get("practice_ledger") is not True:
+            raise RehearsalAbort(
+                "this coordinator's ledger isn't a practice ledger, so it may be the real "
+                "one (before its first rig it looks just like a test coordinator), and the "
+                "rehearsal's points would land in its next signed report. Make one: "
+                f"{MAKE_PRACTICE}. (A coordinator too old to report it must be updated.)")
         if health.json().get("pause", {}).get("paused"):
             # `pause-v1`: every claim would get 503 and the run would only report failures.
             raise RehearsalAbort("the coordinator is paused (python -m app.incident status); "
@@ -551,6 +569,7 @@ def local_coordinator() -> Iterator[tuple[httpx.Client, str, _Clock]]:
     from fastapi.testclient import TestClient
 
     from app.config import Settings
+    from app.ledger import Ledger
     from app.main import create_app
 
     clock = _Clock()
@@ -560,7 +579,10 @@ def local_coordinator() -> Iterator[tuple[httpx.Client, str, _Clock]]:
     old_level = quiet.level
     quiet.setLevel(logging.ERROR)
     with tempfile.TemporaryDirectory(prefix="bnh-rehearsal-") as tmp:
-        settings = Settings(database_path=Path(tmp) / "rehearsal.sqlite3",
+        db = Path(tmp) / "rehearsal.sqlite3"
+        # `practice-ledger-v1`: the throwaway ledger is a practice ledger like any other.
+        Ledger(db).mark_practice(int(clock()))
+        settings = Settings(database_path=db,
                             operator_token=token, audit_rate=0.0, audit_rate_new=0.0,
                             audit_rate_suspect=0.0)
         try:
@@ -586,8 +608,9 @@ def summary(report: dict[str, Any]) -> str:
     lines.append("This tests the coordinator's rules only; it says nothing about the GPUs.")
     if str(report.get("coordinator", "")).startswith(("http://", "https://")) \
             and report["checks"]:
-        lines.append("That coordinator's ledger now holds rehearsal workers and points: keep "
-                     "it for rehearsals, and run the real one with its own DATABASE_PATH.")
+        lines.append("That coordinator's practice ledger now holds rehearsal workers and "
+                     "points (never signed or published): keep it for rehearsals, and run "
+                     "the real one with its own DATABASE_PATH.")
     return "\n".join(lines)
 
 
@@ -630,9 +653,9 @@ def main(argv: list[str] | None = None) -> int:
     else:
         if not args.allow_writes:
             print("Refusing: --url changes that coordinator's database (two workers, a few "
-                  "jobs, simulated points). Point it at a test coordinator with its own "
-                  "DATABASE_PATH (never the real one) and add --allow-writes.",
-                  file=sys.stderr)
+                  "jobs, simulated points). Point it at a practice coordinator with its own "
+                  f"DATABASE_PATH (never the real one; {MAKE_PRACTICE}) and add "
+                  "--allow-writes.", file=sys.stderr)
             return 2
         token = os.getenv("OPERATOR_TOKEN") or ""
         if not token:

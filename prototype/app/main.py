@@ -154,6 +154,12 @@ def create_app(settings: Settings | None = None,
                     release_with_work_max=settings.release_with_work_max_seconds,
                     # `audit-tier-v2`: only recent checks count towards leaving "new".
                     trust_window_seconds=audit_policy.trust_days(settings) * 86400)
+    if ledger.is_practice():
+        # `practice-ledger-v1`: right for a rehearsal coordinator, wrong for the real one
+        # (nothing earned here can ever be signed or published).
+        log.warning("serving a practice ledger: its points are never signed or published; "
+                    "if this should be the real coordinator, check DATABASE_PATH",
+                    extra={"database_path": str(settings.database_path)})
     # `storage-full-v1`: refuse new work under DISK_RESERVE_MB, warn under DISK_WARN_MB.
     disk = storage.StorageGuard(settings.database_path, settings.disk_reserve_mb,
                                 settings.disk_warn_mb, disk_free)
