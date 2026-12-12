@@ -1961,6 +1961,24 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## A finished result survives a coordinator restart (0.5.160, `submit-retry-v1`)
+
+Code audit, eighty-sixth pass: what happens to work a rig finishes while the coordinator is restarting (an update, a reboot, a crash that a service manager brings back)? Jobs and leases already survive the restart (they live in the ledger); the result in the rig's hands did not.
+
+Shown on 0.5.159 with a real `uvicorn` coordinator and a real worker process: the worker took a job, the coordinator was stopped 2 s later and started again on the same ledger at 9 s, and the job finished at 6 s. The worker's submit got "connection refused" and it stopped at once (`Stopped: could not reach the coordinator (ConnectError).`), throwing the finished result away. The job stayed leased to that rig until the lease ran out and then went to another rig; for a re-check or hidden test, a lease that runs out counts as "dropped" in `audit_follow_through`, so restarting the coordinator could make honest rigs look like they skip checks. On an RX 470 an AI job is minutes of card time.
+
+Now the worker keeps a finished result and sends it again when the coordinator can't be reached or its reply is cut off: it waits 2, 4, 8, 16 and then 30 s between tries, **at most 300 s in all** (`SUBMIT_OUTAGE_SECONDS` in `demo_worker.py`), and never past the job's own deadline. It prints `Couldn't send the result: ... Keeping it and trying again in N s.` each time, and if the coordinator is still gone at the end, says which job's result was not delivered. Sending it again is safe: the coordinator treats the same rig sending the same answer as a replay (`idempotent_replay: true`, paid once). That also covers a submit that arrived but whose reply was lost.
+
+Only failed connections count (`httpx` transport errors: refused, reset, timed out). Not retried, on purpose:
+
+- a reply that breaks the worker's limits (too big, compressed, too slow, not JSON): that is a coordinator or proxy misbehaving, and `worker-input-v1` stops on it as before;
+- asking for work (`/v1/jobs/next`): nothing is lost when that fails, and the worker's loop or timer runs it again;
+- any answer the coordinator does give, such as `409` when the lease already ran out during the outage: one more try changes nothing.
+
+**Proof:** `tests/test_submit_retry.py`, 15 tests; **13 fail on 0.5.159** (the 2 that pass are guards: limit breaches and claims stay unretried). One runs against the real coordinator: the first submit is accepted and its reply dropped, the worker sends it again, and the ledger holds one result, paid once. The fix was broken on purpose 11 ways: 11 of 11 caught. The real-process run above, repeated on 0.5.160: two waits (2 s, 4 s), then `200 ... "status": "accepted"`, and the ledger shows the rig's result.
+
+**Limits:** an outage longer than 300 s (or past the job's deadline) still loses the result; the worker doesn't save it to disk to send after it is restarted. A lease can run out during the outage, and then the coordinator gives the job to someone else (the worker reports the `409`).
+
 ## Commands written in the docs (0.5.159, `docs-commands-v1`)
 
 Code audit, eighty-fifth pass: `help-text-v1` checks what `--help` says; this checks the other direction, that a command written in the docs is one the code accepts. You copy commands from `docs/plan/USER_TODO.md`, this README, the incident plan and the site pages, so a renamed flag or a misspelled subcommand there fails the moment you need it.

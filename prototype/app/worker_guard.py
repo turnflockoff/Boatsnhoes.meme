@@ -73,6 +73,12 @@ class CoordinatorError(Exception):
     """The coordinator (or whatever answered) sent something the worker won't use."""
 
 
+class CoordinatorUnreachable(CoordinatorError):
+    """`submit-retry-v1`: the request couldn't be sent, or the connection failed before the
+    whole reply arrived (refused, reset, timed out). Unlike the other CoordinatorErrors this
+    says nothing about what the coordinator sent: it may just be restarting."""
+
+
 @dataclass
 class Reply:
     status_code: int
@@ -165,6 +171,9 @@ def request_json(client: httpx.Client, method: str, url: str, *,
     try:
         request = client.build_request(method, url, headers=headers, **kwargs)
         response = client.send(request, stream=True, follow_redirects=False)
+    except httpx.TransportError as exc:  # refused, reset, timed out: maybe just restarting
+        raise CoordinatorUnreachable(f"could not reach the coordinator ({type(exc).__name__})"
+                                     ) from exc
     except httpx.HTTPError as exc:
         raise CoordinatorError(f"could not reach the coordinator ({type(exc).__name__})") from exc
     try:
@@ -209,6 +218,8 @@ def read_limited(response: httpx.Response, *, max_bytes: int, deadline: float, s
             body = bytearray(response.content)
             if len(body) > max_bytes:
                 raise CoordinatorError(f"reply too big (over {max_bytes} bytes)") from None
+    except httpx.TransportError as exc:
+        raise CoordinatorUnreachable(f"reply cut off ({type(exc).__name__})") from exc
     except httpx.HTTPError as exc:
         raise CoordinatorError(f"reply cut off ({type(exc).__name__})") from exc
     return bytes(body)

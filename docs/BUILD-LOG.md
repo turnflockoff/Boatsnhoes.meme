@@ -4424,3 +4424,51 @@ Honest note: the docs were already in good shape. Of ~400 commands and ~290 flag
 3. **"Starts with" is not "equals".** `--expect-sha25` looks fine to a lazy match because `--expect-sha256` begins with it. Exact matching needs a clear end ("no letter, digit, `_` or `-` after this").
 4. **A guard is only useful if it also catches you.** Its very first full run flagged the README text I had just written about the bug, because I quoted the bad command to explain it. Explaining a mistake without repeating it in a copyable form is a real writing skill for docs.
 5. **Keep history out of the rule.** The build log and changelog describe how things were, with flags that may since have changed. Checking them would force rewriting history; leaving them out keeps the rule about instructions only.
+
+## 2026-12-12 — 0.5.160: a finished result survives a coordinator restart (`submit-retry-v1`, code audit eighty-sixth pass)
+
+**Why this, this hour.** CI on 0.5.159 (`224095e`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it only waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you. Last hour's soak test looked at what grows over months; this hour looked at something every operator does sooner or later: **restarting the coordinator** (an update, a reboot, a crash). The README already promised jobs and leases survive a restart. Nobody had checked what happens to the *result a rig is holding* at that moment.
+
+**First, a scale check that found nothing (so you know it was looked at).** Last hour's open question was the operator-only views reading the whole ledger. Timed in-process on ledgers of 5,000, 20,000 and 80,000 jobs: operator health 35 → 132 → 532 ms, the rewards report 56 → 242 → 987 ms, everything else smaller; all grow in a straight line (no "twice the jobs, four times the time"), and a profile showed the time is spent inside SQLite, which lets other requests run meanwhile. Public routes stayed flat (`/health` 5 ms, public ledger 6-9 ms). Nothing to fix; written down only.
+
+**The problem, in plain words.** Shown on 0.5.159 with a real `uvicorn` coordinator and a real worker process on this cloud machine. The worker took a job that ran for 6 s; the coordinator was stopped at 2 s and started again on the same ledger at 9 s. When the job finished, the worker's submit got "connection refused" and the worker stopped at once:
+
+```
+running job for 6 s...
+Stopped: could not reach the coordinator (ConnectError).
+results: 0
+```
+
+The finished result was thrown away. The job stayed leased to that rig until the lease ran out, then went to another rig. Worse for honest rigs: when that job is a re-check or a hidden test, a lease that runs out is counted as **"dropped"** in `audit_follow_through`, and the operator health page warns about rigs that drop checks. So restarting the coordinator could make honest rigs look like they dodge checks. On an RX 470, an AI job is minutes of card time.
+
+**What shipped**
+- `app/worker_guard.py`: a new error type, `CoordinatorUnreachable`, used only when the connection itself failed (refused, reset, timed out: `httpx` "transport" errors). Everything else (a reply too big, compressed, too slow, not JSON, or one `httpx` couldn't decode) stays a plain `CoordinatorError`, so the worker still stops on it as before (`worker-input-v1`).
+- `demo_worker.py`: new `submit_result()`. A finished result is kept and sent again after waits of 2, 4, 8, 16, then 30 s, **at most 300 s in all** (`SUBMIT_OUTAGE_SECONDS`) and never past the job's own deadline. Each wait prints `Couldn't send the result: ... Keeping it and trying again in N s.`; if it gives up it says which job's result was not delivered and why.
+- Sending it again is safe because the coordinator already treats "same rig, same answer" as a replay (`idempotent_replay: true`, paid once). That also covers the sneakier case: the submit *arrived* and was accepted, but the reply was lost on the way back.
+- Not retried, on purpose: asking for work (nothing is lost; the worker's loop or timer runs it again), and any answer the coordinator does give, like `409` when the lease ran out during the outage.
+- Docs: prototype README (new section), TASKS, ROADMAP, changelog; version 0.5.160.
+
+**Proof**
+- **Same real-process run on 0.5.160:**
+  ```
+  running job for 6 s...
+  Couldn't send the result: could not reach the coordinator (ConnectError). Keeping it and trying again in 2 s.
+  Couldn't send the result: could not reach the coordinator (ConnectError). Keeping it and trying again in 4 s.
+  200 {... "status": "accepted", "reward_points": 1, "idempotent_replay": false}
+  results: 1 [rig-proof]
+  ```
+- New `tests/test_submit_retry.py`: **15 tests, 13 fail on 0.5.159.** The 2 that pass there are guards (a non-JSON reply and a failed claim are still not retried). They cover five kinds of failed connection (refused, reset, read timeout, connect timeout, broken protocol), a reply cut off halfway, the exact waits and the 300 s budget, the job's deadline, a `409` after the outage, and one run against the **real coordinator** where the first submit is accepted and its reply dropped: the worker sends it again, gets the replay, and the ledger holds one result paid once, with the consistency check clean.
+- **Broke the fix on purpose 11 ways: 11 of 11 caught** (old submit path, no deadline check, deadline from the clock alone, a bigger budget, different waits, retrying every error, retry switched off, cut-off replies or failed connections not marked unreachable, every HTTP error marked unreachable, the message changed). Honest note: the first round caught 10. The miss was "count *every* HTTP error at send as unreachable"; a test for an undecodable reply (`DecodingError`) now catches it.
+- Lint (ruff): no new warnings. `demo_worker.py` and `app/worker_guard.py` have the same 3 older import warnings as before; the new test file has only the fixture-import note every test file that borrows the `signer` fixture has.
+- **Full suite (one process, in a venv, umask 022, `ulimit -n 1024`): 4,291 passed, 4 skipped, 0 failed** (11 m 8 s; 4,280 before + the 15 new ones). After it, one lint-only edit to the new test's imports; it and the docs, help and worker-guard tests were re-run: 172 passed. Nothing in the repo was touched while it ran (this build log was drafted outside the repo and added after).
+
+**Also noticed, not changed (for a later hour).** `python -m app.workers enroll` doesn't read `DATABASE_PATH`; it uses `--db` (default `./data/prototype.sqlite3`). If the coordinator's ledger is somewhere else, the command says "database not found" and makes nothing (a safe failure), but it's a surprise next to the coordinator, which does read `DATABASE_PATH`.
+
+**Honest limits.** An outage longer than 300 s (or past the job's deadline) still loses the result: the worker doesn't save it to disk to send after its own restart. If the rig's lease runs out during the outage, the coordinator gives the job to someone else and the worker reports the `409`. Software only; the "job" in the real-process run was a demo job made to take 6 s, and nothing ran on a GPU.
+
+**What you learned**
+1. **"Survives a restart" has two sides.** The coordinator kept its jobs because they're in the database. The rig's finished answer lived only in the worker's memory, and the worker gave up on the first failed connection.
+2. **Retrying is only safe when repeating is harmless.** That's called *idempotent*: sending the same result twice gives the same outcome as once. The coordinator was already built that way, which is what makes this fix safe, including when the first try actually arrived and only the reply got lost.
+3. **Not every error deserves a retry.** "Couldn't connect" usually means "try again soon". "You sent me something broken or oversized" means something is wrong, and retrying would just hide it. The fix tells those two apart.
+4. **Back off, and stop.** Waits that grow (2, 4, 8, 16, 30 s) keep many rigs from hammering a coordinator that's just coming back up, and a hard limit (300 s, never past the job's deadline) means a rig doesn't hang forever on a coordinator that's really gone.
+5. **A measurement that finds nothing is still worth writing down.** The operator views grow in a straight line and run inside SQLite, so they don't stall rigs. Now the next session doesn't have to wonder.

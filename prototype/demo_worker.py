@@ -44,8 +44,9 @@ from app import (card_lock, child_guard, code_files, llm_runner, model_registry,
 from app.key_rotation import RotationError, check_announcement, follow_chain
 from app.security import sha256_text
 from app.signing import fingerprint, parse_public_key, verify_manifest
-from app.worker_guard import (CoordinatorError, Reply, check_job_id, check_url,
-                              check_worker_key, is_loopback, refusal_wait, request_json, say)
+from app.worker_guard import (CoordinatorError, CoordinatorUnreachable, Reply, check_job_id,
+                              check_url, check_worker_key, is_loopback, refusal_wait,
+                              request_json, say)
 
 SIGNED_FIELDS = schemas.SIGNED_FIELDS
 
@@ -455,12 +456,16 @@ def pause(seconds: float) -> None:
     time.sleep(seconds)
 
 
-def coordinator_call(client: httpx.Client, method: str, url: str, **kwargs: Any) -> Reply:
+def coordinator_call(client: httpx.Client, method: str, url: str,
+                     raise_unreachable: bool = False, **kwargs: Any) -> Reply:
     """One request through the worker's guards; a reply the worker won't use stops it with
-    a plain message instead of a stack trace."""
+    a plain message instead of a stack trace. With `raise_unreachable` a coordinator that
+    couldn't be reached raises CoordinatorUnreachable instead, for the caller to retry."""
     try:
         return request_json(client, method, url, **kwargs)
     except CoordinatorError as exc:
+        if raise_unreachable and isinstance(exc, CoordinatorUnreachable):
+            raise
         raise SystemExit(f"Stopped: {exc}.") from exc
 
 
@@ -475,13 +480,13 @@ def retry_after_seconds(response: httpx.Response | Reply) -> int:
 
 def post_with_backoff(client: httpx.Client, url: str, tries: int = 5,
                       sleep: Any = None, retry_on: tuple[int, ...] = (429,),
-                      **kwargs: Any) -> Reply:
+                      raise_unreachable: bool = False, **kwargs: Any) -> Reply:
     """POST, and if the coordinator says "too many requests" (429), wait as long as it asks
     and try again, a few times. Safe for claims and for submits (submits are idempotent).
     Submits also pass 503 in `retry_on` (`storage-full-v1`): a coordinator whose disk was
     full for a moment asks the rig to come back, and the finished result is worth keeping."""
     for attempt in range(tries):
-        response = coordinator_call(client, "POST", url, **kwargs)
+        response = coordinator_call(client, "POST", url, raise_unreachable, **kwargs)
         if response.status_code not in retry_on or attempt == tries - 1:
             return response
         wait = retry_after_seconds(response)
@@ -489,6 +494,58 @@ def post_with_backoff(client: httpx.Client, url: str, tries: int = 5,
         print(f"Coordinator says {what} ({response.detail()}); waiting {wait} s.")
         (sleep or pause)(wait)
     return response
+
+
+# `submit-retry-v1` (code audit, eighty-sixth pass): how long a finished result is kept and
+# sent again while the coordinator can't be reached (a restart, a network blip): waits of
+# 2, 4, 8, 16 and then 30 s, at most 300 s in all, and never past the job's own deadline.
+SUBMIT_OUTAGE_SECONDS = 300
+SUBMIT_OUTAGE_WAITS = (2, 4, 8, 16, 30)
+
+
+def submit_waits() -> list[int]:
+    """The waits between tries: SUBMIT_OUTAGE_WAITS, the last one repeated, as long as the
+    total stays within SUBMIT_OUTAGE_SECONDS."""
+    plan: list[int] = []
+    for wait in SUBMIT_OUTAGE_WAITS[:-1]:
+        if sum(plan) + wait <= SUBMIT_OUTAGE_SECONDS:
+            plan.append(wait)
+    while sum(plan) + SUBMIT_OUTAGE_WAITS[-1] <= SUBMIT_OUTAGE_SECONDS:
+        plan.append(SUBMIT_OUTAGE_WAITS[-1])
+    return plan
+
+
+def submit_result(client: httpx.Client, job: dict[str, Any], body: dict[str, Any],
+                  sleep: Any = None, clock: Any = None) -> Reply:
+    """Send a finished result. If the coordinator can't be reached or the reply is cut off,
+    keep the result and send it again after a wait, so a coordinator restart doesn't throw
+    away work the rig already did. Safe: the same rig sending the same answer again is a
+    replay to the coordinator (paid once), which also covers a submit that arrived but
+    whose reply was lost. Replies that break the worker's limits are not retried, and any
+    answer the coordinator does give (accepted, 409, 422, ...) ends it."""
+    url = f"/v1/jobs/{job['job_id']}/submit"
+    waits, waited = iter(submit_waits()), 0
+    clock = clock or time.time
+    first = int(clock())
+    while True:
+        try:
+            return post_with_backoff(client, url, retry_on=(429, 503),
+                                     raise_unreachable=True, json=body)
+        except CoordinatorUnreachable as exc:
+            wait = next(waits, None)
+            # The time after this wait, counted from both the clock and the waits done, so
+            # a clock that is stopped or set back can't stretch it past the deadline.
+            after = max(int(clock()), first + waited) + (wait or 0)
+            if wait is None or after >= int(job["expires_at"]):
+                raise SystemExit(
+                    f"Stopped: {exc}. The finished result for job "
+                    f"{say(job.get('job_id'), 80)} was not delivered (kept trying for "
+                    f"{waited} s); the coordinator gives the job to a rig again once this "
+                    "rig's lease runs out.") from exc
+            print(f"Couldn't send the result: {exc}. Keeping it and trying again in "
+                  f"{wait} s.", flush=True)
+            (sleep or pause)(wait)
+            waited += wait
 
 
 def execute(job: dict[str, Any]) -> str:
@@ -690,8 +747,7 @@ def _run(args: argparse.Namespace, key_file: Path, expect: str | None,
                 continue
             refusals = 0
             completed = int(time.time())
-            accepted = post_with_backoff(client, f"/v1/jobs/{job['job_id']}/submit",
-                                         retry_on=(429, 503), json={
+            accepted = submit_result(client, job, {
                 "worker_id": args.worker_id, "result": result, "result_hash": sha256_text(result),
                 "started_at": started, "completed_at": completed,
                 **schemas.receipt_fields(job, local_model_sha256(job)),
