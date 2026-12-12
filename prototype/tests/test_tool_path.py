@@ -180,8 +180,16 @@ def test_inventory_names_what_was_passed_over_and_what_ran(home, monkeypatch):
     shared = home / "shared"
     _tool(shared, "lspci", "PLANTED")
     shared.chmod(0o777)
+    # Hermetic PATH: the shared folder plus a private folder holding only a link to the real
+    # `uname`. Using /usr/bin here made the test depend on the machine: GitHub's runners ship a
+    # real `lspci` there, so a safe copy ran and the "nothing safe was found" case never happened.
+    sysbin = home / "sysbin"
+    sysbin.mkdir()
+    real_uname = shutil.which("uname", path="/usr/bin:/bin")
+    assert real_uname
+    (sysbin / "uname").symlink_to(real_uname)
     monkeypatch.chdir(home)
-    monkeypatch.setenv("PATH", f"{shared}:/usr/bin:/bin")
+    monkeypatch.setenv("PATH", f"{shared}:{sysbin}")
     report = hw.collect_inventory(dri_dir=home / "no-dri", hostname="h", username="u")
     entry = report["commands"]["lspci -nnk"]
     assert entry["available"] is False and entry["program"] is None
@@ -189,7 +197,7 @@ def test_inventory_names_what_was_passed_over_and_what_ran(home, monkeypatch):
     msgs = [f["msg"] for f in report["findings"]]
     assert any("lspci" in m and "passed over" in m and str(shared) in m for m in msgs)
     assert not any("`lspci` isn't installed" in m for m in msgs)
-    assert report["commands"]["uname -r"]["program"] in ("/usr/bin/uname", "/bin/uname")
+    assert report["commands"]["uname -r"]["program"] == str(sysbin / "uname")
     phase3_check.vet_inventory(report)  # the Phase 3 checker still accepts the report
 
 

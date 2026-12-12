@@ -4637,3 +4637,20 @@ On a rig that account holds the worker key, and a faked inventory is faked Phase
 3. **Reuse the check you already trust.** The rule for "is this file safe to run?" was already written and tested for llama-cli. Using the same rule here means one definition of "safe" across the project.
 4. **Skip, don't stop.** A bad copy early in `PATH` is skipped and reported, and the good copy in `/usr/bin` still runs, so a messy `PATH` doesn't stop a volunteer from getting a result, but the report tells them what to fix.
 5. **A test that can pass for the wrong reason isn't finished.** The first findings test passed even with the key warning removed, because another line happened to contain the same words. Breaking the code on purpose is what showed that.
+
+## 2026-12-12 — 0.5.165: CI fix — the PATH-safety test no longer depends on what the machine has installed
+
+**What was wrong.** PR #5's `test` check failed on GitHub (twice, push and pull request): **1 failed, 4,360 passed.** The failing test was one added last session, `test_inventory_names_what_was_passed_over_and_what_ran` in `tests/test_tool_path.py`. It plants an `lspci` in a folder anyone can write, puts that folder first on `PATH` followed by `/usr/bin:/bin`, and expects the report to say "no safe `lspci` was found". The cloud session that wrote it has no `lspci` installed, so the test passed there. GitHub's Ubuntu runners do have a real `/usr/bin/lspci`, so the inventory correctly skipped the planted copy, ran the real one, and the test's expectation ("nothing ran") was wrong for that machine. The app code was right; the test was not hermetic.
+
+**The fix (test only, no app code changed).** The test now builds its own `PATH`: the shared folder plus a private folder holding only a link to the real `uname`. Nothing else on the machine can be found, so the result is the same everywhere. The `uname` check now expects that link (links to system programs were already allowed by `run-files-v1`).
+
+**Proof**
+- Reproduced the CI failure here: put a fake root-owned `lspci` in `/usr/bin`, ran the old test → **the same assertion failed** (`assert (True is False)` at the `available` check). With the fix → **19 of 19 passed.** Removed the fake `lspci` afterwards.
+- With that fake `lspci` still in place, every test file that mentions `lspci` or `vulkaninfo`: **108 passed**, so no other test has the same hidden assumption.
+- Full suite (one process, fresh container): **4,363 passed, 4 skipped, 0 failed** (12 m 17 s; same count as last session, the fixed test replaced the broken one). The tests that read the docs were re-run on the finished docs afterwards: **21 files, 528 passed, 2 skipped**.
+
+**What you learned**
+1. **"Works on my machine" is a real bug class.** A test can quietly depend on what happens to be installed. Here, "no `lspci` exists" was true in the cloud session and false on GitHub's runner.
+2. **Make tests bring their own world.** Instead of trusting the machine's `/usr/bin`, the test now builds a tiny `PATH` holding only what it needs, so the answer can't change between computers.
+3. **Reproduce before you fix.** Planting a fake `lspci` locally made the GitHub failure happen here too, which proves the fix addresses the real cause and not a guess.
+4. **CI is the second opinion.** The test passed 19/19 locally last session; only running on a different computer (GitHub's) exposed the assumption. That's exactly why the PR runs CI before anything reaches main.
