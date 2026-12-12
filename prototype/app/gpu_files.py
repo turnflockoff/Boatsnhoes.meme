@@ -46,13 +46,36 @@ Mesa and RADV settings that make the driver *read* files the project can't vet o
 held back: `llm_runner.child_env` never passes them to llama-cli. They are debugging knobs a
 compute run doesn't need. See `HELD_BACK`.
 
+**What the loader and Mesa find through HOME** (`gpu-home-v1`, 0.5.176, code audit hundredth
+pass). llama-cli gets `HOME` but no `XDG_*` settings, so with no driver setting at all the
+loader still searches `$HOME/.config/vulkan/` and `$HOME/.local/share/vulkan/` for drivers
+(`icd.d`) and layers (`implicit_layer.d`, `explicit_layer.d`), and Mesa keeps its shader cache
+in `$HOME/.cache/` (`mesa_shader_cache*`). An *implicit* layer is loaded into every Vulkan
+program without being asked for. Shown on 0.5.175 with the real loader (libvulkan 1.3.275),
+real Mesa 25.2.8 drivers and the real `nobody` account, with `HOME` naming a folder others can
+write: `nobody` made `.local/share/vulkan/implicit_layer.d/` (and, in a second run,
+`icd.d/`) with a manifest and a library; `gpu_files.problems` and `run_files` saw nothing,
+and the planted code read the hidden-test prompt inside llama-cli. Rules 5-7:
+
+  5. A `HOME` llama-cli gets is a full path to a folder that exists, is yours or root's,
+     nobody else can add files to it (sticky or not: missing `.config`, `.local` or `.cache`
+     could be made by them) and no folder above it lets others swap it.
+  6. Every folder from there down to each loader search folder that exists passes the same
+     rule, and every `.json` in a search folder that exists is checked like rule 2 (a layer
+     manifest's `library_path` too; a meta-layer without one is fine). `icd.d` only matters,
+     and is only checked, when neither driver setting is set.
+  7. Unless `MESA_SHADER_CACHE_DIR` names the cache (rule 4) or `MESA_SHADER_CACHE_DISABLE`
+     switches it off, `$HOME/.cache` (or, with no `HOME`, the account's home folder from the
+     system's user list, as Mesa does) and its `mesa_shader_cache*` entries follow rule 4.
+     `MESA_GLSL_CACHE_DIR` alone doesn't count: newer Mesa ignores it and uses the default.
+
 Honest limits: this guards against *other accounts* on the rig, not against root or
-programs running as the rig's owner. A bare `library_path` and the default driver list are
-the system's own files (root's), which this doesn't re-check. Mesa's default cache folder
-(`~/.cache/mesa_shader_cache`, as llama-cli gets no `XDG_CACHE_HOME`) is in the owner's own
-home folder and isn't checked here; files *inside* a cache folder are not checked one by one.
-Tested with the real Vulkan loader and planted libraries; no GPU, no real driver and no
-Mesa ran here. Standard library only.
+programs running as the rig's owner. A bare `library_path`, the default driver list and the
+system's own layer folders (`/etc/vulkan`, `/usr/share/vulkan`...) are root's files, which this
+doesn't re-check. Files *inside* a cache folder are not checked one by one. Mesa's default
+cache place comes from its documentation and the names in its driver library; no cache was
+seen being made here (that needs a compiled GPU program). Tested with the real Vulkan loader,
+real Mesa drivers (CPU only) and planted libraries; no GPU ran here. Standard library only.
 """
 from __future__ import annotations
 
@@ -66,6 +89,7 @@ from . import run_files
 from .env_file import _others, _ours, _shown
 
 RULE = "gpu-files-v1"
+HOME_RULE = "gpu-home-v1"
 
 # The settings llm_runner passes that name driver manifests (the loader reads the first that
 # is set; both are checked so switching between them can't skip a check).
@@ -78,6 +102,14 @@ HELD_BACK = frozenset({
     "MESA_DISK_CACHE_READ_ONLY_FOZ_DBS", "MESA_DISK_CACHE_READ_ONLY_FOZ_DBS_DYNAMIC_LIST",
     "RADV_SPM_COUNTERS_CONFIG", "RADV_FORCE_VRS_CONFIG_FILE",
 })
+
+# gpu-home-v1: the loader's own folders under HOME (llama-cli gets no XDG_CONFIG_HOME or
+# XDG_DATA_HOME, so these defaults are what it searches), and the kinds of manifest in each.
+HOME_BASES = (".config", ".local/share")
+LAYER_FOLDERS = ("implicit_layer.d", "explicit_layer.d")
+DRIVER_FOLDER = "icd.d"
+CACHE_OFF_VAR = "MESA_SHADER_CACHE_DISABLE"
+_MESA_TRUE = frozenset({"1", "true", "y", "yes"})
 
 MAX_MANIFEST_BYTES = 64 * 1024
 MAX_FOLDER_MANIFESTS = 64
@@ -120,11 +152,11 @@ def _strict_folder(folder: Path, what: str) -> list[str]:
     return found
 
 
-def _library_problems(manifest: Path, library_path: object) -> list[str]:
-    """Rule 2, second half: where the loader will look for the driver library."""
-    what = "Vulkan driver library"
+def _library_problems(manifest: Path, library_path: object,
+                      what: str = "Vulkan driver library") -> list[str]:
+    """Rule 2, second half: where the loader will look for the driver (or layer) library."""
     if not isinstance(library_path, str) or not library_path or "\x00" in library_path:
-        return [f"the Vulkan driver manifest {_shown(manifest)} has no usable library_path"]
+        return [f"the Vulkan manifest {_shown(manifest)} has no usable library_path"]
     if "/" not in library_path:
         return []  # looked up in the system's library folders (llama-cli gets no LD_LIBRARY_PATH)
     if os.path.isabs(library_path):
@@ -138,8 +170,31 @@ def _library_problems(manifest: Path, library_path: object) -> list[str]:
     return found
 
 
-def _manifest_problems(manifest: Path) -> list[str]:
-    what = "Vulkan driver manifest"
+def _layer_libraries(data: object) -> list[object] | None:
+    """The `library_path` of every layer a layer manifest describes (`layer`, or `layers` in
+    format 1.0.1+); None when it isn't one. A meta-layer (`component_layers`) has no library."""
+    entries: list[object] = []
+    if isinstance(data, dict):
+        if isinstance(data.get("layer"), dict):
+            entries.append(data["layer"])
+        if isinstance(data.get("layers"), list):
+            entries.extend(data["layers"])
+    if not entries:
+        return None
+    libraries: list[object] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            return None
+        if "library_path" in entry:
+            libraries.append(entry["library_path"])
+        elif not isinstance(entry.get("component_layers"), list):
+            return None
+    return libraries
+
+
+def _manifest_problems(manifest: Path, kind: str = "driver") -> list[str]:
+    """Rule 2 for a driver manifest (`kind="driver"`) or, `gpu-home-v1`, a layer manifest."""
+    what = f"Vulkan {kind} manifest"
     found = run_files.problems(manifest, what)
     if found:
         return found  # not safe to read, or can't be read: nothing more to learn from it
@@ -155,10 +210,34 @@ def _manifest_problems(manifest: Path) -> list[str]:
         data = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError, RecursionError):
         return [f"the {what} ({_shown(manifest)}) is not valid JSON"]
+    if kind == "layer":
+        libraries = _layer_libraries(data)
+        if libraries is None:
+            return [f"{_shown(manifest)} is not a Vulkan layer manifest (no usable \"layer\")"]
+        out: list[str] = []
+        for library in libraries:
+            out.extend(_library_problems(manifest, library, "Vulkan layer library"))
+        return out
     icd = data.get("ICD") if isinstance(data, dict) else None
     if not isinstance(icd, dict):
         return [f"{_shown(manifest)} is not a Vulkan driver manifest (no \"ICD\" section)"]
     return _library_problems(manifest, icd.get("library_path"))
+
+
+def _folder_manifests(path: Path, kind: str) -> list[str]:
+    """Every `.json` the loader would open in a folder that already passed the folder rule."""
+    try:
+        manifests = sorted(p for p in path.iterdir() if p.name.endswith(".json"))
+    except OSError as exc:
+        return [(f"the Vulkan {kind}s folder {_shown(path)} can't be listed "
+                 f"({exc.strerror or 'error'})")]
+    if len(manifests) > MAX_FOLDER_MANIFESTS:
+        return [(f"the Vulkan {kind}s folder {_shown(path)} holds more than "
+                 f"{MAX_FOLDER_MANIFESTS} manifests")]
+    out: list[str] = []
+    for manifest in manifests:
+        out.extend(_manifest_problems(manifest, kind))
+    return out
 
 
 def _entry_problems(name: str, entry: str) -> list[str]:
@@ -170,18 +249,7 @@ def _entry_problems(name: str, entry: str) -> list[str]:
         found = _strict_folder(path, f"Vulkan drivers folder named by {name}")
         if found:
             return found
-        try:
-            manifests = sorted(p for p in path.iterdir() if p.name.endswith(".json"))
-        except OSError as exc:
-            return [(f"the Vulkan drivers folder {_shown(path)} can't be listed "
-                     f"({exc.strerror or 'error'})")]
-        if len(manifests) > MAX_FOLDER_MANIFESTS:
-            return [(f"the Vulkan drivers folder {_shown(path)} holds more than "
-                     f"{MAX_FOLDER_MANIFESTS} manifests")]
-        out: list[str] = []
-        for manifest in manifests:
-            out.extend(_manifest_problems(manifest))
-        return out
+        return _folder_manifests(path, "driver")
     if not os.path.lexists(path):
         return [f"{name} names {_shown(path)}, which doesn't exist; fix or unset {name}"]
     return _manifest_problems(path)
@@ -198,6 +266,12 @@ def _cache_problems(name: str, value: str) -> list[str]:
     found = _strict_folder(folder, what)
     if found or not folder.is_dir():
         return found
+    return _cache_entries(folder, what)
+
+
+def _cache_entries(folder: Path, what: str) -> list[str]:
+    """Rule 4, second half: Mesa's `mesa_shader_cache*` entries in a cache folder."""
+    found: list[str] = []
     try:
         subs = sorted(p for p in folder.iterdir() if p.name.startswith("mesa_shader_cache"))
     except OSError as exc:
@@ -224,9 +298,73 @@ def _cache_problems(name: str, value: str) -> list[str]:
     return found
 
 
+def _account_home() -> Path | None:
+    """The home folder the system's user list gives this account (Mesa's fallback when
+    there is no HOME)."""
+    try:
+        import pwd
+        home = pwd.getpwuid(os.geteuid()).pw_dir
+    except (ImportError, KeyError, OSError):
+        return None
+    return Path(home) if home and os.path.isabs(home) else None
+
+
+def _home_chain(home: Path, relative: str, what: str) -> tuple[list[str], Path | None]:
+    """Rule 5/6: HOME and every folder below it on the way to `relative` that exists. Returns
+    the problems and the deepest folder reached when the whole way exists (else None)."""
+    found = _strict_folder(home, "home folder llama-cli is given (HOME)")
+    place = home
+    for part in Path(relative).parts:
+        if found:  # the first unsafe folder on the way is the one to fix; deeper ones follow it
+            return found, None
+        place = place / part
+        if not os.path.lexists(place):
+            return found, None
+        found = _strict_folder(place, what)
+    return found, (None if found else place)
+
+
+def home_problems(environ: Mapping[str, str] | None = None) -> list[str]:
+    """`gpu-home-v1`, rules 5-7: the driver, layer and shader cache folders the loader and
+    Mesa find through HOME in the environment llama-cli gets."""
+    env = os.environ if environ is None else environ
+    raw = env.get("HOME", "")
+    found: list[str] = []
+    loader_home: Path | None = None
+    if raw:
+        if not os.path.isabs(raw):
+            return [(f"HOME ({_shown(raw)}) is not a full path; set it to your own home "
+                     f"folder ({HOME_RULE})")]
+        loader_home = Path(raw)
+        if not os.path.isdir(loader_home):
+            return [(f"HOME ({_shown(raw)}) is not an existing folder, so another account "
+                     f"could make it first; set it to your own home folder ({HOME_RULE})")]
+        drivers_set = any(env.get(name, "") for name in DRIVER_VARS)
+        for base in HOME_BASES:
+            kinds = [(sub, "layer") for sub in LAYER_FOLDERS]
+            if not drivers_set:
+                kinds.append((DRIVER_FOLDER, "driver"))
+            for sub, kind in kinds:
+                chain, folder = _home_chain(loader_home, f"{base}/vulkan/{sub}",
+                                            "folder the Vulkan loader searches under HOME")
+                found.extend(chain)
+                if folder is not None and not chain:
+                    found.extend(_folder_manifests(folder, kind))
+    cache_named = bool(env.get("MESA_SHADER_CACHE_DIR", ""))
+    cache_off = env.get(CACHE_OFF_VAR, "").strip().lower() in _MESA_TRUE
+    mesa_home = loader_home if loader_home is not None else (None if raw else _account_home())
+    if not cache_named and not cache_off and mesa_home is not None and mesa_home.is_dir():
+        what = "shader cache folder Mesa uses under HOME"
+        chain, folder = _home_chain(mesa_home, ".cache", what)
+        found.extend(chain)
+        if folder is not None and not chain and folder.is_dir():
+            found.extend(_cache_entries(folder, what))
+    return [f"{problem} ({HOME_RULE})" for problem in dict.fromkeys(found)]
+
+
 def problems(environ: Mapping[str, str] | None = None) -> list[str]:
-    """Every rule-1..4 problem with the driver and shader cache settings llama-cli would get
-    (empty when none is set, or all are safe)."""
+    """Every rule-1..7 problem with the driver, layer and shader cache settings and folders
+    llama-cli would get (empty when none is set, or all are safe)."""
     env = os.environ if environ is None else environ
     found: list[str] = []
     for name in DRIVER_VARS:
@@ -237,6 +375,7 @@ def problems(environ: Mapping[str, str] | None = None) -> list[str]:
         value = env.get(name, "")
         if value:
             found.extend(_cache_problems(name, value))
+    found.extend(home_problems(env))
     return list(dict.fromkeys(found))
 
 
@@ -244,7 +383,8 @@ def reason(found: list[str]) -> str:
     """One paragraph for the worker's screen: the rule, every problem, the way out."""
     return (f"{RULE}: " + "; ".join(found) + ". llama-cli loads GPU driver code and compiled "
             "shaders from these places as you, with the prompt in hand. Fix them, or unset "
-            f"{', '.join(DRIVER_VARS + CACHE_VARS)} to use the system's own drivers.")
+            f"{', '.join(DRIVER_VARS + CACHE_VARS)} to use the system's own drivers (and "
+            "give the worker your own HOME).")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -253,8 +393,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m app.gpu_files",
         description=f"Check that no other account on this machine can change the GPU driver "
-                    f"files and shader cache llama-cli would load ({', '.join(DRIVER_VARS)}, "
-                    f"{', '.join(CACHE_VARS)}; {RULE}).")
+                    f"files, Vulkan layers and shader cache llama-cli would load "
+                    f"({', '.join(DRIVER_VARS)}, {', '.join(CACHE_VARS)} and the folders "
+                    f"under HOME; {RULE}, {HOME_RULE}).")
     parser.parse_args(argv)
     found = problems()
     for name in held_back():
@@ -262,8 +403,8 @@ def main(argv: list[str] | None = None) -> int:
     if found:
         print(f"{len(found)} problem(s) ({RULE}):\n{reason(found)}")
         return 1
-    print(f"OK ({RULE}): no other account can change the GPU driver files or shader cache "
-          f"llama-cli would use.")
+    print(f"OK ({RULE}, {HOME_RULE}): no other account can change the GPU driver files, "
+          f"Vulkan layers or shader cache llama-cli would use.")
     return 0
 
 

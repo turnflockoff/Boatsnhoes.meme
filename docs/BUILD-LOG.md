@@ -5023,3 +5023,45 @@ The planted code could just as easily change the answer, so your rig would fail 
 3. **The sticky bit protects existing files, not the folder's contents list.** In `/tmp` nobody can rename *your* files, but anyone can *add* theirs, and the Vulkan loader opens every `.json` it finds. So for a drivers folder "sticky" isn't enough.
 4. **Check the settings the child actually gets.** The worker checks the trimmed list it hands to llama-cli, so a setting that is held back can't cause a false alarm, and one that is passed can't slip by.
 5. **Re-read your own past claims.** Last hour's notes said the worker "prints why" for a `TMPDIR` problem; it didn't. A new test now holds it to that.
+
+## 2026-12-12 — 0.5.176: Vulkan layers, drivers and shader cache found through HOME are checked too (`gpu-home-v1`, code audit hundredth pass)
+
+**Why this, this hour.** CI on 0.5.175 (`bb34b78`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, so this is another audit pass, and it picks up the limit last hour's notes listed: "Mesa's default cache in your home folder isn't checked". Looking into that turned up something bigger.
+
+**The problem, in plain words.** Last hour's check only looked at the places the `VK_*` settings name. But the Vulkan loader also has **default places it always searches**, and two of them are inside whatever `HOME` llama-cli is given: `~/.config/vulkan/` and `~/.local/share/vulkan/`. In there, a folder called `implicit_layer.d` holds "layers": add-ons the loader puts into *every* Vulkan program automatically, without being asked. So with no `VK_*` setting set at all, a `HOME` that another account can write to is enough. Shown on 0.5.175 with the **real loader** (libvulkan 1.3.275), **real Mesa 25.2.8 drivers** (installed here this hour; they run on the CPU) and the real `nobody` account:
+
+```
+HOME=/tmp/bnh-home-repro/home                  (chmod 777: a shared service folder, say)
+nobody: mkdir -p ~/.local/share/vulkan/implicit_layer.d; add fast_layer.json + libfast_layer.so
+run_files: []   gpu_files.problems: []          (nothing wrong as far as they could see)
+llm_runner.run(..., "the REAL hidden-test prompt")
+  -> stolen-layer.txt: "the REAL hidden-test prompt"
+```
+
+A second run planted a "driver" in `~/.local/share/vulkan/icd.d/` instead: same result. Mesa's default shader cache (`~/.cache/mesa_shader_cache*`) sits under the same `HOME`.
+
+**What shipped** (`app/gpu_files.py`, new `home_problems`, wired into the existing `problems()` so every place that already checked now checks this too)
+- `HOME` must be a full path to an existing folder that is yours or root's, where **nobody else can add files** (sticky bit or not: they could create the missing `.config`, `.local` or `.cache`).
+- Every folder from `HOME` down to each loader folder that exists must pass the same rule; the message names only the **first** one to fix, not every folder below it.
+- Every `.json` in those folders is checked: layer manifests (new) and driver manifests, plus the library each one names. `icd.d` is only checked when no driver setting is set, because only then does the loader look there.
+- Mesa's default cache under `HOME` follows last hour's cache rule, unless `MESA_SHADER_CACHE_DIR` names another (already checked) or `MESA_SHADER_CACHE_DISABLE=true` turns it off. With no `HOME`, Mesa uses the account's home folder from the system's user list, so that is checked.
+- Messages end in `(gpu-home-v1)` and use the same `gpu-files-v1` refusal: the worker stops offering AI jobs and says why, and a job it already took never starts llama-cli or writes the prompt.
+- Docs: prototype README (new section, last hour's limit corrected), `llm_runner` notes, TASKS, ROADMAP, changelog and status line; version 0.5.176.
+
+**Proof**
+- Checked the loader's real search list first with `VK_LOADER_DEBUG=layer` (it printed the two `HOME` folders, and printed none of them when `HOME` was unset), then reproduced both holes for real (above).
+- After the fix, the same run: refused with `gpu-files-v1: other users can add files to the home folder llama-cli is given (HOME) ...; run: chmod go-w ...`, no prompt written, nothing stolen. This machine's own `/root` (0700) passes, as does a normal `0755` home with its own layer and cache folders.
+- **28 new tests** in `tests/test_gpu_files.py` (72 in the file). Three use the real loader and a compiled planted library (planted by the real `nobody` when run as root): two replay the old holes and pass on purpose, so the danger stays visible; one shows it refused. The layer replay is skipped on machines without a real Vulkan driver (like GitHub's runner), because the loader only loads layers once it has found one.
+- With the new check present but **not wired into `problems()`, 3 tests fail** (the end-to-end ones).
+- **Broke the fix on purpose 17 ways: 16 caught first time.** The miss: removing "stop at the first bad folder" still gave *a* refusal, just a noisier one. Made that test demand exactly one message; now 17 of 17.
+- Lint (ruff): both changed files clean.
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 4,653 passed, 5 skipped, 0 failed (12 m 35 s; 4,625 before + 28 new).** The 32 test files that read the docs, re-run after the doc edits: 902 passed, 3 skipped.
+
+**Honest limits.** Like the other file rules, this protects you from *other accounts*, not from root or programs running as you. The system's own Vulkan folders (`/etc/vulkan`, `/usr/share/vulkan` and the like) are root's and aren't re-checked. Mesa's default cache place comes from Mesa's documentation and the names inside its driver library; I never saw Mesa actually write a cache here (that needs a compiled GPU program). Mesa ran on the CPU only: no GPU here, so the RX 470s still need Phase 3.
+
+**What you learned**
+1. **Programs have default places they look, not just the ones you tell them.** Even with every `VK_*` setting empty, the Vulkan loader still searches folders inside your home folder.
+2. **"Implicit" means "loaded without asking".** An implicit layer goes into every Vulkan program on the account, so whoever can drop one file there runs code inside llama-cli.
+3. **Your home folder is a security boundary.** If another account can add files to `HOME` (or to `.local/share` below it), it can add things programs trust. `chmod go-w ~` is the fix the worker now prints.
+4. **Fix the first broken link, not every one after it.** One open folder makes everything below it unsafe; the message names that one folder so the fix is one command.
+5. **Test the real thing when you can.** The first replay of the layer hole "failed" because no real driver was installed; installing Mesa's CPU driver showed the layer really does load. Without that, I'd have reported only half the hole.

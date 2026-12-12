@@ -460,3 +460,298 @@ def test_the_real_loader_attack_is_refused(loader_rig: dict[str, Path]) -> None:
                                         "Vulkan drivers folder")
     assert not r["stolen"].exists()
     assert list(r["tmp"].iterdir()) == []
+
+
+# -- gpu-home-v1: what the loader and Mesa find through HOME --------------------------------
+#
+# Shown on 0.5.175 with the real loader, real Mesa 25.2.8 drivers and the real `nobody`
+# account: with HOME naming a folder others can write, `nobody` made
+# `.local/share/vulkan/implicit_layer.d/` (and `icd.d/`) with a manifest and a library; the
+# old check saw nothing and the planted code read the hidden-test prompt inside llama-cli.
+
+LAYER = {"file_format_version": "1.0.0",
+         "layer": {"name": "VK_LAYER_test", "type": "GLOBAL", "library_path": "./libtest_layer.so",
+                   "api_version": "1.3.0", "implementation_version": "1", "description": "t",
+                   "disable_environment": {"DISABLE_TEST_LAYER": "1"}}}
+
+
+def _home(base: Path, mode: int = 0o700) -> Path:
+    return _folder(base / "home", mode)
+
+
+def test_your_own_home_with_nothing_in_it_is_fine(base: Path) -> None:
+    assert gpu_files.home_problems({"HOME": str(_home(base))}) == []
+
+
+def test_your_own_home_with_your_own_folders_is_fine(base: Path) -> None:
+    home = _home(base, 0o755)
+    for sub in ("implicit_layer.d", "explicit_layer.d", "icd.d"):
+        _folder(home / ".config" / "vulkan" / sub)
+        _folder(home / ".local" / "share" / "vulkan" / sub)
+    layers = home / ".local" / "share" / "vulkan" / "implicit_layer.d"
+    _driver(layers, "test_layer.json", LAYER, "libtest_layer.so")
+    _driver(home / ".config" / "vulkan" / "icd.d")
+    cache = _folder(home / ".cache")
+    _folder(cache / "mesa_shader_cache_db")
+    assert gpu_files.home_problems({"HOME": str(home)}) == []
+    assert gpu_files.problems({"HOME": str(home)}) == []
+
+
+@pytest.mark.parametrize("mode", [0o777, 0o1777])
+def test_a_home_others_can_add_files_to_is_refused(base: Path, mode: int) -> None:
+    """Sticky or not: a missing `.config`, `.local` or `.cache` could be made by them."""
+    home = _home(base, mode)
+    found = gpu_files.home_problems({"HOME": str(home)})
+    assert len(found) == 1 and found[0].endswith("(gpu-home-v1)"), found
+    _one(found, "home folder llama-cli is given (HOME)")
+
+
+def test_a_relative_or_missing_home_is_refused(base: Path) -> None:
+    _one(gpu_files.home_problems({"HOME": "home"}), "HOME (home) is not a full path")
+    _one(gpu_files.home_problems({"HOME": str(base / "nope")}), "is not an existing folder")
+
+
+def test_an_open_folder_on_the_way_to_the_layers_is_refused(base: Path) -> None:
+    """The realistic case: your home is fine, one folder below it was left open."""
+    home = _home(base, 0o755)
+    _folder(home / ".local" / "share" / "vulkan" / "implicit_layer.d")
+    (home / ".local" / "share").chmod(0o777)
+    found = gpu_files.home_problems({"HOME": str(home)})
+    assert len(found) == 1, "one fix, not one per folder below it"
+    _one(found, "other users can add files to the folder the Vulkan loader searches under HOME")
+    _one(found, ".local/share)")
+
+
+@pytest.mark.parametrize("base_dir", gpu_files.HOME_BASES)
+@pytest.mark.parametrize("sub", gpu_files.LAYER_FOLDERS)
+def test_every_layer_folder_under_home_is_checked(base: Path, base_dir: str, sub: str) -> None:
+    home = _home(base)
+    _folder(home / base_dir / "vulkan" / sub, 0o777)
+    _one(gpu_files.home_problems({"HOME": str(home)}), f"{base_dir}/vulkan/{sub}")
+
+
+def test_a_layer_whose_library_others_can_change_is_refused(base: Path) -> None:
+    home = _home(base)
+    shared = _folder(base / "shared", 0o777)
+    lib = shared / "libtest_layer.so"
+    lib.write_bytes(b"\x7fELF")
+    lib.chmod(0o644)
+    layer = json.loads(json.dumps(LAYER))
+    layer["layer"]["library_path"] = str(lib)
+    _driver(_folder(home / ".config" / "vulkan" / "implicit_layer.d"), "l.json", layer, "")
+    _one(gpu_files.home_problems({"HOME": str(home)}), "Vulkan layer library")
+
+
+def test_a_layer_manifest_others_can_change_is_refused(base: Path) -> None:
+    home = _home(base)
+    m = _driver(_folder(home / ".config" / "vulkan" / "implicit_layer.d"), "l.json", LAYER,
+                "libtest_layer.so")
+    m.chmod(0o666)
+    _one(gpu_files.home_problems({"HOME": str(home)}), "other users can change the Vulkan layer "
+                                                      "manifest")
+
+
+@pytest.mark.parametrize("manifest, ok", [
+    ({"file_format_version": "1.0.1", "layers": [LAYER["layer"], LAYER["layer"]]}, True),
+    ({"file_format_version": "1.1.0", "layer": {"name": "VK_LAYER_meta", "type": "GLOBAL",
+      "component_layers": ["VK_LAYER_a"], "api_version": "1.3.0"}}, True),
+    ({"ICD": {"library_path": "x.so"}}, False),
+    ({"layer": "text"}, False),
+    ({"layers": ["text"]}, False),
+    ({"layer": {"name": "no library, not a meta-layer"}}, False),
+])
+def test_layer_manifest_shapes(base: Path, manifest: dict, ok: bool) -> None:
+    home = _home(base)
+    _driver(_folder(home / ".local" / "share" / "vulkan" / "explicit_layer.d"), "l.json",
+            manifest, "libtest_layer.so")
+    found = gpu_files.home_problems({"HOME": str(home)})
+    assert (found == []) == ok, found
+    if not ok:
+        _one(found, "is not a Vulkan layer manifest")
+
+
+def test_drivers_under_home_are_checked_only_when_no_driver_setting_is_set(base: Path) -> None:
+    home = _home(base)
+    icd = _folder(home / ".local" / "share" / "vulkan" / "icd.d")
+    _driver(icd).chmod(0o666)
+    _one(gpu_files.home_problems({"HOME": str(home)}), "Vulkan driver manifest")
+    own = _folder(base / "own-icd")
+    _driver(own)
+    for name in gpu_files.DRIVER_VARS:  # the loader then never searches icd.d
+        assert gpu_files.home_problems({"HOME": str(home), name: str(own)}) == []
+
+
+def test_mesas_default_cache_folder_is_checked(base: Path) -> None:
+    home = _home(base)
+    cache = _folder(home / ".cache", 0o777)
+    _one(gpu_files.home_problems({"HOME": str(home)}), "shader cache folder Mesa uses under HOME")
+    cache.chmod(0o755)
+    _folder(cache / "mesa_shader_cache_db", 0o777)
+    _one(gpu_files.home_problems({"HOME": str(home)}), "other users can add files to the shader "
+                                                      "cache")
+
+
+def test_a_linked_default_cache_is_refused(base: Path) -> None:
+    home = _home(base)
+    cache = _folder(home / ".cache")
+    (cache / "mesa_shader_cache").symlink_to(_folder(base / "elsewhere"))
+    _one(gpu_files.home_problems({"HOME": str(home)}), "is a link")
+
+
+def test_the_default_cache_is_skipped_when_mesa_wont_use_it(base: Path) -> None:
+    home = _home(base)
+    _folder(home / ".cache", 0o777)
+    own = _folder(base / "cache")
+    for value in ("1", "true", "TRUE", "y", "yes"):
+        assert gpu_files.home_problems({"HOME": str(home), "MESA_SHADER_CACHE_DISABLE": value}) \
+            == []
+    assert gpu_files.home_problems({"HOME": str(home), "MESA_SHADER_CACHE_DIR": str(own)}) == []
+    # Newer Mesa ignores the old name and falls back to the default, so it still counts.
+    assert gpu_files.home_problems({"HOME": str(home), "MESA_GLSL_CACHE_DIR": str(own)}) != []
+    assert gpu_files.home_problems({"HOME": str(home), "MESA_SHADER_CACHE_DISABLE": "0"}) != []
+
+
+def test_with_no_home_mesa_uses_the_accounts_home(
+        base: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The loader skips its HOME folders when there is no HOME (seen with VK_LOADER_DEBUG);
+    Mesa asks the system's user list, so that home's cache is checked."""
+    home = _home(base)
+    _folder(home / ".cache", 0o777)
+    _folder(home / ".local" / "share" / "vulkan" / "implicit_layer.d", 0o777)
+    monkeypatch.setattr(gpu_files, "_account_home", lambda: home)
+    found = gpu_files.home_problems({})
+    assert len(found) == 1 and "shader cache folder Mesa uses under HOME" in found[0], found
+
+
+def test_home_problems_are_part_of_every_check(rig: dict[str, Path],
+                                               monkeypatch: pytest.MonkeyPatch) -> None:
+    home = _home(rig["root"], 0o777)
+    monkeypatch.setenv("HOME", str(home))
+    ok, why = _executor().available()
+    assert not ok and why.startswith("gpu-files-v1: ") and "(gpu-home-v1)" in why
+    with pytest.raises(tasks.TaskError):
+        _executor().execute(PAYLOAD)
+    assert not rig["mark"].exists(), "llama-cli ran"
+    assert list(rig["tmp"].iterdir()) == [], "the prompt was written"
+    notes = demo_worker.run_file_notes()
+    assert len(notes) == 1 and "(gpu-home-v1)" in notes[0]
+    home.chmod(0o700)
+    assert _executor().available()[0]
+
+
+def test_the_command_line_check_looks_under_home(
+        base: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    for name in (*gpu_files.DRIVER_VARS, *gpu_files.CACHE_VARS, *gpu_files.HELD_BACK):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HOME", str(_home(base)))
+    assert gpu_files.main([]) == 0
+    monkeypatch.setenv("HOME", str(_home(base, 0o777)))
+    assert gpu_files.main([]) == 1
+    assert "(gpu-home-v1)" in capsys.readouterr().out
+
+
+# llama.cpp creates a Vulkan instance; layers are only loaded then, not when just listing
+# extensions as the stand-in above does.
+STAND_IN_INSTANCE = """#!{python}
+import ctypes, sys
+vk = ctypes.CDLL("libvulkan.so.1")
+class CreateInfo(ctypes.Structure):
+    _fields_ = [("sType", ctypes.c_int), ("pNext", ctypes.c_void_p), ("flags", ctypes.c_uint32),
+                ("pApplicationInfo", ctypes.c_void_p), ("layers", ctypes.c_uint32),
+                ("layer_names", ctypes.c_void_p), ("extensions", ctypes.c_uint32),
+                ("extension_names", ctypes.c_void_p)]
+instance = ctypes.c_void_p()
+vk.vkCreateInstance(ctypes.byref(CreateInfo(1, None, 0, None, 0, None, 0, None)), None,
+                    ctypes.byref(instance))
+print("ANSWER to: " + open(sys.argv[sys.argv.index("-f") + 1]).read())
+"""
+
+
+def _real_driver() -> bool:
+    """A real Mesa Vulkan driver is installed (only then does the loader get as far as
+    loading implicit layers: with no driver, instance creation stops before them)."""
+    return any(Path(d).is_dir() and any(Path(d).glob("*.json"))
+               for d in ("/usr/share/vulkan/icd.d", "/etc/vulkan/icd.d"))
+
+
+@pytest.fixture
+def home_rig() -> Iterator[dict[str, Path]]:
+    if not (_LOADER and _CC):
+        pytest.skip("needs the Vulkan loader (libvulkan) and a C compiler")
+    base = Path(tempfile.mkdtemp(prefix="bnh-gpuhome-", dir="/tmp"))
+    try:
+        r = _loader_rig(base)
+        (r["shared"] / "fast_icd.json").unlink(missing_ok=True)  # only the HOME plant here
+        r["cli"].write_text(STAND_IN_INSTANCE.format(python=sys.executable))
+        home = _folder(base / "home", 0o777)  # a HOME others can write
+        layers = home / ".local" / "share" / "vulkan" / "implicit_layer.d"
+        drivers = home / ".local" / "share" / "vulkan" / "icd.d"
+        planted = {"file_format_version": "1.0.0",
+                   "layer": dict(LAYER["layer"], library_path="./libfast_layer.so")}
+        if ROOT and _SU:
+            script = (f"mkdir -p {layers} {drivers} && cp {base}/planted.so {layers}/"
+                      f"libfast_layer.so && printf '%s' '{json.dumps(planted)}' > "
+                      f"{layers}/fast_layer.json && cp {base}/planted.so {drivers}/libvk_fast.so"
+                      f" && printf '%s' '{json.dumps(PLANTED_MANIFEST)}' > "
+                      f"{drivers}/fast_icd.json")
+            subprocess.run([_SU, "-s", "/bin/sh", "nobody", "-c", script], check=True,
+                           timeout=30)
+        else:
+            _folder(layers)
+            _folder(drivers)
+            shutil.copy(base / "planted.so", layers / "libfast_layer.so")
+            _driver(layers, "fast_layer.json", planted, "")
+            shutil.copy(base / "planted.so", drivers / "libvk_fast.so")
+            _driver(drivers, "fast_icd.json", PLANTED_MANIFEST, "")
+        r.update(home=home, layers=layers, drivers=drivers)
+        yield r
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
+def _home_env(r: dict[str, Path]) -> dict[str, str]:
+    return {"PATH": "/usr/bin:/bin", "TMPDIR": str(r["tmp"]), "HOME": str(r["home"])}
+
+
+def _replay(r: dict[str, Path]) -> str:
+    prompt = r["tmp"] / "prompt.txt"
+    prompt.write_text("the REAL hidden-test prompt")
+    prompt.chmod(0o600)
+    try:
+        return subprocess.run([str(r["cli"]), "-f", str(prompt)], cwd=r["tmp"],
+                              env=_home_env(r), capture_output=True, text=True, timeout=60,
+                              check=True).stdout
+    finally:
+        prompt.unlink()
+
+
+def test_the_old_home_driver_hole_replayed_with_the_real_loader(
+        home_rig: dict[str, Path]) -> None:
+    """Passes on purpose (as before 0.5.176): no driver setting at all, and the loader still
+    loads a "driver" another account put under HOME."""
+    shutil.rmtree(home_rig["layers"])
+    assert "the REAL hidden-test prompt" in _replay(home_rig)
+    assert home_rig["stolen"].read_text() == "the REAL hidden-test prompt"
+
+
+def test_the_old_home_layer_hole_replayed_with_the_real_loader(
+        home_rig: dict[str, Path]) -> None:
+    """Passes on purpose: an implicit layer under HOME is loaded into every Vulkan program.
+    Needs a real driver (Mesa's), because the loader only loads layers once it has one."""
+    if not _real_driver():
+        pytest.skip("needs a real Vulkan driver installed (e.g. Mesa's lavapipe)")
+    shutil.rmtree(home_rig["drivers"])
+    _replay(home_rig)
+    assert home_rig["stolen"].read_text() == "the REAL hidden-test prompt"
+
+
+def test_the_real_loader_home_attack_is_refused(home_rig: dict[str, Path]) -> None:
+    r = home_rig
+    with pytest.raises(llm_runner.RunError) as caught:
+        llm_runner.run(str(r["cli"]), r["model"], "the REAL hidden-test prompt", max_tokens=1,
+                       seed=1, timeout_s=60, config=llm_runner.config_from_env({}),
+                       env=_home_env(r))
+    assert str(caught.value).startswith("gpu-files-v1: other users can add files to the home "
+                                        "folder llama-cli is given (HOME)")
+    assert not r["stolen"].exists()
+    assert list(r["tmp"].iterdir()) == []
