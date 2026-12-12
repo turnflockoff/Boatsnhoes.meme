@@ -4601,3 +4601,39 @@ None of the existing llama-cli tests saw this because they all use full paths, a
 3. **A fake that never touches the file can't catch a wrong path.** All the old tests passed because the pretend llama-cli never opened the model. The new fake must open and hash it, and one test checks that it really fails when the file isn't there.
 4. **Check and use the same thing.** The safety check looked at `./llama-cli`; the start ran `llama-cli` from `PATH`. Same name, possibly different file. The fix pins one full path and uses it for the check, the hash and the run.
 5. **Look next door.** Last hour's bug was in how one tool starts a program; the same question asked of the other launcher found a bigger one.
+
+## 2026-12-12 — 0.5.164: the rig inventory and volunteer probe only run safe copies of `lspci`, `vulkaninfo` and `uname` (`tool-path-v1`, code audit ninetieth pass)
+
+**Why this, this hour.** CI on 0.5.163 (`a2849cc`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it only waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you. The last two hours asked "which file really runs?" of `gpu_run` and of the AI-job runner. This hour asked it of the last two tools that start a program by name: the rig inventory and the volunteer probe on /contribute.
+
+**The problem, in plain words.** When you type a command name, Linux walks the folders listed in `PATH` and runs the first file with that name. The inventory and probe did the same with your `PATH`, unchecked. Shown on 0.5.163 on this cloud machine, with fakes that print a marker:
+
+```
+PATH=.:/usr/bin:/bin          vulkaninfo -> PLANTED-RAN-AS-root   (file in the folder I was standing in)
+PATH=/usr/bin:/bin:           vulkaninfo -> PLANTED-RAN-AS-root   (trailing ":" means "here" too)
+PATH=<folder anyone can write>:/usr/bin:/bin   lspci -> PLANTED-RAN-AS-root
+```
+
+On a rig that account holds the worker key, and a faked inventory is faked Phase 3 evidence.
+
+**What shipped**
+- `app/hw_inventory.py`: a new `find_program` searches only absolute `PATH` entries and uses a copy only when `run-files-v1` (0.5.137's check for llama-cli) finds nothing wrong with it: owned by you or root, nobody else can change it or the folders above it. A bad copy is skipped, and the next safe one runs. The program is handed only the absolute `PATH` entries.
+- The inventory's `commands` entries now say which file ran (`program`) and list every copy passed over and why (`skipped`); each also becomes a warning finding. If every copy was passed over it says that, not "isn't installed".
+- `app/gpu_probe.py`: the probe's `reason` names the copies it passed over.
+- Docs: prototype README (new section), TASKS (the code-audit list also gets the eighty-ninth pass it was missing), ROADMAP, changelog and status line; version 0.5.164.
+
+**Proof**
+- New `tests/test_tool_path.py`: **19 tests, 18 fail on 0.5.163.** The one that passes there is a guard: a fake in a safe folder really runs, so "the planted one never ran" means something. One test runs the probe as a real process from a folder holding a planted `vulkaninfo` with a trailing `:` in `PATH`.
+- **Broke the fix on purpose 9 ways: 9 of 9 caught.** Honest note: the first round caught 8. The miss was "drop the per-copy warnings from the findings", because the summary warning still said "passed over". The test now requires the passed-over file's own path, and a new test checks the warning when a safe copy did run.
+- The inventory, probe, rig-report, Phase 3 check and tester-form tests: 757 passed (before the extra test).
+- Lint (ruff): the new test file clean; the 3 warnings in `hw_inventory.py` and `gpu_probe.py` were there before this change.
+- **Full suite (one process, in a venv, umask 022, `ulimit -n 1024`): 4,363 passed, 4 skipped, 0 failed (12 m 34 s; 4,344 before + the 19 new ones).** Run on a frozen copy of the repo; the 26 test files that read the docs were re-run on the finished docs afterwards: 741 passed, 2 skipped.
+
+**Honest limits.** Guards against other accounts and the folder you're standing in, not root or anything already running as you. Linux only, like the inventory. Nothing ran on a GPU.
+
+**What you learned**
+1. **`PATH` is a search order, not a single place.** Typing `lspci` means "check these folders, in this order, and run the first `lspci` you find". Whoever can put a file early in that list decides what runs.
+2. **An empty spot in `PATH` means "right here".** `/usr/bin:/bin:` looks harmless, but the empty bit after the last `:` means "the folder I'm standing in", exactly like `.`. It's usually made by accident: `PATH=$PATH:$EXTRA` with `EXTRA` empty.
+3. **Reuse the check you already trust.** The rule for "is this file safe to run?" was already written and tested for llama-cli. Using the same rule here means one definition of "safe" across the project.
+4. **Skip, don't stop.** A bad copy early in `PATH` is skipped and reported, and the good copy in `/usr/bin` still runs, so a messy `PATH` doesn't stop a volunteer from getting a result, but the report tells them what to fix.
+5. **A test that can pass for the wrong reason isn't finished.** The first findings test passed even with the key warning removed, because another line happened to contain the same words. Breaking the code on purpose is what showed that.

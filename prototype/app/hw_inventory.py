@@ -22,11 +22,10 @@ import getpass
 import json
 import os
 import re
-import shutil
 import socket
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
@@ -56,23 +55,69 @@ class CommandResult:
     stdout: str
     stderr: str
     error: str | None
+    # `tool-path-v1`: the file that ran (None when nothing ran) and every copy passed over.
+    program: str | None = None
+    skipped: list[str] = field(default_factory=list)
+
+
+# `tool-path-v1` (code audit ninetieth pass). Before 0.5.164 the three commands were looked
+# up on the caller's PATH as-is. Shown on 0.5.163: with a `.` in PATH, or an empty entry
+# (`PATH=/usr/bin:/bin:`, which `PATH=$PATH:$EXTRA` makes when EXTRA is empty), a planted
+# `vulkaninfo` in the folder the tool was started from ran; with a folder on PATH that other
+# accounts can write, their `lspci` ran. Both ran as the person running the inventory (on a
+# rig, the account that holds the worker key). Now only absolute PATH entries are searched,
+# and a copy is used only when `run-files-v1` finds nothing wrong with it.
+TOOL_PATH_RULE = "tool-path-v1"
+DEFAULT_PATH = "/usr/bin:/bin"
+
+
+def _absolute_entries(path_value: str) -> list[str]:
+    return [e for e in path_value.split(os.pathsep) if e and os.path.isabs(e)]
+
+
+def find_program(name: str, path_value: str | None = None) -> tuple[str | None, list[str]]:
+    """The first safe copy of `name` on PATH, and a line for every copy passed over."""
+    from app import run_files  # standard library only; imported here to keep startup light
+
+    if path_value is None:
+        path_value = os.environ.get("PATH", DEFAULT_PATH)
+    skipped: list[str] = []
+    for entry in path_value.split(os.pathsep):
+        candidate = os.path.join(entry, name)
+        if not (os.path.isfile(candidate) and os.access(candidate, os.X_OK)):
+            continue
+        if not os.path.isabs(entry):
+            where = "is empty" if not entry else f"{run_files._shown(entry)!r} is relative"
+            skipped.append(f"{run_files._shown(candidate)}: PATH entry {where}; a relative or "
+                           "empty entry means the folder this was started from, so remove "
+                           "it from PATH")
+            continue
+        found = run_files.problems(candidate, f"{name} program")
+        if found:
+            skipped.append(f"{run_files._shown(candidate)}: " + "; ".join(found))
+            continue
+        return candidate, skipped
+    return None, skipped
 
 
 def run_command(argv: list[str], timeout: float = 20.0) -> CommandResult:
     """Run one allowlisted, read-only command without a shell."""
     if tuple(argv) not in ALLOWED_COMMANDS:
         raise ValueError(f"command not allowed: {argv!r}")
-    exe = shutil.which(argv[0])
+    path_value = os.environ.get("PATH", DEFAULT_PATH)
+    exe, skipped = find_program(argv[0], path_value)
     if not exe:
-        return CommandResult(argv, False, None, "", "", "not installed")
-    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C"}
+        error = (f"{TOOL_PATH_RULE}: no safe copy found" if skipped else "not installed")
+        return CommandResult(argv, False, None, "", "", error, None, skipped)
+    env = {"PATH": os.pathsep.join(_absolute_entries(path_value)) or DEFAULT_PATH,
+           "LC_ALL": "C"}
     try:
         proc = subprocess.run([exe, *argv[1:]], capture_output=True, text=True,
                               timeout=timeout, check=False, env=env)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        return CommandResult(argv, True, None, "", "", type(exc).__name__)
+        return CommandResult(argv, True, None, "", "", type(exc).__name__, exe, skipped)
     return CommandResult(argv, True, proc.returncode, proc.stdout[-MAX_OUTPUT:],
-                         proc.stderr[-4000:], None)
+                         proc.stderr[-4000:], None, exe, skipped)
 
 
 # --- parsers -------------------------------------------------------------------------------
@@ -215,7 +260,12 @@ def _findings(results: dict[tuple[str, ...], CommandResult], pci: list[dict[str,
         out.append({"level": level, "msg": msg})
 
     for argv, res in results.items():
-        if not res.available:
+        for line in res.skipped:
+            add("warn", f"`{argv[0]}`: passed over {line} ({TOOL_PATH_RULE}).")
+        if not res.available and res.skipped:
+            add("warn", f"`{argv[0]}` was not run: every copy on PATH was passed over (see "
+                        "above). Fix PATH or the permissions, then run this again.")
+        elif not res.available:
             pkg = INSTALL_HINTS.get(argv[0], "?")
             add("warn", f"`{argv[0]}` isn't installed (Ubuntu package: {pkg}). Installing it is "
                         "your call; this tool never installs anything.")
@@ -307,7 +357,8 @@ def collect_inventory(*, runner: Callable[[list[str]], CommandResult] = run_comm
         },
         "findings": _findings(results, pci, vk, dri),
         "commands": {" ".join(argv): {"available": r.available, "returncode": r.returncode,
-                                      "error": r.error, "stdout": r.stdout, "stderr": r.stderr}
+                                      "error": r.error, "stdout": r.stdout, "stderr": r.stderr,
+                                      "program": r.program, "skipped": list(r.skipped)}
                      for argv, r in results.items()},
     }
     return _redactor(hostname, username)(report)

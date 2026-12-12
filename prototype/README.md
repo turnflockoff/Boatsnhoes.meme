@@ -1961,6 +1961,22 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## Which `lspci`, `vulkaninfo` and `uname` the rig tools run (0.5.164, `tool-path-v1`)
+
+Code audit, ninetieth pass: the follow-up to 0.5.163's question "which file really runs?", asked of the last two tools that start a program by name. `python -m app.hw_inventory` (the rig inventory) and `python3 -m app.gpu_probe_cli` (the volunteer probe on /contribute) start `uname -r`, `lspci -nnk` and `vulkaninfo --summary`, and looked those names up on your PATH as-is. Shown on 0.5.163 on the cloud machine, each with a fake that prints a marker:
+
+- **A `.` in PATH** (`PATH=.:/usr/bin:/bin`): a `vulkaninfo` file in the folder the tool was started from ran.
+- **An empty PATH entry** (`PATH=/usr/bin:/bin:`, an easy slip: `export PATH=$PATH:$EXTRA` with EXTRA empty leaves one). An empty entry means "the folder you're in", so the same planted `vulkaninfo` ran.
+- **A PATH folder other accounts can write** (a shared tools folder after `chmod 777`): another account's `lspci` there ran.
+
+Each ran as the person running the tool, which on a rig is the account holding the worker key, and a faked inventory is also faked Phase 3 evidence.
+
+Now only absolute PATH entries are searched, and a copy is used only when `run-files-v1` finds nothing wrong with it: a regular file, owned by you or root, that nobody else can change, in folders nobody else can change (a sticky folder like `/tmp` is fine for your own file). Copies passed over are skipped, not fatal: the next safe one on PATH runs. The program gets only the absolute PATH entries. The inventory's `commands` entries now also hold `program` (the file that ran, or `null`) and `skipped` (one line per copy passed over, saying why and what to fix), and each skipped copy becomes a warning finding. When every copy was passed over, the inventory says so instead of "isn't installed", and the probe's `reason` names them. `phase3_check` ignores the two new fields, so old and new inventories are read the same.
+
+**Proof:** `tests/test_tool_path.py`, 19 tests; **18 fail on 0.5.163** (the other is a guard that a fake in a safe folder really runs, so "the planted one never ran" means something). They cover `.`, empty entries at the start, middle and end, a relative folder, a safe copy after a relative entry, the PATH the program receives, a folder or file others can write, a file another account owns (root-only test with the real `nobody` account), a sticky folder, a link to the system `uname`, the plain system folders, the inventory and probe reports, and the probe run as a real process from a folder holding a planted `vulkaninfo`. Broke the fix on purpose 9 ways: 9 of 9 caught (the first round caught 8; the findings test now requires the passed-over file's own path).
+
+**Limits:** this guards against other accounts and the folder you're standing in, not against root or anything already running as you. A copy in your own folder that you made writable only to yourself is trusted. Linux only, like the inventory. Nothing ran on a GPU.
+
 ## Relative paths to llama-cli and the model (0.5.163, `run-paths-v1`)
 
 Code audit, eighty-ninth pass. llama-cli is started inside a private temporary folder (so the prompt file can be private, `llm-run-v1`), but the worker handed it `LLAMA_CLI` and `MODEL_DIR/<file>` exactly as they were set. A relative path is read from the folder a program runs in, so inside the temporary folder it pointed at nothing. Shown on 0.5.162 with a fake llama-cli that, like the real one, has to open the model it is given:

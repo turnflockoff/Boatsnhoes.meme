@@ -46,8 +46,14 @@ def probe_vulkan(*, runner: Callable[[list[str]], CommandResult] = run_command,
     if hostname is None and usernames is None:
         hostname, usernames = _local_names()
     result = runner(["vulkaninfo", "--summary"])
-    if not result.available:
+    if not result.available and result.skipped:
+        # `tool-path-v1`: copies on PATH that a planted file could be were not run.
         report: dict[str, Any] = {
+            "available": False,
+            "reason": "vulkaninfo was not run: every copy on PATH was passed over ("
+                      + "; ".join(result.skipped) + ")"}
+    elif not result.available:
+        report = {
             "available": False,
             "reason": "vulkaninfo is not installed; install inspection tools first"}
     elif result.returncode is None:
