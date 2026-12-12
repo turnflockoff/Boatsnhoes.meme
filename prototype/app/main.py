@@ -154,7 +154,10 @@ def create_app(settings: Settings | None = None,
                     release_with_work_max=settings.release_with_work_max_seconds,
                     # `audit-tier-v2`: only recent checks count towards leaving "new".
                     trust_window_seconds=audit_policy.trust_days(settings) * 86400)
-    if ledger.is_practice():
+    # `practice-guard-v1`: read once. A ledger can only become a practice ledger while it is
+    # a new file (app/practice_ledger.py), and this one exists now, so this can't change.
+    practice = ledger.is_practice()
+    if practice:
         # `practice-ledger-v1`: right for a rehearsal coordinator, wrong for the real one
         # (nothing earned here can ever be signed or published).
         log.warning("serving a practice ledger: its points are never signed or published; "
@@ -1076,6 +1079,9 @@ def create_app(settings: Settings | None = None,
             out["near_owners_total"] = near_total
         if near:
             out["near_notice"] = owners.near_notice(body.owner, near, near_total)
+        if practice:  # `practice-guard-v1`: only here, so real replies keep their shape
+            out["practice_ledger"] = True
+            out["practice_notice"] = workers.PRACTICE_NOTICE + " Test rigs only."
         return out
 
     @app.post("/v1/workers/register")
@@ -1085,7 +1091,7 @@ def create_app(settings: Settings | None = None,
         if authorization:  # an existing worker updating what it can run
             worker_id = authenticate_worker(authorization, body.worker_id)
             ledger.update_capabilities(worker_id, capabilities, now())
-            return {"worker_id": worker_id, "status": "updated"}
+            return practice_note({"worker_id": worker_id, "status": "updated"})
         if not body.enrollment_code:
             raise HTTPException(status_code=401, detail="enrollment code required "
                                 "(the operator creates one with POST /v1/enrollments)")
@@ -1105,9 +1111,18 @@ def create_app(settings: Settings | None = None,
         if outcome == "revoked":
             raise HTTPException(status_code=403, detail="worker is revoked")
         log.info("worker enrolled", extra={"worker_id": body.worker_id})
-        return {"worker_id": body.worker_id, "status": "registered", "owner": owner,
-                "worker_key": key,
-                "notice": "Shown once. Keep it private; the coordinator stores only its hash."}
+        return practice_note({
+            "worker_id": body.worker_id, "status": "registered", "owner": owner,
+            "worker_key": key,
+            "notice": "Shown once. Keep it private; the coordinator stores only its hash."})
+
+    def practice_note(reply: dict[str, Any]) -> dict[str, Any]:
+        """`practice-guard-v1`: a rig registering on a practice ledger is told so (the worker
+        prints it on every start). Real ledgers' replies keep their exact shape."""
+        if practice:
+            reply["practice_ledger"] = True
+            reply["practice_notice"] = workers.PRACTICE_NOTICE
+        return reply
 
     @app.post("/v1/workers/{worker_id}/revoke")
     def revoke_worker(worker_id: str,

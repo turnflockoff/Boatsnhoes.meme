@@ -401,6 +401,20 @@ def load_or_pin_coordinator_key(client: httpx.Client, pin_file: Path,
     return served
 
 
+PRACTICE_GUARD_RULE = "practice-guard-v1"
+
+
+def note_practice(body: Any) -> None:
+    """`practice-guard-v1`: say so, in the worker's own words, when the coordinator answers
+    that it runs a practice ledger (for rehearsals): nothing earned there is ever signed or
+    published. Only a JSON `true` counts, and nothing the coordinator wrote is printed."""
+    if isinstance(body, dict) and body.get("practice_ledger") is True:
+        print("WARNING: this is a PRACTICE coordinator (a rehearsal ledger). Points this rig "
+              "earns here are never signed or published. If you expected real points, stop "
+              f"the worker and ask the operator to check their DATABASE_PATH "
+              f"({PRACTICE_GUARD_RULE}).")
+
+
 def load_or_enroll(client: httpx.Client, worker_id: str, key_file: Path,
                    enrollment_code: str | None, capabilities: list[str]) -> str:
     """Return this worker's key. With a saved key, update capabilities using it.
@@ -413,6 +427,7 @@ def load_or_enroll(client: httpx.Client, worker_id: str, key_file: Path,
         if response.status_code != 200:
             raise SystemExit(f"Saved key refused ({response.status_code}): "
                              f"{response.detail()}")
+        note_practice(response.json())
         return key
     if not enrollment_code:
         raise SystemExit(f"No key at {key_file}. Ask the operator for a one-time enrollment "
@@ -428,6 +443,7 @@ def load_or_enroll(client: httpx.Client, worker_id: str, key_file: Path,
     except CoordinatorError as exc:
         raise SystemExit(f"Registration failed: {exc}. Nothing was saved.") from exc
     save_key(key_file, key, "worker key")
+    note_practice(response.json())
     return key
 
 

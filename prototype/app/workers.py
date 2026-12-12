@@ -22,7 +22,7 @@ handover key is set (read from `.env` like the coordinator), so a rig that joins
 signing key is already stolen can't be handed the thief's handover key.
 
 CLI (needs the database file, not the API):
-    python -m app.workers enroll --owner alice [--ttl 86400] [--db ./data/prototype.sqlite3]
+    python -m app.workers enroll --owner alice [--ttl 86400] [--practice] [--db ./data/prototype.sqlite3]
     python -m app.workers revoke <worker_id>
     python -m app.workers list
     python -m app.workers near
@@ -31,6 +31,16 @@ CLI (needs the database file, not the API):
 existing labels it is close to (`bobby` next to `bob`, `bob2`, `alcie` next to `alice`), so
 the operator can stop and use the existing label if it's the same person. A hint, never a
 refusal. `near` lists such pairs already in the ledger.
+
+`practice-guard-v1` (0.5.155, code audit eighty-first pass): a practice ledger
+(app/practice_ledger.py) is for rehearsals, and its points are never signed or published.
+If the real coordinator is started with the practice ledger's DATABASE_PATH by mistake,
+inviting a friend's rig there would cost them real work. So `enroll` on a practice ledger
+needs `--practice` and is refused without it (nothing is made), and `--practice` on a real
+ledger is refused too, so the flag can't be passed out of habit. The operator API's
+`POST /v1/enrollments` (which the rehearsal uses) answers `practice_ledger: true` there
+instead, and every registration reply from a practice ledger says so, which the worker
+prints each time it starts (demo_worker.py `note_practice`).
 """
 from __future__ import annotations
 
@@ -52,6 +62,9 @@ from .signing import ManifestSigner, SigningKeyError, fingerprint
 OWNER_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}\Z")
 MIN_TTL, MAX_TTL = 60, 7 * 86400
 HANDOUT_RULE = "handover-handout-v1"
+PRACTICE_GUARD_RULE = "practice-guard-v1"
+PRACTICE_NOTICE = ("This coordinator runs a practice ledger (for rehearsals): points "
+                   "earned here are never signed or published.")
 
 
 def new_enrollment_code() -> str:
@@ -174,6 +187,9 @@ def main(argv: list[str] | None = None) -> int:
     enr = sub.add_parser("enroll", help="make a one-time enrollment code")
     enr.add_argument("--owner", required=True, help="who runs the rig (one label per person)")
     enr.add_argument("--ttl", type=int, default=86400, help="seconds until the code expires")
+    enr.add_argument("--practice", action="store_true",
+                     help="needed (and only allowed) on a practice ledger: the rig is a test "
+                          "rig whose points are never signed or published")
     rev = sub.add_parser("revoke", help="block a worker's key")
     rev.add_argument("worker_id")
     sub.add_parser("list", help="list workers (never shows keys)")
@@ -201,6 +217,21 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "near":
         return print_near(ledger)
     if args.cmd == "enroll":
+        # `practice-guard-v1`: before anything is made.
+        practice = ledger.is_practice()
+        if practice and not args.practice:
+            print(f"refused: {args.db} is a practice ledger (for rehearsals). Points a rig "
+                  "earns there are never signed or published, so a real rig invited here "
+                  "would work for nothing. If this should be the real coordinator, check "
+                  "DATABASE_PATH. If this is a test rig, add --practice "
+                  f"({PRACTICE_GUARD_RULE}). Nothing was made.", file=sys.stderr)
+            return 2
+        if args.practice and not practice:
+            print(f"refused: --practice was given but {args.db} isn't a practice ledger, so "
+                  "this rig's points would count in the real books. Leave out --practice "
+                  "for a real rig; for a test rig, use a practice ledger "
+                  "(python -m app.practice_ledger make). Nothing was made.", file=sys.stderr)
+            return 2
         # `owner-near-v1`: labels this one is close to, looked up before the code exists.
         near, near_total = ledger.near_owners(args.owner)
         try:
@@ -215,6 +246,8 @@ def main(argv: list[str] | None = None) -> int:
         print(code)
         print(f"owner={owners.canonical(args.owner)} expires_at={expires_at} (single use; share it privately)",
               file=sys.stderr)
+        if practice:
+            print(f"{PRACTICE_NOTICE} Test rigs only.", file=sys.stderr)
         if near:
             print(owners.near_notice(args.owner, near, near_total), file=sys.stderr)
         # `handover-handout-v1`: read COORDINATOR_SIGNING_KEY_FILE and

@@ -4265,3 +4265,32 @@ How that happens for real: one `.env` copied to both rigs, or no card number on 
 3. **"Only new files" beats "only empty files".** The first version let you mark an empty file, and the real coordinator's file *is* empty on day one. The live test caught it. Making a new file is something you can only do on purpose.
 4. **Old tests can fake a perfect score.** Two tests that checked the old rule name failed on *every* deliberate break, so the first round looked flawless. Always check *which* test caught a break.
 5. **Keep real reports exactly as they were.** The new field only appears on practice reports, so every report already signed or published keeps the same hash.
+
+## 2026-12-12 — 0.5.155: real rigs are told when they join a practice ledger (`practice-guard-v1`, code audit eighty-first pass)
+
+**Why this, this hour.** CI on 0.5.154 (`859639e`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it only waits for your review) and `main` is already merged in. Every unchecked task still needs the rig or a decision from you. Last hour made practice ledgers and guarded one direction (a rehearsal on the real ledger). The other direction, the real coordinator started on the practice file, got only one line in the server log. This closes that.
+
+**The problem, in plain words.** Say you start the real coordinator with `DATABASE_PATH=./data/practice.sqlite3` by mistake (copied from the rehearsal instructions). Everything looks normal. You run `python -m app.workers enroll --owner friend`, send the code, your friend's rig joins and runs real jobs for days. At the end of the period, signing is refused: points on a practice ledger are never signed. Your friend's work is stuck, and nothing they saw ever said so. **Shown on 0.5.154 by the new tests:** `enroll` on a practice ledger made a code with no word about it, and neither the registration reply nor the worker said anything.
+
+**What shipped**
+- `python -m app.workers enroll` on a practice ledger is **refused unless you add `--practice`** (exit 2, nothing made; the message says to check `DATABASE_PATH`). `--practice` on a real ledger is **refused too**, so the flag can't become a habit and a test rig can't slip into the real books that way.
+- `POST /v1/enrollments` (what the rehearsal uses) on a practice ledger answers `practice_ledger: true` plus a notice. Not refused, so rehearsals keep working.
+- Every registration reply on a practice ledger (first join, and each later start with a saved key) carries `practice_ledger: true`, and **`demo_worker.py` prints a WARNING every time it starts there**, in its own fixed words: "this is a PRACTICE coordinator ... never signed or published ... ask the operator to check their DATABASE_PATH". Only a JSON `true` counts; nothing the coordinator wrote is printed.
+- Real ledgers are untouched: same replies, same keys, same output.
+- Docs: prototype README (new section), USER_TODO (what to do if a friend's worker says "PRACTICE coordinator"), TASKS, ROADMAP, changelog.
+
+**Proof**
+- `tests/test_practice_guard.py`: **19 tests, 13 fail on 0.5.154.** The other 6 check that real ledgers and the rehearsal are unchanged, so they pass on both, as they should.
+- **Broke the new code on purpose 14 ways: 14 of 14 caught** (CLI practice check off, either refusal off, refusal exiting 0, CLI notice dropped, API note off, registration note off or always on, the saved-key path unwrapped, the startup read wrong, the worker trusting any truthy value, either worker path silent, the worker echoing the coordinator's text).
+- **Real `uvicorn` coordinators** on this cloud machine. Practice ledger: `enroll` without `--practice` refused (exit 2); with it, a code; the real `demo_worker.py` printed the WARNING on its first registration and again on its next start with the saved key; the API reply had the flag; a live rehearsal still passed **29 of 29**. Real ledger: `--practice` refused, normal `enroll` worked, the worker printed no warning. No tracebacks in any coordinator log.
+- Lint (ruff): the new test file is clean; the only warnings in changed files are older import-order ones in lines I didn't touch.
+- **Full suite (one process, in a venv, umask 022, `ulimit -n 1024`): 4,197 passed, 4 skipped, 0 failed** (9 m 36 s; 4,178 before + the 19 new ones). The 761 tests that read the docs were run again after the doc edits: all pass.
+
+**Honest limits.** The rig's warning trusts the coordinator: one that leaves the flag out says nothing (job signatures and the pinned key are unchanged, so it still can't fake jobs). A rig invited through the API instead of the CLI is told, not refused. Software only; nothing ran on a GPU.
+
+**What you learned**
+1. **Every guard has an opposite.** Last hour stopped "test stuff in the real books". This hour is the mirror image: "real stuff in the test books". When you fix one direction of a mix-up, ask what the reverse looks like.
+2. **Warn the person who pays for the mistake.** The operator's log already had a warning, but the operator isn't the one who loses work: the friend running the rig is. So the rig itself now says it, every time it starts.
+3. **A flag that's required in one place should be refused in the other.** If `--practice` were just allowed everywhere, people would add it every time "to be safe" and it would stop meaning anything.
+4. **Keep the happy path byte-for-byte the same.** Real ledgers get exactly the replies they got before, and 6 of the new tests exist only to prove that.
+5. **Never print what the other side wrote when you don't have to.** The worker prints its own fixed sentence, not the coordinator's `practice_notice`, so a hostile coordinator can't use the warning to put text on someone's screen.
