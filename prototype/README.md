@@ -1967,6 +1967,33 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## GPU driver files and shader cache other accounts can change are never loaded (0.5.175, `gpu-files-v1`)
+
+Code audit, ninety-ninth pass. `run-files-v1` checks the llama-cli program and the model file. But llama-cli (llama.cpp's Vulkan build) also loads a **GPU driver** into itself, and `llm_runner` passes it the settings that choose one: `VK_DRIVER_FILES` and its older name `VK_ICD_FILENAMES`. Each names driver *manifests* (small JSON files) or folders of them, and each manifest names a library (`library_path`) the Vulkan loader opens inside llama-cli, where its code runs at once, as you, with the prompt in hand. Shown on 0.5.174 on this cloud machine with the **real Vulkan loader** (libvulkan 1.3.275), a stand-in llama-cli that starts Vulkan the way llama.cpp does, and the real `nobody` account:
+
+- `VK_DRIVER_FILES=/tmp/bnh-gpu-repro/icd.d`, a shared drivers folder (`chmod 777`, no sticky bit);
+- `nobody` copied in `libvk_fast.so` and wrote `fast_icd.json` naming `./libvk_fast.so`;
+- `run_files.check(llama-cli, model)` found nothing wrong; `llm_runner.run(..., "the REAL hidden-test prompt")` ran, and the planted library wrote `uid=0 read prompt: the REAL hidden-test prompt` to a file `nobody` could read.
+
+The same code could as well change the answer, so an honest rig fails its checks. Mesa's shader cache (`MESA_SHADER_CACHE_DIR`; older Mesa: `MESA_GLSL_CACHE_DIR`) is the same kind of hole one step removed: the compiled GPU programs in it are loaded back without being rebuilt.
+
+Now (`app/gpu_files.py`), checked before every AI job (in `llm_runner.run`, on the settings llama-cli actually gets, before the prompt is written) and when the worker starts:
+
+- every `VK_DRIVER_FILES` / `VK_ICD_FILENAMES` entry (colon-separated) must be a full path that exists (llama-cli runs in a private folder, so a relative one would point at nothing);
+- a manifest must pass `run-files-v1` and be a driver manifest; its `library_path` is a bare name (the system's own library lookup; llama-cli gets no `LD_LIBRARY_PATH`) or a file that passes `run-files-v1` too (a relative one is read next to the manifest, as the loader does);
+- a drivers folder must be yours or root's and **nobody else may add files to it, sticky bit or not**, because the loader opens every `.json` in it;
+- a shader cache folder must be a full path that already exists (otherwise another account could make it first), yours or root's, nobody else may add files to it or its `mesa_shader_cache*` entries (none may be a link), and no folder above it may let others swap it;
+- Mesa and RADV settings that make the driver read files from a place named in them (`MESA_SHADER_READ_PATH`, `MESA_SPIRV_READ_PATH`, `MESA_DISK_CACHE_READ_ONLY_FOZ_DBS`, `MESA_DISK_CACHE_READ_ONLY_FOZ_DBS_DYNAMIC_LIST`, `RADV_SPM_COUNTERS_CONFIG`, `RADV_FORCE_VRS_CONFIG_FILE`) are **never passed** to llama-cli; the worker prints a note at start when one is set;
+- a problem means the worker stops offering `llm:generate` and prints the `gpu-files-v1` reason with the fix at start; a job it already took is refused without starting llama-cli or writing the prompt.
+
+Also fixed: the worker's start-up note used to list only `run-files-v1` refusals, so last hour's `tmp-dir-v1` refusal switched AI jobs off **silently** (the section below said it printed; it didn't). It now lists `run-files-v1`, `tmp-dir-v1` and `gpu-files-v1`.
+
+Check your shell on its own: `python -m app.gpu_files` prints `OK (gpu-files-v1): ...` and exits 0, or every problem and the fix and exits 1.
+
+**Proof:** the run above, after the fix: refused (`other users can add files to the Vulkan drivers folder named by VK_DRIVER_FILES ...; run: chmod go-w ...`), no prompt written, nothing stolen; the owner's own drivers folder (`chmod 755`) passes. `tests/test_gpu_files.py`, 44 tests; two use the real Vulkan loader and a compiled planted library (with the real `nobody` account when run as root): one replays the old hole and passes on purpose, the other shows it refused. With the module present but not wired in (0.5.174's `llm_runner`, `tasks` and worker), **6 fail**. 16 deliberate breaks of the fix: 15 caught on the first try; the miss (a manifest whose `"ICD"` is text) now has a test.
+
+**Limits:** like the other file rules, this protects you from *other accounts*, not from root or programs running as you. A bare `library_path` and the system's default driver list are root's own files and aren't re-checked. Mesa's default cache (`~/.cache/mesa_shader_cache`; llama-cli gets no `XDG_CACHE_HOME`) is in your own home folder and isn't checked; files inside a cache folder aren't checked one by one. `VK_ADD_DRIVER_FILES`, `VK_LAYER_PATH` and the other `VK_*` settings were already never passed to llama-cli. No GPU, real driver or Mesa ran here: only the loader.
+
 ## AI job prompts are only written where no other account can swap them (0.5.174, `tmp-dir-v1`)
 
 Code audit, ninety-eighth pass. The last three hours checked shell settings that change where a request goes, who counts as the coordinator and who can read the traffic. One more shell setting decides where the worker writes **every AI job's prompt**: `TMPDIR` (else `TEMP`, `TMP`, else `/tmp`). `llm_runner` puts the prompt (hidden tests included) in `prompt.txt` inside a private `bnh-llm-*` folder there and tells llama-cli to read that path. The private folder is made safely (random name, owner-only), but in a shared folder **without the sticky bit** other accounts may rename what is in it. Shown on 0.5.173 on this cloud machine, with the real `nobody` account and a stand-in llama-cli that prints the prompt file it is given after a 1.5-second "model load":
@@ -1983,7 +2010,7 @@ Now (`app/tmp_dir.py`), for all three:
 - it must belong to you or root, and if other accounts can add files to it (permission bits or an access list) it must have the sticky bit, as `/tmp` does; then nobody else can rename or remove what we put there;
 - no folder above it (as written and behind links) may let others swap it, the same rule `run-files-v1` uses for the folders above llama-cli;
 - the private folder made in it is checked again once made: a folder, yours, owner-only;
-- a problem stops that step before anything is written: the worker stops offering `llm:generate` (at start it prints the `tmp-dir-v1` reason with the fix) and refuses a job it already took without starting llama-cli; a ledger copy or backup is not opened; the rehearsal doesn't start. The message names the variable and the fix (`chmod +t <folder>`, or `mkdir -m 700 ~/tmp; export TMPDIR=~/tmp`).
+- a problem stops that step before anything is written: the worker stops offering `llm:generate` (since 0.5.175 it also prints the `tmp-dir-v1` reason with the fix at start; before, that note was missing) and refuses a job it already took without starting llama-cli; a ledger copy or backup is not opened; the rehearsal doesn't start. The message names the variable and the fix (`chmod +t <folder>`, or `mkdir -m 700 ~/tmp; export TMPDIR=~/tmp`).
 
 Check your shell on its own, without writing anything: `python -m app.tmp_dir` prints `OK (tmp-dir-v1): ...` and exits 0, or every problem and the fix and exits 1.
 

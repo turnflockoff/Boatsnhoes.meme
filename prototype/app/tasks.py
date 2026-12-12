@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import llm_runner, model_registry, run_files, tmp_dir
+from . import gpu_files, llm_runner, model_registry, run_files, tmp_dir
 
 
 class TaskError(ValueError):
@@ -600,6 +600,14 @@ class LlmGenerateTask(TaskExecutor):
         found = tmp_dir.problems()
         if found:
             return False, tmp_dir.reason(found)
+        # `gpu-files-v1`: the GPU driver files and shader cache llama-cli would load must be
+        # ones no other account can change (checked on the settings llama-cli actually gets).
+        try:
+            found = gpu_files.problems(llm_runner.child_env(llm_runner.config_from_env()))
+        except llm_runner.RunError as exc:  # checked above; kept so a race can't crash this
+            return False, str(exc)
+        if found:
+            return False, gpu_files.reason(found)
         return True, f"{len(safe)} model(s) ready"
 
     def execute(self, payload: str) -> str:

@@ -41,8 +41,9 @@ from urllib.parse import urlsplit
 import httpx
 from dotenv import find_dotenv, load_dotenv
 
-from app import (ca_file, card_lock, child_guard, code_files, llm_runner, model_registry, net_route,
-                 run_files, schemas, secret_file, settings_names, tasks, worker_lock)
+from app import (ca_file, card_lock, child_guard, code_files, gpu_files, llm_runner, model_registry,
+                 net_route, run_files, schemas, secret_file, settings_names, tasks, tmp_dir,
+                 worker_lock)
 from app.key_rotation import RotationError, check_announcement, follow_chain
 from app.security import sha256_text
 from app.signing import fingerprint, parse_public_key, verify_manifest
@@ -58,15 +59,25 @@ def supported_tasks() -> set[str]:
     return {name for name, ex in tasks.EXECUTORS.items() if ex.available()[0]}
 
 
+# The file rules whose refusal is worth a note at start-up: each means "set up for AI jobs,
+# but another account could change something the job reads". Before 0.5.175 only
+# `run-files-v1` was listed, so a `tmp-dir-v1` refusal switched AI jobs off silently.
+FILE_RULES = (run_files.RULE, tmp_dir.RULE, gpu_files.RULE)
+
+
 def run_file_notes() -> list[str]:
-    """`run-files-v1`: why a task this machine is set up for isn't offered because another
-    account could change its program or model file. Printed when the worker starts, so a
-    rig owner isn't left wondering why no AI jobs arrive."""
+    """`run-files-v1`, `tmp-dir-v1`, `gpu-files-v1`: why a task this machine is set up for
+    isn't offered because another account could change a file it reads (the program, the
+    model, the prompt's folder, the GPU driver or shader cache), plus any GPU driver setting
+    that is held back from llama-cli. Printed when the worker starts, so a rig owner isn't
+    left wondering why no AI jobs arrive."""
     notes = []
     for name, ex in sorted(tasks.EXECUTORS.items()):
         ok, why = ex.available()
-        if not ok and why.startswith(f"{run_files.RULE}:"):
+        if not ok and why.startswith(tuple(f"{rule}:" for rule in FILE_RULES)):
             notes.append(f"{name} is not offered: {why}")
+    for setting in gpu_files.held_back():
+        notes.append(f"{setting} is set but is never passed to llama-cli ({gpu_files.RULE}).")
     return notes
 
 

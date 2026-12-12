@@ -25,6 +25,9 @@ line and the worker's whole environment. This module is the safer way to start i
 * **Never outlives the worker** (`child-stop-v1`, see `app.child_guard`): on Linux llama-cli is
   killed by the kernel if the worker ends for any reason, `kill -9` included, and the worker
   turns SIGTERM/SIGHUP into the same clean stop as Ctrl-C (prompt file deleted).
+* **Driver files nobody else can change** (`gpu-files-v1`, 0.5.175, see `app.gpu_files`): the
+  driver manifests, driver libraries and shader cache folder llama-cli's settings name are
+  checked before it starts, and Mesa/RADV settings that read files from elsewhere are held back.
 * **Full paths** (`run-paths-v1`, 0.5.163): llama-cli runs inside the private folder, so the
   program and model paths are made full from the worker's own folder first (links not
   followed) and a bare program name is never looked up on PATH. Before, the documented
@@ -49,7 +52,7 @@ from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 
-from app import child_guard, settings_names, tmp_dir
+from app import child_guard, gpu_files, settings_names, tmp_dir
 
 RULE = "llm-run-v1"
 CTX_SIZE = 2048
@@ -100,10 +103,12 @@ def config_from_env(env: Mapping[str, str] | None = None) -> RunnerConfig:
 
 
 def child_env(config: RunnerConfig, env: Mapping[str, str] | None = None) -> dict[str, str]:
-    """The only environment llama-cli sees."""
+    """The only environment llama-cli sees. `gpu-files-v1`: driver settings that make it read
+    files from a place named in them (`gpu_files.HELD_BACK`) are never passed."""
     env = os.environ if env is None else env
     out = {name: value for name, value in env.items()
            if (name in _PASS_NAMES or name.startswith(_PASS_PREFIXES))
+           and name not in gpu_files.HELD_BACK
            and not settings_names.looks_secret(name)}
     if config.vk_device is not None:
         out["GGML_VK_VISIBLE_DEVICES"] = str(config.vk_device)
@@ -144,6 +149,12 @@ def run(binary: str, model_path: Path, prompt: str, *, max_tokens: int, seed: in
     # looked up on PATH: the program that runs is the one the caller checked.
     binary = os.path.abspath(binary)
     model_path = Path(os.path.abspath(model_path))
+    # `gpu-files-v1`: llama-cli loads GPU driver code and compiled shaders from the places its
+    # own settings name; if another account could change them, it doesn't start (and the
+    # prompt is never written). Before 0.5.175 a planted "driver" read hidden-test prompts.
+    found = gpu_files.problems(child_env(config, env))
+    if found:
+        raise RunError(gpu_files.reason(found))
     # `tmp-dir-v1`: the private folder is made only in a temporary folder no other account
     # can swap files in; before 0.5.174 a shared TMPDIR let one put its own prompt there.
     with ExitStack() as stack:  # the folder is removed afterwards, like TemporaryDirectory

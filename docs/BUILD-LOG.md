@@ -4982,3 +4982,44 @@ So another account on a shared rig could make every AI job answer the wrong ques
 3. **Check the thing you'll actually use.** We pick the folder once and pass it to `tempfile` by name, so the folder we checked is the one the files go into, not whatever Python picks a second time.
 4. **Turn a found problem into a feature switch-off, not a crash.** An unsafe temporary folder makes the rig stop offering AI jobs and print the fix, the same way an unsafe llama-cli file already does.
 5. **Let your break-it tests find gaps in your tests.** Breaking the fix 11 ways showed one backstop no test covered; now one does.
+
+## 2026-12-12 — 0.5.175: GPU driver files and shader cache other accounts can change are never loaded (`gpu-files-v1`, code audit ninety-ninth pass)
+
+**Why this, this hour.** CI on 0.5.174 (`d92cc9f`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, so this is another audit pass. The last few passes asked "which shell settings change what a program trusts?". The next one over: llama-cli doesn't only run its own code. On the RX 470s it loads a **GPU driver** into itself, and the worker passes it the settings that say which one.
+
+**The problem, in plain words.** `VK_DRIVER_FILES` (older name `VK_ICD_FILENAMES`) names small JSON "manifests", or folders of them. Each manifest names a driver library, and the Vulkan loader opens that library *inside llama-cli*: its code runs at once, as you, while llama-cli holds the prompt. The `run-files-v1` check (0.5.137) looked at llama-cli and the model file, never at these. Shown on 0.5.174 on this cloud machine with the **real Vulkan loader** (libvulkan 1.3.275), a stand-in llama-cli that starts Vulkan the way llama.cpp does, and the real `nobody` account:
+
+```
+mkdir -m 777 /tmp/bnh-gpu-repro/icd.d          (a shared drivers folder, no sticky bit)
+nobody: cp evil.so icd.d/libvk_fast.so; write icd.d/fast_icd.json -> "./libvk_fast.so"
+run_files.check(llama-cli, model)  -> []        (nothing wrong as far as it could see)
+VK_DRIVER_FILES=/tmp/bnh-gpu-repro/icd.d llm_runner.run(..., "the REAL hidden-test prompt")
+  -> stolen.txt: "uid=0 read prompt: the REAL hidden-test prompt"
+```
+
+The planted code could just as easily change the answer, so your rig would fail its checks. Mesa's shader cache (`MESA_SHADER_CACHE_DIR`) is the same idea one step removed: compiled GPU programs are loaded back from it without being rebuilt.
+
+**What shipped**
+- `app/gpu_files.py`: checks every driver manifest named by `VK_DRIVER_FILES`/`VK_ICD_FILENAMES` (full path, exists, safe from other accounts by the `run-files-v1` rules), the library each one names (relative paths read next to the manifest, as the loader does; a bare name is the system's own lookup), any drivers folder (nobody else may add files, **sticky bit or not**, because the loader opens every `.json` in it), and a Mesa shader cache folder (must already exist, yours, nobody else can add files, no linked cache inside).
+- Six Mesa/RADV settings that make the driver read files from elsewhere (shader replacement folders, read-only shader databases, two config files) are **never passed** to llama-cli; the worker notes it at start if one is set.
+- Wired in where it can't be skipped: `llm_runner.run` checks the settings llama-cli will actually get, before the prompt is even written (this covers AI jobs and the repeat check); `tasks` stops offering `llm:generate` with the reason; the worker prints it at start.
+- **Found on the way:** the worker's start-up note only listed `run-files-v1` refusals, so last hour's `tmp-dir-v1` refusal switched AI jobs off *silently*, even though last hour's notes said it printed. It now lists all three file rules, with a test.
+- New check on its own: `python -m app.gpu_files`. Docs: prototype README (new section, and the old claim corrected), TASKS, ROADMAP, changelog, status line; version 0.5.175.
+
+**Proof**
+- Confirmed the loader's rules from its own documentation first (manifests can be files or folders, colon-separated, `library_path` relative to the manifest), then reproduced with the real loader (above), so the hole is real and not a guess.
+- After the fix, the same run: refused with `gpu-files-v1: other users can add files to the Vulkan drivers folder ... run: chmod go-w ...`, no prompt file written, nothing stolen. Your own drivers folder (`chmod 755`) still passes. A `MESA_SHADER_CACHE_DIR=/tmp` is refused with "use a folder of your own" (not "chmod /tmp").
+- New `tests/test_gpu_files.py`: **44 tests**. Two use the real loader and a compiled planted library (with `nobody` when run as root): one replays the old hole and passes on purpose, so the danger stays visible; the other shows it refused. With 0.5.174's wiring, **6 fail** (the rest test the new module directly).
+- **Broke the fix on purpose 16 ways: 15 caught.** The miss: a manifest whose `"ICD"` is text instead of a section. Added a test for it; now caught.
+- Lint (ruff): the new file and test are clean; `demo_worker.py`'s 1 import-order warning was there before.
+- One older test (`test_llm_runner`) passed made-up driver paths (a manifest that doesn't exist here, a cache folder not yet made) and the new rule rightly refused them; it now makes real, safe files and still checks that secrets are dropped and driver settings passed.
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 4,625 passed, 5 skipped, 0 failed (11 m 37 s; 4,580 before + 44 new + 1 that `test_cli_help` adds by itself for `python -m app.gpu_files`).** The 26 test files that read the docs, re-run after the doc edits: 672 passed, 2 skipped.
+
+**Honest limits.** Like the other file rules, this protects you from *other accounts*, not from root or programs running as you. The system's own driver list and bare library names are root's files and aren't re-checked. Mesa's default cache in your home folder (`~/.cache/mesa_shader_cache`) isn't checked, and files inside a cache folder aren't checked one by one. Only the Vulkan loader ran here: no GPU, no real driver, no Mesa. Phase 3 on the real rig is still where we learn which settings the RX 470s actually need.
+
+**What you learned**
+1. **A program is more than its own file.** llama-cli loads a GPU driver into itself, and that driver's code runs with all of llama-cli's access. Checking the program file alone left a side door open.
+2. **Settings that name files are settings that load code.** `VK_DRIVER_FILES` looks like a harmless "which driver" switch, but whoever can change the file it points to decides what runs.
+3. **The sticky bit protects existing files, not the folder's contents list.** In `/tmp` nobody can rename *your* files, but anyone can *add* theirs, and the Vulkan loader opens every `.json` it finds. So for a drivers folder "sticky" isn't enough.
+4. **Check the settings the child actually gets.** The worker checks the trimmed list it hands to llama-cli, so a setting that is held back can't cause a false alarm, and one that is passed can't slip by.
+5. **Re-read your own past claims.** Last hour's notes said the worker "prints why" for a `TMPDIR` problem; it didn't. A new test now holds it to that.
