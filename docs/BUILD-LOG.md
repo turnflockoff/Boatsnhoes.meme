@@ -4877,3 +4877,30 @@ The file's own permissions were fine; the folder wasn't. Same story for `challen
 3. **Sticky folders help files, not certificate folders.** In `/tmp` (sticky) others can't remove *your* file, but they can still *add* their own. For a folder of certificates, adding one is the whole attack.
 4. **Check the thing you'll actually use.** We hand httpx the exact list we checked instead of letting it re-read the variable later, so "what we checked" and "what we trust" can't drift apart.
 5. **Don't load what you won't use.** Plain http never checks certificates, so reading the setting there could only cause a crash (it did). Skipping it fixed a real bug for free.
+
+## 2026-12-12 — 0.5.172: CI green again: GitHub's runner leaves its certificates open (`ca-file-v1` CI fix)
+
+**Why this, this hour.** PR #5's `test` job failed on 0.5.171 (`fd433c6`) in both runs: **1 failed, 4,533 passed**. A failing PR comes first, so no new feature this hour.
+
+**What was wrong, in plain words.** Last hour's new test `test_the_system_certificate_folder_passes` assumes the machine's own `/etc/ssl/certs` is closed to other accounts. On this cloud machine it is (`/usr/share` is `755`). On GitHub's runner it isn't: the CI log lists `/usr/share`, `/usr/share/ca-certificates`, `.../mozilla` and every `.crt` file in it as changeable by other accounts (`/` and `/usr` are fine). So the check was **right**; the test's assumption was wrong for that machine. It's the same thing CI already works around for the runner's Python in `/opt/hostedtoolcache` (`code-files-v1`), and the same kind of slip as 0.5.165 (`lspci` on the runner).
+
+**What shipped**
+- `python -m app.ca_file`: checks the shell's `SSL_CERT_FILE`/`SSL_CERT_DIR` on its own, exactly as an https run would, without sending anything. `OK (ca-file-v1): ...` and exit 0, or every problem plus the `chmod go-w` fix and exit 1.
+- `.github/workflows/prototype-ci.yml`: a new step closes `/etc/ssl/certs`, `/usr/share/ca-certificates` (and `/usr/local/share/ca-certificates` if present) and every folder above them (removing access lists, then `chmod go-w`), then runs `SSL_CERT_DIR=/etc/ssl/certs python -m app.ca_file`. If the runner image ever opens something else, that step fails with the exact path and fix, before the tests.
+- No test was skipped, loosened or deleted. `ca_file`'s rules are unchanged.
+- Docs: prototype README (how to run the check, why CI does this), TASKS, ROADMAP, changelog; version 0.5.172.
+
+**Proof**
+- Root cause first: pulled the failing job's log through the API and grouped every flagged path. All of them are under `/usr/share`.
+- **Reproduced here:** opened `/usr/share` and the certificates the way the runner has them → `115 problem(s)`, the same first message as CI (`/etc/ssl/certs/002c0b4f.0` → `GlobalSign_Root_R46.crt`), and the same test failed. Ran the new workflow step verbatim → `OK (ca-file-v1) ... (/etc/ssl/certs)`, and the test passed. This machine's permissions are back to `755`/`644`.
+- New tests first, and they failed before `main()` existed (3 failed), then passed: `tests/test_ca_file.py` now **37 tests: 36 passed, 1 skipped**.
+- `python -m app.workflow_check`: OK, 32 pass (actions still pinned, token read-only).
+- **Full suite (umask 022, no .pyc files, like CI): 4,544 passed, 5 skipped, 0 failed (12 m 43 s; 4,540 before + 3 new + the system-certificate test, which this machine already passed).** The 26 test files that read the docs or the workflow, re-run after the doc edits: 739 passed, 2 skipped.
+
+**Honest limits.** The CI step changes permissions on GitHub's throwaway runner only. It doesn't touch the live site, Netlify or anyone's machine. I can't run GitHub's runner from here, so the real proof is the next CI run on this push. Nothing ran on a GPU.
+
+**What you learned**
+1. **A test that reads the real machine is really testing that machine.** "The system certificate folder passes" was true here and false on GitHub's runner. Same code, different computer.
+2. **When a security check fails, first ask "is it right?"** Here it was: on that runner, another account really could swap a certificate. Turning the check off would have hidden a real (if harmless, throwaway) hole.
+3. **Fix the environment, not the test.** CI now closes the folders with the fix the check itself prints, then proves it by running the check before any test.
+4. **Reproduce before you fix.** Opening `/usr/share` here to match the runner gave the exact same error. That's how I know the fix targets the real cause and isn't a guess.

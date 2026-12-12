@@ -379,7 +379,44 @@ def test_a_certificate_folder_another_account_owns_is_refused(tmp_path: Path,
 
 @pytest.mark.skipif(not Path("/etc/ssl/certs").is_dir(), reason="no system certificate folder")
 def test_the_system_certificate_folder_passes() -> None:
+    """On GitHub's runner, /usr/share (where these links point) comes open to other
+    accounts; CI closes it with the printed fix and checks it before the tests run."""
     assert ca_file.problems({"SSL_CERT_DIR": "/etc/ssl/certs"}) == []
+
+
+# ---- python -m app.ca_file: check this shell's setting on its own -----------------------
+
+def test_the_command_says_ok_for_the_built_in_list(monkeypatch: pytest.MonkeyPatch,
+                                                   capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.delenv("SSL_CERT_FILE", raising=False)
+    monkeypatch.delenv("SSL_CERT_DIR", raising=False)
+    assert ca_file.main([]) == 0
+    assert "built-in list" in capsys.readouterr().out
+
+
+def test_the_command_says_ok_for_a_safe_folder(tmp_path: Path, pki: dict[str, Any],
+                                               monkeypatch: pytest.MonkeyPatch,
+                                               capsys: pytest.CaptureFixture[str]) -> None:
+    folder = _cert_dir(tmp_path, pki)
+    monkeypatch.delenv("SSL_CERT_FILE", raising=False)
+    monkeypatch.setenv("SSL_CERT_DIR", str(folder))
+    assert ca_file.main([]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("OK (ca-file-v1)") and "SSL_CERT_DIR" in out
+
+
+def test_the_command_fails_with_every_problem_and_the_fix(tmp_path: Path, pki: dict[str, Any],
+                                                          monkeypatch: pytest.MonkeyPatch,
+                                                          capsys: pytest.CaptureFixture[str]
+                                                          ) -> None:
+    folder = _cert_dir(tmp_path, pki)
+    folder.chmod(0o777)
+    monkeypatch.delenv("SSL_CERT_FILE", raising=False)
+    monkeypatch.setenv("SSL_CERT_DIR", str(folder))
+    assert ca_file.main([]) == 1
+    out = capsys.readouterr().out
+    assert "problem(s) (ca-file-v1)" in out and "chmod go-w" in out
+    assert "Nothing was sent" in out
 
 
 # ---- the operator tools, with a real https impostor -------------------------------------

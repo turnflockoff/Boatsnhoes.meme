@@ -70,6 +70,24 @@ jobs:
             sudo chmod go-w "$folder"
           done
           python -m app.code_files
+      # ca-file-v1: GitHub's runner image also leaves /usr/share open to other accounts,
+      # including the certificates /etc/ssl/certs links to, so the system certificate
+      # folder (rightly) fails the check. Close the certificates and every folder above
+      # them with the fix the check prints, then run the check on its own.
+      - name: Close CI's system certificates to other accounts, then check them (ca-file-v1)
+        run: |
+          for top in /etc/ssl/certs /usr/share/ca-certificates /usr/local/share/ca-certificates; do
+            [ -d "$top" ] || continue
+            if command -v setfacl >/dev/null; then sudo setfacl -R -b "$top"; fi
+            sudo chmod -R go-w "$top"
+            folder="$top"
+            while [ "$folder" != "/" ]; do
+              folder="$(dirname "$folder")"
+              if command -v setfacl >/dev/null; then sudo setfacl -b "$folder"; fi
+              sudo chmod go-w "$folder"
+            done
+          done
+          SSL_CERT_FILE= SSL_CERT_DIR=/etc/ssl/certs python -m app.ca_file
       # Python writes new .pyc caches while importing, and new files under the runner's
       # Python come out writable by others even with umask 022, reopening what the step
       # above closed (code-files-v1). So the tests write no .pyc files at all.

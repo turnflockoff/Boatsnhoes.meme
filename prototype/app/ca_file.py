@@ -220,3 +220,32 @@ def tls_context(url: str, environ: Mapping[str, str] | None = None) -> ssl.SSLCo
 def check(url: str, environ: Mapping[str, str] | None = None) -> None:
     """Raise CertFileError when `tls_context(url)` would; return None otherwise."""
     tls_context(url, environ)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """`python -m app.ca_file`: check this shell's certificate setting on its own, the
+    same way an https run would, without sending anything. CI runs it after closing the
+    runner's system certificates (GitHub's image leaves /usr/share open to others)."""
+    import argparse
+    parser = argparse.ArgumentParser(
+        prog="python -m app.ca_file",
+        description=f"Check that no other account on this machine can change the "
+                    f"certificates https would trust ({FILE_VAR} or {DIR_VAR}; {RULE}).")
+    parser.parse_args(argv)
+    chosen = in_use()
+    if chosen is None:
+        print(f"OK ({RULE}): neither {FILE_VAR} nor {DIR_VAR} is set; https uses the "
+              f"built-in list.")
+        return 0
+    name, value = chosen
+    found = problems()
+    if found:
+        print(f"{len(found)} problem(s) ({RULE}):\n{reason(name, found)}")
+        return 1
+    print(f"OK ({RULE}): no other account can change the certificates {name} names "
+          f"({_shown(value)}).")
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
