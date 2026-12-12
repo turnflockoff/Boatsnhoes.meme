@@ -382,6 +382,18 @@ HELD_RELEASED_ON_BEAT = "held_released_on_beat"
 HELD_INDEXES = (
     "CREATE INDEX IF NOT EXISTS jobs_held ON jobs(release_at) WHERE release_at IS NOT NULL",
 )
+# `rhythm-index-v1` (code audit, eighty-fourth pass; ledger format 4): `_rhythm` runs on
+# every new normal job (and on the release timer) and asks for the newest
+# WORK_WINDOW_SAMPLE normal jobs of one task type. Without this index SQLite read and sorted
+# every job in the ledger to answer, so queuing one job cost more the bigger the ledger got
+# (shown on 0.5.157 with a real coordinator: 1,500 jobs took 5.0 s to queue on an empty
+# ledger and 12.8 s once it held 7,500; SQLite's instruction count for one job was 67 times
+# higher at 20,000 jobs than at 300). With it, SQLite reads just those rows, in order.
+# Partial (normal work only), so hidden tests and re-checks don't make it bigger.
+RHYTHM_INDEXES = (
+    ("CREATE INDEX IF NOT EXISTS jobs_work_by_type ON jobs(task_type, created_at, job_id) "
+     "WHERE job_kind='work'"),
+)
 # Operator health warns when a held re-check is this many seconds past its release time:
 # the release timer in the coordinator isn't running.
 RELEASE_OVERDUE_SECONDS = 60
@@ -666,7 +678,7 @@ class Ledger:
                         db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
             # After the migration, so older databases have the column first.
             db.execute("CREATE UNIQUE INDEX IF NOT EXISTS workers_key_hash ON workers(key_hash)")
-            for ddl in SCALE_INDEXES + WORKER_INDEXES + HELD_INDEXES:
+            for ddl in SCALE_INDEXES + WORKER_INDEXES + HELD_INDEXES + RHYTHM_INDEXES:
                 db.execute(ddl)
             if found < ledger_format.FORMAT:
                 if existed:

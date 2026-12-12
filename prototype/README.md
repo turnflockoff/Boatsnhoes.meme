@@ -1938,6 +1938,16 @@ CI on 0.5.150 failed 2 of 4,129 tests (they pass here because this machine runs 
 
 **Limits:** a process id can be reused by an unrelated program, so in rare cases a stale note could still name a live but unrelated process. A refused run with an unreadable note now takes up to 1 s longer to print its message.
 
+## Queuing a job costs the same on a big ledger (0.5.158, `rhythm-index-v1`, ledger format 4)
+
+Code audit, eighty-fourth pass: run the coordinator for months, not minutes. Does anything a rig or a submitter does every day get slower as the ledger grows?
+
+- **Found on 0.5.157** (real `uvicorn` coordinator and a real worker process, 6 rounds of 1,500 demo jobs): open files stayed at 22, memory at about 80 MB, and a worker's claim-and-submit round took 12 s every time. But queuing the same 1,500 jobs took 5.0, 6.7, 8.3, 9.8, 11.5 and 12.8 s. A profile put 80 % of `POST /v1/jobs` in the work-rhythm check (`release-with-work-v1`, `steady-work-v1`): "the newest 200 normal jobs of this type", asked on every new job, inside the write transaction, with no index to answer it, so SQLite read and sorted every job in the ledger. At 100,000 jobs that one query took about 31 ms while holding the write lock that rigs' submissions wait for.
+- **Now:** a partial index, `jobs_work_by_type` (task type, time, id; normal work only), answers it by reading those 200 rows: 0.04 ms at 100,000 jobs. `POST /v1/jobs` on a 9,000-job ledger: 8.9 ms median before, 2.6 ms after. The soak again: 4.6 to 5.8 s per 1,500 (the rest of that growth is most likely the operator ledger view the soak also calls every 50 jobs, which reads the whole ledger on purpose).
+- **Ledger format 4.** Adding an index changes the ledger's layout, and the rule (`ledger-format-v1`) is one number per layout, so the format goes from 3 to 4. Opening a format-3 ledger builds the index and writes a `ledger_format_upgraded` 3 → 4 event in one locked step. Older code refuses a format-4 ledger, as for any newer one (`python -m app.ledger_format check --db <ledger>` tells you which a file is).
+- **Tests** (`tests/test_rhythm_index.py`, 8): every statement behind queuing, claiming and submitting a job is checked with SQLite's own query plan (none may read a whole jobs, events or submissions table), and the cost of queuing one job is measured with SQLite's own instruction counter, not a stopwatch: on 0.5.157 it was 67 times higher at 20,000 jobs than at 300, now under 2 times. 6 of them fail on 0.5.157.
+- **Not changed:** the operator views (`GET /v1/ledger` with the operator token, `GET /v1/operator/health`) still read the whole ledger on each request (about 35 and 50 ms at 9,000 jobs); they're for one person, behind the token and the request limit. The public ledger was made cheap in 0.5.63 (`ledger-pages-v1`).
+
 ## Every command's `--help` (0.5.157, `help-text-v1`)
 
 Code audit, eighty-third pass: `--help` is the first thing an operator or a volunteer types, often on a rig with nothing else to read. Found on 0.5.156:

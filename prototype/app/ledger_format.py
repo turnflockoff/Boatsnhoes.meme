@@ -48,7 +48,9 @@ adds `jobs.release_at` for re-checks held back until a random later second; 3 = 
 (`owner-aim-v1`), same tables, but `jobs.target` may now hold `owner:<label>` (a hidden
 test aimed at a person). Format-2 code raises on that value inside a rig's "next job"
 request (shown with the 0.5.93 code: the person's other card failed at once, and every
-rig failed once the first pick's turn ran out), so it must not open a format-3 ledger.
+rig failed once the first pick's turn ran out), so it must not open a format-3 ledger;
+4 = 0.5.158 (`rhythm-index-v1`), which adds the `jobs_work_by_type` index so queuing a job
+costs the same on a big ledger as on a small one. The upgrade from 3 only builds the index.
 
 What it can't do: versions from before this rule (0.5.67 and older) don't read the number,
 so they would still open a newer ledger. No coordinator has run for real yet, so no real
@@ -67,7 +69,7 @@ from pathlib import Path
 from typing import Any
 
 RULE = "ledger-format-v1"
-FORMAT = 3
+FORMAT = 4
 UPGRADE_EVENT = "ledger_format_upgraded"
 
 # sha256 of `layout()` for each format. A fresh ledger and an upgraded old one must both
@@ -81,6 +83,10 @@ FINGERPRINTS = {
     # `owner-aim-v1` (0.5.94): no layout change; `jobs.target` may hold `owner:<label>`,
     # which format-2 code can't read (it raises inside rigs' next-job requests).
     3: "ea8b0353b13b113fc4a09dc1f4e9a2a20dd2529e3744a5cdcf156556bcdd0e9b",
+    # `rhythm-index-v1` (0.5.158): the jobs_work_by_type index, so queuing a job no longer
+    # reads every job in the ledger. Format-3 code would run fine on it, but the rule is
+    # one number per layout, so it refuses it like any newer ledger.
+    4: "05af426e6bd6fc2957941745e441ea1799766fd75ab1631da1a528c381dcb037",
 }
 
 

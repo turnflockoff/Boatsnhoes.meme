@@ -4356,3 +4356,40 @@ How that happens for real: one `.env` copied to both rigs, or no card number on 
 3. **A tool that takes no options should still say so.** The volunteer probe silently ran on `--help`. Harmless here (it's read-only), but surprising, and a volunteer can't tell "help" from "it ran".
 4. **Let the test find the commands itself.** Listing 30 tools by hand would go stale the day tool 31 is added. The test looks for every file that can be run with `python -m` and checks them all.
 5. **Don't touch files while a long test run is going.** Same lesson as last hour, learned twice now: anything that swaps files (`git stash`, `git checkout`) under a running suite makes its result meaningless. Compare in a separate copy instead.
+
+## 2026-12-12 — 0.5.158: queuing a job costs the same on a big ledger (`rhythm-index-v1`, ledger format 4, code audit eighty-fourth pass)
+
+**Why this, this hour.** CI on 0.5.157 (`226f1ed`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it only waits for your review) and `main` is already merged in. Every unchecked task still needs the rig or a decision from you. The last many passes looked at one request at a time; nobody had yet run the coordinator and a worker for a long stretch and watched what grows. A coordinator runs for months, so this hour did that.
+
+**How it was looked for (a "soak test").** A real `uvicorn` coordinator and a real `demo_worker.py` process on this cloud machine, 6 rounds of 1,500 demo jobs (9,000 in all). After each round: the coordinator's open files and memory, the worker's open files while it ran, and how long queuing and working each took. Then a profile of the slow part.
+
+**What it showed on 0.5.157**
+- Open files: coordinator 22 after every round, worker 3 to 5. Memory: about 80 MB, flat. Nothing leaks.
+- The worker's claim-and-submit round: 12.0 to 12.3 s every round. The rig's side doesn't slow down.
+- **Queuing the same 1,500 jobs took longer every round: 5.0, 6.7, 8.3, 9.8, 11.5, 12.8 s.**
+- The profile put 80 % of `POST /v1/jobs` in one query. Since 0.5.106/0.5.107 the coordinator checks how normal work arrives (in batches, or on a fixed beat) so held re-checks and hidden tests can come out with it. That check asks for "the newest 200 normal jobs of this type" on every new job. No index answered that, so SQLite read and sorted **every job in the ledger** to find those 200, inside the write lock that rigs' submissions wait for. At 100,000 jobs: about 31 ms per new job; it grows with the ledger forever.
+- Side note, not a project bug: my first soak hung because my own script read the worker's output only after it finished, and the worker stopped once that pipe was full. Fixed in the script (output to a file); mentioned so the "Terminated" in the session isn't a mystery.
+
+**What shipped**
+- A partial index, `jobs_work_by_type` (task type, time, job id; normal work only), so SQLite reads just those 200 rows, already in order.
+- **Ledger format 4.** The project's rule (`ledger-format-v1`) is one format number per layout, and an index is part of the layout. Opening a format-3 ledger builds the index and writes a `ledger_format_upgraded` 3 → 4 event, in one locked step. Code older than this refuses a format-4 ledger, like any newer one. No real coordinator has run yet, so no real ledger needs upgrading.
+- Two older tests (`owner-aim-v1`) pinned "the format is exactly 3"; they now accept a later format.
+- Docs: prototype README (new section), TASKS, ROADMAP, changelog; version 0.5.158.
+
+**Proof**
+- **Same soak after the fix:** queuing 1,500 jobs took 4.6, 4.7, 5.1, 5.5, 5.5, 5.8 s (was 5.0 → 12.8). Open files 22, memory about 80 MB, worker 12 s, as before. The small growth left is most likely the operator ledger view my soak also calls every 50 jobs, which reads the whole ledger on purpose (35 ms at 9,000 jobs).
+- **One route at a time on the same 9,000-job ledgers:** `POST /v1/jobs` median 8.9 ms on 0.5.157, 2.6 ms now. Other routes unchanged.
+- **The query alone at 100,000 jobs:** 30.7 ms without the index (0.5.157), 0.04 ms with it.
+- New `tests/test_rhythm_index.py`: **8 tests, 6 fail on 0.5.157.** They use SQLite's own query plan (no statement behind queuing, claiming or submitting a job may read a whole jobs, events or submissions table) and SQLite's own instruction counter instead of a stopwatch, so a slow CI machine can't make them flaky. On 0.5.157 queuing one job cost **4,200 instructions on a 300-job ledger and 280,000 on a 20,000-job one (67 times)**; now under 2 times. The 2 that pass on 0.5.157 are guards: claiming and submitting were already indexed, and the answer the check gets is the same with or without the index.
+- **Broke the fix on purpose 6 ways, 6 of 6 caught:** index never created; columns in the wrong order (time first); no job id column (ties need a sort again); partial on hidden tests instead of normal work; format number not raised; query rewritten so it no longer matches.
+- **Full suite (one process, in a venv, umask 022, `ulimit -n 1024`): 4,259 passed, 4 skipped, 0 failed** (10 m 24 s; 4,251 before + the 8 new ones). After it, two lint-only edits (parentheses around the index text, three tidy-ups in the new test file); the 5 test files they touch were re-run: 125 passed.
+- Lint (ruff): the new test file is clean; `app/ledger.py` has the same 6 older warnings as before, none in lines I touched. Honest note: an exploratory run of the suite in Python's "dev mode" (to see warnings about files left open) failed 129 tests with "too many open files" (I didn't pin down why dev mode runs out where the normal run doesn't). Tracing showed the open files come from test code (`with sqlite3.connect(...)` doesn't close the connection), not the coordinator, which the soak confirmed. The normal run above is the one that counts.
+
+**Honest limits.** The operator-only views (`GET /v1/ledger` with the token, `GET /v1/operator/health`) still read the whole ledger on each request (about 35 and 50 ms at 9,000 jobs). That's one person behind a token and the request limit, so it was left alone and written down. The soak ran demo jobs on a CPU; nothing ran on a GPU, and 9,000 jobs is about a week of two rigs, not a year.
+
+**What you learned**
+1. **A soak test finds what single tests can't.** Every request was correct; only running thousands in a row showed one getting slower with time.
+2. **An index is a sorted shortcut.** Without one, "newest 200 of this type" means reading every row and sorting them. With one, the database jumps straight to the 200 it needs. 31 ms became 0.04 ms.
+3. **Slow inside a lock is slower for everyone.** The slow query ran while holding the ledger's write lock, so every rig sending a result had to wait for it too.
+4. **Count work, don't time it.** Tests that measure seconds pass on a fast machine and fail on a busy one. SQLite's instruction counter gives the same number everywhere, so the test is fair and stable.
+5. **Changing the file's layout means a new format number.** Even a harmless index counts, because the project's rule says older code must know it's looking at a newer file.

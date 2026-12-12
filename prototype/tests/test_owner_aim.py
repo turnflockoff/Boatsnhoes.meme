@@ -185,7 +185,7 @@ def test_aimed_test_health_counts_owner_aims(tmp_path: Path) -> None:
 # -- ledger format --------------------------------------------------------------------------
 
 def test_owner_targets_raise_the_ledger_format_to_3(tmp_path: Path) -> None:
-    assert ledger_format.FORMAT == 3
+    assert ledger_format.FORMAT >= 3  # 4 since 0.5.158 (`rhythm-index-v1`, an index only)
     # The tables didn't change; a stored value means something new.
     assert ledger_format.FINGERPRINTS[3] == ledger_format.FINGERPRINTS[2]
 
@@ -198,10 +198,10 @@ def test_a_format_2_ledger_is_upgraded_and_the_step_written_down(tmp_path: Path)
     lg = Ledger(path)
     lg.close()
     with closing(sqlite3.connect(path)) as db:
-        assert ledger_format.read(db) == 3
+        assert ledger_format.read(db) == ledger_format.FORMAT
     ups = [json.loads(e["detail"]) for e in lg.events()
            if e["event"] == ledger_format.UPGRADE_EVENT]
-    assert [(u["from"], u["to"]) for u in ups] == [(2, 3)]
+    assert [(u["from"], u["to"]) for u in ups] == [(2, ledger_format.FORMAT)]
 
 
 def test_format_2_code_would_refuse_a_format_3_ledger(tmp_path: Path, monkeypatch) -> None:
