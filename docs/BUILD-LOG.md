@@ -4561,3 +4561,43 @@ While in there I found a second, related hole: `gpu_run` refuses `sudo`, `su`, `
 3. **Check a race by forcing it.** "Someone swaps the link at the worst moment" is hard to hit by chance, so the test swaps it on purpose inside the hashing step, once before and once after.
 4. **A block list must check the real thing, not the label.** Refusing `sudo` by its typed name is like a bouncer checking only the name on the shirt. Following the link to the real file closes that, though a renamed copy still gets through, which is why it's written down as a limit.
 5. **A failing test can be a clue about the code, not just the test setup.** Last hour's one failure looked like "my machine is set up oddly". Taking it seriously found a real bug a rig owner would have hit.
+
+## 2026-12-12 — 0.5.163: AI jobs find llama-cli and the model when the paths are relative (`run-paths-v1`, code audit eighty-ninth pass)
+
+**Why this, this hour.** CI on 0.5.162 (`6434ae7`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it only waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, and last hour left no open lead. Last hour's fix was about *how* `gpu_run` starts a program, so this hour asked the same question of the other place that starts one: the worker running `llama-cli` for an AI job.
+
+**The problem, in plain words.** Since `llm-run-v1` the worker starts llama-cli *inside* a fresh private folder (so the prompt file there can be private). But it handed llama-cli the program and model paths exactly as you set them. A path like `./models/x.gguf` means "starting from the folder you're in", and llama-cli is in the private folder, where there's nothing. Shown on 0.5.162 with a fake llama-cli that, like the real one, has to open its model:
+
+```
+MODEL_DIR=./models   (the Quick start line and .env.example)
+  available():  True, "1 model(s) ready"   <- hashed the right file
+  every job:    llama-cli exited 1         <- llama-cli looked in the private folder
+LLAMA_CLI=bin/llama-cli:   could not start llama-cli (No such file or directory)
+LLAMA_CLI=llama-cli:       checked ./llama-cli, ran a different llama-cli from PATH
+```
+
+The last one is the security side: `run_files` (0.5.137) checks that nobody else can change the program, but it checked the file in the worker's folder while the start looked the bare name up on `PATH`. A test puts the other `llama-cli` in a folder anyone can write; on 0.5.162 that one ran.
+
+None of the existing llama-cli tests saw this because they all use full paths, and their fake llama-cli never opens the model file.
+
+**What shipped**
+- `app/tasks.py`: `LlmGenerateTask` makes the program and model paths full from the worker's own folder *before* checking, hashing and running them, so all three use the same file. Links are not followed (last hour's rule: run the name as written).
+- `app/llm_runner.py`: the runner does the same itself, and never looks a bare name up on `PATH`, so any future caller gets it right too.
+- `.env.example`: one comment saying relative paths count from the folder you start the worker in.
+- Docs: prototype README (new section), TASKS, ROADMAP, changelog and status line; version 0.5.163.
+
+**Proof**
+- New `tests/test_run_paths.py`: **11 tests, 9 fail on 0.5.162.** The 2 that pass there are guards (a missing model is still refused before running; the fake really fails when its model isn't where it was told, so this file can catch the old bug). The fake records which program ran and the hash of the model it actually opened.
+- **Broke the fix on purpose 9 ways: 8 of 8 that touch the fix caught** (each of the four "make it full" steps removed, links followed instead in either place, a bare name looked up on `PATH` again, the private folder dropped). The ninth (falling back to `PATH` when `LLAMA_CLI` names a missing file) changed nothing in these tests; that's older behaviour this change doesn't touch.
+- The llama-cli, task, run-files, payload, repeat-check, card-lock, stop and `gpu_run` test files: 312 passed.
+- Lint (ruff): the three changed files clean.
+- **Full suite (one process, in a venv, umask 022, `ulimit -n 1024`): 4,344 passed, 4 skipped, 0 failed (11 m 27 s; 4,333 before + the 11 new ones).** Run on a frozen copy of the repo; the 26 test files that read the docs were re-run on the finished docs afterwards: 751 passed, 2 skipped.
+
+**Honest limits.** Fake llama-cli only; nothing ran on a GPU. Relative paths are read from the folder the worker was started in, so a cron line or service must start it from `prototype/` (or use full paths), the same as the coordinator's `DATABASE_PATH`.
+
+**What you learned**
+1. **"Relative" means relative to *where you're standing*.** `./models` isn't an address, it's directions ("from here, go into models"). Give those directions to a program standing somewhere else and they lead nowhere.
+2. **Change the folder, fix the directions.** Moving llama-cli into a private folder was a good security change, but it quietly changed what every relative path meant. Turning directions into full addresses *before* the move is the standard fix.
+3. **A fake that never touches the file can't catch a wrong path.** All the old tests passed because the pretend llama-cli never opened the model. The new fake must open and hash it, and one test checks that it really fails when the file isn't there.
+4. **Check and use the same thing.** The safety check looked at `./llama-cli`; the start ran `llama-cli` from `PATH`. Same name, possibly different file. The fix pins one full path and uses it for the check, the hash and the run.
+5. **Look next door.** Last hour's bug was in how one tool starts a program; the same question asked of the other launcher found a bigger one.

@@ -1961,6 +1961,20 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## Relative paths to llama-cli and the model (0.5.163, `run-paths-v1`)
+
+Code audit, eighty-ninth pass. llama-cli is started inside a private temporary folder (so the prompt file can be private, `llm-run-v1`), but the worker handed it `LLAMA_CLI` and `MODEL_DIR/<file>` exactly as they were set. A relative path is read from the folder a program runs in, so inside the temporary folder it pointed at nothing. Shown on 0.5.162 with a fake llama-cli that, like the real one, has to open the model it is given:
+
+- **The documented setting failed every AI job.** With `MODEL_DIR=./models` (the Quick start line above and `.env.example`), the worker hashed the right file and said "1 model(s) ready", then llama-cli was told `-m models/tiny.gguf` inside the temporary folder: `llama-cli exited 1` on every job.
+- **A relative program couldn't start:** `LLAMA_CLI=bin/llama-cli`, or a relative folder on `PATH`: `could not start llama-cli (No such file or directory)`.
+- **A bare name ran a different program than the one checked.** `LLAMA_CLI=llama-cli` with the file in the worker's folder: `run_files` (`run-files-v1`) checked that file, then the start looked the name up on `PATH` and ran another `llama-cli`. Shown with one in a folder anyone could write, which `run_files` would have refused.
+
+Now the worker makes both paths full from its own folder before it checks, hashes and runs them, without following links (so `run-link-v1`'s rule, run the name as written, still holds), and `llm_runner.run` does the same itself and never looks a bare name up on `PATH`. Relative paths count from the folder you start the worker in (`prototype/` in the Quick start).
+
+**Proof:** `tests/test_run_paths.py`, 11 tests; **9 fail on 0.5.162** (the other 2 are guards: a missing model is still refused, and the fake really fails when its model isn't there). They cover the documented `./models`, a relative `LLAMA_CLI`, a relative folder on `PATH`, a bare name with another `llama-cli` on `PATH` (including one in a folder anyone can write), "ready" followed by a job that really runs, links kept by name, and the runner on its own. The fix was broken on purpose 8 ways: **8 of 8 caught** (each of the four full-path steps removed, links followed instead in either place, a bare name looked up on `PATH` again, the private folder dropped). A ninth change, falling back to `PATH` when `LLAMA_CLI` names a missing file, is older behaviour this change doesn't touch.
+
+**Limits:** fake llama-cli only; nothing ran on a GPU. The worker reads relative paths from the folder it was started in, so a cron line or service must start it from `prototype/` (or use full paths), the same as `DATABASE_PATH` for the coordinator.
+
 ## Programs reached through a link (0.5.162, `run-link-v1`)
 
 Code audit, eighty-eighth pass, the follow-up 0.5.161 noted: `python -m app.gpu_run` followed every link to the real file and started that file **by its real name**. Two things went wrong:

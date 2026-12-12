@@ -25,6 +25,10 @@ line and the worker's whole environment. This module is the safer way to start i
 * **Never outlives the worker** (`child-stop-v1`, see `app.child_guard`): on Linux llama-cli is
   killed by the kernel if the worker ends for any reason, `kill -9` included, and the worker
   turns SIGTERM/SIGHUP into the same clean stop as Ctrl-C (prompt file deleted).
+* **Full paths** (`run-paths-v1`, 0.5.163): llama-cli runs inside the private folder, so the
+  program and model paths are made full from the worker's own folder first (links not
+  followed) and a bare program name is never looked up on PATH. Before, the documented
+  `MODEL_DIR=./models` pointed at nothing there and every AI job failed.
 
 Every failure raises `TaskError` with a short reason that never contains the prompt.
 
@@ -136,6 +140,11 @@ def run(binary: str, model_path: Path, prompt: str, *, max_tokens: int, seed: in
         # A lone surrogate (`llm-payload-v2`): refused at job creation since 0.5.78, but a
         # job queued by an older coordinator must not stop the worker either.
         raise RunError("prompt is not valid text (lone surrogate)") from None
+    # `run-paths-v1`: llama-cli starts inside the private folder below, so relative names
+    # are made full from *this* folder first (links not followed), and a bare name is never
+    # looked up on PATH: the program that runs is the one the caller checked.
+    binary = os.path.abspath(binary)
+    model_path = Path(os.path.abspath(model_path))
     with tempfile.TemporaryDirectory(prefix="bnh-llm-") as tmp:  # created 0700
         prompt_file = Path(tmp) / "prompt.txt"
         fd = os.open(prompt_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)

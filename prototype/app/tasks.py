@@ -558,12 +558,20 @@ class LlmGenerateTask(TaskExecutor):
         check = -(-size * MODEL_CHECK_SECONDS_PER_GIB // 2**30)  # ceiling division
         return timeout_s + check
 
+    # `run-paths-v1` (code audit eighty-ninth pass): both paths are made full paths from the
+    # worker's own folder, *without* following links (`run-link-v1` keeps the written name).
+    # llama-cli runs inside a private temporary folder, so before 0.5.163 a relative
+    # `MODEL_DIR=./models` (the documented setting) or `LLAMA_CLI=bin/llama-cli` pointed at
+    # nothing there and every AI job failed; and a bare `LLAMA_CLI=llama-cli` was checked in
+    # the worker's folder but then looked up on PATH, so the file checked by `run_files` was not
+    # always the file that ran. Now the checked, hashed and run file is the same full path.
     def _binary(self) -> str | None:
         configured = os.getenv("LLAMA_CLI")
-        return configured if configured and Path(configured).is_file() else shutil.which("llama-cli")
+        found = configured if configured and Path(configured).is_file() else shutil.which("llama-cli")
+        return os.path.abspath(found) if found else None
 
     def _model_path(self, entry: model_registry.ModelEntry) -> Path:
-        return Path(os.getenv("MODEL_DIR", "./models")) / entry.file_name
+        return Path(os.path.abspath(Path(os.getenv("MODEL_DIR", "./models")) / entry.file_name))
 
     def available(self) -> tuple[bool, str]:
         if not self._binary():
