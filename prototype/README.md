@@ -1938,6 +1938,19 @@ CI on 0.5.150 failed 2 of 4,129 tests (they pass here because this machine runs 
 
 **Limits:** a process id can be reused by an unrelated program, so in rare cases a stale note could still name a live but unrelated process. A refused run with an unreadable note now takes up to 1 s longer to print its message.
 
+## Every command's `--help` (0.5.157, `help-text-v1`)
+
+Code audit, eighty-third pass: `--help` is the first thing an operator or a volunteer types, often on a rig with nothing else to read. Found on 0.5.156:
+
+- `python -m app.practice_ledger --help` said `make` would "create a new practice ledger (or mark an empty one)". Since 0.5.154 `make` refuses every existing file, empty or not, because an empty file may be the real ledger on day one. Now: "create a practice ledger in a new file", and `make --help` says what it refuses.
+- `python -m app.rehearsal --help` never said the coordinator behind `--url` must serve a practice ledger. Now `--url` says so and the help ends with the three steps (make one, start a coordinator on it, point `--url` there).
+- Six tools printed `usage: challenge_pool.py ...` (also `code_files.py`, `key_rotation.py`, `rehearsal.py`, `signing.py`, `submit.py`). Copying that fails: the tools use package imports, so `python app/challenge_pool.py` stops with an ImportError. Now they print `usage: python -m app.<name>` like the rest.
+- The volunteer probe linked from /contribute, `python3 -m app.gpu_probe_cli`, ignored `--help` (and any argument) and ran the probe. Now `--help` explains what it does, anything else is refused before probing, and no arguments prints the same report as before.
+
+**Proof:** `tests/test_cli_help.py`, 35 tests; **10 fail on 0.5.156**. It finds every `python -m app.<name>` command by itself and runs `--help` on it and on each subcommand, so a new tool with a bad usage line fails CI.
+
+**Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
+
 ## The rehearsal only runs on a practice ledger (0.5.154, `practice-ledger-v1` / `rehearsal-target-v3`)
 
 Code audit, eightieth pass, closing the last gap 0.5.153 listed under its limits. **The real coordinator on day one, before its first rig joins**, has no rig, no result and no enrollment code, so from the outside it looks exactly like a test coordinator. Shown on 0.5.153: `rehearsal --url` ran all 29 checks on a brand-new real ledger, and `GET /v1/rewards/report?sign=true` then returned a **signed** report paying the two made-up rehearsal workers 5 points, ready for the public logbook.

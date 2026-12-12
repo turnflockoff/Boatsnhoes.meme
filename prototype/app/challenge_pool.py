@@ -1066,6 +1066,7 @@ def leads_text(result: dict[str, Any]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
+        prog="python -m app.challenge_pool",
         description="Private pool of hidden tests, issued a few at a time (test-pool-v1)")
     sub = parser.add_subparsers(dest="command", required=True)
     for name, text in (("init", "create an empty pool file (owner-only, outside git)"),

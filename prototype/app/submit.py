@@ -313,6 +313,7 @@ def result_text(result: dict[str, Any], total: int) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
+        prog="python -m app.submit",
         description=f"Queue normal jobs at random moments ({SUBMIT_PACE_VERSION})")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("send", help="queue the jobs in a JSON-lines file")

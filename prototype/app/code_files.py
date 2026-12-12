@@ -318,6 +318,7 @@ def enforce(program: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
+        prog="python -m app.code_files",
         description="Check that no other account on this machine can change the Python "
                     f"code this Python runs ({RULE}).")
     parser.parse_args(argv)

@@ -59,10 +59,15 @@ def main(argv: list[str] | None = None) -> int:
         description="Make or check a practice ledger: the only kind the rehearsal runs on, "
                     "and one whose points are never signed or published.")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    make = sub.add_parser("make", help="create a new practice ledger (or mark an empty one)")
+    # `help-text-v1`: until 0.5.157 this said "(or mark an empty one)", which `make` has
+    # refused since 0.5.154 (an empty file may be the real ledger on day one).
+    make = sub.add_parser("make", help="create a practice ledger in a new file",
+                          description="Create a practice ledger in a new file. Refuses any "
+                                      "file that already exists, even an empty one, and the "
+                                      "real coordinator's DATABASE_PATH.")
     make.add_argument("--db", type=Path, required=True,
-                      help="the practice ledger file, e.g. ./data/practice.sqlite3 (never the "
-                           "real coordinator's DATABASE_PATH)")
+                      help="a new file, e.g. ./data/practice.sqlite3 (never an existing file, "
+                           "never the real coordinator's DATABASE_PATH)")
     status = sub.add_parser("status", help="say whether a ledger is a practice ledger")
     status.add_argument("--db", type=Path, required=True)
     args = parser.parse_args(argv)

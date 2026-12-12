@@ -4322,3 +4322,37 @@ How that happens for real: one `.env` copied to both rigs, or no card number on 
 2. **Strict yes/no beats "truthy".** A sloppy script sending `"true"` (text) or `1` isn't treated as a yes; it's sent back as malformed. Ambiguity is refused, not guessed.
 3. **Check who's asking before saying anything.** The refusal comes after the password (operator token) check, so a stranger can't use it to learn whether a coordinator is a practice one.
 4. **A missed deliberate break is a gift.** The one break the tests missed showed the message could say nonsense without anything noticing. One more assertion fixed that.
+
+## 2026-12-12 — 0.5.157: every command's `--help` says how to run it and what it really does (`help-text-v1`, code audit eighty-third pass)
+
+**Why this, this hour.** CI on 0.5.156 (`80a6939`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it only waits for your review) and `main` is already merged in. Every unchecked task still needs the rig or a decision from you, and the last few hours' limits were things code can't fix ("a script told to agree", "a coordinator that lies"). So this hour looked at the first thing a person types: `--help`.
+
+**The problem, in plain words.** `--help` is what an operator or a volunteer reads on a rig with nothing else open. Found on 0.5.156:
+- `python -m app.practice_ledger --help` said `make` would "create a new practice ledger **(or mark an empty one)**". `make` has refused every existing file since 0.5.154, because an empty file may be your real ledger on day one. The help described the exact slip the tool exists to stop.
+- `python -m app.rehearsal --help` never said that `--url` needs a coordinator on a practice ledger, the one thing that decides whether it runs.
+- Six tools printed `usage: challenge_pool.py ...` (also `code_files.py`, `key_rotation.py`, `rehearsal.py`, `signing.py`, `submit.py`). Copy that line and it fails: these tools use package imports, so `python app/challenge_pool.py` stops with an ImportError. Every other tool already said `usage: python -m app.<name>`.
+- The volunteer probe linked from /contribute, `python3 -m app.gpu_probe_cli`, **ignored `--help`** (and any other argument) and just ran the probe.
+
+**What shipped**
+- The practice ledger's help now says "create a practice ledger in a new file", and `make --help` says what it refuses (any existing file, even an empty one, and your real `DATABASE_PATH`).
+- The rehearsal's `--url` says "a running coordinator on a practice ledger", and its help ends with the three steps: make one, start a separate coordinator on it, point `--url` there.
+- The six tools print `usage: python -m app.<name>` like the rest.
+- The probe answers `--help` with what it does (read-only, what it hides before printing), refuses unknown arguments before probing (exit 2, nothing printed on stdout), and with no arguments prints exactly the same report as before.
+- No command run without `--help` behaves differently.
+- Docs: prototype README (new section), TASKS, ROADMAP, changelog; version 0.5.157.
+
+**Proof**
+- New `tests/test_cli_help.py`: **35 tests, 10 fail on 0.5.156** (the six usage lines, the practice ledger text, the rehearsal text, and the probe running on `--help` and on an unknown argument). It finds every `python -m app.<name>` command by itself (30 today) and runs `--help` on each and on each subcommand, so a new tool with a bad usage line fails CI without anyone remembering to add it.
+- Each fix was checked against its own failing test: with the code from 0.5.156 the matching test fails, with the fix it passes.
+- Lint (ruff): new and changed files clean except one older import-order warning in `key_rotation.py` that was there before.
+- **Full suite (one process, in a venv, umask 022, `ulimit -n 1024`): 4,251 passed, 4 skipped, 0 failed** (10 m 26 s; 4,216 before + the 35 new ones).
+- Honest note: I repeated last hour's slip. I ran `git stash` (to compare lint before/after) while the full suite was running, which swaps the files under it. That run was stopped and thrown away and the suite re-run from the start with nothing touched; the result above is the clean run.
+
+**Honest limits.** The tests check the usage line and a few key phrases, not that every sentence of every help text is true; that still takes a person reading it. `demo_worker.py` keeps `usage: demo_worker.py`, which is correct because it's run as a file. Software only; nothing ran on a GPU.
+
+**What you learned**
+1. **Help text is code that never gets run by the tests.** The practice ledger's rule changed in 0.5.154, its docs were updated, but the one-line help didn't, because nothing ever checked it. A test that reads the help closes that gap.
+2. **A usage line is an instruction.** People copy it. If it names a file that can't be run that way, the very first thing they try fails.
+3. **A tool that takes no options should still say so.** The volunteer probe silently ran on `--help`. Harmless here (it's read-only), but surprising, and a volunteer can't tell "help" from "it ran".
+4. **Let the test find the commands itself.** Listing 30 tools by hand would go stale the day tool 31 is added. The test looks for every file that can be run with `python -m` and checks them all.
+5. **Don't touch files while a long test run is going.** Same lesson as last hour, learned twice now: anything that swaps files (`git stash`, `git checkout`) under a running suite makes its result meaningless. Compare in a separate copy instead.

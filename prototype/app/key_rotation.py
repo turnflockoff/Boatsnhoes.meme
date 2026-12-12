@@ -364,7 +364,8 @@ def make_handover_key(out: Path, signing_key_path: Path) -> ManifestSigner:
 def main(argv: list[str] | None = None) -> int:
     from .config import default_signing_key_path, handover_public_key_env
 
-    parser = argparse.ArgumentParser(description="Rotate or show the coordinator signing key")
+    parser = argparse.ArgumentParser(prog="python -m app.key_rotation",
+                                     description="Rotate or show the coordinator signing key")
     parser.add_argument("action", choices=("rotate", "show", "make-handover-key"))
     parser.add_argument("--key-file", type=Path, default=None,
                         help="private key file (default: COORDINATOR_SIGNING_KEY_FILE or "

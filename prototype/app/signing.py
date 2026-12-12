@@ -128,7 +128,8 @@ def verify_manifest(fields: dict[str, Any], signature: str, public_key_hex: str)
 def main(argv: list[str] | None = None) -> int:
     from .config import default_signing_key_path
 
-    parser = argparse.ArgumentParser(description="Show the coordinator's public signing key")
+    parser = argparse.ArgumentParser(prog="python -m app.signing",
+                                     description="Show the coordinator's public signing key")
     parser.add_argument("--key-file", type=Path, default=None,
                         help="private key file (default: COORDINATOR_SIGNING_KEY_FILE or "
                              "./data/coordinator-signing.key)")

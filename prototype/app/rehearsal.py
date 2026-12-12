@@ -628,12 +628,17 @@ def report_bytes(report: dict[str, Any]) -> bytes:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Two-worker rehearsal of good and bad submissions (Track F, software only)")
+        prog="python -m app.rehearsal",  # `help-text-v1`: the command to type, not the file
+        description="Two-worker rehearsal of good and bad submissions (Track F, software only)",
+        epilog="With --url the coordinator must serve a practice ledger (its points are never "
+               "signed or published): make one with `python -m app.practice_ledger make --db "
+               "./data/practice.sqlite3`, start a separate coordinator on it "
+               "(DATABASE_PATH=./data/practice.sqlite3, its own port) and point --url there.")
     where = parser.add_mutually_exclusive_group(required=True)
     where.add_argument("--local", action="store_true",
                        help="run against a throwaway in-process coordinator")
-    where.add_argument("--url", help="a running coordinator: https://..., or "
-                       "http://127.0.0.1:8000 on this machine")
+    where.add_argument("--url", help="a running coordinator on a practice ledger: https://..., "
+                       "or http://127.0.0.1:8001 on this machine")
     parser.add_argument("--allow-plain-http", action="store_true",
                         help="allow http:// to another machine (a test lab you control); the "
                              "operator token then travels unencrypted")
