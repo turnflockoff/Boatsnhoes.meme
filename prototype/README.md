@@ -1291,7 +1291,7 @@ When you're ready for the first smoke test, run it through the run recorder inst
     python -m app.gpu_run --card card1 --label "smoke test 1, gpu1" --out gpu1-run1.json \
         --expect-file expected.txt -- ./llama-cli -m models/tiny.gguf -p "Hello" -n 16 --seed 1
 
-It refuses to start if `--out` already exists, if the command is `sudo`/`su`/`doas`/`pkexec`/`runuser`, or if an `--env NAME=value` name looks like a secret (`TOKEN`, `SECRET`, `PASS`, `KEY`, ...; every `--env` value is saved in the report). It then hashes the program and every argument that names an existing file (the model, a prompt file), takes one sensor reading of every card, runs your command (no shell, stdin closed, its own process group), reads every card again every `--interval` seconds (0.5-60, default 1) until it ends, stops it and anything it started after `--timeout` seconds (default 900) or on Ctrl-C, and takes one last reading.
+It refuses to start if `--out` already exists, if the command is `sudo`/`su`/`doas`/`pkexec`/`runuser`, if an `--env NAME=value` name looks like a secret (`TOKEN`, `SECRET`, `PASS`, `KEY`, `CODE`, ...; every `--env` value is saved in the report), or if `LD_PRELOAD` or `LD_AUDIT` is set (`run-env-v1`, 0.5.168: they load code the report can't hash; `unset` them first). Your shell's secret-looking variables (`OPERATOR_TOKEN`, `BNH_ENROLLMENT_CODE`, `HF_TOKEN`, ...) are held back from the test, and inherited settings that change what runs (`LD_LIBRARY_PATH`, `VK_*`, `GGML_*`, `RADV_*`, `PYTHON*`, ...) are recorded in `command.inherited_settings`. It then hashes the program and every argument that names an existing file (the model, a prompt file), takes one sensor reading of every card, runs your command (no shell, stdin closed, its own process group), reads every card again every `--interval` seconds (0.5-60, default 1) until it ends, stops it and anything it started after `--timeout` seconds (default 900) or on Ctrl-C, and takes one last reading.
 
 The JSON report (`bnh-gpu-run/1`) has the exit code, duration, the sha256 and last 40 lines of stdout and stderr, whether stdout matched what you expected (`--expect-sha256` exact, or `--expect-file` after collapsing whitespace, the same tolerance as `llm:generate`; partial output from a stopped run is never compared), and per card the readings before, the lowest/highest/average during, the readings after and the VRAM the run added. Hostname and username are blanked as in the inventory.
 
@@ -1964,6 +1964,27 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 **Proof:** `tests/test_cli_help.py`, 35 tests; **10 fail on 0.5.156**. It finds every `python -m app.<name>` command by itself and runs `--help` on it and on each subcommand, so a new tool with a bad usage line fails CI.
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
+
+## What a recorded test inherits from your shell (0.5.168, `run-env-v1`)
+
+Code audit, ninety-third pass. Last hour moved the one-time code off the command line and into the environment. The question next door: which programs *inherit* that environment? llama-cli already got an allow-list (`llm_runner.child_env`) and the rig inventory a bare one, but `python -m app.gpu_run`, the Phase 3 recorder, handed the program under test **everything** in your shell. Shown on 0.5.167 on the cloud machine:
+
+- **A token in the shell ended up in the report.** With `OPERATOR_TOKEN` exported, a test program that prints its environment (`env`, a debug build, a crash dump) put the token into `output.stdout_tail`, in a file made to be shared as Phase 3 evidence.
+- **The one-time code was accepted as `--env`.** `gpu_run` kept its own copy of the "looks like a secret" rule, without `CODE`, so `--env BNH_ENROLLMENT_CODE=...` ran and the code was saved in `command.env`.
+- **Code the report never named ran.** With `LD_PRELOAD` set, the system loader put an extra library into the program. The report says it names "exactly which files were used", but only the program and its argument files were hashed.
+- **Settings that pick the card left no trace.** A `GGML_VK_VISIBLE_DEVICES` (or `VK_ICD_FILENAMES`, `LD_LIBRARY_PATH`) left in the shell decided which card and driver did the work, and someone repeating the run from the report couldn't know.
+
+Now:
+
+- **One rule for secret-looking names**, `settings_names.looks_secret` (`TOKEN`, `SECRET`, `PASS`, `KEY`, `CREDENTIAL`, `AUTH`, `COOKIE`, `CODE`), used by `gpu_run` and `llm_runner` alike. `--env` with such a name is refused.
+- **Secret-looking variables are held back** from the test program. The report lists their names (the project's own, like `OPERATOR_TOKEN`, first; at most 64) and a count in `command.held_back_env`, never their values, and the screen shows up to 8 names.
+- **`LD_PRELOAD` and `LD_AUDIT` are refused** (in your shell or as `--env`) before any card is locked or anything runs; the message names the variable and says to `unset` it, without repeating its value. An empty one loads nothing and is simply dropped.
+- **Inherited settings that change what runs are recorded** with their values in `command.inherited_settings` (names starting `LD_`, `VK_`, `GGML_`, `LLAMA_`, `MESA_`, `RADV_`, `AMD_`, `HIP_`, `ROCR_`, `ROC_`, `HSA_`, `CUDA_`, `OMP_`, `PYTHON`; at most 64, each value cut to 1,024 characters, undecodable bytes shown as `\ufffd`, home folders and the host name blanked like the rest of the report). A finding says which were recorded and to set the same ones when repeating the run. A value you pass with `--env` stays in `command.env` only.
+- `phase3_check` doesn't read the new fields, so old and new reports are checked the same way; its "same test" grouping still ignores device settings on purpose (the same test is meant to run on each card).
+
+**Proof:** `tests/test_run_env.py`, 41 tests. On 0.5.167 (with a shim that feeds each test's environment in, since the hook is new) **38 fail and 3 pass**; the 3 are guards (names the old rule already refused). About 13 of the 38 show a real hole above; the rest fail because the new report fields or the shared helper don't exist there. Broke the fix on purpose 19 ways: **19 of 19 caught**.
+
+**Limits:** guards against secrets leaking into a shareable report and against code or settings the report can't name; it doesn't stop a program you chose to run from reading your files (it runs as you). `/etc/ld.so.preload` (system-wide, root's) and libraries found through the program's own settings (`RPATH`) are not hashed. A test that really needs a secret (a download token) can't get one: download first, then record. Nothing ran on a GPU.
 
 ## Secrets never go on a command line (0.5.167, `cmdline-secret-v1`)
 

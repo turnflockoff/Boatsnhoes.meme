@@ -49,7 +49,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from app import child_guard
+from app import child_guard, settings_names
 
 RULE = "llm-run-v1"
 CTX_SIZE = 2048
@@ -64,7 +64,6 @@ _PASS_NAMES = frozenset({
     "VK_ICD_FILENAMES", "VK_DRIVER_FILES",
 })
 _PASS_PREFIXES = ("MESA_", "RADV_", "GGML_VK_")
-_SECRET_NAME = re.compile(r"TOKEN|SECRET|PASS|KEY|CREDENTIAL|AUTH|COOKIE|CODE", re.IGNORECASE)
 
 
 class RunError(ValueError):
@@ -105,7 +104,7 @@ def child_env(config: RunnerConfig, env: Mapping[str, str] | None = None) -> dic
     env = os.environ if env is None else env
     out = {name: value for name, value in env.items()
            if (name in _PASS_NAMES or name.startswith(_PASS_PREFIXES))
-           and not _SECRET_NAME.search(name)}
+           and not settings_names.looks_secret(name)}
     if config.vk_device is not None:
         out["GGML_VK_VISIBLE_DEVICES"] = str(config.vk_device)
     return out

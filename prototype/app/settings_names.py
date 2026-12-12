@@ -104,6 +104,15 @@ def _is_allowed(name: str) -> bool:
             or name.startswith(SYSTEM_PREFIXES))
 
 
+def looks_secret(name: str) -> bool:
+    """Whether a variable *name* looks like it holds a secret (TOKEN, KEY, CODE, ...). The one
+    rule for the whole project (`run-env-v1`): `llm_runner` and `gpu_run` hold such variables
+    back from the programs they start, and `gpu_run` refuses them as `--env`. Before 0.5.168
+    each kept its own copy, and `gpu_run`'s had no CODE, so `--env BNH_ENROLLMENT_CODE=...`
+    was accepted and written into a shareable report."""
+    return bool(_SECRET_LOOKING.search(name))
+
+
 def is_secret(name: str) -> bool:
     """A setting whose value must not be readable by other users (`env-file-v1`)."""
     if name in KNOWN_SETTINGS:

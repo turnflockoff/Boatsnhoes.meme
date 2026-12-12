@@ -7,7 +7,14 @@ Run it on the Ubuntu machine that holds the cards, putting your own test command
 
 What it does, in order:
 1. Refuses to start if --out already exists, if the command is sudo/su/doas/pkexec/runuser,
-   or if an --env name looks like a secret (TOKEN, SECRET, PASSWORD, KEY, ...).
+   if an --env name looks like a secret (TOKEN, SECRET, PASSWORD, KEY, CODE, ...; the one
+   rule in `settings_names.looks_secret`), or if LD_PRELOAD or LD_AUDIT is set (in your
+   shell or as --env): they load extra code the report can't hash (`run-env-v1`).
+   The program gets your shell's environment except variables whose names look like secrets
+   (OPERATOR_TOKEN, BNH_ENROLLMENT_CODE, HF_TOKEN, ...): those are held back, and only their
+   names go in the report. Inherited settings that can change what runs or on which card
+   (LD_*, VK_*, GGML_*, MESA_*, RADV_*, HIP_*, ROCR_*, PYTHON*, ...) are recorded with their
+   values, so whoever repeats the run can set the same ones.
 2. Locks every card (`card-lock-v2`), so no worker or `repeat_check collect` can use any
    card during the recording; if one already is, it stops here (exit 2), naming the card
    and process. Stop the worker (or wait for it) before recording.
@@ -51,12 +58,12 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app import card_lock, child_guard, out_file, secret_file
+from app import card_lock, child_guard, out_file, secret_file, settings_names
 from app import gpu_sensors as gs
 from app.hw_inventory import _redactor
 from app.screen import say
@@ -76,7 +83,19 @@ MAX_HASH_FILE_BYTES = 64 * 1024**3    # don't hash argument files bigger than th
 STOP_GRACE_SECONDS = 5.0
 REFUSED_PROGRAMS = {"sudo", "su", "doas", "pkexec", "runuser"}
 _ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\Z")
-_SECRET_NAME = re.compile(r"TOKEN|SECRET|PASS|KEY|CREDENTIAL|AUTH|COOKIE", re.IGNORECASE)
+# `run-env-v1`: what the test program inherits from your shell.
+ENV_RULE = "run-env-v1"
+# Variables that make the system loader put extra code into the program. That code is not the
+# program file the report hashes, so a run with one set is refused (inherited or --env).
+LOADER_CODE_NAMES = ("LD_PRELOAD", "LD_AUDIT")
+# Inherited variables that can change which code runs, on which card, or how: recorded with
+# their values, so whoever repeats the run can set the same ones.
+RECORDED_PREFIXES = ("LD_", "VK_", "GGML_", "LLAMA_", "MESA_", "RADV_", "AMD_", "HIP_",
+                     "ROCR_", "ROC_", "HSA_", "CUDA_", "OMP_", "PYTHON")
+MAX_RECORDED = 64                # at most this many recorded settings
+MAX_RECORDED_VALUE = 1024        # characters kept of each recorded value
+MAX_HELD_BACK_NAMES = 64         # at most this many held-back names listed in the report
+SHOWN_HELD_BACK_NAMES = 8        # ... and on screen
 _SHA256 = re.compile(r"^[0-9a-f]{64}\Z")
 
 
@@ -112,13 +131,58 @@ def parse_env(items: list[str] | None) -> dict[str, str]:
         name, sep, value = item.partition("=")
         if not sep or not _ENV_NAME.match(name):
             raise RunRefused(f"--env must look like NAME=value (got {item!r})")
-        if _SECRET_NAME.search(name):
+        if settings_names.looks_secret(name):
             raise RunRefused(f"--env {name}: names that look like secrets are refused, because "
                              "the report records every --env value")
+        if name in LOADER_CODE_NAMES:
+            raise RunRefused(f"--env {name}: refused, it loads code the report can't hash")
         if name in out:
             raise RunRefused(f"--env {name} given twice")
         out[name] = value
     return out
+
+
+def _text(value: str) -> str:
+    """An environment value as text that is safe to write as JSON (undecodable bytes, which
+    Python keeps as lone surrogates, become U+FFFD)."""
+    return value.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
+
+
+def loader_code(ambient: Mapping[str, str]) -> list[str]:
+    """The loader variables in `ambient` that would put extra code into the program."""
+    return [n for n in LOADER_CODE_NAMES if ambient.get(n, "").strip(" \t:")]
+
+
+def child_environment(ambient: Mapping[str, str], extra: Mapping[str, str]
+                      ) -> tuple[dict[str, str], dict[str, str], list[str], int]:
+    """`run-env-v1`: the environment the test program gets, and what the report says about it.
+
+    Returns (environment, recorded settings, held-back names, held-back count). Inherited
+    variables whose names look like secrets (OPERATOR_TOKEN, BNH_ENROLLMENT_CODE, HF_TOKEN,
+    SSH_AUTH_SOCK, ...) are held back: a test never needs them, and a program that prints its
+    environment would otherwise put them in the report's output lines. Inherited variables
+    that change what runs (`RECORDED_PREFIXES`) are recorded with their values. An empty
+    LD_PRELOAD/LD_AUDIT loads nothing and is dropped; a set one is refused before this."""
+    env: dict[str, str] = {}
+    recorded: dict[str, str] = {}
+    held: list[str] = []
+    held_count = 0
+    for name, value in ambient.items():
+        if settings_names.looks_secret(name):
+            held_count += 1
+            if _ENV_NAME.match(name):
+                held.append(name)
+            continue
+        if name in LOADER_CODE_NAMES:
+            continue  # empty here: `loader_code` refused a set one
+        env[name] = value
+        if name.startswith(RECORDED_PREFIXES) and name not in extra and _ENV_NAME.match(name):
+            recorded[name] = _text(value)[:MAX_RECORDED_VALUE]
+    env.update(extra)
+    recorded = dict(sorted(recorded.items())[:MAX_RECORDED])
+    # The project's own secrets first, so a long environment never pushes them off the list.
+    held.sort(key=lambda n: (n not in settings_names.SECRET_SETTINGS, n))
+    return env, recorded, held[:MAX_HELD_BACK_NAMES], held_count
 
 
 def _argument_files(argv: list[str]) -> list[dict[str, Any]]:
@@ -227,8 +291,10 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
         expect_sha256: str | None = None, expect_text: str | None = None,
         label: str | None = None, hostname: str | None = None, username: str | None = None,
         wall_clock: Callable[[], float] = time.time,
-        on_reading: Callable[[int, list[dict[str, Any]]], None] | None = None) -> dict[str, Any]:
-    """Run `command` once, reading every card's sensors while it runs. Returns the report."""
+        on_reading: Callable[[int, list[dict[str, Any]]], None] | None = None,
+        ambient: Mapping[str, str] | None = None) -> dict[str, Any]:
+    """Run `command` once, reading every card's sensors while it runs. Returns the report.
+    `ambient` is the environment to inherit from (default: this process's, `run-env-v1`)."""
     if not command:
         raise RunRefused("give the command to run after --")
     if not gs._CARD_RE.match(card):
@@ -248,8 +314,15 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
                          "elevated privileges. Run the test as your normal user.")
     extra_env = dict(env or {})
     for name in extra_env:
-        if not _ENV_NAME.match(name) or _SECRET_NAME.search(name):
+        if (not _ENV_NAME.match(name) or settings_names.looks_secret(name)
+                or name in LOADER_CODE_NAMES):
             raise RunRefused(f"refusing --env {name!r}")
+    ambient = os.environ if ambient is None else ambient
+    loaders = loader_code(ambient)
+    if loaders:  # `run-env-v1`: before the cards are locked or anything is started
+        raise RunRefused(f"{' and '.join(loaders)} is set in your shell. It loads extra code "
+                         "into the program, code the report can't hash, so the record "
+                         f"wouldn't say what ran. Run `unset {' '.join(loaders)}` and try again.")
     program = shutil.which(command[0])
     if program is None:
         raise RunRefused(f"program not found: {command[0]!r}")
@@ -278,6 +351,7 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
     try:
         return _record(command, written, program_path, card=card, sysfs_root=sysfs_root,
                        timeout=timeout, interval=interval, extra_env=extra_env,
+                       ambient=ambient,
                        expect_sha256=expect_sha256, expect_text=expect_text, label=label,
                        hostname=hostname, username=username, wall_clock=wall_clock,
                        on_reading=on_reading)
@@ -288,14 +362,14 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
 def _record(command: list[str], written: str, program_path: Path, *, card: str,
             sysfs_root: Path,
             timeout: float, interval: float, extra_env: dict[str, str],
+            ambient: Mapping[str, str],
             expect_sha256: str | None, expect_text: str | None, label: str | None,
             hostname: str | None, username: str | None, wall_clock: Callable[[], float],
             on_reading: Callable[[int, list[dict[str, Any]]], None] | None) -> dict[str, Any]:
     """`run` after its checks, with every card held."""
     program_sha = _sha256_file(program_path)
     files = _argument_files(command)
-    child_env = dict(os.environ)
-    child_env.update(extra_env)
+    child_env, recorded_env, held_back, held_count = child_environment(ambient, extra_env)
 
     before = _read_all(sysfs_root)
     during: dict[str, list[dict[str, Any]]] = {}
@@ -417,6 +491,11 @@ def _record(command: list[str], written: str, program_path: Path, *, card: str,
             "program_sha256": program_sha,
             "files": files,
             "env": extra_env,
+            # `run-env-v1`: inherited settings that change what runs, and the names (never
+            # values) of inherited secret-looking variables the program did not get.
+            "env_rule": ENV_RULE,
+            "inherited_settings": recorded_env,
+            "held_back_env": {"count": held_count, "names": held_back},
         },
         "run": {
             "started_at": _iso(started_wall),
@@ -499,6 +578,21 @@ def _findings(report: dict[str, Any], target: dict[str, Any] | None) -> list[dic
     for f in report["command"]["files"]:
         if f.get("sha256") is None:
             add("info", f"Argument file {f['path']} was not hashed ({f.get('skipped')}).")
+
+    # `run-env-v1`
+    held = report["command"]["held_back_env"]
+    if held["count"]:
+        shown = held["names"][:SHOWN_HELD_BACK_NAMES]
+        names = ", ".join(shown) or "names not shown"
+        if held["count"] > len(shown):
+            names += f" and {held['count'] - len(shown)} more"
+        add("info", f"{held['count']} variable(s) from your shell that look like secrets were "
+                    f"not passed to the test ({names}; names in command.held_back_env).")
+    inherited = report["command"]["inherited_settings"]
+    if inherited:
+        add("info", "Settings from your shell that can change what runs were recorded "
+                    f"({', '.join(inherited)}); set the same ones (or pass them with --env) "
+                    "when you repeat this run.")
 
     if target is None:
         add("warn", f"{card} doesn't exist under /sys/class/drm, so there are no readings for it. "

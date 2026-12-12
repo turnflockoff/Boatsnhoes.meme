@@ -4724,3 +4724,39 @@ The one-time code works once, so whoever sends it first takes the rig's place (u
 3. **Pipes beat arguments for secrets.** `printf ... | curl -H @-` gives curl the header through a pipe. `printf` is built into the shell, so no separate program ever holds the token as an argument.
 4. **"Works once" makes speed the attack.** A one-time code isn't stolen by copying it later; it's stolen by using it first. That's why the fix stops before anything is sent, and why the advice is "use it right away".
 5. **Fix the docs, then guard them.** The leak came from our own Quick start. A scan in the tests means the next doc can't quietly bring the habit back.
+
+## 2026-12-12 — 0.5.168: a recorded test only gets what it should from your shell (`run-env-v1`, code audit ninety-third pass)
+
+**Why this, this hour.** CI on 0.5.167 (`91a0f61`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you. Last hour moved the one-time code off the command line and into the environment. The question next door: which programs *inherit* that environment? llama-cli already gets an allow-list and the rig inventory a bare one. `python -m app.gpu_run`, the Phase 3 test recorder, gave the program under test everything.
+
+**The problem, in plain words.** Shown on 0.5.167 on this cloud machine, recording `/usr/bin/env` as the "test":
+
+```
+OPERATOR_TOKEN exported in the shell            -> token in the report (output.stdout_tail)
+--env BNH_ENROLLMENT_CODE=bnhe_...              -> accepted, saved in command.env
+LD_PRELOAD=/usr/lib/.../libc.so.6 in the shell  -> loaded into the program, not in the report
+GGML_VK_VISIBLE_DEVICES=1 in the shell          -> decides the card, not in the report
+```
+
+A `gpu_run` report is made to be shared as Phase 3 evidence, so a secret in it is a secret handed out. And a report that says "these are exactly the files that ran" is wrong if the loader added one.
+
+**What shipped**
+- `app/settings_names.py`: `looks_secret(name)`, the one "looks like a secret" rule (TOKEN, SECRET, PASS, KEY, CREDENTIAL, AUTH, COOKIE, CODE). `gpu_run` had its own copy without CODE; `llm_runner` had a third copy. Both now use the shared one.
+- `app/gpu_run.py`: the test program gets your environment minus secret-looking variables (their names, never values, go in `command.held_back_env`, the project's own first). `LD_PRELOAD`/`LD_AUDIT` are refused, in the shell or as `--env`, before any card is locked or anything runs (an empty one is just dropped). Inherited settings that change what runs (`LD_*`, `VK_*`, `GGML_*`, `MESA_*`, `RADV_*`, `HIP_*`, `ROCR_*`, `PYTHON*`, ...) are recorded with their values in `command.inherited_settings`, bounded and redacted like the rest. Two new findings say what was held back and what was recorded.
+- Docs: prototype README (new section and the recorder paragraph), the module's own notes, TASKS (code-audit list), ROADMAP, changelog; version 0.5.168.
+
+**Proof**
+- New `tests/test_run_env.py`: **41 tests.** On 0.5.167, with a small shim that feeds each test's environment in (the `ambient` hook is new), **38 fail and 3 pass**. Honest split: about 13 fail because of a real hole above; the rest fail because the new report fields or the shared helper don't exist there. The 3 that pass are guards (names the old rule already refused: OPERATOR_TOKEN, SUBMITTER_TOKEN, HF_TOKEN).
+- **Broke the fix on purpose 19 ways: 19 of 19 caught** (secrets passed on, the old rule without CODE, the check skipped in `run()`, the loader check removed, LD_AUDIT forgotten, `--env LD_PRELOAD` allowed, an empty one passed on or refused, `--env` recorded twice, no caps, no text cleanup, project secrets not first, either finding removed, settings left out of the report, the PYTHON prefix dropped, llama-cli's filter removed, every name on screen).
+- An honest note from the first test run: this cloud machine has 88 secret-looking variables (every `CLAUDE_CODE_*` contains CODE), which pushed `OPERATOR_TOKEN` off the 64-name list and made the screen line a wall of names. Now the project's own secrets come first and the screen shows 8 names plus "and N more".
+- Existing recorder tests (`test_gpu_run.py`, `test_gpu_run_links.py`): 70 passed, unchanged.
+- **Full suite (one process, umask 022, `ulimit -n 1024`): 4,447 passed, 4 skipped, 0 failed (13 m 49 s; 4,406 before + the 41 new ones).** Lint (ruff) on the changed files: clean (one older warning in `settings_names.py` left as it was).
+
+**Honest limits.** It keeps secrets out of a shareable report and refuses code the report can't name; it doesn't stop a program you chose to run from reading your own files (it runs as you). `/etc/ld.so.preload` and libraries a program finds through its own `RPATH` aren't hashed. A test that really needs a secret (a download token) can't get one: download first, then record. Nothing ran on a GPU.
+
+**What you learned**
+1. **Child programs inherit the environment.** Whatever is exported in your shell is handed to every program you start, and to every program *they* start. Moving a secret into the environment (last hour) is only half the job; the other half is not passing it on.
+2. **Allow-list vs. block-list.** llama-cli gets an allow-list (only named variables pass). The recorder uses a block-list (everything except secret-looking names), because a test may need things we can't predict. Allow-lists are safer; block-lists are friendlier. Pick per tool and write down why.
+3. **One rule, one place.** Three copies of "looks like a secret" drifted: one had CODE, one didn't. When the project added a secret ending in CODE, only some copies knew. A shared function means the next fix lands everywhere.
+4. **`LD_PRELOAD` is code injection by setting.** It tells Linux to load an extra library into every program started. A report that hashes "the program" is incomplete if one is set, so the honest move is to refuse.
+5. **Reproducible means "same settings too".** Two runs with the same files but a different `GGML_VK_VISIBLE_DEVICES` can use different cards. Recording those settings lets someone repeat the run for real.
