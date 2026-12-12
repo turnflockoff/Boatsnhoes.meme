@@ -41,7 +41,7 @@ from urllib.parse import urlsplit
 import httpx
 from dotenv import find_dotenv, load_dotenv
 
-from app import (card_lock, child_guard, code_files, llm_runner, model_registry, net_route,
+from app import (ca_file, card_lock, child_guard, code_files, llm_runner, model_registry, net_route,
                  run_files, schemas, secret_file, settings_names, tasks, worker_lock)
 from app.key_rotation import RotationError, check_announcement, follow_chain
 from app.security import sha256_text
@@ -714,6 +714,10 @@ def _main(argv: list[str] | None = None) -> None:
         check_url(args.url, args.allow_plain_http)
     except CoordinatorError as exc:
         raise SystemExit(f"Stopped: {exc}") from exc
+    try:
+        ca_file.check(args.url)  # `ca-file-v1`: before anything is sent
+    except ca_file.CertFileError as exc:
+        raise SystemExit(f"Stopped: {exc}") from None
     note = net_route.proxy_note(args.url)  # `proxy-env-v1`: before anything is sent
     if note:
         print(note, file=sys.stderr, flush=True)
@@ -766,9 +770,15 @@ def _run(args: argparse.Namespace, key_file: Path, expect: str | None,
          first_contact: str, capabilities: list[str]) -> None:
     """Everything that talks to the coordinator; only ever runs under the worker lock (and
     the card lock when it offers AI jobs on a GPU)."""
+    # `ca-file-v1`: https trusts exactly the certificate list checked (see app/ca_file.py);
+    # checked again here, after any wait for the locks.
+    try:
+        verify = ca_file.tls_context(args.url)
+    except ca_file.CertFileError as exc:
+        raise SystemExit(f"Stopped: {exc}") from None
     # `proxy-env-v1`: this machine, and plain http, never go through a proxy from the
     # environment (see app/net_route.py).
-    with httpx.Client(base_url=args.url, timeout=10,
+    with httpx.Client(base_url=args.url, timeout=10, verify=verify,
                       mounts=net_route.direct_mounts(args.url)) as client:
         coordinator_key = load_or_pin_coordinator_key(client, args.coordinator_key_file,
                                                       args.coordinator_key, args.handover_key,

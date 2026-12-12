@@ -28,8 +28,8 @@ The rule now, for the worker and every tool built on `OperatorClient`:
     environment are ignored for that one host;
   * https to another machine still uses your proxy settings as before (a proxy only sees an
     encrypted tunnel there, the certificate is checked, and jobs are signed).
-Only proxies are affected: certificate settings (`SSL_CERT_FILE`, `SSL_CERT_DIR`) work as
-before. When a proxy setting would have applied, one note names the variable, never its
+Only proxies are affected here: certificate settings (`SSL_CERT_FILE`, `SSL_CERT_DIR`) are
+checked by `ca-file-v1` (app/ca_file.py) since 0.5.171. When a proxy setting would have applied, one note names the variable, never its
 value (a proxy address can hold a user name and password).
 """
 from __future__ import annotations

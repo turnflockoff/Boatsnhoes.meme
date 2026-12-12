@@ -4836,3 +4836,44 @@ Two promises broke at once. The worker trusts the first key on *this machine* be
 3. **Plain http through a proxy is a postcard.** With https a proxy only sees an encrypted tunnel; with http it reads (and can change) everything, codes and keys included. That's why the rule is "https may use a proxy, plain http never".
 4. **Bypass one host, not the whole setting.** We don't switch proxies off: people behind company proxies still need them for https. We only route the coordinator's own host directly, so nothing else changes.
 5. **Show the hole inside the tests.** One test turns the fix off and replays the attack. If a future change makes that test pass "for the wrong reason", we'll notice, and anyone reading the tests can see the danger was real, not imagined.
+
+## 2026-12-12 — 0.5.171: the certificates https trusts can't be changed by other accounts (`ca-file-v1`, code audit ninety-sixth pass)
+
+**Why this, this hour.** CI on 0.5.170 (`609d1ac`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you. Last hour's note said "certificate settings (`SSL_CERT_FILE`) are untouched". That was the lead: after "where does a request go?" (proxies) comes "who counts as the real coordinator over https?", and that is decided by a setting from the shell too.
+
+**The problem, in plain words.** `SSL_CERT_FILE` tells httpx (and curl, and most tools) "trust the certificate authorities in this file *instead of* your built-in list". Shown on 0.5.170 on this cloud machine with the real second account `nobody` and an impostor https server on 192.0.2.2 whose certificate `nobody`'s own authority signed:
+
+```
+SSL_CERT_FILE=/tmp/shared-certs/corp-ca.pem    (file 0644 root's, folder 0777)
+OPERATOR_TOKEN=... python -m app.submit send --url https://192.0.2.2:48443 ...
+  -> lost contact (ConnectError)                  <- TLS refused the impostor: right
+
+nobody: cp corp+evil bundle .new; mv -f .new corp-ca.pem      (the folder allowed it)
+same command again:
+  impostor saw: POST /v1/jobs  token header: bnho_SECRET_operator_token
+```
+
+The file's own permissions were fine; the folder wasn't. Same story for `challenge_pool issue` (hidden tests with answers), `rehearsal --url`, a rig's worker (code and worker key, by relaying so the pinned key still matches) and `model_registry download`. Side find: `SSL_CERT_FILE=/nonexistent/ca.pem` crashed the worker with a `FileNotFoundError` traceback even for the Quick start's plain http, because httpx loads the list when the client is made, whether or not it's used.
+
+**What shipped**
+- `app/ca_file.py`: for **https**, the file `SSL_CERT_FILE` names (else each folder in `SSL_CERT_DIR`) gets the `run-files-v1` treatment (regular file, yours or root's, nobody else can change it or swap it in any folder above). A certificate *folder* must not let others add files even if sticky, and every file OpenSSL reads from it (`<8 hex>.<n>`) is checked. A problem stops the run before anything is sent ("... Nothing was sent."), and so does a missing file or one with no certificates. The client then gets exactly the checked list (`ssl.SSLContext`), not "whatever httpx reads".
+- For **plain http** the settings aren't read at all, so the traceback is gone.
+- Wired into `demo_worker.py` (checked before the locks and again right before connecting), `check_operator_url` and `OperatorClient` (so `submit`, `challenge_pool`, `rehearsal` all refuse with their usual "Refusing:" line), and `model_registry download`.
+- Docs: prototype README (new section; the proxy section's "work as before" line and the pinning notes updated), `net_route.py` note, TASKS, ROADMAP, changelog and status line; version 0.5.171.
+
+**Proof**
+- After the fix, the same swapped bundle: `submit send` prints `Refusing: ca-file-v1: SSL_CERT_FILE names the certificates this run trusts for https, and they can't be trusted: the certificate file ... belongs to another user (uid 65534) ...; other users can add or swap files in /tmp/shared-certs ...; run: chmod go-w /tmp/shared-certs ... Nothing was sent.` (exit 2); the worker prints the same after `Stopped:` (exit 1); the impostor's log stays **empty**. The worker with a missing `SSL_CERT_FILE` over http now just says "could not reach the coordinator", no traceback.
+- New `tests/test_ca_file.py`: **34 tests** (33 pass, 1 skipped where root's group holds nobody else), with real https servers on this machine and certificates made inside the test, real permission bits, and as root the real `nobody` account doing the swap. With the wiring in the worker, `OperatorClient` and the download taken back out (new module kept), **8 fail and 24 pass**. Honest split: the 8 are the real holes (swapped bundle via `OperatorClient`, `submit send`, the worker, and real `nobody`; missing file crashing the worker over http and over https; a broken setting stopping a local operator tool; the download fetching before any check). The 24 test the new module itself (which variable wins, folders, links, hash names, colon lists, the system's `/etc/ssl/certs` passing) plus one that switches the rule off and replays the leak.
+- **Broke the fix on purpose 17 ways: 17 of 17 caught** (https never checked, folder before file, file never checked, sticky certificate folder allowed, revocation files skipped, dangling link ignored, only the first folder of a list, missing file not named, a file with no certificates not caught, the checked file not used, the certificate folder's owner unchecked, its files unchecked, the operator URL check removed, `OperatorClient` without the list, the worker without the list, the worker's second check removed, the download's check removed). The first run caught 15 of 17: one break changed nothing (`ssl.SSLError` already is an `OSError`, so the code got simpler) and one needed a new test (a certificate folder another account owns).
+- Related test files (operator client, proxy, model fetch, first contact): 273 passed.
+- **Full suite (one process, umask 022, `ulimit -n 1024`), on the finished tree: 4,540 passed, 5 skipped, 0 failed (11 m 21 s; 4,507 before + 33 new, the new skip is the group-write case).** A first run on a frozen copy found one real slip: the project's own rule test (`test_no_dollar_anchored_patterns_in_app_code`) caught `^...$` in my certificate-name pattern (`$` also matches before a trailing newline); now `fullmatch` with no `$`, and the 17 breaks re-run (17 of 17). Its other failure was the copy having no `.git` (the release test passes on the real clone).
+- Lint (ruff): the new files are clean; the warnings in `demo_worker.py`, `operator_client.py` and `model_registry.py` are the same 7 as before.
+
+**Honest limits.** Guards against *other accounts* on the machine, not root or anything running as you. It can't tell an authority you added on purpose (a company proxy's) from a bad one; it only makes sure nobody else changed the list. `vuln_check`, `site_check` and `deps_check` carry no secret and aren't covered. Nothing ran on a GPU.
+
+**What you learned**
+1. **A padlock in the browser means "someone on my trusted list vouched for this server".** Whoever can edit that list can vouch for anyone. `SSL_CERT_FILE` swaps the whole list for one file.
+2. **Protecting a file means protecting its folder too.** The bundle itself was read-only, but the folder let anyone rename a new file over it. That's why every check here walks from `/` down.
+3. **Sticky folders help files, not certificate folders.** In `/tmp` (sticky) others can't remove *your* file, but they can still *add* their own. For a folder of certificates, adding one is the whole attack.
+4. **Check the thing you'll actually use.** We hand httpx the exact list we checked instead of letting it re-read the variable later, so "what we checked" and "what we trust" can't drift apart.
+5. **Don't load what you won't use.** Plain http never checks certificates, so reading the setting there could only cause a crash (it did). Skipping it fixed a real bug for free.

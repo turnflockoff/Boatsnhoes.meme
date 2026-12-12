@@ -37,7 +37,7 @@ from typing import Any, Callable
 
 import httpx
 
-from app import net_route
+from app import ca_file, net_route
 from app.worker_guard import (MAX_RESPONSE_BYTES, RESPONSE_DEADLINE_SECONDS, CoordinatorError,
                               check_url, parse_json, read_limited, say)
 
@@ -67,12 +67,16 @@ class GuardedResponse(httpx.Response):
 
 
 def check_operator_url(url: str, allow_plain_http: bool = False) -> str:
-    """`url` if the operator tools may send the token there, else ValueError (one line)."""
+    """`url` if the operator tools may send the token there, else ValueError (one line).
+    `ca-file-v1`: for https, also refuses a certificate list (SSL_CERT_FILE/SSL_CERT_DIR)
+    other accounts can change (ca_file.CertFileError, a ValueError)."""
     try:
-        return check_url(url, allow_plain_http)
+        checked = check_url(url, allow_plain_http)
     except CoordinatorError as exc:
         raise ValueError(str(exc).replace("the worker key would", "the operator token "
                                           "(and any hidden-test answers) would")) from None
+    ca_file.check(checked)
+    return checked
 
 
 class OperatorClient(httpx.Client):
@@ -84,6 +88,9 @@ class OperatorClient(httpx.Client):
                  clock: Callable[[], float] = time.monotonic, **kwargs: Any) -> None:
         check_operator_url(base_url, allow_plain_http)
         kwargs.setdefault("timeout", 15)
+        # `ca-file-v1`: the client trusts exactly the certificate list that was checked.
+        if "verify" not in kwargs:
+            kwargs["verify"] = ca_file.tls_context(base_url)
         # `proxy-env-v1`: this machine, and plain http, never go through a proxy from the
         # environment (the token and hidden-test answers would cross it readable).
         mounts = dict(net_route.direct_mounts(base_url))

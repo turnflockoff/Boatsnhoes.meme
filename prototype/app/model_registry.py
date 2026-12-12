@@ -74,7 +74,7 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urljoin, urlsplit
 
-from app import durable, registry_lock, secret_file
+from app import ca_file, durable, registry_lock, secret_file
 from app.json_file import UnsafeJSONError
 from app.json_file import load as load_json
 from app.worker_guard import say
@@ -381,9 +381,10 @@ def download_cap(entry: ModelEntry, max_bytes: int | None = None) -> int:
     return max(MIN_UNPINNED_CAP_BYTES, min(2 * int(approx) * 1024 ** 2, MAX_MODEL_BYTES))
 
 
-def _client(timeout: float):  # pragma: no cover - real network
+def _client(timeout: float, verify: Any = True):  # pragma: no cover - real network
     import httpx
-    return httpx.Client(timeout=timeout, follow_redirects=False, trust_env=True)
+    return httpx.Client(timeout=timeout, follow_redirects=False, trust_env=True,
+                        verify=verify)
 
 
 def download(entry: ModelEntry, dest_dir: Path, *, expect_sha256: str | None = None,
@@ -429,8 +430,14 @@ def download(entry: ModelEntry, dest_dir: Path, *, expect_sha256: str | None = N
         return left
 
     own_client = client is None
-    if own_client:  # pragma: no cover - real network
-        client = _client(READ_TIMEOUT_SECONDS)
+    if own_client:
+        # `ca-file-v1`: before anything is fetched, refuse a certificate list other
+        # accounts can change (see app/ca_file.py); the client trusts exactly that list.
+        try:
+            verify = ca_file.tls_context(entry.source_url)
+        except ca_file.CertFileError as exc:
+            raise DownloadError(str(exc)) from None
+        client = _client(READ_TIMEOUT_SECONDS, verify)  # pragma: no cover - real network
     fd, tmp_name = tempfile.mkstemp(dir=dest_dir, prefix="." + entry.file_name + ".",
                                     suffix=".part")
     tmp = Path(tmp_name)
