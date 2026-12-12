@@ -1229,7 +1229,7 @@ A GitHub Actions workflow runs these tests on pushes and pull requests affecting
 
 - `GET /v1/coordinator/key` — public: the coordinator's Ed25519 public key, fingerprint, signed key handovers (`rotations`) and, if set, the announced offline handover key (`handover_key`).
 - `python -m app.key_rotation rotate|show|make-handover-key` — CLI only: planned key rotation with a handover signed by both keys, and optionally by the offline handover key (see above).
-- `POST /v1/enrollments` — operator only: make a one-time enrollment code for an owner.
+- `POST /v1/enrollments` — operator only: make a one-time enrollment code for an owner. On a practice ledger it needs `"practice": true`, and that is refused on a real ledger (`practice-guard-v2`).
 - `POST /v1/workers/register` — new worker: send the enrollment code, get a key once. Existing worker: send its key to update capabilities.
 - `POST /v1/workers/{worker_id}/revoke` — operator only: block a worker's key and requeue its job.
 - `POST /v1/jobs` — queue a job (needs `X-Submitter-Token` or `X-Operator-Token`); with `POINTS_TABLE` set, its points come from the table.
@@ -1958,18 +1958,34 @@ Now a ledger says what it is for:
 
 **Limits:** the mark lives in the ledger file, so a coordinator that lies on its health page (or a ledger edited by hand) still fools the rehearsal: this stops a slip, not a liar. If you make a practice ledger at your real `DATABASE_PATH` while a different `DATABASE_PATH` is set in that shell, `make` can't tell; the real coordinator then logs the warning when it starts, and none of its points can be signed until you move to a new file. A backup of a practice ledger is a practice ledger too. Software only; nothing ran on a GPU.
 
+## Inviting a rig through the API follows the same rule (0.5.156, `practice-guard-v2`)
+
+Code audit, eighty-second pass: the gap 0.5.155 listed under its limits. The CLI refuses to invite a rig to a practice ledger unless you say `--practice`, but **`POST /v1/enrollments` only added a note to its reply**. Shown on 0.5.155 by the new tests: the same slip made through a script or `curl` (the real coordinator started on the practice file) still made a working code, and a friend's rig could join and work for points that can never be signed.
+
+- **On a practice ledger the request must say `"practice": true`.** Without it: `409`, nothing made, and the reply says why and to check `DATABASE_PATH`. With it: the code, plus `practice_ledger: true` as before. The rehearsal sends it (it has already read `practice_ledger: true` on operator health).
+- **On a real ledger `"practice": true` is refused** (`409`, nothing made), so it can't be sent out of habit. Leaving it out, or sending `false`, is the old request with the old reply, key for key.
+- **Only JSON `true` or `false`.** `"true"`, `1`, `"yes"` or `null` is a malformed request (`422`), nothing made, on either kind of ledger.
+- The refusal comes after the operator token check, so a stranger can't learn from it which kind of ledger it is, and it never shows a file path. The CLI and the API share one refusal text (`app/workers.py`), each with its own flag name.
+
+    curl -s -H "X-Operator-Token: $OPERATOR_TOKEN" -H 'Content-Type: application/json' \
+         -d '{"owner": "tester", "practice": true}' http://127.0.0.1:8001/v1/enrollments
+
+**Proof:** `tests/test_practice_guard.py`, now 38 tests (19 new); **18 fail on 0.5.155**. Two older test helpers that invite a "friend's" rig to a practice ledger now read operator health and say so, like a careful script would. **Deliberate breaks: 11 of 11 caught** (either refusal off, a lax or nullable flag, the rehearsal not saying so, the checks moved after the code is made, the wrong ledger name, no `DATABASE_PATH` hint, the CLI's flag name in the API's text, the real-ledger refusal not saying nothing was made, the old rule name). A first round caught 10: the 11th (the API calling the ledger "api") changed only the wording, and a test now pins it. **Real `uvicorn` coordinators** on this cloud machine: practice ledger without the flag `409`, with `"true"` as a string `422`, with `true` a code; real ledger with `true` `409`, without it a code with the old keys; one code in each ledger afterwards (only the allowed requests made one); a live rehearsal on a fresh practice ledger passed 29 of 29; no tracebacks.
+
+**Limits:** a script that always sends whatever the health page says (as the test helpers do) gets no protection from this: it's a guard against forgetting, not against automation that's told to agree. Software only; nothing ran on a GPU.
+
 ## Real rigs are told when they join a practice ledger (0.5.155, `practice-guard-v1`)
 
 Code audit, eighty-first pass: the opposite mix-up 0.5.154 left to one log line. **The real coordinator started with the practice ledger's `DATABASE_PATH`** looked normal to everyone but its log: `python -m app.workers enroll --owner friend` made a code there without a word, the friend's rig registered and could run real jobs for days, and none of those points could ever be signed or published. The rig printed nothing about it.
 
 - **Inviting a rig to a practice ledger needs `--practice`.** `workers enroll` on a practice ledger without it is refused (exit 2, nothing made), and the message says to check `DATABASE_PATH`. With it, the code is made and stderr says "Test rigs only". `--practice` on a real ledger is refused too (exit 2, nothing made), so the flag can't be typed out of habit and a test rig can't slip into the real books that way. `list`, `revoke` and `near` never need it.
-- **The operator API says so.** `POST /v1/enrollments` (what the rehearsal uses) on a practice ledger answers with `practice_ledger: true` and a `practice_notice`; it isn't refused, so rehearsals keep working.
+- **The operator API says so.** `POST /v1/enrollments` (what the rehearsal uses) on a practice ledger answers with `practice_ledger: true` and a `practice_notice`. *(0.5.156: and since then it is refused without `"practice": true`, see the next section.)*
 - **The rig says so, every time it starts.** Registration replies (first registration and every later start with a saved key) carry `practice_ledger: true` on a practice ledger, and `demo_worker.py` prints, in its own fixed words: `WARNING: this is a PRACTICE coordinator (a rehearsal ledger). Points this rig earns here are never signed or published. If you expected real points, stop the worker and ask the operator to check their DATABASE_PATH`. Only a JSON `true` counts, and nothing the coordinator wrote is printed.
 - **Real ledgers are unchanged:** their enrollment and registration replies keep their exact keys, and `enroll` prints what it printed before.
 
 **Proof:** `tests/test_practice_guard.py`, 19 tests; **13 fail on 0.5.154** (the other 6 check that real ledgers and the rehearsal are unchanged, and pass on both, as they should). **Deliberate breaks: 14 of 14 caught** (the CLI's practice check, either refusal, the refusal's exit code, the CLI notice, the API note, the registration note off or always on, the saved-key update path, the startup read, the worker trusting any truthy value, either worker path staying silent, the worker echoing the coordinator's text). **Real `uvicorn` coordinators** on this cloud machine: on a practice ledger, `enroll` without `--practice` was refused (exit 2), with it a code was made; the real `demo_worker.py` printed the warning on its first registration and again on its next start with the saved key; the API reply carried the flag; a live rehearsal still passed 29 of 29. On a real ledger, `--practice` was refused, a normal `enroll` worked and the worker printed no warning. No tracebacks.
 
-**Limits:** the rig's warning trusts the coordinator (a coordinator that leaves the flag out says nothing; the job signatures and the pinned key are unchanged). A rig enrolled through the API instead of the CLI isn't refused, only told. Software only; nothing ran on a GPU.
+**Limits:** the rig's warning trusts the coordinator (a coordinator that leaves the flag out says nothing; the job signatures and the pinned key are unchanged). A rig enrolled through the API instead of the CLI isn't refused, only told *(closed in 0.5.156, next section)*. Software only; nothing ran on a GPU.
 
 ## The rehearsal waits for unused enrollment codes and reports rigs that join mid-run (0.5.153, `rehearsal-target-v2`)
 

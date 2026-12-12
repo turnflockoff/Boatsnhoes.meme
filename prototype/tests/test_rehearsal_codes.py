@@ -26,13 +26,15 @@ import httpx
 
 from app import rehearsal
 from app.rehearsal import Rehearsal, local_coordinator
+from tests.test_rehearsal_target import practice_flag
 
 OP = "X-Operator-Token"
 
 
 def code_for(client: Any, token: str, owner: str = "alice", ttl: int = 86400) -> str:
     r = client.post("/v1/enrollments", headers={OP: token},
-                    json={"owner": owner, "ttl_seconds": ttl})
+                    json={"owner": owner, "ttl_seconds": ttl,
+                          **practice_flag(client, {OP: token})})
     assert r.status_code == 200, r.text
     return str(r.json()["enrollment_code"])
 

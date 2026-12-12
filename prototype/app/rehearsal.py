@@ -321,9 +321,10 @@ class Rehearsal:
             raise RehearsalAbort("no usable coordinator key")
         self.coordinator_key = key.strip().lower()
         for n, worker in enumerate(self.workers):
+            # `practice-guard-v2`: say so; preflight already saw `practice_ledger: true`.
             code = self.request("POST", "/v1/enrollments", headers=self.op,
                                 json={"owner": f"{self.run_id}-owner{n}",
-                                      "ttl_seconds": CODE_TTL})
+                                      "ttl_seconds": CODE_TTL, "practice": True})
             if code.status_code != 200:
                 raise RehearsalAbort(f"could not create an enrollment code ({code.status_code})")
             reg = self.request("POST", "/v1/workers/register", json={

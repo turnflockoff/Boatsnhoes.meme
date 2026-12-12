@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import BaseModel, Field, StrictBool, StringConstraints, model_validator
 
 from . import owners
 
@@ -31,6 +31,9 @@ class EnrollmentCreate(BaseModel):
     same owner never audit or break ties on each other's results."""
     owner: str = Field(pattern=OWNER_PATTERN)
     ttl_seconds: int = Field(default=86400, ge=60, le=7 * 86400)
+    # `practice-guard-v2`: must say `true` on a practice ledger (a rehearsal's test rigs)
+    # and is refused on a real one, like `workers enroll --practice`. Only JSON true/false.
+    practice: StrictBool = False
 
 
 class PauseRequest(BaseModel):

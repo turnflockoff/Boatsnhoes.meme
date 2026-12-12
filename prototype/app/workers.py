@@ -37,10 +37,16 @@ refusal. `near` lists such pairs already in the ledger.
 If the real coordinator is started with the practice ledger's DATABASE_PATH by mistake,
 inviting a friend's rig there would cost them real work. So `enroll` on a practice ledger
 needs `--practice` and is refused without it (nothing is made), and `--practice` on a real
-ledger is refused too, so the flag can't be passed out of habit. The operator API's
-`POST /v1/enrollments` (which the rehearsal uses) answers `practice_ledger: true` there
-instead, and every registration reply from a practice ledger says so, which the worker
-prints each time it starts (demo_worker.py `note_practice`).
+ledger is refused too, so the flag can't be passed out of habit. Every registration reply
+from a practice ledger says so, which the worker prints each time it starts
+(demo_worker.py `note_practice`).
+
+`practice-guard-v2` (0.5.156, code audit eighty-second pass): the operator API follows the
+same rule. On 0.5.155 `POST /v1/enrollments` on a practice ledger only added a note to its
+reply, so the same slip made through a script or curl still invited a friend's rig. Now the
+request must say `"practice": true` there (the rehearsal does) and is refused with `409`
+without it; `"practice": true` on a real ledger is refused the same way. Nothing is made
+either time, and the refusal text is shared with the CLI below.
 """
 from __future__ import annotations
 
@@ -62,9 +68,32 @@ from .signing import ManifestSigner, SigningKeyError, fingerprint
 OWNER_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}\Z")
 MIN_TTL, MAX_TTL = 60, 7 * 86400
 HANDOUT_RULE = "handover-handout-v1"
-PRACTICE_GUARD_RULE = "practice-guard-v1"
+PRACTICE_GUARD_RULE = "practice-guard-v2"
 PRACTICE_NOTICE = ("This coordinator runs a practice ledger (for rehearsals): points "
                    "earned here are never signed or published.")
+
+
+def practice_refusal(where: str) -> str:
+    """Why inviting a rig to a practice ledger without saying so is refused. `where` is the
+    CLI's `--db` path, or "api" (the API never shows a file path)."""
+    api = where == "api"
+    name = "this coordinator's ledger" if api else where
+    flag = 'send "practice": true' if api else "add --practice"
+    return (f"refused: {name} is a practice ledger (for rehearsals). Points a rig earns "
+            "there are never signed or published, so a real rig invited here would work "
+            "for nothing. If this should be the real coordinator, check DATABASE_PATH. If "
+            f"this is a test rig, {flag} ({PRACTICE_GUARD_RULE}). Nothing was made.")
+
+
+def not_practice_refusal(where: str) -> str:
+    """Why the practice flag is refused on a real ledger (see practice_refusal)."""
+    api = where == "api"
+    name = "this coordinator's ledger" if api else where
+    flag = '"practice": true' if api else "--practice"
+    return (f"refused: {flag} was given but {name} isn't a practice ledger, so this rig's "
+            f"points would count in the real books. Leave out {flag} for a real rig; for a "
+            "test rig, use a practice ledger (python -m app.practice_ledger make). Nothing "
+            "was made.")
 
 
 def new_enrollment_code() -> str:
@@ -220,17 +249,10 @@ def main(argv: list[str] | None = None) -> int:
         # `practice-guard-v1`: before anything is made.
         practice = ledger.is_practice()
         if practice and not args.practice:
-            print(f"refused: {args.db} is a practice ledger (for rehearsals). Points a rig "
-                  "earns there are never signed or published, so a real rig invited here "
-                  "would work for nothing. If this should be the real coordinator, check "
-                  "DATABASE_PATH. If this is a test rig, add --practice "
-                  f"({PRACTICE_GUARD_RULE}). Nothing was made.", file=sys.stderr)
+            print(practice_refusal(str(args.db)), file=sys.stderr)
             return 2
         if args.practice and not practice:
-            print(f"refused: --practice was given but {args.db} isn't a practice ledger, so "
-                  "this rig's points would count in the real books. Leave out --practice "
-                  "for a real rig; for a test rig, use a practice ledger "
-                  "(python -m app.practice_ledger make). Nothing was made.", file=sys.stderr)
+            print(not_practice_refusal(str(args.db)), file=sys.stderr)
             return 2
         # `owner-near-v1`: labels this one is close to, looked up before the code exists.
         near, near_total = ledger.near_owners(args.owner)

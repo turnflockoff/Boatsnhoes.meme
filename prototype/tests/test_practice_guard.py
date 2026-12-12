@@ -117,11 +117,89 @@ def test_cli_list_and_revoke_still_work_on_a_practice_ledger(
 def test_api_enrollment_on_a_practice_ledger_says_so(tmp_path: Path) -> None:
     db = made_practice(tmp_path / "p")
     with coordinator(db, Clock()) as client:
-        reply = client.post("/v1/enrollments", headers=OP, json={"owner": "tester"})
+        reply = client.post("/v1/enrollments", headers=OP,
+                            json={"owner": "tester", "practice": True})
     assert reply.status_code == 200
     body = reply.json()
     assert body["practice_ledger"] is True
     assert "never signed or published" in body["practice_notice"]
+
+
+# `practice-guard-v2` (0.5.156, code audit eighty-second pass): the API follows the CLI's rule.
+def test_api_refuses_to_invite_a_rig_to_a_practice_ledger(tmp_path: Path) -> None:
+    """Shown on 0.5.155: the same slip through the API (a script, curl) made a code with
+    only a note in the reply, so a friend's rig could still join the practice ledger."""
+    db = made_practice(tmp_path / "p")
+    with coordinator(db, Clock()) as client:
+        reply = client.post("/v1/enrollments", headers=OP, json={"owner": "friend"})
+    assert reply.status_code == 409
+    detail = reply.json()["detail"]
+    assert "practice ledger" in detail and "never signed or published" in detail
+    assert "DATABASE_PATH" in detail and '"practice": true' in detail
+    assert "Nothing was made" in detail
+    assert detail.startswith("refused: this coordinator's ledger is a practice ledger")
+    assert str(tmp_path) not in detail and "sqlite3" not in detail  # never a file path
+    assert "--practice" not in detail  # the API's own words, not the CLI's
+    assert "enrollment_code" not in reply.json()
+    assert codes(db) == 0
+
+
+def test_api_refuses_practice_flag_on_a_real_ledger(tmp_path: Path) -> None:
+    db = real_ledger(tmp_path / "r")
+    with coordinator(db, Clock()) as client:
+        reply = client.post("/v1/enrollments", headers=OP,
+                            json={"owner": "tester", "practice": True})
+    assert reply.status_code == 409
+    detail = reply.json()["detail"]
+    assert "isn't a practice ledger" in detail and "Nothing was made" in detail
+    assert str(tmp_path) not in detail and '"practice": true' in detail
+    assert "but this coordinator's ledger isn't" in detail
+    assert codes(db) == 0
+
+
+def test_api_explicit_false_on_a_real_ledger_is_the_old_request(tmp_path: Path) -> None:
+    db = real_ledger(tmp_path / "r")
+    with coordinator(db, Clock()) as client:
+        reply = client.post("/v1/enrollments", headers=OP,
+                            json={"owner": "friend", "practice": False})
+    assert reply.status_code == 200
+    assert set(reply.json()) == REAL_ENROLL_KEYS
+    assert codes(db) == 1
+
+
+def test_api_explicit_false_on_a_practice_ledger_is_refused(tmp_path: Path) -> None:
+    db = made_practice(tmp_path / "p")
+    with coordinator(db, Clock()) as client:
+        reply = client.post("/v1/enrollments", headers=OP,
+                            json={"owner": "friend", "practice": False})
+    assert reply.status_code == 409
+    assert codes(db) == 0
+
+
+@pytest.mark.parametrize("value", ["true", 1, "yes", "1", None, [True], {"x": True}])
+@pytest.mark.parametrize("kind", ["practice", "real"])
+def test_api_only_takes_an_exact_true_or_false(tmp_path: Path, value: object,
+                                               kind: str) -> None:
+    """`"true"` or `1` from a sloppy script is a malformed request, not a yes: nothing is
+    made on either kind of ledger."""
+    db = made_practice(tmp_path / "p") if kind == "practice" else real_ledger(tmp_path / "r")
+    with coordinator(db, Clock()) as client:
+        reply = client.post("/v1/enrollments", headers=OP,
+                            json={"owner": "friend", "practice": value})
+    assert reply.status_code == 422
+    assert codes(db) == 0
+
+
+def test_api_refusal_needs_the_operator_token_first(tmp_path: Path) -> None:
+    """A stranger can't learn whether the ledger is a practice one from the refusal."""
+    db = made_practice(tmp_path / "p")
+    with coordinator(db, Clock()) as client:
+        for body in ({"owner": "friend"}, {"owner": "friend", "practice": True}):
+            reply = client.post("/v1/enrollments", json=body,
+                                headers={"X-Operator-Token": "wrong-" + TOKEN})
+            assert reply.status_code in (401, 403)
+            assert "practice" not in reply.text
+    assert codes(db) == 0
 
 
 def test_api_enrollment_on_a_real_ledger_keeps_its_shape(tmp_path: Path) -> None:
@@ -133,8 +211,11 @@ def test_api_enrollment_on_a_real_ledger_keeps_its_shape(tmp_path: Path) -> None
 
 
 # -- registration replies --------------------------------------------------------------------
-def register(client: TestClient, worker: str = "friend-rig0") -> dict:
-    code = client.post("/v1/enrollments", headers=OP, json={"owner": "friend"})
+def register(client: TestClient, worker: str = "friend-rig0", practice: bool = False) -> dict:
+    body: dict = {"owner": "friend"}
+    if practice:
+        body["practice"] = True
+    code = client.post("/v1/enrollments", headers=OP, json=body)
     reply = client.post("/v1/workers/register", json={
         "worker_id": worker, "capabilities": ["demo:sha256"],
         "enrollment_code": code.json()["enrollment_code"]})
@@ -145,7 +226,7 @@ def register(client: TestClient, worker: str = "friend-rig0") -> dict:
 def test_registration_on_a_practice_ledger_says_so(tmp_path: Path) -> None:
     db = made_practice(tmp_path / "p")
     with coordinator(db, Clock()) as client:
-        body = register(client)
+        body = register(client, practice=True)
         update = client.post("/v1/workers/register", json={
             "worker_id": "friend-rig0", "capabilities": ["demo:sha256"]},
             headers={"Authorization": f"Bearer {body['worker_key']}"})
@@ -171,7 +252,8 @@ def test_worker_says_so_when_it_registers_on_a_practice_ledger(
     db = made_practice(tmp_path / "p")
     key_file = tmp_path / "worker.key"
     with coordinator(db, Clock()) as client:
-        code = client.post("/v1/enrollments", headers=OP, json={"owner": "friend"})
+        code = client.post("/v1/enrollments", headers=OP,
+                           json={"owner": "friend", "practice": True})
         capsys.readouterr()
         demo_worker.load_or_enroll(client, "friend-rig0", key_file,
                                    code.json()["enrollment_code"], ["demo:sha256"])
@@ -210,7 +292,8 @@ def test_worker_only_trusts_an_exact_true(value: object,
 
 
 def test_rehearsal_still_runs_on_a_practice_ledger(tmp_path: Path) -> None:
-    """The rehearsal invites its own two workers through the API; nothing here stops it."""
+    """The rehearsal invites its own two workers through the API, saying `practice: true`
+    (it has already checked the health page says practice ledger)."""
     from app.rehearsal import Rehearsal
     db = made_practice(tmp_path / "p")
     clock = Clock()
@@ -221,5 +304,6 @@ def test_rehearsal_still_runs_on_a_practice_ledger(tmp_path: Path) -> None:
 
 
 def test_rule_name_is_shared() -> None:
-    assert workers.PRACTICE_GUARD_RULE == "practice-guard-v1"
+    assert workers.PRACTICE_GUARD_RULE == "practice-guard-v2"
+    assert demo_worker.PRACTICE_GUARD_RULE == "practice-guard-v1"  # the rig's side is unchanged
     assert practice_ledger.RULE == "practice-ledger-v1"

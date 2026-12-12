@@ -4294,3 +4294,31 @@ How that happens for real: one `.env` copied to both rigs, or no card number on 
 3. **A flag that's required in one place should be refused in the other.** If `--practice` were just allowed everywhere, people would add it every time "to be safe" and it would stop meaning anything.
 4. **Keep the happy path byte-for-byte the same.** Real ledgers get exactly the replies they got before, and 6 of the new tests exist only to prove that.
 5. **Never print what the other side wrote when you don't have to.** The worker prints its own fixed sentence, not the coordinator's `practice_notice`, so a hostile coordinator can't use the warning to put text on someone's screen.
+
+## 2026-12-12 — 0.5.156: inviting a rig through the API follows the same rule (`practice-guard-v2`, code audit eighty-second pass)
+
+**Why this, this hour.** CI on 0.5.155 (`53e1ad3`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it only waits for your review) and `main` is already merged in. Every unchecked task still needs the rig or a decision from you. Last hour's entry listed one gap under its limits: "a rig enrolled through the API instead of the CLI isn't refused, only told." This closes it.
+
+**The problem, in plain words.** Last hour, `python -m app.workers enroll` started refusing to invite a rig to a practice ledger unless you add `--practice`. But there is a second door: the same thing over the web, `POST /v1/enrollments`, which a script or a `curl` line uses. That door only wrote "practice ledger" into its reply and made the code anyway. So the same slip (real coordinator started on the practice file) done from a script still sent a friend's rig off to work for points that can never be signed. **Shown on 0.5.155 by the new tests:** 18 of them fail there.
+
+**What shipped**
+- **On a practice ledger the request must say `"practice": true`.** Without it: `409`, nothing made, and the reply says why and to check `DATABASE_PATH`. With it: the code, as before. The rehearsal sends it (it already reads `practice_ledger: true` on operator health before doing anything).
+- **On a real ledger `"practice": true` is refused** (`409`, nothing made). Leaving it out, or `false`, is the old request with the old reply, key for key.
+- **Only a real JSON `true` or `false`.** `"true"`, `1`, `"yes"`, `null` → `422`, nothing made.
+- The check runs after the operator token check (a stranger learns nothing) and never shows a file path. The CLI and the API now share one refusal text, each naming its own flag.
+- Docs: prototype README (new section, API list), USER_TODO (one sentence in the rehearsal note), TASKS, ROADMAP, changelog.
+
+**Proof**
+- `tests/test_practice_guard.py`: **38 tests (19 new), 18 fail on 0.5.155.** Two older test helpers that invite a "friend's" rig to a practice ledger now read operator health and say so, like a careful script would.
+- **Broke the new code on purpose 11 ways: 11 of 11 caught.** Honest note: the first round caught 10. The miss was the API calling the ledger "api" in its message (wrong words, no leak); a test now pins the exact wording.
+- **Real `uvicorn` coordinators** on this cloud machine: practice ledger without the flag `409`, with `"true"` as text `422`, with `true` a code; real ledger with `true` `409`, without it a code with the old keys. Afterwards each ledger held exactly one code (only the allowed requests made one). A live rehearsal on a fresh practice ledger passed **29 of 29**. No tracebacks.
+- Lint (ruff): no new warnings; the same 4 older import-order ones as before in lines I didn't touch.
+- **Full suite (one process, in a venv, umask 022, `ulimit -n 1024`): 4,216 passed, 4 skipped, 0 failed** (9 m 12 s; 4,197 before + the 19 new ones). Honest note: a first full run was thrown away and re-run, because I briefly swapped files (`git stash`) while it was running.
+
+**Honest limits.** A script that copies whatever the health page says into the request (as the test helpers do) gets no protection: this guards against forgetting, not against automation told to agree. Software only; nothing ran on a GPU.
+
+**What you learned**
+1. **Every rule needs to be on every door.** The CLI and the web API are two ways to do the same thing. Guarding one and only labelling the other leaves the mistake open through the side door.
+2. **Strict yes/no beats "truthy".** A sloppy script sending `"true"` (text) or `1` isn't treated as a yes; it's sent back as malformed. Ambiguity is refused, not guessed.
+3. **Check who's asking before saying anything.** The refusal comes after the password (operator token) check, so a stranger can't use it to learn whether a coordinator is a practice one.
+4. **A missed deliberate break is a gift.** The one break the tests missed showed the message could say nonsense without anything noticing. One more assertion fixed that.

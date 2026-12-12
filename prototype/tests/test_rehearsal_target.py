@@ -23,9 +23,18 @@ from app import rehearsal
 from app.rehearsal import Rehearsal, local_coordinator
 
 
+def practice_flag(client: Any, op: dict[str, str]) -> dict[str, bool]:
+    """`practice-guard-v2`: an invite to a practice ledger must say so, like the rehearsal
+    does after reading operator health. Empty on a real ledger (the old request)."""
+    health = client.get("/v1/operator/health", headers=op)
+    assert health.status_code == 200, health.text
+    return {"practice": True} if health.json().get("practice_ledger") is True else {}
+
+
 def enroll(client: Any, token: str, worker: str = "alice-rig0", owner: str = "alice") -> str:
     op = {"X-Operator-Token": token}
-    code = client.post("/v1/enrollments", headers=op, json={"owner": owner})
+    code = client.post("/v1/enrollments", headers=op,
+                       json={"owner": owner, **practice_flag(client, op)})
     assert code.status_code == 200
     reg = client.post("/v1/workers/register", json={
         "worker_id": worker, "capabilities": ["demo:sha256"],

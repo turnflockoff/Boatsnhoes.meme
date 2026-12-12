@@ -1064,6 +1064,13 @@ def create_app(settings: Settings | None = None,
         """Operator-only: a one-time code that lets one new worker register.
         Only its hash is stored, so this response is the only time it is shown."""
         require_operator(x_operator_token)
+        # `practice-guard-v2`: the CLI's rule (app/workers.py), before anything is made. On a
+        # practice ledger the request must say `practice: true` (the rehearsal does); on a
+        # real ledger it must not, so the flag can't be sent out of habit.
+        if practice and not body.practice:
+            raise HTTPException(status_code=409, detail=workers.practice_refusal("api"))
+        if body.practice and not practice:
+            raise HTTPException(status_code=409, detail=workers.not_practice_refusal("api"))
         disk.check_new_work()
         # `owner-near-v1`: labels this one is close to, looked up before the code exists.
         near, near_total = ledger.near_owners(body.owner)
