@@ -105,7 +105,8 @@ def test_new_worker_is_checked_more_until_it_has_a_clean_record(tmp_path: Path) 
     t = trust(client, "wk-a")
     assert (t["audit_tier"], t["audit_rate"], t["checks_passed"], t["strikes"]) == \
         ("established", 0.25, 1, 0)
-    assert t["audit_policy"] == "audit-tier-v1"
+    # Default AUDIT_TRUST_DAYS=30: only recent checks count (`audit-tier-v2`, 0.5.117).
+    assert t["audit_policy"] == "audit-tier-v2" and t["checks_passed_recent"] == 1
     # Now established: the same draw is above the base rate, so no re-run.
     second = run_llm_job(client, "wk-a", "The Salty Hoe")
     assert audit_status(ledger, second) == "unaudited"
@@ -136,10 +137,12 @@ def test_outvoted_result_is_a_strike(tmp_path: Path) -> None:
     tiebreak_id = claim(client, "wk-c").json()["job_id"]
     submit(client, tiebreak_id, "wk-c", "The Salty Hoe")
     assert audit_status(ledger, original) == "outvoted"
-    assert ledger.audit_history("wk-a") == {"checks_passed": 0, "strikes": 1}
+    assert ledger.audit_history("wk-a") == {"checks_passed": 0, "strikes": 1,
+                                            "checks_passed_recent": 0}
     # The two rigs that agreed each passed a check.
-    assert ledger.audit_history("wk-b") == {"checks_passed": 1, "strikes": 0}
-    assert ledger.audit_history("wk-c") == {"checks_passed": 1, "strikes": 0}
+    for rig in ("wk-b", "wk-c"):
+        assert ledger.audit_history(rig) == {"checks_passed": 1, "strikes": 0,
+                                             "checks_passed_recent": 1}
     assert trust(client, "wk-a")["audit_tier"] == "suspect"
 
 
@@ -166,10 +169,11 @@ def test_strike_changes_checks_not_points_and_stays_hidden(tmp_path: Path) -> No
 def test_policy_is_listed_for_the_operator(tmp_path: Path) -> None:
     client, ledger = make(tmp_path, draw=0.0, new_until=7, audit_rate_new=0.1)
     policy = client.get("/v1/audits", headers=OP).json()["audit_policy"]
-    assert policy["version"] == "audit-tier-v1"
+    assert policy["version"] == "audit-tier-v2" and policy["checks_counted_for_days"] == 30
     assert (policy["base_rate"], policy["new_rate"], policy["suspect_rate"]) == (0.25, 0.25, 1.0)
     assert policy["new_until_checks_passed"] == 7
     assert client.get("/v1/audits").status_code == 403
     # Workers with no results and unknown ids both start from zero.
-    assert ledger.audit_history()["wk-a"] == {"checks_passed": 0, "strikes": 0}
-    assert ledger.audit_history("nobody") == {"checks_passed": 0, "strikes": 0}
+    zero = {"checks_passed": 0, "strikes": 0, "checks_passed_recent": 0}
+    assert ledger.audit_history()["wk-a"] == zero
+    assert ledger.audit_history("nobody") == zero

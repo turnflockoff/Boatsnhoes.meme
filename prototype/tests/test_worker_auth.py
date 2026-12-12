@@ -8,13 +8,12 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
-import time
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import model_registry, workers
+from app import model_registry, tasks, workers
 from app.config import Settings
 from app.ledger import Ledger
 from app.main import create_app
@@ -42,7 +41,7 @@ def make(tmp_path: Path, audit_rate: float = 0.0, operator_token: str | None = O
                         max_attempts=2, audit_rate=audit_rate,
                         **flat_audit_rate(audit_rate), operator_token=operator_token)
     app = create_app(settings, clock=clock, rng=FirstPickRng(1))
-    return TestClient(app), clock, app.state.ledger
+    return TestClient(app, base_url="http://127.0.0.1:8000"), clock, app.state.ledger
 
 
 def code_for(client: TestClient, owner: str, ttl: int = 3600) -> str:
@@ -52,8 +51,10 @@ def code_for(client: TestClient, owner: str, ttl: int = 3600) -> str:
 
 
 def register(client: TestClient, worker_id: str, code: str, **extra):
+    # `rig-fit-v1`: test rigs say they can run every task type (see auth_helpers.enroll).
     return client.post("/v1/workers/register",
-                       json={"worker_id": worker_id, "enrollment_code": code} | extra)
+                       json={"worker_id": worker_id, "enrollment_code": code,
+                             "capabilities": sorted(tasks.EXECUTORS)} | extra)
 
 
 def join(client: TestClient, worker_id: str, owner: str | None = None) -> str:
@@ -268,6 +269,7 @@ def test_consistency_check_flags_same_owner_audit(pinned, tmp_path: Path) -> Non
 
 def test_pre_auth_database_is_migrated_and_old_workers_must_enroll(tmp_path: Path) -> None:
     path = tmp_path / "db.sqlite3"
+    path.touch(mode=0o600)  # owner-only, as the coordinator keeps it (secret-file-v1)
     db = sqlite3.connect(path)
     db.executescript("CREATE TABLE workers (worker_id TEXT PRIMARY KEY, "
                      "capabilities TEXT NOT NULL, registered_at INTEGER NOT NULL);"
@@ -284,14 +286,15 @@ def test_pre_auth_database_is_migrated_and_old_workers_must_enroll(tmp_path: Pat
     assert claim(client, r.json()["worker_key"]).status_code == 200
 
 
-def test_operator_cli_enrolls_lists_and_revokes(tmp_path: Path, capsys) -> None:
+def test_operator_cli_enrolls_lists_and_revokes(tmp_path: Path, capsys, monkeypatch) -> None:
     path = tmp_path / "db.sqlite3"
     Ledger(path)
+    client, clock, _ = make(tmp_path)  # same database file
+    # The CLI reads the server clock; keep it on the app's clock (`ledger-clock-v1`).
+    monkeypatch.setattr(workers.time, "time", lambda: float(clock.t))
     assert workers.main(["--db", str(path), "enroll", "--owner", "alice"]) == 0
     code = capsys.readouterr().out.strip()
     assert code.startswith("bnhe_")
-    client, clock, _ = make(tmp_path)  # same database file
-    clock.t = time.time()  # the CLI uses the real clock
     key = register(client, "rig-1", code).json()["worker_key"]
     assert workers.main(["--db", str(path), "list"]) == 0
     listing = capsys.readouterr().out

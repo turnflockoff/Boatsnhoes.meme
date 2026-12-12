@@ -27,6 +27,8 @@ CLI (works while the coordinator is running; SQLite handles the locking):
     python -m app.incident status [--db ./data/prototype.sqlite3] [--json]
     python -m app.incident pause  --reason "worker key for rig-b may have leaked"
     python -m app.incident resume --note "rig-b revoked, keys rotated, logs checked"
+Without --db it uses the ledger the coordinator uses (DATABASE_PATH from the shell or .env,
+else ./data/prototype.sqlite3) and says which on stderr (`tool-ledger-v1`).
 
 What it doesn't do: it doesn't stop a worker running a job it already has, revoke anyone,
 rotate keys, or take the site down. See docs/INCIDENT-RESPONSE.md for the full plan.
@@ -40,10 +42,10 @@ import time
 from pathlib import Path
 from typing import Any
 
+from . import config, ledger_clock, ledger_role
 from .config import _int_env
 from .ledger import PAUSE_VERSION, Ledger
-
-DEFAULT_DB = Path("./data/prototype.sqlite3")
+from .screen import say_lines
 
 
 def status(ledger: Ledger, now: int) -> dict[str, Any]:
@@ -66,14 +68,14 @@ def _render(state: dict[str, Any]) -> str:
     past = [h for h in state["history"] if h["event"] == "coordinator_resumed"]
     if past:
         lines.append(f"Past pauses: {len(past)}; last resumed at {past[-1]['at']}.")
-    return "\n".join(lines) + "\n"
+    return say_lines(lines)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.incident",
                                      description="Pause or resume the coordinator during an "
                                                  "incident.")
-    parser.add_argument("--db", type=Path, default=DEFAULT_DB)
+    parser.add_argument("--db", type=Path, default=None, help=config.DB_HELP)
     sub = parser.add_subparsers(dest="cmd", required=True)
     st = sub.add_parser("status", help="is the coordinator paused? (read-only)")
     st.add_argument("--json", action="store_true")
@@ -85,9 +87,11 @@ def main(argv: list[str] | None = None) -> int:
                      help="what you checked or fixed (kept in the audit trail)")
     args = parser.parse_args(argv)
 
+    # `tool-ledger-v1`: the ledger the coordinator uses unless --db says otherwise.
+    args.db, source = config.tool_ledger_path(args.db)
     if not args.db.exists():
         # Never create an empty database here: a typo in --db would "pause" nothing.
-        print(f"database not found: {args.db}", file=sys.stderr)
+        print(config.tool_ledger_missing(args.db, source), file=sys.stderr)
         return 2
     now = int(time.time())
     if args.cmd == "status":
@@ -103,7 +107,20 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 2
-    ledger = Ledger(args.db, assign_seconds=assign_seconds)
+    try:
+        ledger = Ledger(args.db, assign_seconds=assign_seconds)
+    except ledger_role.NotLiveLedger as exc:  # `ledger-role-v1`: pausing a backup does nothing
+        print(str(exc), file=sys.stderr)
+        return 2
+    try:
+        # `ledger-clock-v1`: never earlier than the newest time already in the ledger.
+        now = ledger_clock.tool_now(ledger.latest_time())
+    except (ledger_clock.ClockBehindError, ValueError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    note = config.tool_ledger_note(args.db, source)
+    if note:
+        print(note, file=sys.stderr)
     try:
         if args.cmd == "pause":
             newly, since = ledger.pause(now, args.reason, by="cli")

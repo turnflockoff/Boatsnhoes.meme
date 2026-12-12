@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -113,7 +114,12 @@ def test_copy_holds_no_secrets(tmp_path: Path) -> None:
         assert s.encode() not in raw, s
     copy = tmp_path / "copy.sqlite3"
     assert rows(copy, "SELECT COUNT(*) AS n FROM enrollments")[0]["n"] == 0
-    assert rows(copy, "SELECT COUNT(*) AS n FROM events WHERE detail IS NOT NULL")[0]["n"] == 0
+    # Event details are dropped, except the bare tolerance-rule name on comparison events
+    # (`report-rule-v1`): no job ids, owner names or trust tiers from the live text.
+    from app.ledger import DECISION_EVENTS
+    for r in rows(copy, "SELECT event, detail FROM events WHERE detail IS NOT NULL"):
+        assert r["event"] in DECISION_EVENTS
+        assert re.fullmatch(r"\[rule=[a-z0-9][a-z0-9.-]*\]", r["detail"]), r["detail"]
     assert {r["key_hash"] for r in rows(copy, "SELECT key_hash FROM workers")} == {None}
 
 
@@ -182,7 +188,11 @@ def test_later_jobs_are_left_out_but_late_rechecks_stay(tmp_path: Path) -> None:
     export_copy(ledger.path, tmp_path / "copy.sqlite3", UNTIL, int(clock.t))
     kept = {r["job_id"] for r in rows(tmp_path / "copy.sqlite3", "SELECT job_id FROM jobs")}
     assert kept == {original, audit, tiebreak} and later not in kept
-    assert not rows(tmp_path / "copy.sqlite3", "SELECT * FROM events WHERE at >= ?", (UNTIL,))
+    # Nothing from after UNTIL, except the comparisons that settled in-period results
+    # (`report-rule-v1`: the report names the rule they used).
+    late = rows(tmp_path / "copy.sqlite3", "SELECT * FROM events WHERE at >= ?", (UNTIL,))
+    assert {r["event"] for r in late} == {"audit_mismatch", "tiebreak_majority"}
+    assert {r["job_id"] for r in late} <= {original, audit, tiebreak}
     copy = Ledger(tmp_path / "copy.sqlite3", read_only=True)
     assert rewards.verify_report(rep, copy, client.app.state.signer.public_key_hex) == []
     # A report reaching past the copy's end would be built from missing data: refused.

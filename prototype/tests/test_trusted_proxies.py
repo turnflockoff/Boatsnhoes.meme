@@ -35,7 +35,7 @@ def make(tmp_path: Path, trusted: tuple[str, ...] = (PROXY,), peer: str = PROXY,
                         rate_limit_per_minute=per_minute, auth_failure_limit=failure_limit,
                         trusted_proxies=trusted)
     app = create_app(settings, clock=lambda: T0, limiter_clock=Clock())
-    return TestClient(app, client=(peer, 40000)), app
+    return TestClient(app, client=(peer, 40000), base_url="http://127.0.0.1:8000"), app
 
 
 def xff(value: str) -> dict[str, str]:

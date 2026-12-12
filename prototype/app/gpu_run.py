@@ -7,13 +7,29 @@ Run it on the Ubuntu machine that holds the cards, putting your own test command
 
 What it does, in order:
 1. Refuses to start if --out already exists, if the command is sudo/su/doas/pkexec/runuser,
-   or if an --env name looks like a secret (TOKEN, SECRET, PASSWORD, KEY, ...).
-2. Hashes the program and every argument that names an existing file (for example the model),
-   so the report says exactly which files were used.
-3. Takes one sensor reading of every card, starts your command (no shell, no sudo, stdin
+   if an --env name looks like a secret (TOKEN, SECRET, PASSWORD, KEY, CODE, ...; the one
+   rule in `settings_names.looks_secret`), or if LD_PRELOAD or LD_AUDIT is set (in your
+   shell or as --env): they load extra code the report can't hash (`run-env-v1`).
+   The program gets your shell's environment except variables whose names look like secrets
+   (OPERATOR_TOKEN, BNH_ENROLLMENT_CODE, HF_TOKEN, ...): those are held back, and only their
+   names go in the report. Inherited settings that can change what runs or on which card
+   (LD_*, VK_*, GGML_*, MESA_*, RADV_*, HIP_*, ROCR_*, PYTHON*, ...) are recorded with their
+   values, so whoever repeats the run can set the same ones.
+2. Locks every card (`card-lock-v2`), so no worker or `repeat_check collect` can use any
+   card during the recording; if one already is, it stops here (exit 2), naming the card
+   and process. Stop the worker (or wait for it) before recording.
+3. Hashes the program and every argument that names an existing file (for example the model),
+   so the report says exactly which files were used. If the program is a link (a venv's
+   `bin/python`, say), the real file behind it is what is hashed and started, but it is
+   started under the name you wrote, so a venv's Python still finds its venv
+   (`run-link-v1`). A link that leads to sudo/su/doas/pkexec/runuser is refused too.
+4. Takes one sensor reading of every card, starts your command (no shell, no sudo, stdin
    closed), reads every card again every --interval seconds until it ends or --timeout
-   passes (then it is stopped), and takes one last reading.
-4. Writes a versioned JSON report: exit code, duration, a hash and the last lines of the
+   passes (then it is stopped), and takes one last reading. If gpu_run itself is stopped
+   (Ctrl-C, `kill`, a dropped SSH session) the command is stopped too and the report is
+   still written, marked as stopped early; if gpu_run is killed outright, Linux kills the
+   command with it (`child-stop-v1`), so no test keeps a card busy into the next recording.
+5. Writes a versioned JSON report: exit code, duration, a hash and the last lines of the
    output, whether the output matched what you expected (--expect-sha256 or --expect-file),
    and, per card, temperature, power, VRAM and busy % before, during and after.
 
@@ -42,13 +58,15 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from app import card_lock, child_guard, out_file, secret_file, settings_names
 from app import gpu_sensors as gs
 from app.hw_inventory import _redactor
+from app.screen import say
 
 SCHEMA_VERSION = "bnh-gpu-run/1"
 NOTE = ("This is a record of one run on one machine. It is not proof that a GPU ran AI "
@@ -64,9 +82,28 @@ MAX_COMPARE_BYTES = 4 * 1024 * 1024   # keep at most this much stdout to compare
 MAX_HASH_FILE_BYTES = 64 * 1024**3    # don't hash argument files bigger than this
 STOP_GRACE_SECONDS = 5.0
 REFUSED_PROGRAMS = {"sudo", "su", "doas", "pkexec", "runuser"}
-_ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-_SECRET_NAME = re.compile(r"TOKEN|SECRET|PASS|KEY|CREDENTIAL|AUTH|COOKIE", re.IGNORECASE)
-_SHA256 = re.compile(r"^[0-9a-f]{64}$")
+_ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\Z")
+# `run-env-v1`: what the test program inherits from your shell.
+ENV_RULE = "run-env-v1"
+# Variables that make the system loader put extra code into the program. That code is not the
+# program file the report hashes, so a run with one set is refused (inherited or --env).
+LOADER_CODE_NAMES = ("LD_PRELOAD", "LD_AUDIT")
+# Inherited variables that can change which code runs, on which card, or how: recorded with
+# their values, so whoever repeats the run can set the same ones.
+RECORDED_PREFIXES = ("LD_", "VK_", "GGML_", "LLAMA_", "MESA_", "RADV_", "AMD_", "HIP_",
+                     "ROCR_", "ROC_", "HSA_", "CUDA_", "OMP_", "PYTHON")
+MAX_RECORDED = 64                # at most this many recorded settings
+MAX_RECORDED_VALUE = 1024        # characters kept of each recorded value
+MAX_HELD_BACK_NAMES = 64         # at most this many held-back names listed in the report
+SHOWN_HELD_BACK_NAMES = 8        # ... and on screen
+_SHA256 = re.compile(r"^[0-9a-f]{64}\Z")
+
+
+def running_as_root() -> bool:
+    """Whether this recording runs as root (noted in the record, never refused). Its own
+    function so a test can fake root here alone: faking `os.geteuid` itself also fools the
+    ownership checks on the card lock folder (CI, 0.5.150)."""
+    return hasattr(os, "geteuid") and os.geteuid() == 0
 
 
 class RunRefused(ValueError):
@@ -94,13 +131,58 @@ def parse_env(items: list[str] | None) -> dict[str, str]:
         name, sep, value = item.partition("=")
         if not sep or not _ENV_NAME.match(name):
             raise RunRefused(f"--env must look like NAME=value (got {item!r})")
-        if _SECRET_NAME.search(name):
+        if settings_names.looks_secret(name):
             raise RunRefused(f"--env {name}: names that look like secrets are refused, because "
                              "the report records every --env value")
+        if name in LOADER_CODE_NAMES:
+            raise RunRefused(f"--env {name}: refused, it loads code the report can't hash")
         if name in out:
             raise RunRefused(f"--env {name} given twice")
         out[name] = value
     return out
+
+
+def _text(value: str) -> str:
+    """An environment value as text that is safe to write as JSON (undecodable bytes, which
+    Python keeps as lone surrogates, become U+FFFD)."""
+    return value.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
+
+
+def loader_code(ambient: Mapping[str, str]) -> list[str]:
+    """The loader variables in `ambient` that would put extra code into the program."""
+    return [n for n in LOADER_CODE_NAMES if ambient.get(n, "").strip(" \t:")]
+
+
+def child_environment(ambient: Mapping[str, str], extra: Mapping[str, str]
+                      ) -> tuple[dict[str, str], dict[str, str], list[str], int]:
+    """`run-env-v1`: the environment the test program gets, and what the report says about it.
+
+    Returns (environment, recorded settings, held-back names, held-back count). Inherited
+    variables whose names look like secrets (OPERATOR_TOKEN, BNH_ENROLLMENT_CODE, HF_TOKEN,
+    SSH_AUTH_SOCK, ...) are held back: a test never needs them, and a program that prints its
+    environment would otherwise put them in the report's output lines. Inherited variables
+    that change what runs (`RECORDED_PREFIXES`) are recorded with their values. An empty
+    LD_PRELOAD/LD_AUDIT loads nothing and is dropped; a set one is refused before this."""
+    env: dict[str, str] = {}
+    recorded: dict[str, str] = {}
+    held: list[str] = []
+    held_count = 0
+    for name, value in ambient.items():
+        if settings_names.looks_secret(name):
+            held_count += 1
+            if _ENV_NAME.match(name):
+                held.append(name)
+            continue
+        if name in LOADER_CODE_NAMES:
+            continue  # empty here: `loader_code` refused a set one
+        env[name] = value
+        if name.startswith(RECORDED_PREFIXES) and name not in extra and _ENV_NAME.match(name):
+            recorded[name] = _text(value)[:MAX_RECORDED_VALUE]
+    env.update(extra)
+    recorded = dict(sorted(recorded.items())[:MAX_RECORDED])
+    # The project's own secrets first, so a long environment never pushes them off the list.
+    held.sort(key=lambda n: (n not in settings_names.SECRET_SETTINGS, n))
+    return env, recorded, held[:MAX_HELD_BACK_NAMES], held_count
 
 
 def _argument_files(argv: list[str]) -> list[dict[str, Any]]:
@@ -209,8 +291,10 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
         expect_sha256: str | None = None, expect_text: str | None = None,
         label: str | None = None, hostname: str | None = None, username: str | None = None,
         wall_clock: Callable[[], float] = time.time,
-        on_reading: Callable[[int, list[dict[str, Any]]], None] | None = None) -> dict[str, Any]:
-    """Run `command` once, reading every card's sensors while it runs. Returns the report."""
+        on_reading: Callable[[int, list[dict[str, Any]]], None] | None = None,
+        ambient: Mapping[str, str] | None = None) -> dict[str, Any]:
+    """Run `command` once, reading every card's sensors while it runs. Returns the report.
+    `ambient` is the environment to inherit from (default: this process's, `run-env-v1`)."""
     if not command:
         raise RunRefused("give the command to run after --")
     if not gs._CARD_RE.match(card):
@@ -230,17 +314,62 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
                          "elevated privileges. Run the test as your normal user.")
     extra_env = dict(env or {})
     for name in extra_env:
-        if not _ENV_NAME.match(name) or _SECRET_NAME.search(name):
+        if (not _ENV_NAME.match(name) or settings_names.looks_secret(name)
+                or name in LOADER_CODE_NAMES):
             raise RunRefused(f"refusing --env {name!r}")
+    ambient = os.environ if ambient is None else ambient
+    loaders = loader_code(ambient)
+    if loaders:  # `run-env-v1`: before the cards are locked or anything is started
+        raise RunRefused(f"{' and '.join(loaders)} is set in your shell. It loads extra code "
+                         "into the program, code the report can't hash, so the record "
+                         f"wouldn't say what ran. Run `unset {' '.join(loaders)}` and try again.")
     program = shutil.which(command[0])
     if program is None:
         raise RunRefused(f"program not found: {command[0]!r}")
+    # `run-link-v1`: `program_path` is the real file behind any links. It is what gets hashed
+    # and what the kernel starts, so the hash always names the file that ran. `written` is
+    # the path as given (made absolute, links *not* followed); the program gets it as its own
+    # name (argv[0]). Before 0.5.162 the real file was also started under its real name, and
+    # a venv's `bin/python` (a link to the system Python) then ran outside its venv, because
+    # Python finds `pyvenv.cfg` next to the name it was started by.
+    written = os.path.abspath(program)
     program_path = Path(program).resolve()
+    if program_path.name in REFUSED_PROGRAMS:
+        raise RunRefused(f"refusing to run {Path(command[0]).name}: it leads to "
+                         f"{program_path.name}, and this tool never uses elevated privileges. "
+                         "Run the test as your normal user.")
 
+    # `card-lock-v2`: a recording holds *every* card. Its `cardN` names are sysfs names that
+    # don't reliably match Vulkan's numbers, and its readings of every card are the point of
+    # it: a worker or repeat check busy on any card would spoil "which card did the work".
+    try:
+        held = card_lock.take(None)
+    except card_lock.CardBusy as exc:  # its message already says nothing was done
+        raise RunRefused(str(exc)) from None
+    except (secret_file.UnsafeFileError, ValueError) as exc:
+        raise RunRefused(f"{say(str(exc))}. Nothing was run or written.") from None
+    try:
+        return _record(command, written, program_path, card=card, sysfs_root=sysfs_root,
+                       timeout=timeout, interval=interval, extra_env=extra_env,
+                       ambient=ambient,
+                       expect_sha256=expect_sha256, expect_text=expect_text, label=label,
+                       hostname=hostname, username=username, wall_clock=wall_clock,
+                       on_reading=on_reading)
+    finally:
+        card_lock.release(held)
+
+
+def _record(command: list[str], written: str, program_path: Path, *, card: str,
+            sysfs_root: Path,
+            timeout: float, interval: float, extra_env: dict[str, str],
+            ambient: Mapping[str, str],
+            expect_sha256: str | None, expect_text: str | None, label: str | None,
+            hostname: str | None, username: str | None, wall_clock: Callable[[], float],
+            on_reading: Callable[[int, list[dict[str, Any]]], None] | None) -> dict[str, Any]:
+    """`run` after its checks, with every card held."""
     program_sha = _sha256_file(program_path)
     files = _argument_files(command)
-    child_env = dict(os.environ)
-    child_env.update(extra_env)
+    child_env, recorded_env, held_back, held_count = child_environment(ambient, extra_env)
 
     before = _read_all(sysfs_root)
     during: dict[str, list[dict[str, Any]]] = {}
@@ -249,14 +378,21 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
     timed_out = stopped_early = False
     started_wall = wall_clock()
     t0 = time.monotonic()
-    proc = subprocess.Popen([str(program_path), *command[1:]], stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=child_env,
-                            start_new_session=True, shell=False)
-    pumps = [threading.Thread(target=_pump, args=(proc.stdout, out_cap), daemon=True),
-             threading.Thread(target=_pump, args=(proc.stderr, err_cap), daemon=True)]
-    for t in pumps:
-        t.start()
+    proc: subprocess.Popen | None = None
+    pumps: list[threading.Thread] = []
+    # `stop-gap-v1`: the program is started *inside* the `try`. Before 0.5.146 it was started
+    # just before it, and a stop landing while the reader threads were being started (they can
+    # wait a while for a busy CPU) skipped `_stop` and the report.
     try:
+        proc = subprocess.Popen([written, *command[1:]], executable=str(program_path),
+                                stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=child_env,
+                                start_new_session=True, shell=False,
+                                preexec_fn=child_guard.die_with_parent())  # noqa: PLW1509 (see child_guard)
+        pumps = [threading.Thread(target=_pump, args=(proc.stdout, out_cap), daemon=True),
+                 threading.Thread(target=_pump, args=(proc.stderr, err_cap), daemon=True)]
+        for t in pumps:
+            t.start()
         while True:
             try:
                 proc.wait(timeout=interval)
@@ -275,11 +411,14 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
                 _stop(proc)
                 break
     except KeyboardInterrupt:
+        if proc is None:  # stopped inside `Popen` itself: nothing to stop or report here
+            raise
         stopped_early = True
         _stop(proc)
     duration = time.monotonic() - t0
     for t in pumps:
-        t.join(timeout=STOP_GRACE_SECONDS)
+        if t.ident is not None:  # a stop can come before a reader was started
+            t.join(timeout=STOP_GRACE_SECONDS)
     for stream in (proc.stdout, proc.stderr):
         try:
             stream.close()
@@ -344,12 +483,19 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
         "proves_inference": False,
         "note": NOTE,
         "label": label,
+        "card_lock": {"rule": card_lock.RULE, "cards": card_lock.card_name(None)},
         "target_card": card,
         "command": {
-            "argv": [str(program_path), *command[1:]],
+            "argv": [written, *command[1:]],
+            "program": str(program_path),
             "program_sha256": program_sha,
             "files": files,
             "env": extra_env,
+            # `run-env-v1`: inherited settings that change what runs, and the names (never
+            # values) of inherited secret-looking variables the program did not get.
+            "env_rule": ENV_RULE,
+            "inherited_settings": recorded_env,
+            "held_back_env": {"count": held_count, "names": held_back},
         },
         "run": {
             "started_at": _iso(started_wall),
@@ -358,7 +504,7 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
             "exit_code": exit_code,
             "timed_out": timed_out,
             "stopped_early": stopped_early,
-            "ran_as_root": hasattr(os, "geteuid") and os.geteuid() == 0,
+            "ran_as_root": running_as_root(),
         },
         "output": {
             "stdout_sha256": out_cap.sha.hexdigest(),
@@ -408,8 +554,8 @@ def _findings(report: dict[str, Any], target: dict[str, Any] | None) -> list[dic
         add("warn", f"The command was still running after {run_['timeout_seconds']:g} s and was "
                     "stopped. Output and sensor numbers cover only part of the run.")
     elif run_["stopped_early"]:
-        add("warn", "Stopped with Ctrl-C before the command finished. Output and sensor numbers "
-                    "cover only part of the run.")
+        add("warn", "Stopped before the command finished (Ctrl-C, or the program was told to "
+                    "stop). Output and sensor numbers cover only part of the run.")
     elif run_["exit_code"] != 0:
         add("warn", f"The command exited with code {run_['exit_code']}, so the run failed. "
                     "The last lines of its error output are in output.stderr_tail.")
@@ -432,6 +578,21 @@ def _findings(report: dict[str, Any], target: dict[str, Any] | None) -> list[dic
     for f in report["command"]["files"]:
         if f.get("sha256") is None:
             add("info", f"Argument file {f['path']} was not hashed ({f.get('skipped')}).")
+
+    # `run-env-v1`
+    held = report["command"]["held_back_env"]
+    if held["count"]:
+        shown = held["names"][:SHOWN_HELD_BACK_NAMES]
+        names = ", ".join(shown) or "names not shown"
+        if held["count"] > len(shown):
+            names += f" and {held['count'] - len(shown)} more"
+        add("info", f"{held['count']} variable(s) from your shell that look like secrets were "
+                    f"not passed to the test ({names}; names in command.held_back_env).")
+    inherited = report["command"]["inherited_settings"]
+    if inherited:
+        add("info", "Settings from your shell that can change what runs were recorded "
+                    f"({', '.join(inherited)}); set the same ones (or pass them with --env) "
+                    "when you repeat this run.")
 
     if target is None:
         add("warn", f"{card} doesn't exist under /sys/class/drm, so there are no readings for it. "
@@ -536,8 +697,10 @@ def main(argv: list[str] | None = None, *, sysfs_root: Path = gs.DEFAULT_SYSFS,
         parser.error(f"--interval must be between {MIN_INTERVAL:g} and {MAX_INTERVAL:g}")
     if not min_timeout <= args.timeout <= MAX_TIMEOUT:
         parser.error(f"--timeout must be between {MIN_TIMEOUT:g} and {MAX_TIMEOUT:g}")
-    if os.path.exists(args.out):
-        print(f"refusing to overwrite {args.out}", file=sys.stderr)
+    try:  # `rig-out-v1`: a used or impossible name is refused before the test runs
+        out_file.check_new(Path(args.out), out_file.RAN_NOTHING)
+    except out_file.OutFileError as exc:
+        print(f"refusing: {exc}", file=sys.stderr)
         return 2
     expect_text = None
     if args.expect_file:
@@ -559,21 +722,23 @@ def main(argv: list[str] | None = None, *, sysfs_root: Path = gs.DEFAULT_SYSFS,
 
     try:
         env = parse_env(args.env)
-        report = run(command, card=args.card, sysfs_root=sysfs_root, timeout=args.timeout,
-                     interval=args.interval, env=env, expect_sha256=args.expect_sha256,
-                     expect_text=expect_text, label=args.label, hostname=hostname,
-                     username=username,
-                     on_reading=lambda i, now: _progress(i, now, args.card))
+        with child_guard.stop_signals():  # `child-stop-v1`: SIGTERM/SIGHUP stop like Ctrl-C
+            report = run(command, card=args.card, sysfs_root=sysfs_root, timeout=args.timeout,
+                         interval=args.interval, env=env, expect_sha256=args.expect_sha256,
+                         expect_text=expect_text, label=args.label, hostname=hostname,
+                         username=username,
+                         on_reading=lambda i, now: _progress(i, now, args.card))
     except RunRefused as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return 2
+    except KeyboardInterrupt as exc:  # stopped before the command was even started
+        print("stopped before the test started; no report written", file=sys.stderr)
+        return child_guard.exit_code(exc)
 
     text = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
-    try:
-        with open(args.out, "x", encoding="utf-8") as fh:
-            fh.write(text + "\n")
-    except FileExistsError:
-        print(f"refusing to overwrite {args.out}", file=sys.stderr)
+    # Whole or not at all, never over or through anything; if it still can't be saved
+    # (the folder was removed, the disk filled up), the report is printed, not lost.
+    if not out_file.save_or_show(Path(args.out), (text + "\n").encode("utf-8")):
         return 2
     for f in report["findings"]:
         print(f"[{f['level']}] {f['msg']}")

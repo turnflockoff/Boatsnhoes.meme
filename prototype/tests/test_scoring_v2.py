@@ -91,8 +91,15 @@ def test_v2_report_never_says_which_result_was_the_strike(tmp_path: Path) -> Non
     assert set(by_worker(rep)["wk-a"]) == {"worker_id", "accepted_results", "points",
                                            "payable_points", "activity", "struck",
                                            "forfeited_points"}
-    v1_keys = set(rewards.build_report(client.app.state.ledger, 0, T0 + 1, V1)["entries"][0])
-    assert all(set(e) == v1_keys for e in rep["entries"])
+    # (Entries settled by a comparison also name its tolerance rule, `report-rule-v1`, under
+    # v1 and v2 alike: every held result was compared, so the name tells nothing new.)
+    v1 = rewards.build_report(client.app.state.ledger, 0, T0 + 1, V1)["entries"]
+    assert [set(e) for e in rep["entries"]] == [set(e) for e in v1]
+    assert {k for e in rep["entries"] for k in e} <= {
+        "job_id", "worker_id", "task_type", "accepted_at", "reward_points", "settlement",
+        "verifier_method", "confidence", "agree_rule"}
+    held = [e for e in rep["entries"] if e["settlement"] == "held"]
+    assert held and all("agree_rule" in e for e in held)
 
 
 @pytest.mark.usefixtures("pinned")
@@ -193,20 +200,25 @@ def test_cli_scoring_flag_and_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     run_llm_job(client, "wk-a", "The Salty Hoe")
     fail_hidden_test(client, "wk-a")
     monkeypatch.delenv("REWARD_SCORING", raising=False)
-    out = tmp_path / "r.json"
-    base = ["report", "--db", str(ledger.path), "--until", str(T0 + 100), "--out", str(out)]
-    assert rewards.main(base) == 0
-    assert json.loads(out.read_text())["scoring"]["version"] == V1
-    assert rewards.main(base + ["--scoring", V2]) == 0
-    data = json.loads(out.read_text())
+    base = ["report", "--db", str(ledger.path), "--until", str(T0 + 100)]
+
+    def out(name: str) -> list[str]:  # `report-out-v1`: --out never overwrites
+        return ["--out", str(tmp_path / name)]
+
+    assert rewards.main(base + out("v1.json")) == 0
+    assert json.loads((tmp_path / "v1.json").read_text())["scoring"]["version"] == V1
+    assert rewards.main(base + out("v2.json") + ["--scoring", V2]) == 0
+    data = json.loads((tmp_path / "v2.json").read_text())
     assert data["scoring"]["version"] == V2 and data["totals"]["forfeited_points"] == 1
-    assert rewards.main(["verify", str(out), "--db", str(ledger.path)]) == 0
+    assert rewards.main(["verify", str(tmp_path / "v2.json"), "--db", str(ledger.path)]) == 0
     monkeypatch.setenv("REWARD_SCORING", V2)
-    assert rewards.main(base) == 0
-    assert json.loads(out.read_text())["scoring"]["version"] == V2
+    assert rewards.main(base + out("env.json")) == 0
+    assert json.loads((tmp_path / "env.json").read_text())["scoring"]["version"] == V2
     monkeypatch.setenv("REWARD_SCORING", "nope")
-    assert rewards.main(base) == 2
+    assert rewards.main(base + out("bad.json")) == 2
     assert "REWARD_SCORING" in capsys.readouterr().err
+    assert not (tmp_path / "bad.json").exists()
+    assert not [p.name for p in tmp_path.iterdir() if p.name.endswith(".partial")]
 
 
 @pytest.mark.usefixtures("pinned")

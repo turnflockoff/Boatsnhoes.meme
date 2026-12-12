@@ -22,6 +22,13 @@ line and the worker's whole environment. This module is the safer way to start i
 * **Bounded:** stdin is closed (so it can never sit waiting for typing), stdout is read up to
   64 KiB and the run is stopped if it prints more, and on timeout the whole process group is
   stopped, not just llama-cli. Its log (stderr) is thrown away, because it can repeat the prompt.
+* **Never outlives the worker** (`child-stop-v1`, see `app.child_guard`): on Linux llama-cli is
+  killed by the kernel if the worker ends for any reason, `kill -9` included, and the worker
+  turns SIGTERM/SIGHUP into the same clean stop as Ctrl-C (prompt file deleted).
+* **Full paths** (`run-paths-v1`, 0.5.163): llama-cli runs inside the private folder, so the
+  program and model paths are made full from the worker's own folder first (links not
+  followed) and a bare program name is never looked up on PATH. Before, the documented
+  `MODEL_DIR=./models` pointed at nothing there and every AI job failed.
 
 Every failure raises `TaskError` with a short reason that never contains the prompt.
 
@@ -42,6 +49,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from app import child_guard, settings_names
+
 RULE = "llm-run-v1"
 CTX_SIZE = 2048
 DEFAULT_GPU_LAYERS = 99
@@ -55,7 +64,6 @@ _PASS_NAMES = frozenset({
     "VK_ICD_FILENAMES", "VK_DRIVER_FILES",
 })
 _PASS_PREFIXES = ("MESA_", "RADV_", "GGML_VK_")
-_SECRET_NAME = re.compile(r"TOKEN|SECRET|PASS|KEY|CREDENTIAL|AUTH|COOKIE|CODE", re.IGNORECASE)
 
 
 class RunError(ValueError):
@@ -96,7 +104,7 @@ def child_env(config: RunnerConfig, env: Mapping[str, str] | None = None) -> dic
     env = os.environ if env is None else env
     out = {name: value for name, value in env.items()
            if (name in _PASS_NAMES or name.startswith(_PASS_PREFIXES))
-           and not _SECRET_NAME.search(name)}
+           and not settings_names.looks_secret(name)}
     if config.vk_device is not None:
         out["GGML_VK_VISIBLE_DEVICES"] = str(config.vk_device)
     return out
@@ -125,26 +133,29 @@ def run(binary: str, model_path: Path, prompt: str, *, max_tokens: int, seed: in
         timeout_s: float, config: RunnerConfig,
         env: Mapping[str, str] | None = None) -> str:
     """Run one generation and return its raw stdout (decoded, not trimmed)."""
+    try:
+        prompt_bytes = prompt.encode("utf-8")
+    except UnicodeEncodeError:
+        # A lone surrogate (`llm-payload-v2`): refused at job creation since 0.5.78, but a
+        # job queued by an older coordinator must not stop the worker either.
+        raise RunError("prompt is not valid text (lone surrogate)") from None
+    # `run-paths-v1`: llama-cli starts inside the private folder below, so relative names
+    # are made full from *this* folder first (links not followed), and a bare name is never
+    # looked up on PATH: the program that runs is the one the caller checked.
+    binary = os.path.abspath(binary)
+    model_path = Path(os.path.abspath(model_path))
     with tempfile.TemporaryDirectory(prefix="bnh-llm-") as tmp:  # created 0700
         prompt_file = Path(tmp) / "prompt.txt"
         fd = os.open(prompt_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "wb") as fh:
-            fh.write(prompt.encode("utf-8"))
+            fh.write(prompt_bytes)
         cmd = build_command(binary, model_path, prompt_file, max_tokens=max_tokens, seed=seed,
                             config=config)
-        try:
-            proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                    stderr=subprocess.DEVNULL, env=child_env(config, env),
-                                    cwd=tmp, start_new_session=True)
-        except OSError as exc:
-            raise RunError(f"could not start llama-cli ({exc.strerror or type(exc).__name__})") \
-                from None
-
         chunks: list[bytes] = []
         too_much = threading.Event()
 
-        def read_output() -> None:
-            assert proc.stdout is not None
+        def read_output() -> None:  # only started once `proc` is set
+            assert proc is not None and proc.stdout is not None
             size = 0
             while chunk := proc.stdout.read(8192):
                 size += len(chunk)
@@ -158,8 +169,21 @@ def run(binary: str, model_path: Path, prompt: str, *, max_tokens: int, seed: in
                 chunks.append(chunk)
 
         reader = threading.Thread(target=read_output, daemon=True)
-        reader.start()
+        proc: subprocess.Popen[bytes] | None = None
+        # `stop-gap-v1`: llama-cli is started *inside* the `try`, so a stop (Ctrl-C, SIGTERM,
+        # SIGHUP) that lands while the reader thread is being started still goes through
+        # `_stop` and takes llama-cli's whole process group with it. Before 0.5.146 only the
+        # die-with-parent backstop caught that case, and it stops llama-cli alone.
         try:
+            try:
+                proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                        stderr=subprocess.DEVNULL, env=child_env(config, env),
+                                        cwd=tmp, start_new_session=True,
+                                        preexec_fn=child_guard.die_with_parent())  # noqa: PLW1509 (see child_guard)
+            except OSError as exc:
+                raise RunError("could not start llama-cli "
+                               f"({exc.strerror or type(exc).__name__})") from None
+            reader.start()
             proc.wait(timeout=timeout_s)
             try:  # anything llama-cli started and left behind goes too
                 os.killpg(proc.pid, signal.SIGKILL)
@@ -169,11 +193,13 @@ def run(binary: str, model_path: Path, prompt: str, *, max_tokens: int, seed: in
             raise RunError(f"llama-cli took longer than {timeout_s:g} s and was stopped") \
                 from None
         finally:
-            if proc.poll() is None:  # timed out, or Ctrl-C while waiting
+            if proc is not None and proc.poll() is None:  # timed out, or a stop while running
                 _stop(proc)
-            reader.join(timeout=5)
-            if proc.stdout is not None:
+            if reader.ident is not None:  # a stop can come before the reader was started
+                reader.join(timeout=5)
+            if proc is not None and proc.stdout is not None:
                 proc.stdout.close()
+        assert proc is not None  # a failed start raised above
         if too_much.is_set():
             raise RunError(f"llama-cli printed more than {MAX_STDOUT_BYTES // 1024} KiB and "
                            "was stopped")

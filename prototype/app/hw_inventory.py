@@ -6,8 +6,8 @@ Run it on the Ubuntu machine that holds the cards:
 
 What it does: reads /etc/os-release, runs three read-only commands (`uname -r`,
 `lspci -nnk`, `vulkaninfo --summary`), lists /dev/dri, and turns the results into a
-JSON report with plain-language findings. Hostname, username and device UUIDs are
-redacted before anything is printed or saved.
+JSON report with plain-language findings. Hostname, username, home folder names and device
+UUIDs are redacted before anything is printed or saved.
 
 What it never does: use sudo, install packages, change drivers or groups, download
 anything, or touch the GPUs beyond asking the system what it can see.
@@ -22,13 +22,14 @@ import getpass
 import json
 import os
 import re
-import shutil
 import socket
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
+
+from app import out_file
 
 SCHEMA_VERSION = "bnh-hw-inventory/1"
 NOTE = ("This is an inventory of what the system reports. It is not proof that a GPU can run "
@@ -54,23 +55,69 @@ class CommandResult:
     stdout: str
     stderr: str
     error: str | None
+    # `tool-path-v1`: the file that ran (None when nothing ran) and every copy passed over.
+    program: str | None = None
+    skipped: list[str] = field(default_factory=list)
+
+
+# `tool-path-v1` (code audit ninetieth pass). Before 0.5.164 the three commands were looked
+# up on the caller's PATH as-is. Shown on 0.5.163: with a `.` in PATH, or an empty entry
+# (`PATH=/usr/bin:/bin:`, which `PATH=$PATH:$EXTRA` makes when EXTRA is empty), a planted
+# `vulkaninfo` in the folder the tool was started from ran; with a folder on PATH that other
+# accounts can write, their `lspci` ran. Both ran as the person running the inventory (on a
+# rig, the account that holds the worker key). Now only absolute PATH entries are searched,
+# and a copy is used only when `run-files-v1` finds nothing wrong with it.
+TOOL_PATH_RULE = "tool-path-v1"
+DEFAULT_PATH = "/usr/bin:/bin"
+
+
+def _absolute_entries(path_value: str) -> list[str]:
+    return [e for e in path_value.split(os.pathsep) if e and os.path.isabs(e)]
+
+
+def find_program(name: str, path_value: str | None = None) -> tuple[str | None, list[str]]:
+    """The first safe copy of `name` on PATH, and a line for every copy passed over."""
+    from app import run_files  # standard library only; imported here to keep startup light
+
+    if path_value is None:
+        path_value = os.environ.get("PATH", DEFAULT_PATH)
+    skipped: list[str] = []
+    for entry in path_value.split(os.pathsep):
+        candidate = os.path.join(entry, name)
+        if not (os.path.isfile(candidate) and os.access(candidate, os.X_OK)):
+            continue
+        if not os.path.isabs(entry):
+            where = "is empty" if not entry else f"{run_files._shown(entry)!r} is relative"
+            skipped.append(f"{run_files._shown(candidate)}: PATH entry {where}; a relative or "
+                           "empty entry means the folder this was started from, so remove "
+                           "it from PATH")
+            continue
+        found = run_files.problems(candidate, f"{name} program")
+        if found:
+            skipped.append(f"{run_files._shown(candidate)}: " + "; ".join(found))
+            continue
+        return candidate, skipped
+    return None, skipped
 
 
 def run_command(argv: list[str], timeout: float = 20.0) -> CommandResult:
     """Run one allowlisted, read-only command without a shell."""
     if tuple(argv) not in ALLOWED_COMMANDS:
         raise ValueError(f"command not allowed: {argv!r}")
-    exe = shutil.which(argv[0])
+    path_value = os.environ.get("PATH", DEFAULT_PATH)
+    exe, skipped = find_program(argv[0], path_value)
     if not exe:
-        return CommandResult(argv, False, None, "", "", "not installed")
-    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C"}
+        error = (f"{TOOL_PATH_RULE}: no safe copy found" if skipped else "not installed")
+        return CommandResult(argv, False, None, "", "", error, None, skipped)
+    env = {"PATH": os.pathsep.join(_absolute_entries(path_value)) or DEFAULT_PATH,
+           "LC_ALL": "C"}
     try:
         proc = subprocess.run([exe, *argv[1:]], capture_output=True, text=True,
                               timeout=timeout, check=False, env=env)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        return CommandResult(argv, True, None, "", "", type(exc).__name__)
+        return CommandResult(argv, True, None, "", "", type(exc).__name__, exe, skipped)
     return CommandResult(argv, True, proc.returncode, proc.stdout[-MAX_OUTPUT:],
-                         proc.stderr[-4000:], None)
+                         proc.stderr[-4000:], None, exe, skipped)
 
 
 # --- parsers -------------------------------------------------------------------------------
@@ -160,8 +207,16 @@ _UUID = re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{
                    r"[0-9a-fA-F]{12}\b")
 
 
+# A home folder names its owner even when the tool runs under another account (sudo) or the
+# folder's name differs from the login name, so the folder part is replaced on its own.
+_HOME_PATH = re.compile(r"(?<![\w.-])(/home/|/Users/|/var/home/)(?!\[user\])[^/\\\s\"'`:;,)\]]+")
+# Windows folder names often hold a space ("C:\Users\Jane Doe"), so up to the next separator.
+_WIN_HOME_PATH = re.compile(r"(?<![\w.-])([A-Za-z]:\\Users\\)(?!\[user\])[^\\/\"'\r\n]+")
+
+
 def _redactor(hostname: str | None, username: str | None) -> Callable[[Any], Any]:
-    rules: list[tuple[re.Pattern[str], str]] = [(_UUID, "[uuid]")]
+    rules: list[tuple[re.Pattern[str], str]] = [
+        (_UUID, "[uuid]"), (_HOME_PATH, r"\1[user]"), (_WIN_HOME_PATH, r"\1[user]")]
     for value, label in ((hostname, "[host]"), (username, "[user]")):
         if value:
             rules.append((re.compile(r"(?<![\w-])" + re.escape(value) + r"(?![\w-])"), label))
@@ -205,7 +260,12 @@ def _findings(results: dict[tuple[str, ...], CommandResult], pci: list[dict[str,
         out.append({"level": level, "msg": msg})
 
     for argv, res in results.items():
-        if not res.available:
+        for line in res.skipped:
+            add("warn", f"`{argv[0]}`: passed over {line} ({TOOL_PATH_RULE}).")
+        if not res.available and res.skipped:
+            add("warn", f"`{argv[0]}` was not run: every copy on PATH was passed over (see "
+                        "above). Fix PATH or the permissions, then run this again.")
+        elif not res.available:
             pkg = INSTALL_HINTS.get(argv[0], "?")
             add("warn", f"`{argv[0]}` isn't installed (Ubuntu package: {pkg}). Installing it is "
                         "your call; this tool never installs anything.")
@@ -297,7 +357,8 @@ def collect_inventory(*, runner: Callable[[list[str]], CommandResult] = run_comm
         },
         "findings": _findings(results, pci, vk, dri),
         "commands": {" ".join(argv): {"available": r.available, "returncode": r.returncode,
-                                      "error": r.error, "stdout": r.stdout, "stderr": r.stderr}
+                                      "error": r.error, "stdout": r.stdout, "stderr": r.stderr,
+                                      "program": r.program, "skipped": list(r.skipped)}
                      for argv, r in results.items()},
     }
     return _redactor(hostname, username)(report)
@@ -308,16 +369,19 @@ def main(argv: list[str] | None = None) -> int:
                                      description="Read-only GPU rig inventory (no sudo, no installs).")
     parser.add_argument("--out", help="write the JSON report here (refuses to overwrite)")
     args = parser.parse_args(argv)
+    if args.out:  # `rig-out-v1`: a used or impossible name is refused before reading anything
+        try:
+            out_file.check_new(Path(args.out), "Nothing was read or written.")
+        except out_file.OutFileError as exc:
+            print(f"refusing: {exc}", file=sys.stderr)
+            return 2
     report = collect_inventory()
     text = json.dumps(report, indent=2, sort_keys=True)
     if not args.out:
         print(text)
         return 0
-    try:
-        with open(args.out, "x", encoding="utf-8") as fh:
-            fh.write(text + "\n")
-    except FileExistsError:
-        print(f"refusing to overwrite {args.out}", file=sys.stderr)
+    if not out_file.save_or_show(Path(args.out), (text + "\n").encode("utf-8"),
+                                 what="inventory"):
         return 2
     for f in report.get("findings", []):
         print(f"[{f['level']}] {f['msg']}")
