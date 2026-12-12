@@ -54,6 +54,22 @@ chose on purpose (a company proxy's) from a bad one; it only makes sure nobody e
 the list. `vuln_check`, `site_check` and `deps_check` talk to public sites with no secret
 to lose and are not covered. Windows keeps permissions differently; there only the
 "regular file" rule applies.
+
+`keylog-v1` (code audit ninety-seventh pass, 0.5.173): Python's own
+`ssl.create_default_context()` reads `SSLKEYLOGFILE` and appends every session's secrets
+to the file it names (a debugging aid for Wireshark). Anyone who can read that file and
+record the traffic can decrypt it. Shown on 0.5.172 on this machine: the `nobody` account
+made `/tmp/.../tls-keys.log` (readable by it) beforehand, `SSLKEYLOGFILE` named it, and
+`submit send` over checked https appended its secrets there; `nobody` then decrypted a
+recording of the connection and read `X-Operator-Token: bnho_...`. The worker (its
+one-time code and worker key), `challenge_pool issue` (hidden tests with their answers),
+`rehearsal --url` and model downloads used the same contexts. Every context here is now
+made by `client_context`, which sets everything `create_default_context` sets except the
+key log, so this project's https never writes session keys anywhere; when the variable is
+set, the worker and operator tools say so in one note (the variable's name, not its
+value). Honest limit: with `https_proxy=https://...` (a proxy reached over TLS itself, rare)
+httpx makes the outer tunnel's context on its own; the coordinator's traffic inside that
+tunnel is still protected by `client_context`.
 """
 from __future__ import annotations
 
@@ -61,6 +77,7 @@ import os
 import re
 import ssl
 import stat
+import sys
 from collections.abc import Mapping
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -72,6 +89,9 @@ RULE = "ca-file-v1"
 
 FILE_VAR = "SSL_CERT_FILE"
 DIR_VAR = "SSL_CERT_DIR"
+
+KEYLOG_RULE = "keylog-v1"
+KEYLOG_VAR = "SSLKEYLOGFILE"
 
 # OpenSSL only ever opens files named after a certificate's hash in a certificate folder:
 # eight hex digits, a dot, then a number (certificates) or "r" and a number (revocations).
@@ -180,9 +200,35 @@ def uses_certificates(url: str) -> bool:
     return urlsplit(url).scheme.lower() == "https"
 
 
+def client_context(cafile: str | None = None, capath: str | None = None) -> ssl.SSLContext:
+    """What `ssl.create_default_context(cafile=..., capath=...)` makes for a client, minus
+    the key log (`keylog-v1`): that function reads SSLKEYLOGFILE and appends every
+    session's secrets to the file it names, so it is never called here. The same
+    certificate and host-name checks, flags and protocol limits; a test compares the two
+    on whichever Python runs it."""
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.verify_mode = ssl.CERT_REQUIRED
+    ctx.check_hostname = True
+    if sys.version_info >= (3, 13):  # what 3.13's create_default_context added
+        ctx.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN | ssl.VERIFY_X509_STRICT
+    ctx.load_verify_locations(cafile=cafile, capath=capath)
+    return ctx
+
+
+def keylog_note(url: str, environ: Mapping[str, str] | None = None) -> str | None:
+    """One line for stderr when SSLKEYLOGFILE is set and `url` is https, else None. Names
+    the variable, never its value."""
+    env = os.environ if environ is None else environ
+    if not uses_certificates(url) or not env.get(KEYLOG_VAR):
+        return None
+    return (f"Note ({KEYLOG_RULE}): {KEYLOG_VAR} is set, but this run never writes its "
+            f"https session keys to a file (anyone who can read that file could decrypt "
+            f"the traffic, token and keys included).")
+
+
 def _built_in() -> ssl.SSLContext:
     import certifi  # httpx's own dependency, locked with it
-    return ssl.create_default_context(cafile=certifi.where())
+    return client_context(cafile=certifi.where())
 
 
 def tls_context(url: str, environ: Mapping[str, str] | None = None) -> ssl.SSLContext:
@@ -208,8 +254,8 @@ def tls_context(url: str, environ: Mapping[str, str] | None = None) -> ssl.SSLCo
         raise CertFileError(reason(name, found))
     try:
         if name == FILE_VAR:
-            return ssl.create_default_context(cafile=value)
-        return ssl.create_default_context(capath=value)
+            return client_context(cafile=value)
+        return client_context(capath=value)
     except OSError as exc:  # ssl.SSLError (no certificates in it) is an OSError too
         detail = getattr(exc, "reason", None) or exc.strerror or type(exc).__name__
         raise CertFileError(f"{RULE}: {name} names certificates that can't be loaded "

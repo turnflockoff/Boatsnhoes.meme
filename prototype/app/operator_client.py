@@ -96,9 +96,9 @@ class OperatorClient(httpx.Client):
         mounts = dict(net_route.direct_mounts(base_url))
         mounts.update(kwargs.pop("mounts", None) or {})
         kwargs["mounts"] = mounts
-        note = net_route.proxy_note(base_url)
-        if note:
-            print(say(note, 2000), file=sys.stderr, flush=True)
+        for note in (net_route.proxy_note(base_url), ca_file.keylog_note(base_url)):
+            if note:
+                print(say(note, 2000), file=sys.stderr, flush=True)
         super().__init__(base_url=base_url, **kwargs)
         self._max_bytes = max_bytes
         self._deadline = deadline

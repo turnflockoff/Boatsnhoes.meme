@@ -4904,3 +4904,43 @@ The file's own permissions were fine; the folder wasn't. Same story for `challen
 2. **When a security check fails, first ask "is it right?"** Here it was: on that runner, another account really could swap a certificate. Turning the check off would have hidden a real (if harmless, throwaway) hole.
 3. **Fix the environment, not the test.** CI now closes the folders with the fix the check itself prints, then proves it by running the check before any test.
 4. **Reproduce before you fix.** Opening `/usr/share` here to match the runner gave the exact same error. That's how I know the fix targets the real cause and isn't a guess.
+
+## 2026-12-12 — 0.5.173: https session keys are never written to a file (`keylog-v1`, code audit ninety-seventh pass)
+
+**Why this, this hour.** CI on 0.5.172 (`129c1b0`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you. The last two passes asked which shell settings decide *where* an https request goes (`http_proxy`) and *who* counts as the real coordinator (`SSL_CERT_FILE`). The question next door: which setting decides who can *read* it afterwards? That is `SSLKEYLOGFILE`.
+
+**The problem, in plain words.** `SSLKEYLOGFILE` is a debugging aid: it tells TLS libraries "write every session's secret keys to this file" so Wireshark can decrypt your own traffic. Python's built-in `ssl.create_default_context()` obeys it, and every https connection in the project was made that way. Shown on 0.5.172 on this cloud machine, with a real https stand-in coordinator whose certificate the operator trusted on purpose (a good connection, not an impostor):
+
+```
+nobody: touch /tmp/bnh-keylog-repro/tls-keys.log; chmod 644 ...   (made beforehand)
+SSLKEYLOGFILE=/tmp/bnh-keylog-repro/tls-keys.log OPERATOR_TOKEN=... python -m app.submit send --url https://127.0.0.1:...
+  -> keylog owner uid 65534, 992 bytes: CLIENT_TRAFFIC_SECRET_0 8c04ae8f...
+a recording of the same connection, decrypted with nobody's copy of that file:
+  POST /v1/jobs HTTP/1.1
+  X-Operator-Token: bnho_SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS
+```
+
+The worker (one-time code, worker key), `challenge_pool issue` (hidden tests with their answers), `rehearsal --url` and model downloads used the same kind of connection.
+
+**What shipped**
+- `app/ca_file.py`: new `client_context()` builds the https settings by hand: everything `ssl.create_default_context()` sets (certificate required, host name checked, Python 3.13's stricter flags, the trusted list) **except** the key log. Every context the project makes (built-in list, a checked `SSL_CERT_FILE`, a checked `SSL_CERT_DIR`) now comes from it, so no connection writes keys and making one never even creates the file.
+- `keylog_note()`: when `SSLKEYLOGFILE` is set and the coordinator is https, the worker and every `OperatorClient` tool print one line naming the variable (never its value). Nothing for plain http, which has no session keys.
+- Docs: prototype README (new section), TASKS, ROADMAP, changelog and status line; version 0.5.173.
+
+**Proof**
+- Reproduced first (above), including the full decryption, so the leak is real and not a guess.
+- After the fix, the same run: the request still went through (the server saw the token), the key log stayed at **0 bytes**, and the decryption failed with nothing to work on. The worker printed the note and never created the file.
+- New `tests/test_keylog.py`: **11 tests** with real https servers and real files. **10 fail on 0.5.172**; the 11th replays the old leak with Python's default context and passes on purpose, so the danger stays visible.
+- A test compares `client_context` with Python's own default setting by setting (protocol, checks, flags, options, version limits, trusted list) on whichever Python runs it. Checked by hand on Python **3.11 (CI's), 3.12 and 3.13**: identical apart from the key log.
+- **Broke the fix on purpose 12 ways: 11 caught.** The 12th (removing `check_hostname = True`) changes nothing, because a client context already has it on; kept the line anyway so a future Python default can't quietly drop it.
+- `tests/test_ca_file.py` still passes (36 passed, 1 skipped). Lint (ruff): the new files are clean; `operator_client.py`'s 2 warnings are the same as before.
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 4,555 passed, 5 skipped, 0 failed (11 m 36 s; 4,544 before + 11 new).** The 32 test files that read the docs, re-run after the doc edits: 902 passed, 3 skipped.
+
+**Honest limits.** With `https_proxy=https://...` (a proxy you reach over TLS itself, rare) httpx builds the outer tunnel's settings on its own, so that outer layer can still be logged; the coordinator's traffic inside it stays protected. `vuln_check`, `site_check` and `deps_check` talk to public sites with no secret and aren't covered. Like the other rules, this protects you from *other accounts*, not from root or programs running as you. Nothing ran on a GPU.
+
+**What you learned**
+1. **Encryption is only as private as its keys.** https scrambles the traffic, but if the session keys are written down somewhere others can read, anyone who recorded the traffic can unscramble it later.
+2. **Debug switches are security switches.** `SSLKEYLOGFILE` exists to help people debug, and it turns off privacy for every program that honours it. Our tools now ignore it and say so.
+3. **One front door makes a fix small.** Because every https connection already came through `ca_file.tls_context` (from last hour's work), the whole fix lives in one function.
+4. **When you copy a default, prove it's the same.** We rebuilt Python's default TLS settings minus one thing; a test compares the two on every Python version so they can't drift apart.
+5. **A test that passes on the old code can be useful too.** The "old hole replayed" test shows the danger with the old settings, so nobody later "simplifies" back to Python's default.

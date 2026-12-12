@@ -718,9 +718,10 @@ def _main(argv: list[str] | None = None) -> None:
         ca_file.check(args.url)  # `ca-file-v1`: before anything is sent
     except ca_file.CertFileError as exc:
         raise SystemExit(f"Stopped: {exc}") from None
-    note = net_route.proxy_note(args.url)  # `proxy-env-v1`: before anything is sent
-    if note:
-        print(note, file=sys.stderr, flush=True)
+    # `proxy-env-v1` and `keylog-v1`: before anything is sent
+    for note in (net_route.proxy_note(args.url), ca_file.keylog_note(args.url)):
+        if note:
+            print(note, file=sys.stderr, flush=True)
     expect = None
     if args.expect_fingerprint is not None:
         try:

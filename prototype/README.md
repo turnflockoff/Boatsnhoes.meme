@@ -1967,6 +1967,22 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## https session keys are never written to a file (0.5.173, `keylog-v1`)
+
+Code audit, ninety-seventh pass. The last two hours asked which shell settings decide *where* an https request goes (a proxy) and *who* counts as the real coordinator (`SSL_CERT_FILE`). One more setting decides who can *read* it afterwards: `SSLKEYLOGFILE`. Python's own `ssl.create_default_context()` reads it and appends the secret keys of every https session to the file it names (a debugging aid for Wireshark; browsers and curl honour it too). Anyone who can read that file and record the traffic can decrypt it. Shown on 0.5.172 on this cloud machine, with a real https coordinator stand-in whose certificate the operator trusted on purpose:
+
+- the `nobody` account made `/tmp/bnh-keylog-repro/tls-keys.log` beforehand (owned by `nobody`, readable by it);
+- `SSLKEYLOGFILE` named that file, and `OPERATOR_TOKEN=... python -m app.submit send --url https://127.0.0.1:...` wrote five secret lines into it (`CLIENT_TRAFFIC_SECRET_0 ...` among them);
+- a recording of the same connection, decrypted with `nobody`'s copy of the file, read `POST /v1/jobs` and `X-Operator-Token: bnho_SSSS...` in plain text.
+
+The worker (its one-time code and worker key), `challenge_pool issue` (hidden tests *with their answers*), `rehearsal --url` and model downloads made their https connections the same way.
+
+Now every https client in the project gets its settings from `client_context` in `app/ca_file.py`, which sets everything Python's default sets (certificate and host-name checks, the stricter flags Python 3.13 added, protocol limits, the trusted list) **except** the key log, so these connections never write session keys anywhere, and making one never even creates the file. When `SSLKEYLOGFILE` is set and the coordinator is https, the worker and the operator tools print one note naming the variable (never its value). Plain http has no session keys and prints nothing.
+
+**Proof:** `tests/test_keylog.py`, 11 tests with real https servers and real files; **10 fail on 0.5.172** (the 11th replays the old leak with Python's default context and passes on purpose, so the danger stays visible). The exact `submit send` run above, after the fix: the request still went through, the key log stayed at 0 bytes and the decryption found nothing to work with. A test compares `client_context` with `ssl.create_default_context` setting by setting on whichever Python runs it; checked by hand on Python 3.11, 3.12 and 3.13. 12 deliberate breaks of the fix: 11 caught; the 12th (dropping `check_hostname = True`) changes nothing, because a client context has it on already.
+
+**Limits:** with `https_proxy=https://...` (a proxy reached over TLS itself, rare) httpx makes the outer tunnel's context on its own, so that outer layer can still be logged; the coordinator's traffic inside it is protected by `client_context`. `vuln_check`, `site_check` and `deps_check` talk to public sites with no secret and are not covered. Like the other rules here, this protects you from *other accounts*, not from root or programs running as you. If you really need to debug the TLS traffic, use a separate test coordinator and token.
+
 ## The certificates https trusts can't be changed by other accounts (0.5.171, `ca-file-v1`)
 
 Code audit, ninety-sixth pass. Last hour asked which shell setting can carry a request somewhere else (a proxy). This one asks about the setting that decides *who counts as the real coordinator* over https: `SSL_CERT_FILE` (or, when that is unset, `SSL_CERT_DIR`). httpx, like curl, then trusts the certificate authorities in that file **instead of** its built-in list. Company machines, conda and lab setups often set one for everyone. Shown on 0.5.170 on the cloud machine, with the real second account `nobody` and an impostor https server whose certificate `nobody`'s own authority had signed:
