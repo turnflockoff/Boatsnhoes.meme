@@ -401,8 +401,9 @@ print("The Salty Gull", flush=True)
             text=True).stdout.strip()
         worker = [sys.executable, str(PROTOTYPE / "demo_worker.py"), "--url", url,
                   "--worker-id", "rig-a"]
-        first = subprocess.run(worker + ["--enrollment-code", code, "--once"], cwd=work,
-                               env=env, capture_output=True, text=True, timeout=60, check=False)
+        first = subprocess.run(worker + ["--once"], cwd=work,  # code in env: cmdline-secret-v1
+                               env={**env, "BNH_ENROLLMENT_CODE": code}, capture_output=True,
+                               text=True, timeout=60, check=False)
         assert first.returncode == 0, first.stdout + first.stderr
         # The same rig twice at once: cron fires while the last run is still busy.
         workers = [subprocess.Popen(worker, cwd=work, env=env, stdout=subprocess.PIPE,

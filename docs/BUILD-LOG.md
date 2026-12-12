@@ -4689,3 +4689,38 @@ core.fsmonitor hook in .git/config             -> hook ran during git status
 3. **A repository can carry programs.** Settings in `.git/config` like a clean filter or an fsmonitor hook are commands that git runs for you. Asking git only for data (`ls-tree`, `rev-parse`) avoids starting them.
 4. **Environment variables travel.** `GIT_DIR` left over in a terminal points every git command at another repository. A tool that signs things should start from a clean slate.
 5. **Look next door, again.** Three hours of "which program runs?" led to the last tool that starts one, and there the bigger question was "is what we sign really what we say it is?"
+
+## 2026-12-12 — 0.5.167: secrets never go on a command line (`cmdline-secret-v1`, code audit ninety-second pass)
+
+**Why this, this hour.** CI on 0.5.166 (`247f827`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you. The last passes asked "who else on the machine can *change* what a rig runs?". This one asked the simpler question next door: what can they just *read*?
+
+**The problem, in plain words.** On Linux, any account can list every running program together with the words it was started with (`ps`). Shown on 0.5.166 on this cloud machine, with the Quick start's own commands pointed at a coordinator that never answers, and the `nobody` account running `ps`:
+
+```
+root  824 python demo_worker.py --url http://127.0.0.1:8765 --worker-id rig-gpu0 --enrollment-code bnhe_SECRET-ONE-TIME-CODE ...
+root  825 curl -s -m 5 http://127.0.0.1:8765/v1/ledger -H X-Operator-Token: op_SECRET-OPERATOR-TOKEN
+```
+
+The one-time code works once, so whoever sends it first takes the rig's place (under your friend's owner label) and the real rig is told "already used". The operator token is the master key.
+
+**What shipped**
+- `demo_worker.py`: the code typed after `--enrollment-code` is refused before anything is sent or saved (and the message never repeats it). The code now comes from `BNH_ENROLLMENT_CODE` (in front of the command or in `.env`; a program's environment is readable only by its own account and root), or `--enrollment-code -` asks for it (no echo on a terminal; one line, at most 200 characters; only asked when the rig has no key yet).
+- Docs: the Quick start, the practice-ledger example and the incident plan now pipe the token into curl: `printf 'X-Operator-Token: %s\n' "$OPERATOR_TOKEN" | curl -s -H @- ...`. Prototype README (new section), USER_TODO (what to tell a friend), TASKS, ROADMAP, changelog and status line; version 0.5.167.
+- Three older tests that started the worker with the code on its command line now pass it in the environment.
+
+**Proof**
+- New `tests/test_cmdline_secret.py`: **20 tests, 15 fail on 0.5.166.** The 5 that pass there are guards: the environment way already worked (two tests start a real worker and read its `/proc` entries: no code in the command line, and the command line is open to everyone while the environment isn't), a rig with a saved key never reads standard input, and the doc scan really catches the old lines. One root-only test uses the real `nobody` account: it sees the worker in `ps` but not the code, and is refused its environment.
+- A scan of every doc, GitHub workflow and the worker's own notes finds no token given to curl as an argument and no code after `--enrollment-code` (the build log is history, so it's skipped).
+- **Broke the fix on purpose 10 ways: 10 of 10 caught** (check moved after the first network call, check removed, no trimming, no length limit, environment beating `-`, standard input read even with a saved key, echo on a terminal, the code repeated in the refusal, environment not trimmed, the old "pass --enrollment-code" hint).
+- The Quick start still runs word for word (real coordinator, real worker, real curl); quick start, `--help`, docs-commands, first-contact, card-lock, worker-lock and new tests: 157 passed.
+- Lint (ruff): the new test file clean; the one warning in `demo_worker.py` (import order) was there before.
+- **Full suite (one process, in a venv, umask 022, `ulimit -n 1024`): 4,406 passed, 4 skipped, 0 failed (10 m 14 s; 4,387 + 3 skipped before, + the 20 new ones; the extra skip is the real-folder release test, which skips on a frozen copy with uncommitted changes).** Run on a frozen copy of the repo; the 28 test files that read the docs were re-run on the finished docs afterwards: 765 passed, 2 skipped.
+
+**Honest limits.** A code already typed on a command line has already been shown; the refusal teaches the habit, and its message says to use the code right away (it works once) and to tell you if it was already used. Typing the code in front of the command leaves it in that person's own shell history (only they can read it); `--enrollment-code -` avoids even that. Root and anything running as the same account can still read the environment. Nothing ran on a GPU.
+
+**What you learned**
+1. **A command line is public on a shared machine.** Anything typed after a program's name shows up in `ps` for every account, for as long as the program runs. Passwords, tokens and codes don't belong there.
+2. **The environment is private, the command line isn't.** `NAME=value program` hands the value to the program in its environment, which Linux shows only to the same account and root. Same convenience, different audience.
+3. **Pipes beat arguments for secrets.** `printf ... | curl -H @-` gives curl the header through a pipe. `printf` is built into the shell, so no separate program ever holds the token as an argument.
+4. **"Works once" makes speed the attack.** A one-time code isn't stolen by copying it later; it's stolen by using it first. That's why the fix stops before anything is sent, and why the advice is "use it right away".
+5. **Fix the docs, then guard them.** The leak came from our own Quick start. A scan in the tests means the next doc can't quietly bring the habit back.

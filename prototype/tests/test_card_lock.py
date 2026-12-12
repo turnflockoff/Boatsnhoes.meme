@@ -431,8 +431,9 @@ print("The Salty Gull", flush=True)
             rig_env = dict(env) if card is None else {**env, "LLM_VK_DEVICE": card}
             command = [sys.executable, str(PROTOTYPE / "demo_worker.py"), "--url", url,
                        "--worker-id", rig]
-            first = subprocess.run(command + ["--enrollment-code", code, "--once"], cwd=work,
-                                   env=rig_env, capture_output=True, text=True, timeout=60,
+            first = subprocess.run(command + ["--once"], cwd=work,  # code in env: cmdline-secret-v1
+                                   env={**rig_env, "BNH_ENROLLMENT_CODE": code},
+                                   capture_output=True, text=True, timeout=60,
                                    check=False)  # empty queue: enrolls and stops
             assert first.returncode == 0 and "No queued jobs." in first.stdout, \
                 first.stdout + first.stderr

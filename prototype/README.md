@@ -1021,13 +1021,15 @@ Terminal 2: queue a demo job, then make a one-time code for the rig and start th
     cd prototype
     . .venv/bin/activate
     OPERATOR_TOKEN=$(grep '^OPERATOR_TOKEN=' .env | cut -d= -f2-)
-    curl -s -X POST http://127.0.0.1:8000/v1/jobs -H "X-Operator-Token: $OPERATOR_TOKEN" \
-        -H 'Content-Type: application/json' \
+    printf 'X-Operator-Token: %s\n' "$OPERATOR_TOKEN" | curl -s -H @- \
+        -X POST http://127.0.0.1:8000/v1/jobs -H 'Content-Type: application/json' \
         -d '{"payload":"hello from Boats N Hoes","task_type":"demo:sha256"}'
     CODE=$(python -m app.workers enroll --owner owner-gpu0)
-    python demo_worker.py --url http://127.0.0.1:8000 --worker-id rig-gpu0 --enrollment-code "$CODE" \
-        --coordinator-key <public key printed above>
-    curl -s http://127.0.0.1:8000/v1/ledger -H "X-Operator-Token: $OPERATOR_TOKEN"
+    BNH_ENROLLMENT_CODE="$CODE" python demo_worker.py --url http://127.0.0.1:8000 \
+        --worker-id rig-gpu0 --coordinator-key <public key printed above>
+    printf 'X-Operator-Token: %s\n' "$OPERATOR_TOKEN" | curl -s -H @- http://127.0.0.1:8000/v1/ledger
+
+Secrets never go on a command line (`cmdline-secret-v1`, 0.5.167): every account on the machine can read a running program's command line with `ps`. So the token reaches curl through a pipe (`printf` is part of the shell, not a separate program, and `-H @-` makes curl read the header from that pipe), and the one-time code reaches the worker in its environment (`BNH_ENROLLMENT_CODE=... python ...`), which only you and root can read. The worker refuses the code typed after `--enrollment-code`; `--enrollment-code -` asks for it instead.
 
 What you should see: the job's signed details (`"job_id"`, `"signature"`), then the worker saying it pinned the key you gave, `200 {... "status": "accepted" ...}` for the job, and `No queued jobs.` (it stops when the queue is empty). The last line is the ledger: 1 simulated point, `"confirmed": 1`. That's the live operator view; without the token you'd see the public one, where a new result stays `pending` for an hour (`public-delay-v1`).
 
@@ -1963,6 +1965,25 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## Secrets never go on a command line (0.5.167, `cmdline-secret-v1`)
+
+Code audit, ninety-second pass: the last passes asked who else on the machine can change the files a rig runs. This one asks what they can simply **read**. Every account on a Linux machine can read every running program's command line (`ps`, `/proc/<pid>/cmdline`) for as long as it runs. Shown on 0.5.166 on the cloud machine with the Quick start's own commands, a coordinator that never answers, and a second account (`nobody`) running `ps`:
+
+- **The one-time code.** The Quick start started the worker with the code after `--enrollment-code`, so `nobody` read it while the worker fetched the coordinator key, and for the rest of its run. A code works once: whoever sends it first gets the rig's place under the owner label it was made for, and the real rig is told the code was used.
+- **The operator token.** The Quick start and the incident plan gave curl the token as a header argument, so `nobody` read the master key for as long as the request took (a slow or stuck coordinator makes that seconds).
+
+Now:
+
+- **The worker refuses the code typed on its command line** (exit 1, nothing sent, nothing saved, the code never repeated). It reads it from `BNH_ENROLLMENT_CODE` (in front of the command, `BNH_ENROLLMENT_CODE="$CODE" python demo_worker.py ...`, or in `.env`): a process's environment is readable only by its own account and root. Or `--enrollment-code -` reads it from standard input, asked for without echo on a terminal, one line, at most 200 characters, and only when the rig has no key yet. `-` wins over the environment.
+- **The docs pipe the token into curl**: `printf 'X-Operator-Token: %s\n' "$OPERATOR_TOKEN" | curl -s -H @- ...`. `printf` is part of the shell, not a separate program, so the token is never any program's argument; `-H @-` makes curl read the header from the pipe (curl 7.55 or newer).
+- **A scan keeps it that way**: every doc, workflow and the worker's own notes are checked for a token header given to curl as an argument or a code after `--enrollment-code` (the build log is history and quotes the old commands, so it isn't scanned).
+
+The project's own tools already kept secrets off the command line: operator tools and `submit` read their tokens from the environment or `.env`, llama-cli gets its prompt in a private file (`llm-run-v1`), and keys are files.
+
+**Proof:** `tests/test_cmdline_secret.py`, 20 tests; **15 fail on 0.5.166**. The 5 that pass are guards: the environment already worked (two of them run a real worker process and read its `/proc` entries: the code is not in its command line, and the command line is open to everyone while the environment is not), a rig with a key never reads standard input, and the scan really catches the old lines. One root-only test does it with a real second account: `nobody` sees the worker in `ps` but not the code, and is refused its environment. Broke the fix on purpose 10 ways: **10 of 10 caught**. The Quick start still runs word for word in CI.
+
+**Limits:** a code already typed on a command line has already been shown; the refusal teaches the safe habit and the message says to use the code right away (it works once) and to tell the operator if it was already used. Shell history keeps what you type, so typing the code itself in front of the command leaves it in your own history file (only you can read it); `--enrollment-code -` avoids that. Root and anything running as you can still read the environment. Systems that hide other users' processes (`hidepid`) were already safe; most aren't set up that way.
+
 ## Which `git` a release runs, and whether it really matches its commit (0.5.166, `release-git-v1`)
 
 Code audit, ninety-first pass: the same "which file really runs?" question, asked of the last tool that starts a program by name. `python -m app.release make` lists the committed files, hashes them and writes the commit id into `release.json`, so signers sign "these bytes are commit X". It ran whichever `git` came first on your PATH, with your `GIT_*` variables, and trusted `git status` to say nothing was uncommitted. Shown on 0.5.165 on the cloud machine:
@@ -2095,7 +2116,8 @@ Code audit, eighty-second pass: the gap 0.5.155 listed under its limits. The CLI
 - **Only JSON `true` or `false`.** `"true"`, `1`, `"yes"` or `null` is a malformed request (`422`), nothing made, on either kind of ledger.
 - The refusal comes after the operator token check, so a stranger can't learn from it which kind of ledger it is, and it never shows a file path. The CLI and the API share one refusal text (`app/workers.py`), each with its own flag name.
 
-    curl -s -H "X-Operator-Token: $OPERATOR_TOKEN" -H 'Content-Type: application/json' \
+    printf 'X-Operator-Token: %s\n' "$OPERATOR_TOKEN" | curl -s -H @- \
+         -H 'Content-Type: application/json' \
          -d '{"owner": "tester", "practice": true}' http://127.0.0.1:8001/v1/enrollments
 
 **Proof:** `tests/test_practice_guard.py`, now 38 tests (19 new); **18 fail on 0.5.155**. Two older test helpers that invite a "friend's" rig to a practice ledger now read operator health and say so, like a careful script would. **Deliberate breaks: 11 of 11 caught** (either refusal off, a lax or nullable flag, the rehearsal not saying so, the checks moved after the code is made, the wrong ledger name, no `DATABASE_PATH` hint, the CLI's flag name in the API's text, the real-ledger refusal not saying nothing was made, the old rule name). A first round caught 10: the 11th (the API calling the ledger "api") changed only the wording, and a test now pins it. **Real `uvicorn` coordinators** on this cloud machine: practice ledger without the flag `409`, with `"true"` as a string `422`, with `true` a code; real ledger with `true` `409`, without it a code with the old keys; one code in each ledger afterwards (only the allowed requests made one); a live rehearsal on a fresh practice ledger passed 29 of 29; no tracebacks.

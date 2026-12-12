@@ -36,9 +36,9 @@ stays stopped across restarts. Results for jobs already handed out are still acc
 revoking a rig still works.
 
 ```bash
-# From anywhere, with the operator token:
-curl -X POST https://<coordinator>/v1/operator/pause \
-     -H "X-Operator-Token: $OPERATOR_TOKEN" -H "Content-Type: application/json" \
+# From anywhere, with the operator token (piped in, so `ps` never shows it):
+printf 'X-Operator-Token: %s\n' "$OPERATOR_TOKEN" | curl -H @- \
+     -X POST https://<coordinator>/v1/operator/pause -H "Content-Type: application/json" \
      -d '{"reason": "short note, operator-only"}'
 
 # Or on the server itself (from prototype/):

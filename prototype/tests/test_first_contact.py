@@ -76,13 +76,12 @@ def run_worker(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, served: Manifest
     monkeypatch.setattr(demo_worker, "pause", lambda s: None)
     monkeypatch.delenv("BNH_COORDINATOR_KEY", raising=False)
     monkeypatch.delenv("BNH_HANDOVER_KEY", raising=False)
-    monkeypatch.delenv("BNH_ENROLLMENT_CODE", raising=False)
+    monkeypatch.setenv("BNH_ENROLLMENT_CODE", CODE)  # cmdline-secret-v1: never on argv
     monkeypatch.chdir(tmp_path)
     out: list[str] = []
     monkeypatch.setattr("builtins.print", lambda *a, **k: out.append(" ".join(map(str, a))))
     try:
-        demo_worker.main(["--url", url, "--worker-id", "rig-1", "--once",
-                          "--enrollment-code", CODE, *extra])
+        demo_worker.main(["--url", url, "--worker-id", "rig-1", "--once", *extra])
     except SystemExit as stop:
         out.append(str(stop.code))
     return fake, "\n".join(out)

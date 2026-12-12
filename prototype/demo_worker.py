@@ -10,7 +10,9 @@ that key, or its fingerprint read out by the operator (--expect-fingerprint), or
 sent that server its one-time enrollment code.
 
 First run (the operator gives you a one-time code; see `python -m app.workers enroll`):
-    python demo_worker.py --worker-id rig-gpu0 --enrollment-code bnhe_...
+    BNH_ENROLLMENT_CODE=bnhe_... python demo_worker.py --worker-id rig-gpu0
+(or `--enrollment-code -` to paste it when asked). Since 0.5.167 (`cmdline-secret-v1`) the
+code itself is refused on the command line, where every account on the machine can read it.
 Later runs reuse the saved worker key in ./data/worker-<id>.key and the pinned coordinator
 key in ./data/coordinator.pub:
     python demo_worker.py --worker-id rig-gpu0 --once
@@ -416,10 +418,64 @@ def note_practice(body: Any) -> None:
               f"({PRACTICE_GUARD_RULE}).")
 
 
+CMDLINE_SECRET_RULE = "cmdline-secret-v1"
+# The coordinator accepts codes up to 200 characters (models.WorkerRegistration).
+MAX_CODE_CHARS = 200
+
+
+def cmdline_code_refused() -> SystemExit:
+    """`cmdline-secret-v1`: the code itself was typed after --enrollment-code. Every account
+    on the machine can read a program's command line (`ps`, /proc/<pid>/cmdline) for as long
+    as it runs, and a code works once: whoever sends it first gets the rig's place."""
+    return SystemExit(
+        f"Stopped ({CMDLINE_SECRET_RULE}): the one-time enrollment code was typed on the "
+        "command line, where every account on this machine can read it (ps). Nothing was "
+        "sent. Run again with the code in front of the command instead: "
+        "BNH_ENROLLMENT_CODE=<code> python demo_worker.py ... (or put it in .env, or use "
+        "--enrollment-code - and paste it when asked). A code works once, so using it now "
+        "means nobody else can; if registration then says the code was already used, tell "
+        "the operator.")
+
+
+def check_code_option(value: str | None) -> None:
+    """Only `-` (read the code from standard input) may follow --enrollment-code."""
+    if value is not None and value != "-":
+        raise cmdline_code_refused()
+
+
+def read_enrollment_code(option: str | None, environ: Any = None,
+                         stdin: Any = None) -> str | None:
+    """The one-time code, from standard input (`--enrollment-code -`) or from
+    BNH_ENROLLMENT_CODE (the environment or .env: only this account and root can read a
+    process's environment). Read only when the rig has no key yet."""
+    check_code_option(option)
+    if option is None:
+        value = (os.environ if environ is None else environ).get("BNH_ENROLLMENT_CODE")
+        return value.strip() or None if value else None
+    stream = sys.stdin if stdin is None else stdin
+    if stream is None:
+        raise SystemExit("Stopped: --enrollment-code - reads the code from standard input, "
+                         "and there is none.")
+    if stream.isatty():
+        import getpass
+        text = getpass.getpass("One-time enrollment code (not shown): ")
+    else:
+        text = stream.readline(MAX_CODE_CHARS + 2)
+    text = text.strip()
+    if not text:
+        raise SystemExit("Stopped: --enrollment-code - got no code on standard input.")
+    if len(text) > MAX_CODE_CHARS:
+        raise SystemExit(f"Stopped: the code on standard input is longer than "
+                         f"{MAX_CODE_CHARS} characters.")
+    return text
+
+
 def load_or_enroll(client: httpx.Client, worker_id: str, key_file: Path,
-                   enrollment_code: str | None, capabilities: list[str]) -> str:
+                   enrollment_code: Any, capabilities: list[str]) -> str:
     """Return this worker's key. With a saved key, update capabilities using it.
-    Without one, use the operator's one-time code to register and save the new key."""
+    Without one, use the operator's one-time code to register and save the new key.
+    `enrollment_code` is the code, None, or a function that reads it (called only when
+    there is no saved key, so `--enrollment-code -` never asks a rig that has one)."""
     key = read_worker_key(key_file)
     if key is not None:
         response = coordinator_call(client, "POST", "/v1/workers/register", json={
@@ -430,9 +486,13 @@ def load_or_enroll(client: httpx.Client, worker_id: str, key_file: Path,
                              f"{response.detail()}")
         note_practice(response.json())
         return key
+    if callable(enrollment_code):
+        enrollment_code = enrollment_code()
     if not enrollment_code:
         raise SystemExit(f"No key at {key_file}. Ask the operator for a one-time enrollment "
-                         "code and pass --enrollment-code (or set BNH_ENROLLMENT_CODE).")
+                         "code and run again with BNH_ENROLLMENT_CODE=<code> in front of "
+                         "the command (or in .env), or with --enrollment-code - to paste "
+                         "it when asked.")
     response = coordinator_call(client, "POST", "/v1/workers/register", json={
         "worker_id": worker_id, "capabilities": capabilities,
         "enrollment_code": enrollment_code})
@@ -617,8 +677,12 @@ def _main(argv: list[str] | None = None) -> None:
                         help="this rig's name, as registered with the coordinator "
                              "(default: demo-worker-01)")
     parser.add_argument("--once", action="store_true", help="claim at most one job")
-    parser.add_argument("--enrollment-code", default=os.getenv("BNH_ENROLLMENT_CODE"),
-                        help="one-time code from the operator (first run only)")
+    parser.add_argument("--enrollment-code", default=None, metavar="-",
+                        help="first run only: '-' reads the operator's one-time code from "
+                             "standard input (asked for, not shown). Never the code itself: "
+                             "every account on the machine can read a command line, so it "
+                             "is refused (cmdline-secret-v1). Or put BNH_ENROLLMENT_CODE="
+                             "<code> in front of the command or in .env")
     parser.add_argument("--key-file", type=Path, default=None,
                         help="where this worker's key is kept (default ./data/worker-<id>.key)")
     parser.add_argument("--coordinator-key", default=os.getenv("BNH_COORDINATOR_KEY"),
@@ -644,6 +708,7 @@ def _main(argv: list[str] | None = None) -> None:
                         default=Path("data") / "coordinator.pub",
                         help="where the pinned coordinator key is kept")
     args = parser.parse_args(argv)
+    check_code_option(args.enrollment_code)  # `cmdline-secret-v1`: before anything is sent
     key_file = args.key_file or Path("data") / f"worker-{args.worker_id}.key"
     try:
         check_url(args.url, args.allow_plain_http)
@@ -704,8 +769,8 @@ def _run(args: argparse.Namespace, key_file: Path, expect: str | None,
                                                       expect, first_contact, args.url)
         for note in run_file_notes():
             print(f"Note: {say(note, 2000)}", file=sys.stderr, flush=True)
-        key = load_or_enroll(client, args.worker_id, key_file, args.enrollment_code,
-                             capabilities)
+        key = load_or_enroll(client, args.worker_id, key_file,
+                             lambda: read_enrollment_code(args.enrollment_code), capabilities)
         client.headers["Authorization"] = f"Bearer {key}"
         refusals = 0
         while True:
