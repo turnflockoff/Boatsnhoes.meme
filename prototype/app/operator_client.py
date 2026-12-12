@@ -31,13 +31,15 @@ Text from the coordinator is printed through `worker_guard.say()` by the tools t
 """
 from __future__ import annotations
 
+import sys
 import time
 from typing import Any, Callable
 
 import httpx
 
+from app import net_route
 from app.worker_guard import (MAX_RESPONSE_BYTES, RESPONSE_DEADLINE_SECONDS, CoordinatorError,
-                              check_url, parse_json, read_limited)
+                              check_url, parse_json, read_limited, say)
 
 OPERATOR_CLIENT_VERSION = "operator-client-v1"
 
@@ -82,6 +84,14 @@ class OperatorClient(httpx.Client):
                  clock: Callable[[], float] = time.monotonic, **kwargs: Any) -> None:
         check_operator_url(base_url, allow_plain_http)
         kwargs.setdefault("timeout", 15)
+        # `proxy-env-v1`: this machine, and plain http, never go through a proxy from the
+        # environment (the token and hidden-test answers would cross it readable).
+        mounts = dict(net_route.direct_mounts(base_url))
+        mounts.update(kwargs.pop("mounts", None) or {})
+        kwargs["mounts"] = mounts
+        note = net_route.proxy_note(base_url)
+        if note:
+            print(say(note, 2000), file=sys.stderr, flush=True)
         super().__init__(base_url=base_url, **kwargs)
         self._max_bytes = max_bytes
         self._deadline = deadline

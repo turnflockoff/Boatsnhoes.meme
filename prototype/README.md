@@ -127,7 +127,7 @@ Tested in software only (0.5.9).
 
 - **Only the coordinator can sign jobs.** It holds an Ed25519 private key in `./data/coordinator-signing.key` (or `COORDINATOR_SIGNING_KEY_FILE`), created on first start with owner-only permissions. The coordinator refuses to start if other users on the machine can read the file. Signatures look like `ed25519:<128 hex>`.
 - **Workers hold no secret.** They check signatures with the coordinator's public key from `GET /v1/coordinator/key` (public key + a short fingerprint like `0c74-ea31-24dd-92f4`). Before, every worker had the same HMAC secret, so any worker could sign fake jobs for the others.
-- **Pinning.** The demo worker saves the public key on first contact (`./data/coordinator.pub`, owner-only) and prints its fingerprint so the rig owner can compare it with the operator's. If the coordinator ever serves a different key, the worker stops instead of trusting it. For a stronger first run, the operator gives the key out of band: `--coordinator-key` or `BNH_COORDINATOR_KEY`. Since 0.5.118 (`first-contact-v1`) that out-of-band step is required for a coordinator on another machine (or `--expect-fingerprint`, or an explicit `--trust-first-contact`); see "First contact with a coordinator on another machine" below.
+- **Pinning.** The demo worker saves the public key on first contact (`./data/coordinator.pub`, owner-only) and prints its fingerprint so the rig owner can compare it with the operator's. If the coordinator ever serves a different key, the worker stops instead of trusting it. For a stronger first run, the operator gives the key out of band: `--coordinator-key` or `BNH_COORDINATOR_KEY`. Since 0.5.118 (`first-contact-v1`) that out-of-band step is required for a coordinator on another machine (or `--expect-fingerprint`, or an explicit `--trust-first-contact`); see "First contact with a coordinator on another machine" below. Since 0.5.170 (`proxy-env-v1`) "this machine" really is this machine: a proxy set in the environment is never used for it, so a proxy can't answer as a local coordinator.
 - `python -m app.signing` prints the public key and fingerprint for the operator to share.
 - `PROTOTYPE_SECRET` is no longer used; the coordinator logs a warning if it is still set.
 - 7 new tests (89 in total), including a worker that tries to sign a job with its own key, a genuine signature copied onto another job, legacy HMAC signatures, and an impostor coordinator. Also run end to end: coordinator + demo worker (first-contact pin, job accepted), then a second coordinator with a new key on the same address (worker refused to run).
@@ -1966,6 +1966,28 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 **Proof:** `tests/test_cli_help.py`, 35 tests; **10 fail on 0.5.156**. It finds every `python -m app.<name>` command by itself and runs `--help` on it and on each subcommand, so a new tool with a bad usage line fails CI.
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
+
+## A proxy setting never carries a request to this machine, or plain http (0.5.170, `proxy-env-v1`)
+
+Code audit, ninety-fifth pass. The last three hours were about what a program inherits from your shell. One more thing every HTTP library inherits: `http_proxy` / `https_proxy` / `all_proxy` (any case). Many company, school and shared machines set `http_proxy` for every account, and few people add `127.0.0.1` to `no_proxy`. httpx, like curl, then sends even `http://127.0.0.1:8000` to the proxy. Shown on 0.5.169 with the real worker and a recording "proxy" that answered like a coordinator, nothing listening on port 8000 on this machine:
+
+- `GET http://127.0.0.1:8000/v1/coordinator/key` went to the proxy, and the worker printed "First contact: pinned coordinator key b83c-..." (the proxy's key), trusted because `127.0.0.1` counts as this machine (`first-contact-v1`).
+- `POST .../v1/workers/register` carried the one-time code (`"enrollment_code": "bnhe_..."`) to the proxy in plain text, and the next request carried the new worker key (`Authorization: Bearer bnhw_...`).
+
+Two promises broke at once: first contact on this machine is trusted because nobody else can answer there, and plain http to this machine is allowed because the bytes never leave it. Through a proxy, both are false. The operator tools built on `OperatorClient` (`challenge_pool issue|issue-leads|reclaim`, `rehearsal --url`, `submit send`) had the same gap for the operator token and hidden-test answers.
+
+Now, for the worker and those tools (`app/net_route.py`):
+
+- a coordinator on this machine (`127.0.0.1`, `::1`, `localhost`), and any coordinator over plain http (`--allow-plain-http`), is always reached **directly**: proxy settings from the environment are ignored for that one host;
+- https to another machine still uses your proxy settings exactly as before (a proxy only sees an encrypted tunnel there, the certificate is checked and jobs are signed), and so does everything else (the model download, the vulnerability check);
+- certificate settings (`SSL_CERT_FILE`, `SSL_CERT_DIR`) work as before; only proxies are affected;
+- when a proxy setting would have applied (set, and `no_proxy` doesn't already list the host), one line says so before anything is sent: `Note (proxy-env-v1): HTTP_PROXY is set, but this machine is reached directly, ...`. It names the variable, never its value (a proxy address can hold a user name and password).
+
+If your network only lets plain-http test-lab traffic out through a proxy, the worker now fails to connect instead of sending the key through it; use https for that coordinator.
+
+**Proof:** `tests/test_proxy_env.py`, 41 tests with real HTTP servers on this machine (a coordinator stand-in and a recording "proxy" that answers as an impostor). With the wiring in the worker and `OperatorClient` taken back out, **10 fail**: 9 show the hole above (the worker through `http_proxy`, `HTTP_PROXY`, `all_proxy`, `ALL_PROXY`; the worker pinning nothing when nothing listens here; `OperatorClient` through three variables; caller-given routes kept) and 1 is this section. One more test takes the rule out on purpose and shows the old behaviour end to end (proxy key pinned, code and key read). Broke the fix on purpose 14 ways: **14 of 14 caught**.
+
+**Limits:** it decides which requests may use a proxy; it can't make a proxy you chose for https honest beyond what TLS and the signed jobs already check. A proxy configured outside the environment (a system-wide transparent proxy, a firewall rule) isn't seen. Nothing ran on a GPU.
 
 ## What git sees when a release is made (0.5.169, `release-git-env-v1`)
 

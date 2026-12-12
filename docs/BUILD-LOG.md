@@ -4796,3 +4796,43 @@ A signer checks commit 5bd9f98 on GitHub, sees honest code, and signs the evil b
 3. **Try the attack you expect to work, and the one you don't.** Overwriting an object file sounded worse, but git checks the hash and refused it. Writing that down keeps us from "fixing" something that isn't broken.
 4. **Allow-list for helpers, block-list for user programs.** git only needs PATH and a language setting, so it gets exactly that (allow-list). The test recorder runs programs we can't predict, so it gets everything minus secrets (block-list). Same question, different answer, written down per tool.
 5. **Say why before you say no.** `make` prints the replacement note before the file check, so the refusal "not the committed one" arrives with its cause instead of looking like a random mismatch.
+
+## 2026-12-12 — 0.5.170: a proxy never answers as "this machine" (`proxy-env-v1`, code audit ninety-fifth pass)
+
+**Why this, this hour.** CI on 0.5.169 (`6680ada`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you. The last three hours asked "what does a program inherit from your shell?" (secrets, loader settings, git's replacement refs). One more thing every web library inherits: **proxy settings** (`http_proxy`, `HTTPS_PROXY`, `all_proxy`). Company, school and shared machines often set `http_proxy` for everyone, and few people add `127.0.0.1` to `no_proxy`.
+
+**The problem, in plain words.** Shown on 0.5.169 on this cloud machine with the real worker and a small recording "proxy" that answered like a coordinator. Nothing was listening on port 8000 here:
+
+```
+http_proxy=http://127.0.0.1:48123   (no no_proxy)
+BNH_ENROLLMENT_CODE=bnhe_... python demo_worker.py --url http://127.0.0.1:8000 --worker-id rig-gpu0
+
+proxy saw: GET  http://127.0.0.1:8000/v1/coordinator/key
+worker:    "First contact: pinned coordinator key b83c-ffb0-..."   <- the proxy's key
+proxy saw: POST .../v1/workers/register  {"enrollment_code": "bnhe_..."}
+proxy saw: POST .../v1/jobs/next         Authorization: Bearer bnhw_...
+```
+
+Two promises broke at once. The worker trusts the first key on *this machine* because nobody else can answer there (`first-contact-v1`), and allows plain http to this machine because the bytes never leave it. Through a proxy both are false: "127.0.0.1" is whatever the proxy decides, and every byte crosses the network readable. The operator tools (`challenge_pool`, `rehearsal --url`, `submit send`) would send the operator token and hidden-test answers the same way.
+
+**What shipped**
+- `app/net_route.py`: the rule in one place. A coordinator on this machine (`127.0.0.1`, `::1`, `localhost`), and any plain-http coordinator, is always reached directly: the client gets a route for that one host that skips any proxy from the environment (httpx's documented `mounts={"all://host": None}`). https to another machine still uses your proxy as before. Certificate settings (`SSL_CERT_FILE`) are untouched.
+- A one-line note before anything is sent when a proxy *would* have applied: `Note (proxy-env-v1): HTTP_PROXY is set, but this machine is reached directly ...`. It names the variable, never its value (proxy addresses can hold a password). No note when `no_proxy` already lists the host.
+- Wired into `demo_worker.py` and `OperatorClient` (so `challenge_pool`, `rehearsal` and `submit` all get it); routes a caller passes in are kept.
+- Docs: prototype README (new section, and a line in the pinning notes), TASKS (code-audit list and a new item), ROADMAP, changelog and status line; version 0.5.170.
+
+**Proof**
+- After the fix, the same demo: the note is printed, then "could not reach the coordinator (ConnectError)", exit 1; the proxy's log is **empty** and nothing was pinned.
+- New `tests/test_proxy_env.py`: **41 tests**, using real HTTP servers on this machine (a coordinator stand-in and a recording "proxy" that answers as an impostor). With the wiring in the worker and `OperatorClient` taken back out, **10 fail and 31 pass**. Honest split: 9 of the 10 show the real hole (the worker through `http_proxy`, `HTTP_PROXY`, `all_proxy`, `ALL_PROXY`; the worker pinning nothing when nothing listens here; `OperatorClient` through three variables; caller-given routes kept), 1 is the docs check. The 31 that pass are tests of the new module itself (routing table, which variable the note names) and guards (no proxy set = unchanged; https to another machine still proxied). One more test switches the rule off on purpose and replays the old behaviour end to end (proxy key pinned, code and key read), so the test file itself proves the hole is real.
+- **Broke the fix on purpose 14 ways: 14 of 14 caught** (no direct route at all, plain http to another machine proxied, https on this machine proxied, IPv6 brackets dropped, `no_proxy` ignored in the note, upper case before lower, `all_proxy` not noticed, the proxy address in the note, a note for https to another machine, the worker without the route, the worker without the note, `OperatorClient` without the route, `OperatorClient` dropping a caller's routes, `OperatorClient` without the note).
+- **Full suite (one process, umask 022, `ulimit -n 1024`): 4,507 passed, 4 skipped, 0 failed (9 m 59 s; 4,466 before + the 41 new ones).** Run on a frozen copy; the test files that read the docs were re-run on the finished docs afterwards.
+- Lint (ruff): the new files are clean; the three warnings in `demo_worker.py` and `operator_client.py` (import order, `typing.Callable`) were there before.
+
+**Honest limits.** It decides which requests may use a proxy; it can't make a proxy you chose for https honest beyond what TLS and the signed jobs already check. A proxy set outside the environment (a transparent proxy on the network, a firewall rule) isn't seen. A test lab reachable *only* through a proxy over plain http now fails to connect instead of leaking the key: use https there. Nothing ran on a GPU.
+
+**What you learned**
+1. **"localhost" is a promise the network stack can quietly break.** A proxy setting tells programs "send every web request to me first", and 127.0.0.1 is no exception unless `no_proxy` says so. Code that trusts "this machine" has to make sure it is really talking to this machine.
+2. **Environment variables are settings for every program, not just yours.** `http_proxy` was set for a browser or apt, and our worker picked it up too. It's the same lesson as the last three hours, from the network side.
+3. **Plain http through a proxy is a postcard.** With https a proxy only sees an encrypted tunnel; with http it reads (and can change) everything, codes and keys included. That's why the rule is "https may use a proxy, plain http never".
+4. **Bypass one host, not the whole setting.** We don't switch proxies off: people behind company proxies still need them for https. We only route the coordinator's own host directly, so nothing else changes.
+5. **Show the hole inside the tests.** One test turns the fix off and replays the attack. If a future change makes that test pass "for the wrong reason", we'll notice, and anyone reading the tests can see the danger was real, not imagined.
