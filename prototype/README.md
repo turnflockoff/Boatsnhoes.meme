@@ -957,7 +957,7 @@ Tested in software only; no model has been downloaded for real. Seventh pass of 
 
 ## Implemented: checking a release folder for planted code (0.5.57, `release-folder-v1`)
 
-Tested in software only. Sixth pass of the "code audit" item. The Stay Safe page tells people to run `python -m app.release verify release.json --signers signers.json --root .` on a download before running it, so the folder it checks is something a stranger handed over. Python runs more than `.py` files, and `verify` only looked for extra `.py`/`.pth` files and skipped `__pycache__`. Three planted files passed `verify` (it printed OK) and then **ran their code** when the worker started (`python -m app.worker`):
+Tested in software only. Sixth pass of the "code audit" item. The Stay Safe page tells people to run `python -m app.release verify release.json --signers signers.json --root .` on a download before running it, so the folder it checks is something a stranger handed over. Python runs more than `.py` files, and `verify` only looked for extra `.py`/`.pth` files and skipped `__pycache__`. Three planted files passed `verify` (it printed OK) and then **ran their code** when the worker started (`python demo_worker.py`):
 
 - **A sourceless `json.pyc` next to the code.** `python -m` puts the folder first on Python's search path, so a compiled `json.pyc` (or `hashlib.so`, or a `json/` folder holding only `__init__.pyc`) is imported instead of the standard library's `json`. `.pyc` files were skipped and `.so` files counted as harmless "extra files".
 - **A `__pycache__/worker.cpython-313.pyc` with other code inside.** Python trusts a cache file whose header carries the source's modification time and size, and runs it *instead of* the source. A download can set any time it likes. The signed, unchanged `worker.py` checked out fine; the cache beside it ran.
@@ -1960,6 +1960,21 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 **Proof:** `tests/test_cli_help.py`, 35 tests; **10 fail on 0.5.156**. It finds every `python -m app.<name>` command by itself and runs `--help` on it and on each subcommand, so a new tool with a bad usage line fails CI.
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
+
+## Commands written in the docs (0.5.159, `docs-commands-v1`)
+
+Code audit, eighty-fifth pass: `help-text-v1` checks what `--help` says; this checks the other direction, that a command written in the docs is one the code accepts. You copy commands from `docs/plan/USER_TODO.md`, this README, the incident plan and the site pages, so a renamed flag or a misspelled subcommand there fails the moment you need it.
+
+`tests/test_docs_commands.py` reads every `.md`, `.html`, `.yml` and `.sh` file in the repo except the history files (build log, roadmap, task list and changelog, which describe how things were), finds each `python -m app.<name> ...` and `python demo_worker.py ...` (about 400 today, with about 290 flags), and checks that the tool exists, that a word where a subcommand goes is one of its subcommands, and that every `--flag` before a bare `--` is in that tool's `--help`. `<placeholders>` are skipped, backslash-continued lines are read as one command, and what follows `--` (llama-cli's options after `gpu_run ... --`) is left alone.
+
+Found on 0.5.158 and fixed:
+
+- The release-folder section above (and the changelog) said planted code ran when the worker started, and named the worker as a module `app.worker`. There is no such module (pasting that command fails with "No module named app.worker"); the worker is `python demo_worker.py`.
+- `python demo_worker.py --help` said `--coordinator-key` defaults to "pin it on first contact". Since 0.5.118 (`first-contact-v1`) that is only true for a coordinator on this machine; one on another machine needs the key, `--expect-fingerprint` or `--trust-first-contact`. The help now says so, and `--url` and `--worker-id` have help lines.
+
+**Proof:** 17 tests; 2 fail on 0.5.158 (the wrong command and the worker help). The checker was broken on purpose 11 ways (flag prefixes, continued lines, `--`, HTML tags, missing tools, unknown subcommands, no files read, flags never checked, USER_TODO skipped, and both fixes undone): 11 of 11 caught.
+
+**Limits:** it checks names, not meaning: a command with real flags in the wrong order, or a flag with a wrong value, still passes. Commands written without `python -m app.` (for example in prose) aren't found.
 
 ## The rehearsal only runs on a practice ledger (0.5.154, `practice-ledger-v1` / `rehearsal-target-v3`)
 

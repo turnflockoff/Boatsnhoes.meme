@@ -549,17 +549,27 @@ def check_code_files() -> None:
 def _main(argv: list[str] | None = None) -> None:
     load_settings_file()
     check_code_files()
-    parser = argparse.ArgumentParser(description="Local deterministic demo worker")
-    parser.add_argument("--url", default="http://127.0.0.1:8000")
-    parser.add_argument("--worker-id", default="demo-worker-01")
+    parser = argparse.ArgumentParser(
+        description="Prototype worker: takes signed jobs from a coordinator, runs them "
+                    "(demo hashing; AI jobs need llama-cli and a pinned model) and sends "
+                    "the results back. Stops when the queue is empty.")
+    parser.add_argument("--url", default="http://127.0.0.1:8000",
+                        help="coordinator address (default: http://127.0.0.1:8000, "
+                             "a coordinator on this machine)")
+    parser.add_argument("--worker-id", default="demo-worker-01",
+                        help="this rig's name, as registered with the coordinator "
+                             "(default: demo-worker-01)")
     parser.add_argument("--once", action="store_true", help="claim at most one job")
     parser.add_argument("--enrollment-code", default=os.getenv("BNH_ENROLLMENT_CODE"),
                         help="one-time code from the operator (first run only)")
     parser.add_argument("--key-file", type=Path, default=None,
                         help="where this worker's key is kept (default ./data/worker-<id>.key)")
     parser.add_argument("--coordinator-key", default=os.getenv("BNH_COORDINATOR_KEY"),
-                        help="coordinator public key (hex) from the operator; "
-                             "default: pin it on first contact")
+                        help="coordinator public key (hex) from the operator; without it "
+                             "the first run pins the served key on first contact only with "
+                             "a coordinator on this machine (127.0.0.1/localhost); one on "
+                             "another machine needs this, --expect-fingerprint or "
+                             "--trust-first-contact")
     parser.add_argument("--handover-key", default=os.getenv("BNH_HANDOVER_KEY"),
                         help="coordinator's offline handover public key (hex) from the "
                              "operator; default: pin the one the coordinator announces")

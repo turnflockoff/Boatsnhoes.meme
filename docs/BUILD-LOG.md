@@ -4393,3 +4393,34 @@ How that happens for real: one `.env` copied to both rigs, or no card number on 
 3. **Slow inside a lock is slower for everyone.** The slow query ran while holding the ledger's write lock, so every rig sending a result had to wait for it too.
 4. **Count work, don't time it.** Tests that measure seconds pass on a fast machine and fail on a busy one. SQLite's instruction counter gives the same number everywhere, so the test is fair and stable.
 5. **Changing the file's layout means a new format number.** Even a harmless index counts, because the project's rule says older code must know it's looking at a newer file.
+## 2026-12-12 — 0.5.159: every command written in the docs is one the code accepts (`docs-commands-v1`, code audit eighty-fifth pass)
+
+**Why this, this hour.** (Another build session pushed its own 0.5.158, a ledger speed fix, while this one ran; this slice was moved on top of it as 0.5.159.) CI on 0.5.157 (`226f1ed`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it only waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you. Last hour checked what `--help` *says*; this hour checks the other direction: the commands written in the docs you copy from.
+
+**The problem, in plain words.** USER_TODO, the prototype README, the incident plan and the site pages hold about 400 commands like `python -m app.workers enroll --owner bob`. Nothing checked them against the code. A renamed flag or a misspelled subcommand there only shows up on the day you paste it, which is usually a bad day (an incident, a new rig). Found on 0.5.158:
+- The prototype README (release-folder section) and the changelog said planted code ran "when the worker started (`python -m app.worker`)". There is no `app.worker`. The worker is `python demo_worker.py`. Pasting it fails with "No module named app.worker".
+- The worker's own `--help` said `--coordinator-key` defaults to "pin it on first contact". Since 0.5.118 that's only true for a coordinator on the same machine; on another machine the first run stops unless it's given the key, `--expect-fingerprint` or `--trust-first-contact`. `--url` and `--worker-id` had no help line at all.
+
+Honest note: the docs were already in good shape. Of ~400 commands and ~290 flags, that one command was the only wrong one. The value is the guard: from now on CI fails the moment a doc and the code drift apart.
+
+**What shipped**
+- New `prototype/tests/test_docs_commands.py`: reads every `.md`, `.html`, `.yml` and `.sh` file except the history files (build log, roadmap, task list, changelog), finds each `python -m app.<name> ...` and `python demo_worker.py ...`, and checks the tool exists, the subcommand is real, and every `--flag` is in that tool's real `--help`. It skips `<placeholders>`, reads backslash-continued lines as one command, and leaves alone whatever follows a bare `--` (llama-cli's own options).
+- The wrong `app.worker` mention fixed in both places.
+- The worker's `--help`: a real description, help for `--url` and `--worker-id`, and the honest first-contact rule on `--coordinator-key`. No command behaves differently.
+- Docs: prototype README (new section), TASKS, ROADMAP, changelog; version 0.5.158.
+
+**Proof**
+- 17 tests; **2 fail on 0.5.158** (the wrong command and the worker help). The other 15 test the checker itself: 7 deliberate wrong commands it must catch and 7 right ones it must pass.
+- **Broke the checker on purpose 11 ways: 11 of 11 caught** (looser flag matching, continued lines dropped, `--` ignored, HTML tags not ending a command, a missing tool not reported, unknown subcommands not reported, no files read, flags never checked, USER_TODO skipped, and each fix undone).
+- Honest note: my first scanner had two holes that a planted test exposed: it accepted `--expect-sha25` because the real flag `--expect-sha256` starts with it, and it cut off commands split over lines with `\`. Both were fixed before the test was written, and both are now among the deliberate breaks.
+- Lint (ruff): the new test is clean; `demo_worker.py` has one older import-order warning that was there before.
+- **Full suite (one process, in a venv, umask 022, `ulimit -n 1024`): 4,267 passed, 1 failed, 4 skipped** (10 m 59 s). The one failure was the new guard doing its job on me: the README section I wrote to explain the fix quoted the wrong command word for word. Reworded (the README now names the missing module without writing a pasteable command), then every test that reads the prototype README re-run: **245 passed, 2 skipped**. So the whole suite stands at **4,268 passed, 4 skipped, 0 failed** (4,251 before + the 17 new ones). Nothing in the repo was touched while the full run was going (last hour's lesson). After moving this slice on top of the other session's 0.5.158 (ledger format 4), the full suite was run again on the combined code: **4,277 passed, 3 skipped, 0 failed** (11 m 6 s).
+
+**Honest limits.** It checks names, not meaning: real flags in a nonsense order, or a wrong value, still pass. Commands written without `python -m app.` (in plain prose) aren't found. Software only; nothing ran on a GPU.
+
+**What you learned**
+1. **Docs are a second copy of the code's interface, and copies drift.** The code changed in 0.5.118; one sentence in the docs and one help line never followed. A test that compares the two is the only thing that keeps them in step.
+2. **Test the checker before trusting it.** My first scan said "all clean". Planting two known mistakes showed it was blind to both. A checker that has never caught anything hasn't proven anything.
+3. **"Starts with" is not "equals".** `--expect-sha25` looks fine to a lazy match because `--expect-sha256` begins with it. Exact matching needs a clear end ("no letter, digit, `_` or `-` after this").
+4. **A guard is only useful if it also catches you.** Its very first full run flagged the README text I had just written about the bug, because I quoted the bad command to explain it. Explaining a mistake without repeating it in a copyable form is a real writing skill for docs.
+5. **Keep history out of the rule.** The build log and changelog describe how things were, with flags that may since have changed. Checking them would force rewriting history; leaving them out keeps the rule about instructions only.
