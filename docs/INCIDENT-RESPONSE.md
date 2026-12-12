@@ -47,6 +47,12 @@ python -m app.incident status
 python -m app.incident resume --note "what you checked or fixed"   # server only
 ```
 
+Without `--db`, `pause` and `resume` change the same ledger the coordinator uses
+(`DATABASE_PATH` from the shell or `.env`, else `./data/prototype.sqlite3`) and print
+`ledger: <file> (...)` first: check that it is the file your coordinator serves.
+Before 0.5.161 they always used `./data/prototype.sqlite3`, so with the ledger kept
+elsewhere they could pause an old file while the real coordinator kept working.
+
 There is no "resume" over the network on purpose: a leaked operator token can stop the
 coordinator but never restart it. Workers see `503` with `Retry-After: 60`; the public
 `/health` says `"status": "paused"` (no reason shown).

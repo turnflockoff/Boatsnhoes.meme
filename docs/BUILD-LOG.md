@@ -4472,3 +4472,52 @@ The finished result was thrown away. The job stayed leased to that rig until the
 3. **Not every error deserves a retry.** "Couldn't connect" usually means "try again soon". "You sent me something broken or oversized" means something is wrong, and retrying would just hide it. The fix tells those two apart.
 4. **Back off, and stop.** Waits that grow (2, 4, 8, 16, 30 s) keep many rigs from hammering a coordinator that's just coming back up, and a hard limit (300 s, never past the job's deadline) means a rig doesn't hang forever on a coordinator that's really gone.
 5. **A measurement that finds nothing is still worth writing down.** The operator views grow in a straight line and run inside SQLite, so they don't stall rigs. Now the next session doesn't have to wonder.
+
+## 2026-12-12 — 0.5.161: operator tools open the same ledger as the coordinator (`tool-ledger-v1`, code audit eighty-seventh pass)
+
+**Why this, this hour.** CI on 0.5.160 (`1bd04bc`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it only waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you. Last hour left one concrete note: `python -m app.workers enroll` doesn't read `DATABASE_PATH`. This hour checked whether that was just a surprise or something worse, and whether the other tools had it too.
+
+**The problem, in plain words.** The coordinator opens the ledger named by `DATABASE_PATH` (from the shell or `.env`). Eight operator tools (`workers`, `incident`, `backup`, `rewards`, `ledger_copy`, `ledger_format`, `review`, `vouches`) ignored that and always opened `./data/prototype.sqlite3` unless given `--db`. Last hour called this a "safe failure" because a missing file gives "database not found". That's only true while nothing sits at the default path. If you ever ran the Quick start (which makes `./data/prototype.sqlite3`) and later moved the real ledger somewhere else, the tools found the old file and worked on it. Shown on 0.5.160 from the command line:
+
+```
+$ DATABASE_PATH=./srv/ledger.sqlite3 python -m app.incident pause --reason 'leaked key'
+PAUSED at 1797059925. No jobs handed out or created, no new rigs. ...
+  srv/ledger.sqlite3 paused?      False   <- the one the coordinator serves
+  data/prototype.sqlite3 paused?  True    <- an old file nobody serves
+```
+
+In an incident, that's the worst kind of bug: the tool says "PAUSED", you relax, and the real coordinator keeps handing out work. The same slip let `workers enroll` make a code the coordinator never heard of (the rig's first run fails with "unknown code"), `rewards report` count points from the wrong file, and `backup restore` put a backup where no coordinator reads it.
+
+**What shipped**
+- `app/config.py`: one helper, `tool_ledger_path()`, used by all eight tools. It picks the ledger the way the coordinator does: `--db` if you gave it, else `DATABASE_PATH` (your shell's value first, then `.env`), else `./data/prototype.sqlite3`.
+- Tools that **change** a ledger (`incident pause`/`resume`, `workers enroll`/`revoke`, `backup make`/`restore`, `rewards report`, `ledger_copy export`) print one line on stderr when you left out `--db`:
+  `ledger: srv/ledger.sqlite3 (from DATABASE_PATH, as the coordinator uses; --db to use another file)`. When you named the file yourself, nothing extra is printed.
+- "database not found" now says where the path came from (DATABASE_PATH or the default) and what to do.
+- Every `--db` in `--help` now says what the default is.
+- `practice_ledger` still requires `--db` every time, on purpose (it must never touch the real ledger by default).
+- Docs: prototype README (new section), incident plan (a note under the pause commands), USER_TODO (a "good to know"), TASKS, ROADMAP, changelog; version 0.5.161.
+
+**Proof**
+- **Same command-line run on 0.5.161:**
+  ```
+  ledger: srv/ledger.sqlite3 (from DATABASE_PATH, as the coordinator uses; --db to use another file)
+  PAUSED at 1797059926. ...
+    srv/ledger.sqlite3 paused?      True
+    data/prototype.sqlite3 paused?  False
+  ```
+- New `tests/test_tool_ledger.py`: **28 tests, 27 fail on 0.5.160.** The one that passes there is a guard (`--db` still wins over `DATABASE_PATH`). They cover: the pause and the enrollment code landing in the right file; `DATABASE_PATH` from `.env`; the shell beating `.env` (like the coordinator); the old default when nothing is set; all ten tool commands looking at `DATABASE_PATH` and never touching or creating the old file; the restore target; every `--db` help line; and no tool hard-coding the default path again.
+- **Broke the fix on purpose 8 ways: 8 of 8 caught** (ignore `DATABASE_PATH`, skip `.env`, print the note even with `--db`, drop the source from "not found", hard-code `workers` again, leave `restore` on the old path, silence `incident`, label the source wrong).
+- The 60 existing test files that drive these tools, plus the `--help` and docs-commands checks: 1,190 passed.
+- Lint (ruff): no new warnings in the changed files (the same older ones as before).
+- **Full suite (one process, umask 022, `ulimit -n 1024`): 4,318 passed, 4 skipped, 1 failed** (10 m 14 s; 4,291 before + the 28 new ones). The one failure, `test_card_lock_tools.py::test_gpu_run_holds_every_card...`, also fails on 0.5.160 on this machine and is about how I set the machine up, not this change: my venv's `python` is a symlink, `gpu_run` follows symlinks to find the real program (`gpu_run.py` line 253), so the test's child ran the system Python, which had no packages. With the packages installed for the real interpreter, that file's 19 tests and the 28 new ones pass (47 passed).
+
+**Also noticed, not changed (for a later hour).** The failure above points at something real: `python -m app.gpu_run` run with a venv's `python` as the program runs the interpreter the symlink points to, *outside* the venv, so the rig's packages are missing. For `llama-cli` (a real file) it doesn't matter; for a Python test script on a rig set up with a venv it would. Worth a look before Phase 3 on the rig.
+
+**Honest limits.** A relative `DATABASE_PATH` like `./srv/ledger.sqlite3` is read from the folder you run the command in, exactly as for the coordinator, so run both from `prototype/` (or use a full path). The tools still can't ask a *running* coordinator which file it has open; the `ledger:` line is there so you can check with your own eyes. Software only; nothing ran on a GPU.
+
+**What you learned**
+1. **Two programs, one setting, two answers.** The coordinator read `DATABASE_PATH`; the tools that manage it didn't. Each was fine alone. The bug was in the gap between them. The fix is to make both ask one shared function, so they can't drift apart again.
+2. **"Safe failure" depends on what else is on disk.** "File not found" is harmless. "Found a *different* file with the same name" is not, because the tool succeeds at the wrong thing. Last hour's note called it safe; testing with an old file still in place showed it wasn't.
+3. **Say what you touched.** One line (`ledger: <file>`) turns a silent assumption into something you can check in a second, which matters most in a stressful moment like an incident.
+4. **Precedence order.** When a value can come from several places, pick one order and use it everywhere: here, the command line beats the shell, the shell beats `.env`, and `.env` beats the built-in default. That's the same order most tools use, so it's what people expect.
+5. **A follow-up note is a lead, not a verdict.** The note said "surprise, but safe". Checking it properly found the dangerous case.

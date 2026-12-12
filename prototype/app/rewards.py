@@ -323,11 +323,13 @@ def _trusted_key(cli_value: str | None) -> str | None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from . import config  # loaded here like the rest of the coordinator's settings
+
     parser = argparse.ArgumentParser(prog="python -m app.rewards",
                                      description="Simulated reward reports (points only).")
     sub = parser.add_subparsers(dest="cmd", required=True)
     rep = sub.add_parser("report", help="build a report from the ledger database")
-    rep.add_argument("--db", type=Path, default=Path("./data/prototype.sqlite3"))
+    rep.add_argument("--db", type=Path, default=None, help=config.DB_HELP)
     rep.add_argument("--since", type=int, default=0, help="unix seconds, inclusive")
     rep.add_argument("--until", type=int, default=None,
                      help="unix seconds, exclusive (default: now; must be past to --sign)")
@@ -341,7 +343,7 @@ def main(argv: list[str] | None = None) -> int:
                           "./data/coordinator-signing.key)")
     ver = sub.add_parser("verify", help="check a saved report (signature and/or ledger)")
     ver.add_argument("report", type=Path)
-    ver.add_argument("--db", type=Path, default=Path("./data/prototype.sqlite3"))
+    ver.add_argument("--db", type=Path, default=None, help=config.DB_HELP)
     ver.add_argument("--no-db", action="store_true",
                      help="check only the hash and signature; no database needed")
     ver.add_argument("--public-key", default=None,
@@ -380,9 +382,15 @@ def main(argv: list[str] | None = None) -> int:
         print("OK: signature and hash check out (numbers not re-checked; use --db for that)")
         return 0
 
+    # `tool-ledger-v1`: the ledger the coordinator uses unless --db says otherwise.
+    args.db, source = config.tool_ledger_path(args.db)
     if not args.db.exists():
-        print(f"database not found: {args.db}", file=sys.stderr)
+        print(config.tool_ledger_missing(args.db, source), file=sys.stderr)
         return 2
+    if args.cmd == "report":
+        note = config.tool_ledger_note(args.db, source)
+        if note:
+            print(note, file=sys.stderr)
     # A shared ledger copy is opened read-only so checking it never changes its sha256.
     # Someone else's copy is vetted first (app/copy_guard.py, `copy-open-v1`).
     from . import ledger_role

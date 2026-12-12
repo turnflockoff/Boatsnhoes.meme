@@ -161,18 +161,25 @@ def status(path: Path) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from . import config  # only here: the rest of this file needs nothing from the app
+
     parser = argparse.ArgumentParser(
         prog="python -m app.ledger_format",
         description="Which ledger format a file is, and whether this code may open it "
                     "(read-only; changes nothing).")
     sub = parser.add_subparsers(dest="cmd", required=True)
     ck = sub.add_parser("check", help="show the ledger's format (read-only)")
-    ck.add_argument("--db", type=Path, default=Path("./data/prototype.sqlite3"))
+    ck.add_argument("--db", type=Path, default=None, help=config.DB_HELP)
     args = parser.parse_args(argv)
+    # `tool-ledger-v1`: the ledger the coordinator uses unless --db says otherwise.
+    args.db, source = config.tool_ledger_path(args.db)
     try:
         info = status(args.db)
     except FileNotFoundError:
-        print(f"error: no ledger at {args.db}", file=sys.stderr)
+        if source == "--db":
+            print(f"error: no ledger at {args.db}", file=sys.stderr)
+        else:
+            print(f"error: {config.tool_ledger_missing(args.db, source)}", file=sys.stderr)
         return 2
     except sqlite3.DatabaseError as exc:
         print(f"error: not a readable ledger: {exc}", file=sys.stderr)

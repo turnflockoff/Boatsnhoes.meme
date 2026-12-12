@@ -1961,6 +1961,18 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## Operator tools open the coordinator's ledger (0.5.161, `tool-ledger-v1`)
+
+Code audit, eighty-seventh pass: which file does an operator tool change when you don't pass `--db`? The coordinator opens `DATABASE_PATH` (from the shell or `.env`, else `./data/prototype.sqlite3`). The eight tools that take `--db` (`workers`, `incident`, `backup make` and `restore`, `rewards report` and `verify`, `ledger_copy export`, `ledger_format check`, `review`, `vouches`) ignored it and always used `./data/prototype.sqlite3`.
+
+With the ledger kept somewhere else, that was a safe failure ("database not found") only while nothing sat at the default path. With an older ledger still there (from the Quick start, say), the tools worked on that file and reported success. Shown on 0.5.160 from the command line, with `DATABASE_PATH=./srv/ledger.sqlite3` and an old `./data/prototype.sqlite3` next to it: `python -m app.incident pause --reason "leaked key"` printed `PAUSED at ...`, but the paused file was the old one; the ledger the coordinator serves was not paused, so it would have kept handing out work during the incident. The same slip let `workers enroll` make codes the coordinator never heard of, and `backup restore` put a backup where no coordinator reads it.
+
+Now every one of these tools picks its ledger the way the coordinator does: `--db` if you give it, else `DATABASE_PATH` (the shell's value first, then `.env`), else `./data/prototype.sqlite3`. The tools that change a ledger (`incident pause`/`resume`, `workers enroll`/`revoke`, `backup make`/`restore`, `rewards report`, `ledger_copy export`) print one line on stderr when you didn't pass `--db`, like `ledger: srv/ledger.sqlite3 (from DATABASE_PATH, as the coordinator uses; --db to use another file)`. "database not found" now says where the path came from. `--help` says the same for each `--db`. `practice_ledger` still needs `--db` every time, on purpose.
+
+**Proof:** `tests/test_tool_ledger.py`, 28 tests; **27 fail on 0.5.160** (the one that passes is a guard: `--db` still wins). They cover the pause and the enrollment code landing in the right file, `.env` and shell values, the old default when nothing is set, all ten tool commands looking at `DATABASE_PATH` and never touching or creating the old file, and every `--db` help line. The fix was broken on purpose 8 ways: 8 of 8 caught. The command-line run above, repeated on 0.5.161: the `ledger:` line names `srv/ledger.sqlite3`, and that file is the one paused.
+
+**Limits:** a relative `DATABASE_PATH` (like `./srv/ledger.sqlite3`) is read from the folder you run the tool in, exactly as for the coordinator; run both from `prototype/`, or use a full path. The tools still can't tell which file a *running* coordinator has open; the `ledger:` line is there so you can check.
+
 ## A finished result survives a coordinator restart (0.5.160, `submit-retry-v1`)
 
 Code audit, eighty-sixth pass: what happens to work a rig finishes while the coordinator is restarting (an update, a reboot, a crash that a service manager brings back)? Jobs and leases already survive the restart (they live in the ledger); the result in the rig's hands did not.

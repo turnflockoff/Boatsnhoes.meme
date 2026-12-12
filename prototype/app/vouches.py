@@ -56,6 +56,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from . import config
 from .ledger import Ledger
 from .screen import say_lines
 
@@ -219,11 +220,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.vouches",
                                      description="List rigs that agreed with a rig that was "
                                                  "later caught. Read-only.")
-    parser.add_argument("--db", type=Path, default=Path("./data/prototype.sqlite3"))
+    parser.add_argument("--db", type=Path, default=None, help=config.DB_HELP)
     parser.add_argument("--json", action="store_true", help="print the full report as JSON")
     args = parser.parse_args(argv)
+    # `tool-ledger-v1`: the ledger the coordinator uses unless --db says otherwise.
+    args.db, source = config.tool_ledger_path(args.db)
     if not args.db.exists():
-        print(f"database not found: {args.db}", file=sys.stderr)
+        print(config.tool_ledger_missing(args.db, source), file=sys.stderr)
         return 2
     report = vouch_report(Ledger(args.db, read_only=True), int(time.time()))
     if args.json:

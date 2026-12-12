@@ -73,7 +73,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-from . import copy_guard, ledger_clock, ledger_role, out_file, scratch_file
+from . import config, copy_guard, ledger_clock, ledger_role, out_file, scratch_file
 from .ledger import DECISION_EVENTS, Ledger, rule_in_detail, rule_note
 from .screen import MAX_SCREEN_LINE_CHARS, say, say_lines
 
@@ -356,7 +356,7 @@ def main(argv: list[str] | None = None) -> int:
                                      description="Redacted ledger copies for re-running reports.")
     sub = parser.add_subparsers(dest="cmd", required=True)
     exp = sub.add_parser("export", help="write a redacted copy up to the end of a closed period")
-    exp.add_argument("--db", type=Path, default=Path("./data/prototype.sqlite3"))
+    exp.add_argument("--db", type=Path, default=None, help=config.DB_HELP)
     exp.add_argument("--until", type=int, required=True,
                      help="unix seconds; must be in the past (same `until` as the report)")
     exp.add_argument("--out", type=Path, required=True)
@@ -391,6 +391,14 @@ def main(argv: list[str] | None = None) -> int:
             f"sha256={_file_sha256(args.copy)}", meta["note"]]))
         return 0
 
+    # `tool-ledger-v1`: the ledger the coordinator uses unless --db says otherwise.
+    args.db, source = config.tool_ledger_path(args.db)
+    if not args.db.exists():
+        print(config.tool_ledger_missing(args.db, source), file=sys.stderr)
+        return 2
+    note = config.tool_ledger_note(args.db, source)
+    if note:
+        print(note, file=sys.stderr)
     try:
         # `ledger-role-v1`: say so before anything else (the clock rule below would
         # otherwise read the backup's times).

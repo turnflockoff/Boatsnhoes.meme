@@ -211,7 +211,7 @@ def print_near(ledger: Ledger) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.workers",
                                      description="Enroll, revoke and list workers.")
-    parser.add_argument("--db", type=Path, default=Path("./data/prototype.sqlite3"))
+    parser.add_argument("--db", type=Path, default=None, help=config.DB_HELP)
     sub = parser.add_subparsers(dest="cmd", required=True)
     enr = sub.add_parser("enroll", help="make a one-time enrollment code")
     enr.add_argument("--owner", required=True, help="who runs the rig (one label per person)")
@@ -226,9 +226,15 @@ def main(argv: list[str] | None = None) -> int:
                                 "(a hint: they may be one person)")
     args = parser.parse_args(argv)
 
+    # `tool-ledger-v1`: the ledger the coordinator uses unless --db says otherwise.
+    args.db, source = config.tool_ledger_path(args.db)
     if not args.db.exists():
-        print(f"database not found: {args.db}", file=sys.stderr)
+        print(config.tool_ledger_missing(args.db, source), file=sys.stderr)
         return 2
+    if args.cmd in ("enroll", "revoke"):
+        note = config.tool_ledger_note(args.db, source)
+        if note:
+            print(note, file=sys.stderr)
     try:
         ledger = Ledger(args.db)
     except ledger_role.NotLiveLedger as exc:  # `ledger-role-v1`: a backup, never written

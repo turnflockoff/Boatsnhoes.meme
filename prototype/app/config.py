@@ -194,14 +194,55 @@ def _bool_env(name: str, default: bool) -> bool:
     raise ValueError(f"{name} must be true or false")
 
 
+DEFAULT_DATABASE_PATH = "./data/prototype.sqlite3"
+
+
 def _database_path() -> Path:
-    return Path(os.getenv("DATABASE_PATH", "./data/prototype.sqlite3"))
+    return Path(os.getenv("DATABASE_PATH", DEFAULT_DATABASE_PATH))
 
 
 def database_path_setting() -> Path:
     """The ledger the coordinator would open: DATABASE_PATH from the environment or `.env`,
     else ./data/prototype.sqlite3 (`practice-ledger-v1` keeps the practice mark off it)."""
     return _database_path()
+
+
+# `tool-ledger-v1`: the help line every operator tool's `--db` shows.
+DB_HELP = ("the ledger (default: DATABASE_PATH from the shell or .env, as the coordinator "
+           "uses, else ./data/prototype.sqlite3)")
+
+
+def tool_ledger_path(given: Path | None) -> tuple[Path, str]:
+    """`tool-ledger-v1`: the ledger an operator tool opens, and why. `--db` if given, else
+    the ledger the coordinator would open (DATABASE_PATH from the shell, then `.env`, then
+    the default). Before this the tools always used the default, so with the ledger set
+    elsewhere a tool could pause, enroll into or restore over an old file nobody serves."""
+    if given is not None:
+        return Path(given), "--db"
+    load_env_file()  # the coordinator's .env, never overriding the shell
+    source = "DATABASE_PATH" if os.getenv("DATABASE_PATH") is not None else "default"
+    return database_path_setting(), source
+
+
+def tool_ledger_note(path: Path, source: str) -> str | None:
+    """What a tool that changes the ledger prints (on stderr) when `--db` wasn't given, so
+    the operator sees which file was changed. None when they named it themselves."""
+    if source == "--db":
+        return None
+    why = ("from DATABASE_PATH, as the coordinator uses" if source == "DATABASE_PATH"
+           else "the default; DATABASE_PATH is not set")
+    return f"ledger: {path} ({why}; --db to use another file)"
+
+
+def tool_ledger_missing(path: Path, source: str) -> str:
+    """`database not found` with where the path came from."""
+    if source == "DATABASE_PATH":
+        return (f"database not found: {path} (from DATABASE_PATH, in the shell or .env; "
+                "pass --db to use another file)")
+    if source == "default":
+        return (f"database not found: {path} (the default; DATABASE_PATH is not set; pass "
+                "--db or set DATABASE_PATH as for the coordinator)")
+    return f"database not found: {path}"
 
 
 def default_signing_key_path() -> Path:

@@ -78,6 +78,7 @@ from pathlib import Path
 from typing import Any
 
 from . import (
+    config,
     copy_guard,
     ledger_clock,
     ledger_format,
@@ -595,16 +596,25 @@ def main(argv: list[str] | None = None) -> int:
                                      description="Back up and restore the ledger safely.")
     sub = parser.add_subparsers(dest="cmd", required=True)
     mk = sub.add_parser("make", help="consistent owner-only backup while the coordinator runs")
-    mk.add_argument("--db", type=Path, default=Path("./data/prototype.sqlite3"))
+    mk.add_argument("--db", type=Path, default=None, help=config.DB_HELP)
     mk.add_argument("--out", type=Path, required=True)
     ck = sub.add_parser("check", help="is this backup safe to restore? (changes nothing)")
     ck.add_argument("backup", type=Path)
     rs = sub.add_parser("restore", help="put a backup in place of the ledger "
                                         "(dry run unless --yes; coordinator stopped)")
     rs.add_argument("backup", type=Path)
-    rs.add_argument("--db", type=Path, default=Path("./data/prototype.sqlite3"))
+    rs.add_argument("--db", type=Path, default=None, help=config.DB_HELP)
     rs.add_argument("--yes", action="store_true", help="really restore")
     args = parser.parse_args(argv)
+    if args.cmd in ("make", "restore"):
+        # `tool-ledger-v1`: the ledger the coordinator uses unless --db says otherwise.
+        args.db, source = config.tool_ledger_path(args.db)
+        if args.cmd == "make" and source != "--db" and not args.db.exists():
+            print(config.tool_ledger_missing(args.db, source), file=sys.stderr)
+            return 2
+        note = config.tool_ledger_note(args.db, source)
+        if note:
+            print(note, file=sys.stderr)
     try:
         if args.cmd == "make":
             out = make_backup(args.db, args.out)
