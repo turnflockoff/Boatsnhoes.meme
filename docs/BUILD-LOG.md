@@ -4654,3 +4654,38 @@ On a rig that account holds the worker key, and a faked inventory is faked Phase
 2. **Make tests bring their own world.** Instead of trusting the machine's `/usr/bin`, the test now builds a tiny `PATH` holding only what it needs, so the answer can't change between computers.
 3. **Reproduce before you fix.** Planting a fake `lspci` locally made the GitHub failure happen here too, which proves the fix addresses the real cause and not a guess.
 4. **CI is the second opinion.** The test passed 19/19 locally last session; only running on a different computer (GitHub's) exposed the assumption. That's exactly why the PR runs CI before anything reaches main.
+
+## 2026-12-12 — 0.5.166: a signed release matches its commit byte for byte, and only a safe `git` runs (`release-git-v1`, code audit ninety-first pass)
+
+**Why this, this hour.** CI on 0.5.165 (`fac9354`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you. The last three hours asked "which file really runs?" of `gpu_run`, the AI-job runner and the rig tools. One tool was left that starts a program by name: `python -m app.release make` runs `git`. Asking the question there found a bigger problem behind it.
+
+**The problem, in plain words.** `release make` writes "these files, with these fingerprints, are commit X", and signers sign that. To check the folder matched commit X it asked `git status`, and it ran whichever `git` your PATH found first. Shown on 0.5.165 on this cloud machine:
+
+```
+PATH=.:/usr/bin:/bin, planted ./git            -> planted git ran (as the signer)
+git update-index --skip-worktree a.txt; edit   -> release made: a.txt size 10 ("EVIL-EDIT"), commit ae31b1ef (where a.txt is "hi")
+git update-index --assume-unchanged; edit      -> same
+clean filter in .git/config, edit "hi" -> "HI" -> filter program ran, release made with "HI" under commit f8dcae22
+core.fsmonitor hook in .git/config             -> hook ran during git status
+```
+
+**What shipped**
+- `app/release.py`: `git` is found with the same rule as the rig tools (`tool-path-v1`: only absolute PATH entries, a copy that passes `run-files-v1`); copies passed over are printed as notes. It runs with no `GIT_*` variables, with `core.fsmonitor=false`, and is only asked for data (`rev-parse`, `ls-tree`, `ls-files -s`), never `git status`.
+- Each committed file is read once and hashed two ways: sha256 for the manifest, and git's own name for the file (its blob id), which must equal the commit's. A file edited, missing, staged but not committed (an unfinished merge too), reached through a linked folder, or a submodule is refused, and the message names each file.
+- Docs: prototype README (new section, and the release section), the module's own notes, TASKS (code-audit list), ROADMAP, changelog; version 0.5.166.
+
+**Proof**
+- New `tests/test_release_git.py`: **23 tests, 21 fail on 0.5.165.** Honest split: 14 fail because of a real hole above; 7 fail only because the old code refused the case with a vaguer message that didn't name the file. The 2 that pass are guards (an honest release equals `git show HEAD:<file>` byte for byte; a subfolder lists only itself).
+- **Broke the fix on purpose 13 ways: 13 of 13 caught.** Honest note: the first round caught 12. The miss was "ignore the merge stage"; a new test makes a modify/delete merge conflict, where the file on disk is exactly HEAD's but the merge isn't finished.
+- Every test builds its own PATH (a private folder with a link to the real git), the lesson from last hour's CI failure.
+- Release tests (old and new): 121 passed, 1 skipped (the real-folder test skips while the working tree has changes).
+- **Full suite (one process, in a venv, umask 022, `ulimit -n 1024`): 4,387 passed, 3 skipped, 0 failed (13 m 11 s; 4,363 before + the 23 new ones + the real-folder release test, which now runs on a committed tree).**
+
+**Honest limits.** Guards against other accounts, the folder you're standing in, settings inside the repo and leftover environment variables, not root or anything already running as you. It proves the release equals the commit, not that the commit is the one on GitHub; signers still check the commit id. No real release has been signed yet (choosing signers is your step). Nothing ran on a GPU.
+
+**What you learned**
+1. **`git status` is an opinion, not a measurement.** It answers "has anything changed that I'm watching?" and git can be told to stop watching a file (`skip-worktree`, `assume-unchanged`). Comparing the actual bytes with the commit is a measurement.
+2. **Git names a file by its content.** A file's git id is a hash of `blob <size>` plus its bytes. Hash the file on disk the same way and you can compare it with the commit directly, without trusting the index.
+3. **A repository can carry programs.** Settings in `.git/config` like a clean filter or an fsmonitor hook are commands that git runs for you. Asking git only for data (`ls-tree`, `rev-parse`) avoids starting them.
+4. **Environment variables travel.** `GIT_DIR` left over in a terminal points every git command at another repository. A tool that signs things should start from a clean slate.
+5. **Look next door, again.** Three hours of "which program runs?" led to the last tool that starts one, and there the bigger question was "is what we sign really what we say it is?"

@@ -1173,7 +1173,9 @@ signed it with their own Ed25519 key.
   (`bnh-release/1`, sorted, with the source commit) and writes a plain `SHA256SUMS` next to
   it (`sha256sum -c` works without this tool). Untracked files such as `.env`, keys and
   databases are never swept in. Refuses uncommitted changes to tracked files, symlinks, and
-  overwriting an existing release. Since 0.5.134 (`release-files-v1`) it checks every name
+  overwriting an existing release. Since 0.5.166 (`release-git-v1`) every file is compared
+  with the commit byte for byte instead of trusting `git status`, and only a safe `git` runs
+  (section below). Since 0.5.134 (`release-files-v1`) it checks every name
   first (a link to nothing included) and writes both files whole or neither (section below).
 - `sign` adds one signature to `release.sigs.json` (`bnh-release-signatures/1`) over the
   release's sha256 with its own `purpose`, so a job or report signature can't stand in for
@@ -1960,6 +1962,21 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 **Proof:** `tests/test_cli_help.py`, 35 tests; **10 fail on 0.5.156**. It finds every `python -m app.<name>` command by itself and runs `--help` on it and on each subcommand, so a new tool with a bad usage line fails CI.
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
+
+## Which `git` a release runs, and whether it really matches its commit (0.5.166, `release-git-v1`)
+
+Code audit, ninety-first pass: the same "which file really runs?" question, asked of the last tool that starts a program by name. `python -m app.release make` lists the committed files, hashes them and writes the commit id into `release.json`, so signers sign "these bytes are commit X". It ran whichever `git` came first on your PATH, with your `GIT_*` variables, and trusted `git status` to say nothing was uncommitted. Shown on 0.5.165 on the cloud machine:
+
+- **A planted `git` ran.** With a `.` or empty entry in PATH, a `git` file in the folder `make` was started from ran as the signer (the hole `tool-path-v1` closed for the rig tools).
+- **Edits git was told to ignore went into the release.** After `git update-index --skip-worktree` (also used by sparse checkouts) or `--assume-unchanged` on a file, then an edit, `git status` said "clean" and `release.json` listed the edited bytes under the old commit.
+- **A clean filter in the repo's own config** (`filter.<name>.clean`) made an edited file look committed, and `git status` ran the filter program. An fsmonitor hook (`core.fsmonitor`) ran too.
+- **`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`** left in the environment pointed git at another repository; `GIT_CONFIG_COUNT`/`KEY`/`VALUE` added settings such as an fsmonitor hook.
+
+Now `git` is found the `tool-path-v1` way (absolute PATH entries only, a copy that passes `run-files-v1`; copies passed over are printed as notes), runs without any `GIT_*` variable and with `core.fsmonitor=false`, and is only asked for data (`rev-parse`, `ls-tree`, `ls-files -s`), never `status`. Each committed file is read once and hashed two ways: sha256 for the manifest and the way git names a file (its blob id), which must equal the commit's. So the release matches its commit **byte for byte**, whatever the index or a filter says. Still refused, now naming each file: a file edited, missing, staged but not committed (including an unfinished merge), reached through a linked folder, a submodule, or a symlink. A SHA-256 git repository is refused plainly (the release format records a 40-character commit id).
+
+**Proof:** `tests/test_release_git.py`, 23 tests; **21 fail on 0.5.165**: 14 because of a real hole above, 7 because the old code refused the case with a vaguer message that didn't name the file. The 2 that pass are guards (an honest release matches `git show HEAD:<file>` byte for byte; `--root` on a subfolder lists only that folder). Each test builds its own PATH (a private folder with a link to the real git), so the result doesn't depend on what the machine has installed. Broke the fix on purpose 13 ways: **13 of 13 caught** (the first round caught 12; a modify/delete merge conflict test was added for "ignore the merge stage").
+
+**Limits:** guards against other accounts, the folder you're standing in, settings in the repo and leftover environment variables, not against root or anything already running as you. Git's own files (`/usr/lib/git-core`) are trusted as installed. It proves the release equals the commit, not that the commit is the one on GitHub: signers still check the commit id themselves.
 
 ## Which `lspci`, `vulkaninfo` and `uname` the rig tools run (0.5.164, `tool-path-v1`)
 

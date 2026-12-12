@@ -32,6 +32,11 @@ is exactly the signed list (`release-files-v1`, 0.5.134: nothing signs that file
 rewritten to match a swapped file made `sha256sum -c` say OK). It never runs, installs or
 downloads anything.
 
+`make` (since `release-git-v1`, 0.5.166) runs only a safe `git` (`tool-path-v1` rules, no
+GIT_* variables, no fsmonitor), never `git status`, and compares every committed file with
+the commit byte for byte (its git blob id), so the release matches its commit whatever the
+index, a filter or skip-worktree says.
+
 `make` (since `release-files-v1`) checks all three names in any form, links to nothing
 included, before hashing anything, and writes `release.json` and `SHA256SUMS` through
 `app/out_file.py`: both whole or neither, never replacing a name. The signature file is
@@ -242,43 +247,177 @@ def check_manifest(manifest: Any) -> list[str]:
     return problems
 
 
-def git_tracked_files(root: Path) -> tuple[list[str], str]:
-    """Files git tracks under `root` (relative to it) and the current commit. Refuses a
-    working tree with uncommitted changes under `root`, so the manifest matches the commit."""
+# `release-git-v1` (code audit ninety-first pass). Before 0.5.166 `make` ran whichever `git`
+# came first on the caller's PATH, with the caller's GIT_* variables, and trusted
+# `git status` to say the folder matched its commit. Shown on 0.5.165:
+#   * a `.` or empty PATH entry ran a planted `git` from the folder `make` started in, as the
+#     signer (the hole `tool-path-v1` closed for the rig tools);
+#   * after `git update-index --skip-worktree` or `--assume-unchanged`, an edited file passed
+#     as clean, so release.json listed the edited bytes under the old commit;
+#   * a clean filter in the repo's config (`filter.<x>.clean`) made an edited file pass as
+#     clean, and `git status` ran the filter program; `core.fsmonitor` ran a hook;
+#   * GIT_DIR / GIT_WORK_TREE / GIT_INDEX_FILE pointed git at another repository, and
+#     GIT_CONFIG_* added settings such as an fsmonitor hook.
+# Now git is found the `tool-path-v1` way, runs without GIT_* variables and with
+# `core.fsmonitor=false`, and is only asked for data (`rev-parse`, `ls-tree`, `ls-files -s`),
+# none of which run filters or hooks. Each committed file is read once and hashed both with
+# sha256 (for the manifest) and the way git names it (a blob id), and the blob id must equal
+# the commit's: the release matches its commit byte for byte, whatever the index says.
+GIT_RULE = "release-git-v1"
+_GIT_FILE_MODES = {"100644", "100755"}
+_MAX_PROBLEMS_SHOWN = 5
+
+
+def find_git() -> tuple[str | None, list[str]]:
+    """The first safe `git` on PATH (`tool-path-v1` rules) and every copy passed over."""
+    from app.hw_inventory import DEFAULT_PATH, find_program  # standard library only
+
+    return find_program("git", os.environ.get("PATH", DEFAULT_PATH))
+
+
+def _git_runner(root: Path):
+    from app.hw_inventory import DEFAULT_PATH, _absolute_entries
+
+    exe, skipped = find_git()
+    if not exe:
+        if skipped:
+            raise ReleaseError(f"{GIT_RULE}: no safe git found on PATH; passed over: "
+                               + "; ".join(skipped))
+        raise ReleaseError("git is not installed")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env["PATH"] = (os.pathsep.join(_absolute_entries(os.environ.get("PATH", DEFAULT_PATH)))
+                   or DEFAULT_PATH)
+
     def git(*args: str) -> bytes:
         try:
-            return subprocess.run(["git", "-C", str(root), *args], check=True,
-                                  capture_output=True, stdin=subprocess.DEVNULL,
-                                  timeout=60).stdout
+            return subprocess.run([exe, "-c", "core.fsmonitor=false", "-C", str(root), *args],
+                                  check=True, capture_output=True, stdin=subprocess.DEVNULL,
+                                  env=env, timeout=60).stdout
         except FileNotFoundError as exc:
             raise ReleaseError("git is not installed") from exc
         except subprocess.CalledProcessError as exc:
+            if b"dubious ownership" in (exc.stderr or b""):
+                raise ReleaseError(f"{root}: git refuses a folder another account owns "
+                                   "(safe.directory); make the release from your own "
+                                   "checkout") from exc
             raise ReleaseError(f"{root} is not inside a git checkout") from exc
+    return git
 
-    commit = git("rev-parse", "HEAD").decode().strip()
-    dirty = git("status", "--porcelain", "--untracked-files=no", "--", ".").decode().strip()
-    if dirty:
-        raise ReleaseError(f"{root} has uncommitted changes to tracked files; commit them "
-                           "first so the release matches its commit")
-    raw = git("ls-files", "-z", "--", ".")
-    return sorted(p for p in raw.decode("utf-8").split("\0") if p), commit
+
+def _tree_entries(raw: bytes, fields: int) -> dict[str, list[str]]:
+    """`path -> [mode, ...]` from `ls-tree -r -z` (mode type oid) or `ls-files -s -z`
+    (mode oid stage) output."""
+    out: dict[str, list[str]] = {}
+    for record in raw.split(b"\0"):
+        if not record:
+            continue
+        head, _, path = record.partition(b"\t")
+        parts = head.decode("ascii").split(" ")
+        if len(parts) != fields or not path:
+            raise ReleaseError(f"git printed an entry this tool can't read: {record[:80]!r}")
+        out[path.decode("utf-8")] = parts
+    return out
+
+
+def _committed(root: Path) -> tuple[str, dict[str, tuple[str, str]], list[str]]:
+    """The commit, its files under `root` (`path -> (mode, blob id)`), and every path where
+    git's index differs from that commit (staged but not committed)."""
+    git = _git_runner(root)
+    commit = git("rev-parse", "--verify", "--quiet", "HEAD^{commit}").decode().strip()
+    if len(commit) != 40:
+        raise ReleaseError(f"{root}: only SHA-1 git repositories are supported (the release "
+                           "format records a 40-character commit id)")
+    tree = {p: (e[0], e[2]) for p, e in
+            _tree_entries(git("ls-tree", "-r", "-z", commit, "--", "."), 3).items()}
+    # `ls-files -s`: mode, blob id, merge stage (not 0 while a merge conflict is open).
+    index = {p: (e[0], e[1], e[2]) for p, e in
+             _tree_entries(git("ls-files", "-s", "-z", "--", "."), 3).items()}
+    staged = sorted(p for p in set(tree) | set(index)
+                    if p not in tree or p not in index or index[p] != (*tree[p], "0"))
+    return commit, tree, staged
+
+
+def _hash_committed_file(full: Path, oid_len: int) -> tuple[str, str, int]:
+    """sha256, git blob id and size of a plain file, read once without following a final
+    link or blocking on a pipe or device."""
+    fd = _open_regular(full)
+    with os.fdopen(fd, "rb") as fh:
+        size = os.fstat(fh.fileno()).st_size
+        sha = hashlib.sha256()
+        blob = hashlib.sha1(b"blob %d\0" % size) if oid_len == 40 else None
+        read = 0
+        for chunk in iter(lambda: fh.read(1 << 16), b""):
+            sha.update(chunk)
+            if blob is not None:
+                blob.update(chunk)
+            read += len(chunk)
+    if read != size:
+        raise OSError(f"{full} changed size while it was read")
+    return sha.hexdigest(), blob.hexdigest() if blob is not None else "", size
+
+
+def committed_files(root: Path) -> tuple[list[dict[str, Any]], str]:
+    """Every committed file under `root` as `{path, sha256, size}`, checked byte for byte
+    against the commit (`release-git-v1`), and the commit id. Refuses anything that isn't
+    exactly the commit: edited, missing or staged files, links, submodules."""
+    root = Path(root)
+    commit, tree, staged = _committed(root)
+    real_root = os.path.realpath(root)
+    problems: list[str] = [f"{p}: staged but not committed" for p in staged]
+    files: list[dict[str, Any]] = []
+    for rel in sorted(tree):
+        mode, oid = tree[rel]
+        bad = check_rel_path(rel)
+        if bad:
+            raise ReleaseError(f"{rel}: {bad}")
+        if mode == "160000":
+            problems.append(f"{rel}: is a submodule (a link to another repository); releases "
+                            "hold plain files only")
+            continue
+        full = root / rel
+        if mode not in _GIT_FILE_MODES or full.is_symlink():
+            raise ReleaseError(f"{rel} is a symlink or not a regular file; releases hold "
+                               "plain files only")
+        if not os.path.lexists(full):
+            problems.append(f"{rel}: committed but missing on disk")
+            continue
+        if os.path.realpath(full) != os.path.join(real_root, *rel.split("/")):
+            problems.append(f"{rel}: reached through a link to a folder elsewhere; releases "
+                            "hold plain files only")
+            continue
+        try:
+            sha, blob, size = _hash_committed_file(full, len(oid))
+        except OSError:
+            raise ReleaseError(f"{rel} is a symlink or not a regular file; releases hold "
+                               "plain files only") from None
+        if blob != oid:
+            problems.append(f"{rel}: the file on disk is not the committed one")
+            continue
+        files.append({"path": rel, "sha256": sha, "size": size})
+    if problems:
+        shown = problems[:_MAX_PROBLEMS_SHOWN]
+        more = len(problems) - len(shown)
+        raise ReleaseError(
+            f"{root} has uncommitted changes ({GIT_RULE}): " + "; ".join(shown)
+            + (f"; and {more} more" if more else "")
+            + ". Commit or restore them so the release matches its commit (git status can "
+            "miss edits hidden by skip-worktree, assume-unchanged or a clean filter; this "
+            "check compares the bytes)")
+    return files, commit
+
+
+def git_tracked_files(root: Path) -> tuple[list[str], str]:
+    """Files committed under `root` (relative to it) and the commit, after checking every
+    one matches the commit byte for byte (`release-git-v1`)."""
+    files, commit = committed_files(root)
+    return [f["path"] for f in files], commit
 
 
 def make_manifest(root: Path, name: str, version: str, now: float | None = None) -> dict[str, Any]:
     root = Path(root)
-    paths, commit = git_tracked_files(root)
-    if not paths:
+    files, commit = committed_files(root)
+    if not files:
         raise ReleaseError(f"git tracks no files under {root}")
-    files = []
-    for rel in paths:
-        bad = check_rel_path(rel)
-        if bad:
-            raise ReleaseError(f"{rel}: {bad}")
-        full = root / rel
-        if full.is_symlink() or not full.is_file():
-            raise ReleaseError(f"{rel} is a symlink or not a regular file; releases hold "
-                               "plain files only")
-        files.append({"path": rel, "sha256": sha256_file(full), "size": full.stat().st_size})
     manifest = {"format": MANIFEST_FORMAT, "rule": RULE, "name": name, "version": version,
                 "source_commit": commit, "made_at": _now_iso(now), "files": files}
     problems = check_manifest(manifest)
@@ -988,6 +1127,8 @@ def main(argv: list[str] | None = None) -> int:
             if not NAME_RE.match(args.name):
                 raise ReleaseError("--name must be lowercase letters, digits, '-' or '_'")
             check_release_names(args.out)  # before hashing anything (release-files-v1)
+            for line in find_git()[1]:  # copies of git passed over (release-git-v1)
+                print(f"note ({GIT_RULE}): passed over {line}", file=sys.stderr)
             manifest = make_manifest(args.root, args.name, args.version)
             sums = write_release(manifest, args.out)
             print(f"Wrote {args.out} and {sums}: {len(manifest['files'])} files from commit "
