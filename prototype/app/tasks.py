@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import llm_runner, model_registry, run_files
+from . import llm_runner, model_registry, run_files, tmp_dir
 
 
 class TaskError(ValueError):
@@ -595,6 +595,11 @@ class LlmGenerateTask(TaskExecutor):
         if not safe:
             first = present[0]
             return False, run_files.reason(run_files.check(binary, self._model_path(first)))
+        # `tmp-dir-v1`: every prompt goes through a private folder in the temporary folder;
+        # if other accounts could swap files there, no AI job is offered.
+        found = tmp_dir.problems()
+        if found:
+            return False, tmp_dir.reason(found)
         return True, f"{len(safe)} model(s) ready"
 
     def execute(self, payload: str) -> str:

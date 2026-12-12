@@ -55,7 +55,6 @@ import os
 import re
 import secrets
 import sys
-import tempfile
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -65,7 +64,7 @@ from typing import Any
 
 import httpx
 
-from app import out_file, schemas
+from app import out_file, schemas, tmp_dir
 from app.operator_client import OperatorClient, check_operator_url
 from app.security import sha256_text
 from app.signing import fingerprint, parse_public_key
@@ -578,8 +577,10 @@ def local_coordinator() -> Iterator[tuple[httpx.Client, str, _Clock]]:
     # The coordinator's own log lines would bury the summary; the report has every answer.
     quiet = logging.getLogger("bnh")
     old_level = quiet.level
-    quiet.setLevel(logging.ERROR)
-    with tempfile.TemporaryDirectory(prefix="bnh-rehearsal-") as tmp:
+    # `tmp-dir-v1`: a temporary folder others can swap files in raises TmpDirError here,
+    # before anything is made (and before the log level changes).
+    with tmp_dir.private_dir("bnh-rehearsal-") as tmp:
+        quiet.setLevel(logging.ERROR)
         db = Path(tmp) / "rehearsal.sqlite3"
         # `practice-ledger-v1`: the throwaway ledger is a practice ledger like any other.
         Ledger(db).mark_practice(int(clock()))
@@ -654,8 +655,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Refusing: {exc}", file=sys.stderr)
         return 2
     if args.local:
-        with local_coordinator() as (client, token, clock):
-            report = Rehearsal(client, token, now=clock, wait=clock.advance).run()
+        try:
+            with local_coordinator() as (client, token, clock):
+                report = Rehearsal(client, token, now=clock, wait=clock.advance).run()
+        except tmp_dir.TmpDirError as exc:
+            print(f"Refusing: {exc}", file=sys.stderr)
+            return 2
     else:
         if not args.allow_writes:
             print("Refusing: --url changes that coordinator's database (two workers, a few "

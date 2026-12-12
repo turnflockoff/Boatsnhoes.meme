@@ -1967,6 +1967,30 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## AI job prompts are only written where no other account can swap them (0.5.174, `tmp-dir-v1`)
+
+Code audit, ninety-eighth pass. The last three hours checked shell settings that change where a request goes, who counts as the coordinator and who can read the traffic. One more shell setting decides where the worker writes **every AI job's prompt**: `TMPDIR` (else `TEMP`, `TMP`, else `/tmp`). `llm_runner` puts the prompt (hidden tests included) in `prompt.txt` inside a private `bnh-llm-*` folder there and tells llama-cli to read that path. The private folder is made safely (random name, owner-only), but in a shared folder **without the sticky bit** other accounts may rename what is in it. Shown on 0.5.173 on this cloud machine, with the real `nobody` account and a stand-in llama-cli that prints the prompt file it is given after a 1.5-second "model load":
+
+- `mkdir -m 777 /tmp/bnh-shared-tmp` (shared, no sticky bit), `TMPDIR=/tmp/bnh-shared-tmp`;
+- `nobody` waited for `bnh-llm-*`, moved it aside, made its own folder under the same name and wrote its own `prompt.txt`;
+- `llm_runner.run(..., "the REAL hidden-test prompt")` returned `'EVIL PROMPT from nobody'`.
+
+So another account on a shared rig could make every AI job answer the wrong question, and the rig would then fail its checks. The same swap reaches the reference ledger that `copy_guard` builds in the temporary folder to check a stranger's ledger copy or a backup against, and the throwaway ledger of `rehearsal --local`.
+
+Now (`app/tmp_dir.py`), for all three:
+
+- the temporary folder is picked once, in Python's order (`TMPDIR`, `TEMP`, `TMP`, then `/tmp`, `/var/tmp`, `/usr/tmp`: the first that is a folder you can write to), and handed to `tempfile` by name, so the folder checked is the folder used;
+- it must belong to you or root, and if other accounts can add files to it (permission bits or an access list) it must have the sticky bit, as `/tmp` does; then nobody else can rename or remove what we put there;
+- no folder above it (as written and behind links) may let others swap it, the same rule `run-files-v1` uses for the folders above llama-cli;
+- the private folder made in it is checked again once made: a folder, yours, owner-only;
+- a problem stops that step before anything is written: the worker stops offering `llm:generate` (at start it prints the `tmp-dir-v1` reason with the fix) and refuses a job it already took without starting llama-cli; a ledger copy or backup is not opened; the rehearsal doesn't start. The message names the variable and the fix (`chmod +t <folder>`, or `mkdir -m 700 ~/tmp; export TMPDIR=~/tmp`).
+
+Check your shell on its own, without writing anything: `python -m app.tmp_dir` prints `OK (tmp-dir-v1): ...` and exits 0, or every problem and the fix and exits 1.
+
+**Proof:** the run above, after the fix: refused with the fix printed and nothing written; with the sticky bit added (`chmod 1777`, like `/tmp`) `nobody`'s move failed ("Operation not permitted") and llama-cli got the real prompt. `tests/test_tmp_dir.py`, 24 tests, two with the real `nobody` account when run as root (one replays the old hole with Python's own `TemporaryDirectory` and passes on purpose, so the danger stays visible); the 4 that check the worker, the copy check and the rehearsal **fail on 0.5.173**. 11 deliberate breaks of the fix: 11 caught.
+
+**Limits:** like the other file rules, this protects you from *other accounts*, not from root or programs running as you. llama-cli still receives the `TMPDIR` it is given, but it reads the prompt only from the checked private folder. The atomic saves of `out_file`, `model_registry`, `meme_gallery` and `publish_report` make their scratch file next to the final file, not here, and SQLite's own scratch files aren't covered. Not tested on Windows, where only the "is a folder" rule applies. Nothing ran on a GPU.
+
 ## https session keys are never written to a file (0.5.173, `keylog-v1`)
 
 Code audit, ninety-seventh pass. The last two hours asked which shell settings decide *where* an https request goes (a proxy) and *who* counts as the real coordinator (`SSL_CERT_FILE`). One more setting decides who can *read* it afterwards: `SSLKEYLOGFILE`. Python's own `ssl.create_default_context()` reads it and appends the secret keys of every https session to the file it names (a debugging aid for Wireshark; browsers and curl honour it too). Anyone who can read that file and record the traffic can decrypt it. Shown on 0.5.172 on this cloud machine, with a real https coordinator stand-in whose certificate the operator trusted on purpose:

@@ -43,13 +43,13 @@ import os
 import re
 import signal
 import subprocess
-import tempfile
 import threading
 from collections.abc import Mapping
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 
-from app import child_guard, settings_names
+from app import child_guard, settings_names, tmp_dir
 
 RULE = "llm-run-v1"
 CTX_SIZE = 2048
@@ -144,7 +144,13 @@ def run(binary: str, model_path: Path, prompt: str, *, max_tokens: int, seed: in
     # looked up on PATH: the program that runs is the one the caller checked.
     binary = os.path.abspath(binary)
     model_path = Path(os.path.abspath(model_path))
-    with tempfile.TemporaryDirectory(prefix="bnh-llm-") as tmp:  # created 0700
+    # `tmp-dir-v1`: the private folder is made only in a temporary folder no other account
+    # can swap files in; before 0.5.174 a shared TMPDIR let one put its own prompt there.
+    with ExitStack() as stack:  # the folder is removed afterwards, like TemporaryDirectory
+        try:
+            tmp = stack.enter_context(tmp_dir.private_dir("bnh-llm-"))
+        except tmp_dir.TmpDirError as exc:
+            raise RunError(str(exc)) from None
         prompt_file = Path(tmp) / "prompt.txt"
         fd = os.open(prompt_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "wb") as fh:

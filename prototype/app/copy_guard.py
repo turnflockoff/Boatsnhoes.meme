@@ -45,7 +45,6 @@ itself beyond the hardening above. Keep Python/SQLite up to date.
 from __future__ import annotations
 
 import sqlite3
-import tempfile
 import time
 from contextlib import closing
 from functools import lru_cache
@@ -127,14 +126,20 @@ def connect(path: Path, seconds: float = QUERY_SECONDS) -> sqlite3.Connection:
 def expected_schema() -> dict[str, Any]:
     """The schema `ledger_copy export` produces, taken from a fresh ledger built by the
     same code (so it can't drift from `ledger.py`)."""
+    from . import tmp_dir
     from .ledger import Ledger  # ledger imports nothing from here; keep it lazy anyway
 
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "reference.sqlite3"
-        Ledger(path)
-        with closing(sqlite3.connect(path)) as db:
-            db.execute(COPY_INFO_DDL)
-            return _schema_of(db)
+    # `tmp-dir-v1`: the reference is built only where no other account can swap it for a
+    # ledger of its own (whose tables a hostile copy would then be checked against).
+    try:
+        with tmp_dir.private_dir("bnh-schema-") as tmp:
+            path = Path(tmp) / "reference.sqlite3"
+            Ledger(path)
+            with closing(sqlite3.connect(path)) as db:
+                db.execute(COPY_INFO_DDL)
+                return _schema_of(db)
+    except tmp_dir.TmpDirError as exc:
+        raise UnsafeCopyError(f"can't check it: {exc}") from None
 
 
 def _schema_of(db: sqlite3.Connection) -> dict[str, Any]:

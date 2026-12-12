@@ -4944,3 +4944,41 @@ The worker (one-time code, worker key), `challenge_pool issue` (hidden tests wit
 3. **One front door makes a fix small.** Because every https connection already came through `ca_file.tls_context` (from last hour's work), the whole fix lives in one function.
 4. **When you copy a default, prove it's the same.** We rebuilt Python's default TLS settings minus one thing; a test compares the two on every Python version so they can't drift apart.
 5. **A test that passes on the old code can be useful too.** The "old hole replayed" test shows the danger with the old settings, so nobody later "simplifies" back to Python's default.
+
+## 2026-12-12 — 0.5.174: AI job prompts are only written where no other account can swap them (`tmp-dir-v1`, code audit ninety-eighth pass)
+
+**Why this, this hour.** CI on 0.5.173 (`adb8769`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, so this is another audit pass. The last three passes checked shell settings that change *where* a request goes, *who* counts as the coordinator and *who* can read the traffic. The next one over: the setting that decides where the worker writes **every AI job's prompt**, `TMPDIR`.
+
+**The problem, in plain words.** For each AI job, the worker writes the prompt (hidden tests included) into a fresh private folder inside the temporary folder, then tells llama-cli "read `<that folder>/prompt.txt`". The private folder itself is safe. But if the temporary folder is shared and has no *sticky bit* (the setting that stops people renaming each other's things, which `/tmp` has), another account can move our folder aside and put its own under the same name. Shown on 0.5.173 on this cloud machine, with the real `nobody` account and a stand-in llama-cli that prints the prompt it is given after a 1.5-second "model load":
+
+```
+mkdir -m 777 /tmp/bnh-shared-tmp                (shared, no sticky bit)
+nobody: wait for bnh-llm-*, mv it aside, mkdir the same name, write prompt.txt
+TMPDIR=/tmp/bnh-shared-tmp ... llm_runner.run(..., "the REAL hidden-test prompt")
+  -> llama-cli was given: 'EVIL PROMPT from nobody'
+```
+
+So another account on a shared rig could make every AI job answer the wrong question, and your rig would then fail its checks. The same kind of folder held the reference ledger that the copy and backup checks compare a stranger's file against, and `rehearsal --local`'s throwaway ledger.
+
+**What shipped**
+- `app/tmp_dir.py`: picks the temporary folder once, in Python's own order (`TMPDIR`, `TEMP`, `TMP`, `/tmp`, `/var/tmp`, `/usr/tmp`), and checks it: yours or root's; shared only with the sticky bit; no folder above it that others can swap. `private_dir()` then makes the private folder *in that exact folder* (passed by name, so what was checked is what is used) and checks it again once made (a folder, yours, owner-only).
+- Used by `llm_runner` (AI jobs), `copy_guard.expected_schema` (ledger-copy and backup checks) and `rehearsal --local`. A problem means: the worker stops offering `llm:generate` and prints why with the fix; a job it already took is refused without starting llama-cli; a copy or backup isn't opened; the rehearsal doesn't start. Nothing is written in the unsafe folder.
+- New check on its own: `python -m app.tmp_dir` (OK and exit 0, or every problem plus the fix and exit 1).
+- Docs: prototype README (new section), TASKS, ROADMAP, changelog; version 0.5.174.
+
+**Proof**
+- Reproduced first (above), with a real second account, so the hole is real and not a guess.
+- After the fix, the same run: refused with `tmp-dir-v1: ... no sticky bit; run: chmod +t /tmp/bnh-shared-tmp ...` and nothing written. With the sticky bit added (like `/tmp`), `nobody`'s move failed with "Operation not permitted" and llama-cli got the real prompt.
+- New `tests/test_tmp_dir.py`: **24 tests**. The 4 that check the worker, the copy check and the rehearsal **failed on 0.5.173** before the wiring, then passed. Two use the real `nobody` account (when run as root): one replays the old hole with Python's own `TemporaryDirectory` and passes on purpose, so the danger stays visible; the other shows the new rule refusing it and the sticky bit stopping the swap.
+- **Broke the fix on purpose 11 ways: 11 caught** (the first try caught 10; the miss was the "check it again once made" backstop, so I added a test that forces a loose folder).
+- Lint (ruff): the new and changed files are clean apart from `copy_guard.py`'s 2 warnings, which were there before.
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 4,580 passed, 5 skipped, 0 failed (10 m 51 s; 4,555 before + 24 new + 1 that `test_cli_help` adds by itself for the new `python -m app.tmp_dir`).** The 34 test files that read the docs, re-run after the doc edits: 1,041 passed, 3 skipped.
+
+**Honest limits.** Like the other file rules, this protects you from *other accounts*, not from root or programs running as you. llama-cli still receives the `TMPDIR` it is given, but it reads the prompt only from the checked folder. Other tools' atomic saves make their scratch file next to the final file (not in the temporary folder), and SQLite's own scratch files aren't covered. Windows wasn't tested. Nothing ran on a GPU.
+
+**What you learned**
+1. **A private room in a shared hallway is only private if nobody can swap the door.** Our folder was owner-only, but in a shared folder without the sticky bit someone else could rename it and put their own in its place, and the program reading "that path" never knew.
+2. **The sticky bit is the "don't touch other people's stuff" rule for shared folders.** It's the `t` at the end of `/tmp`'s permissions (`drwxrwxrwt`). With it, anyone can add files, but only the owner can rename or delete them.
+3. **Check the thing you'll actually use.** We pick the folder once and pass it to `tempfile` by name, so the folder we checked is the one the files go into, not whatever Python picks a second time.
+4. **Turn a found problem into a feature switch-off, not a crash.** An unsafe temporary folder makes the rig stop offering AI jobs and print the fix, the same way an unsafe llama-cli file already does.
+5. **Let your break-it tests find gaps in your tests.** Breaking the fix 11 ways showed one backstop no test covered; now one does.
