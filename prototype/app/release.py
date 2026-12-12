@@ -35,7 +35,10 @@ downloads anything.
 `make` (since `release-git-v1`, 0.5.166) runs only a safe `git` (`tool-path-v1` rules, no
 GIT_* variables, no fsmonitor), never `git status`, and compares every committed file with
 the commit byte for byte (its git blob id), so the release matches its commit whatever the
-index, a filter or skip-worktree says.
+index, a filter or skip-worktree says. Since `release-git-env-v1` (0.5.169) git also gets
+only the environment it needs (no LD_*, HOME or secrets; `release make` refuses to start
+with LD_PRELOAD/LD_AUDIT set) and ignores replacement objects (`git replace`), which made
+`ls-tree` list another commit's files under this commit's id.
 
 `make` (since `release-files-v1`) checks all three names in any form, links to nothing
 included, before hashing anything, and writes `release.json` and `SHA256SUMS` through
@@ -264,6 +267,47 @@ def check_manifest(manifest: Any) -> list[str]:
 # sha256 (for the manifest) and the way git names it (a blob id), and the blob id must equal
 # the commit's: the release matches its commit byte for byte, whatever the index says.
 GIT_RULE = "release-git-v1"
+
+# `release-git-env-v1` (code audit ninety-fourth pass, 0.5.169). `release-git-v1` dropped
+# GIT_* variables but handed git everything else from the signer's shell. Shown on 0.5.168:
+#   * a replacement object (`git replace <commit> <other>`, a ref under refs/replace/ that a
+#     copied folder, tarball or shared checkout carries): `rev-parse HEAD` still printed the
+#     real commit id while `ls-tree` listed the *other* commit's files, so with those files
+#     checked out (`git status` clean) release.json said "commit X" and listed the bytes of
+#     commit Y. A signer who checks X on GitHub sees the honest code and signs Y's bytes.
+#     (Replacing an object's *file* in .git/objects does not work: git 2.43 checks the hash
+#     of every commit and tree it reads, and this tool hashes every file itself.)
+#   * LD_PRELOAD / LD_AUDIT in the shell loaded extra code into every git it ran; HOME and
+#     XDG_CONFIG_HOME chose which personal git settings applied; tokens in the environment
+#     (OPERATOR_TOKEN, ...) were passed on to git.
+# Now git runs with `--no-replace-objects` (it also wins over `core.useReplaceRefs=true` in
+# the repo's config) and an allow-listed environment: PATH (absolute entries), LC_ALL=C and
+# GIT_NO_REPLACE_OBJECTS=1, nothing else. A set LD_PRELOAD/LD_AUDIT is refused before any git
+# runs: it is in your shell, so it also loaded into this Python. Replacements found are named
+# on screen (`make` notes them) and ignored, the way GitHub ignores them.
+GIT_ENV_RULE = "release-git-env-v1"
+_MAX_REPLACEMENTS_SHOWN = 3
+_HEX40 = re.compile(r"^[0-9a-f]{40}\Z")
+
+
+def git_environment(ambient: dict[str, str] | None = None) -> dict[str, str]:
+    """`release-git-env-v1`: the whole environment git gets from `make`. Refuses a set
+    LD_PRELOAD/LD_AUDIT in `ambient` (default: this process's environment)."""
+    from app import run_files  # standard library only
+    from app.hw_inventory import DEFAULT_PATH, _absolute_entries
+
+    ambient = dict(os.environ) if ambient is None else ambient
+    loaders = run_files.loader_code(ambient)
+    if loaders:
+        raise ReleaseError(
+            f"{GIT_ENV_RULE}: {' and '.join(loaders)} is set in your shell; it loads extra "
+            "code into every program started from it (this one and git included), so a "
+            "release made here can't be trusted to match its commit. Open a fresh terminal "
+            f"(or run `unset {' '.join(loaders)}`) and make the release again")
+    return {"PATH": os.pathsep.join(_absolute_entries(ambient.get("PATH", DEFAULT_PATH)))
+            or DEFAULT_PATH,
+            "LC_ALL": "C",
+            "GIT_NO_REPLACE_OBJECTS": "1"}
 _GIT_FILE_MODES = {"100644", "100755"}
 _MAX_PROBLEMS_SHOWN = 5
 
@@ -276,21 +320,18 @@ def find_git() -> tuple[str | None, list[str]]:
 
 
 def _git_runner(root: Path):
-    from app.hw_inventory import DEFAULT_PATH, _absolute_entries
-
     exe, skipped = find_git()
     if not exe:
         if skipped:
             raise ReleaseError(f"{GIT_RULE}: no safe git found on PATH; passed over: "
                                + "; ".join(skipped))
         raise ReleaseError("git is not installed")
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env["PATH"] = (os.pathsep.join(_absolute_entries(os.environ.get("PATH", DEFAULT_PATH)))
-                   or DEFAULT_PATH)
+    env = git_environment()
 
     def git(*args: str) -> bytes:
         try:
-            return subprocess.run([exe, "-c", "core.fsmonitor=false", "-C", str(root), *args],
+            return subprocess.run([exe, "--no-replace-objects", "-c", "core.fsmonitor=false",
+                                   "-C", str(root), *args],
                                   check=True, capture_output=True, stdin=subprocess.DEVNULL,
                                   env=env, timeout=60).stdout
         except FileNotFoundError as exc:
@@ -302,6 +343,26 @@ def _git_runner(root: Path):
                                    "checkout") from exc
             raise ReleaseError(f"{root} is not inside a git checkout") from exc
     return git
+
+
+def replacements(root: Path) -> list[str]:
+    """Object ids that `git replace` swaps for others in the checkout at `root` (sorted).
+    `make` ignores them (`release-git-env-v1`); this is only so it can say so."""
+    raw = _git_runner(root)("for-each-ref", "--format=%(refname)", "refs/replace/")
+    names = (line.rsplit("/", 1)[-1] for line in raw.decode("utf-8", "replace").splitlines())
+    return sorted(n for n in names if _HEX40.match(n))
+
+
+def replacement_note(found: list[str]) -> str | None:
+    """The `make` screen line for replacements found, or None."""
+    if not found:
+        return None
+    shown = ", ".join(oid[:12] for oid in found[:_MAX_REPLACEMENTS_SHOWN])
+    more = len(found) - min(len(found), _MAX_REPLACEMENTS_SHOWN)
+    return (f"note ({GIT_ENV_RULE}): this checkout swaps {len(found)} git object(s) for others "
+            f"(git replace: {shown}{f', and {more} more' if more else ''}); ignored, the "
+            "release lists the commit's own files. If you didn't make them, find out who did "
+            "(`git replace -l`)")
 
 
 def _tree_entries(raw: bytes, fields: int) -> dict[str, list[str]]:
@@ -1129,6 +1190,11 @@ def main(argv: list[str] | None = None) -> int:
             check_release_names(args.out)  # before hashing anything (release-files-v1)
             for line in find_git()[1]:  # copies of git passed over (release-git-v1)
                 print(f"note ({GIT_RULE}): passed over {line}", file=sys.stderr)
+            # Named first, so a refusal below ("not the committed one") has its reason
+            # on screen (release-git-env-v1).
+            note = replacement_note(replacements(args.root))
+            if note:
+                print(note, file=sys.stderr)
             manifest = make_manifest(args.root, args.name, args.version)
             sums = write_release(manifest, args.out)
             print(f"Wrote {args.out} and {sums}: {len(manifest['files'])} files from commit "

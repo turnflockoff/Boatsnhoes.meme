@@ -63,7 +63,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app import card_lock, child_guard, out_file, secret_file, settings_names
+from app import card_lock, child_guard, out_file, run_files, secret_file, settings_names
 from app import gpu_sensors as gs
 from app.hw_inventory import _redactor
 from app.screen import say
@@ -87,7 +87,8 @@ _ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\Z")
 ENV_RULE = "run-env-v1"
 # Variables that make the system loader put extra code into the program. That code is not the
 # program file the report hashes, so a run with one set is refused (inherited or --env).
-LOADER_CODE_NAMES = ("LD_PRELOAD", "LD_AUDIT")
+# Shared with `release make` since 0.5.169 (app/run_files.py).
+LOADER_CODE_NAMES = run_files.LOADER_CODE_NAMES
 # Inherited variables that can change which code runs, on which card, or how: recorded with
 # their values, so whoever repeats the run can set the same ones.
 RECORDED_PREFIXES = ("LD_", "VK_", "GGML_", "LLAMA_", "MESA_", "RADV_", "AMD_", "HIP_",
@@ -150,7 +151,7 @@ def _text(value: str) -> str:
 
 def loader_code(ambient: Mapping[str, str]) -> list[str]:
     """The loader variables in `ambient` that would put extra code into the program."""
-    return [n for n in LOADER_CODE_NAMES if ambient.get(n, "").strip(" \t:")]
+    return run_files.loader_code(ambient)
 
 
 def child_environment(ambient: Mapping[str, str], extra: Mapping[str, str]

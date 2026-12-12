@@ -1177,7 +1177,9 @@ signed it with their own Ed25519 key.
   databases are never swept in. Refuses uncommitted changes to tracked files, symlinks, and
   overwriting an existing release. Since 0.5.166 (`release-git-v1`) every file is compared
   with the commit byte for byte instead of trusting `git status`, and only a safe `git` runs
-  (section below). Since 0.5.134 (`release-files-v1`) it checks every name
+  (section below). Since 0.5.169 (`release-git-env-v1`) git ignores replacement objects
+  (`git replace`) and gets only PATH, `LC_ALL=C` and `GIT_NO_REPLACE_OBJECTS=1` from your
+  shell; `make` refuses to start with `LD_PRELOAD`/`LD_AUDIT` set. Since 0.5.134 (`release-files-v1`) it checks every name
   first (a link to nothing included) and writes both files whole or neither (section below).
 - `sign` adds one signature to `release.sigs.json` (`bnh-release-signatures/1`) over the
   release's sha256 with its own `purpose`, so a job or report signature can't stand in for
@@ -1964,6 +1966,21 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 **Proof:** `tests/test_cli_help.py`, 35 tests; **10 fail on 0.5.156**. It finds every `python -m app.<name>` command by itself and runs `--help` on it and on each subcommand, so a new tool with a bad usage line fails CI.
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
+
+## What git sees when a release is made (0.5.169, `release-git-env-v1`)
+
+Code audit, ninety-fourth pass. Last hour kept your shell's secrets and loader settings away from a recorded test. The question next door: which other tool starts a program with your whole shell? `python -m app.release make` (0.5.166 dropped only the `GIT_*` variables), and the program it starts, git, has one more way to be told "read this object instead of that one". Shown on 0.5.168 on the cloud machine:
+
+- **Another commit's files under this commit's id.** `git replace <honest commit> <other commit>` (a replacement is just a ref under `refs/replace/`, so a copied folder, a tarball or a shared checkout can carry one), then a checkout: `git status` clean, `git rev-parse HEAD` still the honest id (`5bd9f98...`), but `git ls-tree` listed the other commit's files. `release.json` said "commit 5bd9f98" and listed the sha256 of the other bytes (`886b67...` = `evil`). A signer who looks up 5bd9f98 on GitHub sees honest code and signs something else. Replacing a commit's tree works the same way; a `core.useReplaceRefs=true` line in the repo's config can't be overridden by the old code either.
+- **Extra code inside every git.** A small library in `LD_PRELOAD` wrote a line from inside each git `make` started (three per release). `HOME`/`XDG_CONFIG_HOME` chose whose git settings applied, and `OPERATOR_TOKEN` and other secrets were handed on.
+
+(Swapping the object's *file* under `.git/objects` is not a hole: git 2.43 checks the hash of every commit and tree it reads, and `make` hashes every file itself.)
+
+Now git runs with `--no-replace-objects` (it wins over the repo's `core.useReplaceRefs`) and an allow-listed environment: PATH (absolute entries only), `LC_ALL=C` and `GIT_NO_REPLACE_OBJECTS=1`, nothing else. A set `LD_PRELOAD`/`LD_AUDIT` is refused before any git runs, with how to clear it; it is already in your shell, so it also loaded into the Python running `make`, which is why the answer is "fresh terminal", not "skip it". `make` names any replacements it ignores before it checks the files, so a refusal ("the file on disk is not the committed one") comes with its reason on screen. The list of loader variables now lives in one place (`app/run_files.py`), shared with `gpu_run`.
+
+**Proof:** `tests/test_release_git_env.py`, 19 tests. On 0.5.168 (with the shared loader list added so the file can load) **18 fail and 1 passes**; the one is a guard (a clean checkout gets no note). 8 of the 18 show a real hole above (replaced commit, replaced tree, the repo's config switching replacements on, an honest checkout refused because of a replacement, git started with `LD_PRELOAD` set, and every git call getting the whole environment, including one with a real compiled library); the rest fail because the new helpers, the note or the docs don't exist there. Broke the fix on purpose 11 ways: **11 of 11 caught**.
+
+**Limits:** guards against what a checkout carries and what your shell hands on, not against root or anything already running as you. It still proves the release equals the commit, not that the commit is the one on GitHub. Nothing ran on a GPU.
 
 ## What a recorded test inherits from your shell (0.5.168, `run-env-v1`)
 

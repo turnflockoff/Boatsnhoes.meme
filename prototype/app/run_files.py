@@ -116,3 +116,16 @@ def check(program: str | os.PathLike[str], model: str | os.PathLike[str]) -> lis
 def reason(found: list[str]) -> str:
     """One line for the worker's screen: the rule and every problem."""
     return f"{RULE}: " + "; ".join(found)
+
+
+# Variables that make the system loader put extra code into a program we start. That code is
+# not the program file anyone checked or hashed. One list for the whole project (since
+# 0.5.169): `gpu_run` refuses a recording with one set (`run-env-v1`, 0.5.168) and
+# `release make` refuses to ask git about a commit with one set (`release-git-env-v1`).
+LOADER_CODE_NAMES = ("LD_PRELOAD", "LD_AUDIT")
+
+
+def loader_code(env) -> list[str]:
+    """The loader variables in `env` that are set to something that loads code (an empty one,
+    or one of only spaces and colons, loads nothing)."""
+    return [n for n in LOADER_CODE_NAMES if env.get(n, "").strip(" \t:")]

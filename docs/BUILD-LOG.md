@@ -4760,3 +4760,39 @@ A `gpu_run` report is made to be shared as Phase 3 evidence, so a secret in it i
 3. **One rule, one place.** Three copies of "looks like a secret" drifted: one had CODE, one didn't. When the project added a secret ending in CODE, only some copies knew. A shared function means the next fix lands everywhere.
 4. **`LD_PRELOAD` is code injection by setting.** It tells Linux to load an extra library into every program started. A report that hashes "the program" is incomplete if one is set, so the honest move is to refuse.
 5. **Reproducible means "same settings too".** Two runs with the same files but a different `GGML_VK_VISIBLE_DEVICES` can use different cards. Recording those settings lets someone repeat the run for real.
+
+## 2026-12-12 — 0.5.169: what git sees when a release is made (`release-git-env-v1`, code audit ninety-fourth pass)
+
+**Why this, this hour.** CI on 0.5.168 (`919da17`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you. Last hour kept your shell's secrets and loader settings away from a recorded test. The question next door: which other tool starts a program with your whole shell? `python -m app.release make`, which 0.5.166 taught to drop only `GIT_*` variables. And git has one more trick: it can be told "when someone asks for object X, hand them object Y".
+
+**The problem, in plain words.** Shown on 0.5.168 on this cloud machine, in a small repo with an honest commit and an "evil" one:
+
+```
+git replace 5bd9f98 0e0a895      # honest commit -> evil commit, stored as refs/replace/5bd9f98...
+git checkout -f HEAD -- .        # app/x.py now says "evil", git status is clean
+python -m app.release make ...   # release.json: source_commit 5bd9f98 (honest id)
+                                 #               app/x.py sha256 886b67... (= "evil")
+LD_PRELOAD=inj.so python -m app.release make ...   # the library ran inside 3 git processes
+```
+
+A signer checks commit 5bd9f98 on GitHub, sees honest code, and signs the evil bytes. A replacement is just a ref inside `.git`, so a copied folder, a tarball or a shared checkout can carry one. I also tried the cruder version (overwrite the commit's object file in `.git/objects`): git 2.43 refuses it with "hash mismatch", so that one is not a hole.
+
+**What shipped**
+- `app/release.py`: git now runs with `--no-replace-objects` (it beats a `core.useReplaceRefs=true` line in the repo's config) and an allow-listed environment: PATH (absolute entries), `LC_ALL=C`, `GIT_NO_REPLACE_OBJECTS=1`. Nothing else: no `HOME`, no `LD_*`, no tokens. A set `LD_PRELOAD`/`LD_AUDIT` is refused before any git runs, with "open a fresh terminal or `unset` it". New `replacements()` and a `make` note that names ignored replacements *before* the file check, so a refusal comes with its reason.
+- `app/run_files.py`: the loader-variable list (`LD_PRELOAD`, `LD_AUDIT`) now lives here once; `gpu_run` uses the same list (last hour's lesson: one rule, one place).
+- Docs: prototype README (new section and the release paragraph), TASKS (code-audit list), ROADMAP, changelog and status line; version 0.5.169.
+
+**Proof**
+- After the fix, the same demo: the note names `5bd9f988b5a3`, then `make` refuses ("app/x.py: the file on disk is not the committed one", exit 2, no release written). With `LD_PRELOAD` set: refused before git, and the library's log shows one line (Python itself) instead of four. An honest checkout still makes a release (exit 0).
+- New `tests/test_release_git_env.py`: **19 tests. On 0.5.168 (with only the shared loader list added so the file loads) 18 fail, 1 passes** (a guard: a clean checkout gets no note). Honest split: 8 fail because of a real hole (replaced commit, replaced tree, repo config turning replacements on, an honest checkout wrongly refused because of a replacement, git started with `LD_PRELOAD` ×2, every git call getting the whole environment, and a real compiled `LD_PRELOAD` library end to end); 10 fail because the new helpers, note or docs don't exist there.
+- **Broke the fix on purpose 11 ways: 11 of 11 caught** (flag dropped, env var dropped, both dropped, loader check removed, HOME passed on, empty `LD_PRELOAD` refused, note after the check, no cap on the note, relative PATH kept, `gpu_run` with its own list, whole environment passed).
+- **Full suite (one process, umask 022, `ulimit -n 1024`): 4,466 passed, 4 skipped, 0 failed (11 m 28 s; 4,447 before + the 19 new ones).** Lint (ruff): new test file clean; the two warnings in `release.py` (import order, `removesuffix`) were there before.
+
+**Honest limits.** Guards against what a checkout carries and what your shell hands on, not root or anything already running as you. An `LD_PRELOAD` in your shell has already loaded into the Python running `make`; refusing tells you, it can't undo that. It still proves the release equals the commit, not that the commit is the one on GitHub. Nothing ran on a GPU.
+
+**What you learned**
+1. **A commit id is a promise about content, but git can be told to break it locally.** `git replace` makes git hand out object Y whenever anyone asks for X. Handy for rewriting history views; dangerous for a tool whose whole job is "these bytes are commit X". GitHub ignores replacements, so the release tool now does too.
+2. **Two things can disagree while both look right.** `rev-parse HEAD` showed the honest id, `ls-tree` showed the evil files, `git status` said clean. Every single check passed; the lie lived in the gap between them.
+3. **Try the attack you expect to work, and the one you don't.** Overwriting an object file sounded worse, but git checks the hash and refused it. Writing that down keeps us from "fixing" something that isn't broken.
+4. **Allow-list for helpers, block-list for user programs.** git only needs PATH and a language setting, so it gets exactly that (allow-list). The test recorder runs programs we can't predict, so it gets everything minus secrets (block-list). Same question, different answer, written down per tool.
+5. **Say why before you say no.** `make` prints the replacement note before the file check, so the refusal "not the committed one" arrives with its cause instead of looking like a random mismatch.
