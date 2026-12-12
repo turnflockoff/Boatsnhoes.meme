@@ -1961,6 +1961,19 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## Programs reached through a link (0.5.162, `run-link-v1`)
+
+Code audit, eighty-eighth pass, the follow-up 0.5.161 noted: `python -m app.gpu_run` followed every link to the real file and started that file **by its real name**. Two things went wrong:
+
+- **A venv's Python ran outside its venv.** A venv's `bin/python` is a link to the system Python, and Python finds its venv by looking for `pyvenv.cfg` next to the name it was started by. Shown on 0.5.161 with a real venv on this cloud machine: `gpu_run ... -- .venv/bin/python -c "import fastapi"` recorded `argv[0]` as `/usr/local/bin/python3.13`, the test printed `sys.prefix` `/usr/local`, and the import failed (`ModuleNotFoundError`). A Python test script on a rig set up with a venv would have run without the rig's packages. (`llama-cli` is a real file, so AI test runs were not affected.)
+- **The sudo refusal only read the name you typed.** `gpu_run` refuses `sudo`, `su`, `doas`, `pkexec` and `runuser`, but a link with another name (`./my-test` → `sudo`) was started anyway.
+
+Now the real file behind the link is still the one that is hashed (`program_sha256`) and the one the kernel starts, but it is given the path you wrote as its own name, so a venv's Python finds its venv. The report keeps both: `command.argv[0]` is the path as written (made a full path, links not followed) and the new `command.program` is the real file that ran. The link is followed once, so pointing it somewhere else mid-run doesn't change what runs or what the hash describes. A link whose real file is one of the five privilege tools is refused, naming both: `refusing to run my-test: it leads to sudo, and this tool never uses elevated privileges.` The report format stays `bnh-gpu-run/1` (one field added; `phase3_check` reads older reports as before).
+
+**Proof:** the same command on 0.5.162: `argv[0]` is the venv's `bin/python`, `sys.prefix` is the venv, and `fastapi` imports. `tests/test_gpu_run_links.py`, 14 tests; **all 14 fail on 0.5.161**. They cover a venv's Python finding its venv (a small venv built in the test, with a module only it has), the file that ran (read from `/proc/self/exe`) being the hashed one, the link repointed just before and just after hashing, a relative link, a plain file unchanged, a link to each of the five privilege tools and a chain of two links refused before anything runs, and the command line writing no report. The fix was broken on purpose 11 ways: **11 of 11 caught** (the first round caught 10; the miss, hashing through the link instead of the file it led to, is now caught by the "repointed just before hashing" test). `tests/test_card_lock_tools.py`, which failed under a venv last hour for this exact reason, passes.
+
+**Limits:** a renamed *copy* of sudo (not a link) is still only caught by name. The program gets the written path as its name; a program that reads `/proc/self/exe` instead still sees the real file. Software only; nothing ran on a GPU.
+
 ## Operator tools open the coordinator's ledger (0.5.161, `tool-ledger-v1`)
 
 Code audit, eighty-seventh pass: which file does an operator tool change when you don't pass `--db`? The coordinator opens `DATABASE_PATH` (from the shell or `.env`, else `./data/prototype.sqlite3`). The eight tools that take `--db` (`workers`, `incident`, `backup make` and `restore`, `rewards report` and `verify`, `ledger_copy export`, `ledger_format check`, `review`, `vouches`) ignored it and always used `./data/prototype.sqlite3`.

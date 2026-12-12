@@ -12,7 +12,10 @@ What it does, in order:
    card during the recording; if one already is, it stops here (exit 2), naming the card
    and process. Stop the worker (or wait for it) before recording.
 3. Hashes the program and every argument that names an existing file (for example the model),
-   so the report says exactly which files were used.
+   so the report says exactly which files were used. If the program is a link (a venv's
+   `bin/python`, say), the real file behind it is what is hashed and started, but it is
+   started under the name you wrote, so a venv's Python still finds its venv
+   (`run-link-v1`). A link that leads to sudo/su/doas/pkexec/runuser is refused too.
 4. Takes one sensor reading of every card, starts your command (no shell, no sudo, stdin
    closed), reads every card again every --interval seconds until it ends or --timeout
    passes (then it is stopped), and takes one last reading. If gpu_run itself is stopped
@@ -250,7 +253,18 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
     program = shutil.which(command[0])
     if program is None:
         raise RunRefused(f"program not found: {command[0]!r}")
+    # `run-link-v1`: `program_path` is the real file behind any links. It is what gets hashed
+    # and what the kernel starts, so the hash always names the file that ran. `written` is
+    # the path as given (made absolute, links *not* followed); the program gets it as its own
+    # name (argv[0]). Before 0.5.162 the real file was also started under its real name, and
+    # a venv's `bin/python` (a link to the system Python) then ran outside its venv, because
+    # Python finds `pyvenv.cfg` next to the name it was started by.
+    written = os.path.abspath(program)
     program_path = Path(program).resolve()
+    if program_path.name in REFUSED_PROGRAMS:
+        raise RunRefused(f"refusing to run {Path(command[0]).name}: it leads to "
+                         f"{program_path.name}, and this tool never uses elevated privileges. "
+                         "Run the test as your normal user.")
 
     # `card-lock-v2`: a recording holds *every* card. Its `cardN` names are sysfs names that
     # don't reliably match Vulkan's numbers, and its readings of every card are the point of
@@ -262,7 +276,7 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
     except (secret_file.UnsafeFileError, ValueError) as exc:
         raise RunRefused(f"{say(str(exc))}. Nothing was run or written.") from None
     try:
-        return _record(command, program_path, card=card, sysfs_root=sysfs_root,
+        return _record(command, written, program_path, card=card, sysfs_root=sysfs_root,
                        timeout=timeout, interval=interval, extra_env=extra_env,
                        expect_sha256=expect_sha256, expect_text=expect_text, label=label,
                        hostname=hostname, username=username, wall_clock=wall_clock,
@@ -271,7 +285,8 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
         card_lock.release(held)
 
 
-def _record(command: list[str], program_path: Path, *, card: str, sysfs_root: Path,
+def _record(command: list[str], written: str, program_path: Path, *, card: str,
+            sysfs_root: Path,
             timeout: float, interval: float, extra_env: dict[str, str],
             expect_sha256: str | None, expect_text: str | None, label: str | None,
             hostname: str | None, username: str | None, wall_clock: Callable[[], float],
@@ -295,7 +310,8 @@ def _record(command: list[str], program_path: Path, *, card: str, sysfs_root: Pa
     # just before it, and a stop landing while the reader threads were being started (they can
     # wait a while for a busy CPU) skipped `_stop` and the report.
     try:
-        proc = subprocess.Popen([str(program_path), *command[1:]], stdin=subprocess.DEVNULL,
+        proc = subprocess.Popen([written, *command[1:]], executable=str(program_path),
+                                stdin=subprocess.DEVNULL,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=child_env,
                                 start_new_session=True, shell=False,
                                 preexec_fn=child_guard.die_with_parent())  # noqa: PLW1509 (see child_guard)
@@ -396,7 +412,8 @@ def _record(command: list[str], program_path: Path, *, card: str, sysfs_root: Pa
         "card_lock": {"rule": card_lock.RULE, "cards": card_lock.card_name(None)},
         "target_card": card,
         "command": {
-            "argv": [str(program_path), *command[1:]],
+            "argv": [written, *command[1:]],
+            "program": str(program_path),
             "program_sha256": program_sha,
             "files": files,
             "env": extra_env,

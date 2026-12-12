@@ -4521,3 +4521,43 @@ In an incident, that's the worst kind of bug: the tool says "PAUSED", you relax,
 3. **Say what you touched.** One line (`ledger: <file>`) turns a silent assumption into something you can check in a second, which matters most in a stressful moment like an incident.
 4. **Precedence order.** When a value can come from several places, pick one order and use it everywhere: here, the command line beats the shell, the shell beats `.env`, and `.env` beats the built-in default. That's the same order most tools use, so it's what people expect.
 5. **A follow-up note is a lead, not a verdict.** The note said "surprise, but safe". Checking it properly found the dangerous case.
+
+## 2026-12-12 — 0.5.162: the test recorder runs a linked program the way it was written (`run-link-v1`, code audit eighty-eighth pass)
+
+**Why this, this hour.** CI on 0.5.161 (`406895c`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it only waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you. Last hour left one concrete note: `python -m app.gpu_run` follows links, so a venv's `python` runs *outside* the venv. This hour checked it and fixed it before Phase 3 on the rig.
+
+**The problem, in plain words.** A Python "venv" (a private box of packages for one project) works through a trick: its `bin/python` is just a link to the system's Python, and Python figures out "I'm in a venv" by looking for a `pyvenv.cfg` file next to *the name it was started by*. `gpu_run` followed the link to the real file and started it under the real name, so Python never saw the venv. Shown on 0.5.161 on this cloud machine with a real venv:
+
+```
+argv[0] recorded: /usr/local/bin/python3.13
+stdout: prefix /usr/local
+stderr: ModuleNotFoundError: No module named 'fastapi'
+```
+
+While in there I found a second, related hole: `gpu_run` refuses `sudo`, `su`, `doas`, `pkexec` and `runuser`, but only by the name you typed. A link called `./my-test` that leads to `sudo` was started anyway.
+
+**What shipped**
+- `app/gpu_run.py`: the real file behind the link is still what gets hashed and what the kernel starts (`Popen(..., executable=<real file>)`), but it's handed the path you wrote as its own name. So the hash always describes the file that ran, and a venv's Python finds its venv.
+- The report keeps both: `command.argv[0]` is the path as written (made a full path, links not followed), and a new `command.program` is the real file. Format stays `bnh-gpu-run/1`; `phase3_check` reads old and new reports the same.
+- The link is followed once. Repointing it mid-run (before or after the hash) doesn't change what runs.
+- A link whose real file is a privilege tool is refused, naming both: `refusing to run my-test: it leads to sudo, and this tool never uses elevated privileges.`
+- Docs: prototype README (new section), module help text, TASKS, ROADMAP, changelog; version 0.5.162.
+
+**Proof**
+- **Same run on 0.5.162:** `argv[0]` is the venv's `bin/python`, `sys.prefix` is the venv, `fastapi ok`.
+- New `tests/test_gpu_run_links.py`: **14 tests, all 14 fail on 0.5.161.** A tiny venv is built inside the test with a module only it has; the file that really ran is read from Linux's `/proc/self/exe` and must equal the hashed one; the link is repointed just before and just after hashing; relative links; a plain file unchanged; links to each of the five privilege tools and a two-link chain refused before anything runs; the command line writes no report.
+- **Broke the fix on purpose 11 ways: 11 of 11 caught.** Honest note: the first round caught 10. The miss was "hash through the link instead of the file it led to", which only matters if someone repoints the link in the split second between following it and hashing. A second race test (repoint *before* hashing) now catches it.
+- `tests/test_card_lock_tools.py`, which failed under a venv last hour for exactly this reason, now passes in a venv.
+- Lint (ruff): both changed files clean.
+- **Full suite (one process, in a venv, umask 022, `ulimit -n 1024`): 4,333 passed, 4 skipped, 0 failed (11 m 40 s; 4,319 before + the 14 new ones).** Run on a frozen copy of the repo so the doc edits couldn't disturb it; the 21 test files that read the docs were re-run on the edited docs afterwards: 569 passed, 2 skipped.
+
+**Also checked, not changed.** The AI-job runner (`llm_runner`) starts the configured `llama-cli` path as given, without following links first, so it never had this problem.
+
+**Honest limits.** A renamed *copy* of `sudo` (not a link) is still only caught by its name. A program that asks Linux for its own file (`/proc/self/exe`) instead of its name still sees the real file. Software only; nothing ran on a GPU.
+
+**What you learned**
+1. **A link is a signpost, not the place.** `ln -s` makes a file that just says "go over there". Most programs don't care which way you arrived, but some (Python venvs, "multi-call" tools like busybox) look at the name they were started by to decide how to behave.
+2. **Separate "what runs" from "what it's called".** Linux lets you start one file while giving it a different name (`argv[0]`). That let us keep the safety property (the hashed file is the file that runs) *and* fix the venv.
+3. **Check a race by forcing it.** "Someone swaps the link at the worst moment" is hard to hit by chance, so the test swaps it on purpose inside the hashing step, once before and once after.
+4. **A block list must check the real thing, not the label.** Refusing `sudo` by its typed name is like a bouncer checking only the name on the shirt. Following the link to the real file closes that, though a renamed copy still gets through, which is why it's written down as a limit.
+5. **A failing test can be a clue about the code, not just the test setup.** Last hour's one failure looked like "my machine is set up oddly". Taking it seriously found a real bug a rig owner would have hit.
