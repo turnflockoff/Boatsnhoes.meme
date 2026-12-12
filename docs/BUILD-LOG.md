@@ -5065,3 +5065,44 @@ A second run planted a "driver" in `~/.local/share/vulkan/icd.d/` instead: same 
 3. **Your home folder is a security boundary.** If another account can add files to `HOME` (or to `.local/share` below it), it can add things programs trust. `chmod go-w ~` is the fix the worker now prints.
 4. **Fix the first broken link, not every one after it.** One open folder makes everything below it unsafe; the message names that one folder so the fix is one command.
 5. **Test the real thing when you can.** The first replay of the layer hole "failed" because no real driver was installed; installing Mesa's CPU driver showed the layer really does load. Without that, I'd have reported only half the hole.
+
+## 2026-12-12 — 0.5.177: The Vulkan loader's settings file can't point llama-cli at someone else's layer (`gpu-settings-v1`, code audit hundred-and-first pass)
+
+**Why this, this hour.** CI on 0.5.176 (`eb15f77`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, so this is another audit pass. Last hour covered the folders the Vulkan loader searches under `HOME`. Reading the loader's own strings for what else it opens turned up one more file: `loader_settings.d/vk_loader_settings.json`.
+
+**The problem, in plain words.** Newer Vulkan loaders read a **settings file** (the one the Vulkan Configurator, vkconfig, writes). It can switch a layer on and say *where on disk* that layer's manifest is. Last hour's check never opened it, so a perfectly safe home folder could still point llama-cli at a layer in a folder anyone can write. Shown on 0.5.176 with the **real loader** (libvulkan 1.3.275), **real Mesa 25.2.8 drivers** (CPU only, installed again this hour) and the real `nobody` account:
+
+```
+HOME=/tmp/bnh-ls-repro/home                    (root's own, chmod 700: safe)
+~/.local/share/vulkan/loader_settings.d/vk_loader_settings.json   (the owner's own file)
+   -> layers: [{"control": "on", "path": "/tmp/bnh-ls-repro/shared/fast_layer.json"}]
+nobody: cp planted.so shared/libfast_layer.so; write shared/fast_layer.json   (shared = chmod 777)
+gpu_files.problems: []                          (nothing wrong as far as it could see)
+llm_runner.run(..., "the REAL hidden-test prompt")
+  -> stolen: "the REAL hidden-test prompt"
+```
+
+I also checked the loader's real rules by moving the file around: it reads the one under `HOME/.local/share/vulkan/`, falls back to `/etc/vulkan/loader_settings.d/` only when there is none, does **not** look in `.config/vulkan/`, accepts both file shapes (`settings` and `settings_array`), and reads a relative path from the program's working folder.
+
+**What shipped** (`app/gpu_files.py`, new `settings_problems`, wired into `problems()` so every AI job, the worker's start-up note and `python -m app.gpu_files` use it)
+- The `loader_settings.d` folder under `HOME`, if it exists, must be closed to other accounts (sticky bit or not), so nobody else can add a settings file.
+- The settings file the loader will actually read (HOME's, else the system's) must be yours or root's, unchangeable by others, valid JSON, at most 64 KiB, in a shape the loader reads.
+- Every layer it doesn't switch `off`, and every `additional_drivers` entry (newer loaders), must name a **full path** to a manifest that **exists** and passes the manifest rule (the file, its folders and the library it names). Messages say which settings file pointed there, so you know what to fix.
+- A problem with `HOME` itself is still reported once, by `gpu-home-v1`, not twice.
+- Docs: prototype README (new section), `llm_runner` notes, TASKS, ROADMAP, changelog; version 0.5.177.
+
+**Proof**
+- After the fix, the same run: refused with `gpu-files-v1: the Vulkan layer manifest named by .../vk_loader_settings.json (.../shared/fast_layer.json) belongs to another user (uid 65534) ...; other users can add or swap files in .../shared ...; run: chmod go-w ...`. No prompt written, nothing stolen. A settings file naming your own layer passes.
+- **29 new tests** in `tests/test_gpu_files.py` (101 in the file). Two use the real loader and a compiled planted library, planted by the real `nobody`: one replays the old hole and passes on purpose (so the danger stays visible), one shows it refused.
+- **Broke the fix on purpose 15 ways: 14 caught first time.** The miss: removing "leave HOME problems to `gpu-home-v1`" changed nothing the tests looked at. Made that test also put a bad system settings file in place; now 15 of 15.
+- Lint (ruff): both changed files clean.
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 4,682 passed, 5 skipped, 0 failed (11 m 1 s; 4,653 before + 29 new).** The 32 test files that read the docs, re-run after the doc edits: 902 passed, 3 skipped.
+
+**Honest limits.** Like the other file rules, this protects you from *other accounts*, not from root or programs running as you. `additional_drivers` is from the loader's documentation for newer versions; the 1.3.275 loader here shows no sign of it, so that part is only tested against our own check. Logging settings in the file (`stderr_log`, `log_locations`) aren't checked. Mesa ran on the CPU only; the RX 470s still need Phase 3.
+
+**What you learned**
+1. **A config file is code's address book.** The settings file itself was safe, but it pointed at a folder that wasn't. Checking a file means checking everything it points to.
+2. **Read the program, not just its docs.** Running `strings` on the loader showed exactly which settings paths it knows about, and moving the file between folders showed which ones it really uses (`.config/vulkan` isn't one).
+3. **"Whichever is found first" matters.** The loader uses HOME's settings file and ignores the system's when both exist, so the check reads the same one the loader will, not both and not the wrong one.
+4. **Relative paths depend on where a program is standing.** The loader read a relative layer path from llama-cli's working folder, so the check refuses relative paths outright.
+5. **One problem, one message.** If `HOME` is open, anyone can add a settings file anyway, so the HOME message is the only fix to show; the test now makes sure it isn't repeated.

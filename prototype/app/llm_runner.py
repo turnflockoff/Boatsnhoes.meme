@@ -30,6 +30,8 @@ line and the worker's whole environment. This module is the safer way to start i
   checked before it starts, and Mesa/RADV settings that read files from elsewhere are held back.
   Since 0.5.176 (`gpu-home-v1`) also the layer, driver and cache folders the loader and Mesa
   find through the HOME llama-cli gets.
+  Since 0.5.177 (`gpu-settings-v1`) also the loader's settings file and every layer and driver
+  manifest it names.
 * **Full paths** (`run-paths-v1`, 0.5.163): llama-cli runs inside the private folder, so the
   program and model paths are made full from the worker's own folder first (links not
   followed) and a bare program name is never looked up on PATH. Before, the documented

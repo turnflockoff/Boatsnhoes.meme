@@ -69,6 +69,25 @@ and the planted code read the hidden-test prompt inside llama-cli. Rules 5-7:
      system's user list, as Mesa does) and its `mesa_shader_cache*` entries follow rule 4.
      `MESA_GLSL_CACHE_DIR` alone doesn't count: newer Mesa ignores it and uses the default.
 
+**The loader's settings file** (`gpu-settings-v1`, 0.5.177, code audit hundred-and-first
+pass). Since loader 1.3.2xx a settings file, `vk_loader_settings.json` (written by the Vulkan
+Configurator, vkconfig), can switch layers on and name *where* each layer's manifest is. The
+loader reads `$HOME/.local/share/vulkan/loader_settings.d/vk_loader_settings.json`, or, when
+there is none, `/etc/vulkan/loader_settings.d/vk_loader_settings.json`. Shown on 0.5.176 with
+the real loader (libvulkan 1.3.275), real Mesa 25.2.8 drivers and the real `nobody` account:
+HOME was safe (root's, 0700) and the settings file was the owner's own, but it switched on a
+layer whose manifest sat in a shared folder (chmod 777); `nobody` put a manifest and a library
+there, `gpu_files.problems` and `run_files` saw nothing, and the planted code read the
+hidden-test prompt inside llama-cli. A settings folder others can write was a second way in:
+rule 6 only walked to the layer and driver folders. Rule 8:
+
+  8. If `loader_settings.d` exists under HOME it passes the folder rule, and a settings file
+     in it is yours or root's, nobody else can change it (a link is followed and where it
+     leads is checked), and it is valid JSON of at most 64 KiB in either shape the loader reads (`settings` or `settings_array`). Every
+     layer it doesn't switch `off` and every `additional_drivers` entry that has a `path`
+     names a full path to a manifest that exists and passes rule 2 (layer or driver). With
+     no settings file under HOME, the system one's entries are checked the same way.
+
 Honest limits: this guards against *other accounts* on the rig, not against root or
 programs running as the rig's owner. A bare `library_path`, the default driver list and the
 system's own layer folders (`/etc/vulkan`, `/usr/share/vulkan`...) are root's files, which this
@@ -90,6 +109,7 @@ from .env_file import _others, _ours, _shown
 
 RULE = "gpu-files-v1"
 HOME_RULE = "gpu-home-v1"
+SETTINGS_RULE = "gpu-settings-v1"
 
 # The settings llm_runner passes that name driver manifests (the loader reads the first that
 # is set; both are checked so switching between them can't skip a check).
@@ -110,6 +130,13 @@ LAYER_FOLDERS = ("implicit_layer.d", "explicit_layer.d")
 DRIVER_FOLDER = "icd.d"
 CACHE_OFF_VAR = "MESA_SHADER_CACHE_DISABLE"
 _MESA_TRUE = frozenset({"1", "true", "y", "yes"})
+
+# gpu-settings-v1: the loader's settings file (the one under HOME wins; the system one is read
+# only when there is none). llama-cli gets no XDG_DATA_HOME, so this is the HOME place.
+SETTINGS_PARENT = ".local/share/vulkan"
+SETTINGS_FOLDER = "loader_settings.d"
+SETTINGS_NAME = "vk_loader_settings.json"
+SYSTEM_SETTINGS = Path("/etc/vulkan") / SETTINGS_FOLDER / SETTINGS_NAME
 
 MAX_MANIFEST_BYTES = 64 * 1024
 MAX_FOLDER_MANIFESTS = 64
@@ -192,9 +219,10 @@ def _layer_libraries(data: object) -> list[object] | None:
     return libraries
 
 
-def _manifest_problems(manifest: Path, kind: str = "driver") -> list[str]:
-    """Rule 2 for a driver manifest (`kind="driver"`) or, `gpu-home-v1`, a layer manifest."""
-    what = f"Vulkan {kind} manifest"
+def _manifest_problems(manifest: Path, kind: str = "driver", named_by: str = "") -> list[str]:
+    """Rule 2 for a driver manifest (`kind="driver"`) or, `gpu-home-v1`, a layer manifest.
+    `named_by` (`gpu-settings-v1`) says which settings file pointed at it."""
+    what = f"Vulkan {kind} manifest" + (f" named by {named_by}" if named_by else "")
     found = run_files.problems(manifest, what)
     if found:
         return found  # not safe to read, or can't be read: nothing more to learn from it
@@ -362,8 +390,98 @@ def home_problems(environ: Mapping[str, str] | None = None) -> list[str]:
     return [f"{problem} ({HOME_RULE})" for problem in dict.fromkeys(found)]
 
 
+def _settings_entries(data: object) -> list[tuple[str, object]] | None:
+    """(kind, path) for every layer a loader settings file doesn't switch off and every
+    additional driver it names, in both shapes the loader reads; None when it isn't one."""
+    if not isinstance(data, dict):
+        return None
+    blocks: list[object] = []
+    if isinstance(data.get("settings"), dict):
+        blocks.append(data["settings"])
+    if isinstance(data.get("settings_array"), list):
+        blocks.extend(data["settings_array"])
+    if not blocks:
+        return None
+    entries: list[tuple[str, object]] = []
+    for block in blocks:
+        if not isinstance(block, dict):
+            return None
+        for key, kind in (("layers", "layer"), ("additional_drivers", "driver")):
+            items = block.get(key, [])
+            if not isinstance(items, list):
+                return None
+            for item in items:
+                if not isinstance(item, dict):
+                    return None
+                if "path" in item and not (kind == "layer" and item.get("control") == "off"):
+                    entries.append((kind, item["path"]))
+    return entries
+
+
+def _settings_file_problems(settings: Path) -> list[str]:
+    """Rule 8: the settings file itself, then every manifest it names."""
+    what = "Vulkan loader settings file"
+    found = run_files.problems(settings, what)
+    if found:
+        return found
+    try:
+        with open(settings, "rb") as fh:
+            raw = fh.read(MAX_MANIFEST_BYTES + 1)
+    except OSError as exc:
+        return [f"the {what} ({_shown(settings)}) can't be read ({exc.strerror or 'error'})"]
+    if len(raw) > MAX_MANIFEST_BYTES:
+        return [f"the {what} ({_shown(settings)}) is larger than {MAX_MANIFEST_BYTES // 1024} KiB"]
+    try:
+        entries = _settings_entries(json.loads(raw.decode("utf-8")))
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        return [f"the {what} ({_shown(settings)}) is not valid JSON"]
+    if entries is None:
+        return [(f"{_shown(settings)} is not a Vulkan loader settings file (no usable "
+                 f"\"settings\" or \"settings_array\")")]
+    out: list[str] = []
+    for kind, path in entries:
+        if not isinstance(path, str) or not path or "\x00" in path:
+            out.append(f"the {what} {_shown(settings)} has a {kind} entry with no usable path")
+        elif not os.path.isabs(path):
+            out.append(f"the {what} {_shown(settings)} names the {kind} manifest "
+                        f"{_shown(path)}, which is not a full path (the loader would read it "
+                        f"from llama-cli's working folder)")
+        elif not os.path.lexists(path):
+            out.append(f"the {what} {_shown(settings)} names the {kind} manifest "
+                        f"{_shown(path)}, which doesn't exist, so another account could make "
+                        f"it; fix or remove that entry")
+        else:
+            out.extend(_manifest_problems(Path(path), kind, _shown(settings)))
+    return out
+
+
+def settings_problems(environ: Mapping[str, str] | None = None) -> list[str]:
+    """`gpu-settings-v1`, rule 8: the loader settings file llama-cli's loader would read and
+    every layer and driver manifest it names. A problem with HOME or the folders above
+    `loader_settings.d` is left to `home_problems`, which already reports it."""
+    env = os.environ if environ is None else environ
+    raw = env.get("HOME", "")
+    found: list[str] = []
+    settings: Path | None = SYSTEM_SETTINGS
+    if raw and os.path.isabs(raw) and os.path.isdir(raw):
+        chain, parent = _home_chain(Path(raw), SETTINGS_PARENT,
+                                    "folder the Vulkan loader searches under HOME")
+        if chain:
+            return []  # home_problems names the folder to fix
+        folder = parent / SETTINGS_FOLDER if parent is not None else None
+        if folder is not None and os.path.lexists(folder):
+            found = _strict_folder(folder, "folder the Vulkan loader reads its settings from")
+            if found:
+                return [f"{problem} ({SETTINGS_RULE})" for problem in dict.fromkeys(found)]
+            if os.path.lexists(folder / SETTINGS_NAME):
+                settings = folder / SETTINGS_NAME  # the loader then ignores the system one
+    if settings is not None and os.path.lexists(settings):
+        found = _settings_file_problems(settings)
+    return [f"{problem} ({SETTINGS_RULE})" for problem in dict.fromkeys(found)]
+
+
 def problems(environ: Mapping[str, str] | None = None) -> list[str]:
-    """Every rule-1..7 problem with the driver, layer and shader cache settings and folders
+    """Every rule-1..8 problem with the driver, layer and shader cache settings and folders
     llama-cli would get (empty when none is set, or all are safe)."""
     env = os.environ if environ is None else environ
     found: list[str] = []
@@ -376,6 +494,7 @@ def problems(environ: Mapping[str, str] | None = None) -> list[str]:
         if value:
             found.extend(_cache_problems(name, value))
     found.extend(home_problems(env))
+    found.extend(settings_problems(env))
     return list(dict.fromkeys(found))
 
 
@@ -395,7 +514,8 @@ def main(argv: list[str] | None = None) -> int:
         description=f"Check that no other account on this machine can change the GPU driver "
                     f"files, Vulkan layers and shader cache llama-cli would load "
                     f"({', '.join(DRIVER_VARS)}, {', '.join(CACHE_VARS)} and the folders "
-                    f"under HOME; {RULE}, {HOME_RULE}).")
+                    f"under HOME, and the loader's settings file; {RULE}, {HOME_RULE}, "
+                    f"{SETTINGS_RULE}).")
     parser.parse_args(argv)
     found = problems()
     for name in held_back():
@@ -403,8 +523,8 @@ def main(argv: list[str] | None = None) -> int:
     if found:
         print(f"{len(found)} problem(s) ({RULE}):\n{reason(found)}")
         return 1
-    print(f"OK ({RULE}, {HOME_RULE}): no other account can change the GPU driver files, "
-          f"Vulkan layers or shader cache llama-cli would use.")
+    print(f"OK ({RULE}, {HOME_RULE}, {SETTINGS_RULE}): no other account can change the GPU "
+          f"driver files, Vulkan layers, loader settings or shader cache llama-cli would use.")
     return 0
 
 

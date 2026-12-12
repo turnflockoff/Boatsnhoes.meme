@@ -1967,6 +1967,28 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## The Vulkan loader's settings file can't point llama-cli at someone else's layer (0.5.177, `gpu-settings-v1`)
+
+Code audit, hundred-and-first pass. Since loader 1.3.2xx the Vulkan loader also reads a **settings file**, `vk_loader_settings.json`, the one the Vulkan Configurator (vkconfig) writes. It can switch layers on and say *where* each layer's manifest is, anywhere on disk. The loader reads `$HOME/.local/share/vulkan/loader_settings.d/vk_loader_settings.json`, or, when there is none, `/etc/vulkan/loader_settings.d/vk_loader_settings.json` (both seen with the real loader here: the one under HOME wins; `.config/vulkan/` is *not* searched for it). `gpu-home-v1` checked the layer and driver folders under HOME, not this file or the places it names. Shown on 0.5.176 on this cloud machine with the real loader (libvulkan 1.3.275), real Mesa 25.2.8 drivers (CPU only) and the real `nobody` account:
+
+- `HOME` was safe (root's own, `0700`) and the settings file was the owner's own, but it switched on a layer whose manifest sat in a shared folder (`chmod 777`);
+- `nobody` put `fast_layer.json` and a library in that folder;
+- `run_files` and `gpu_files.problems` found nothing wrong;
+- `llm_runner.run(..., "the REAL hidden-test prompt")` ran, and the planted code wrote the prompt to a file `nobody` could read.
+
+A settings folder others can write was a second way in (they add the settings file themselves): `gpu-home-v1` only walked to the layer and driver folders.
+
+Now `app/gpu_files.py` also checks, in the same places (before every AI job, at worker start, `python -m app.gpu_files`):
+
+- if `.local/share/vulkan/loader_settings.d` exists under HOME, nobody else may add files to it (sticky or not);
+- the settings file the loader will read (HOME's, else the system's) is yours or root's, nobody else can change it (a link is followed and where it leads is checked), and it is valid JSON of at most 64 KiB in either shape the loader reads (`settings`, or `settings_array` with per-program entries, all of which are checked);
+- every layer it doesn't switch `off`, and every `additional_drivers` entry (newer loaders), names a **full path** to a manifest that **exists** and passes the manifest rule (the manifest, its folders and the library it names). A relative path is refused (the loader reads it from llama-cli's working folder), and so is a missing one (another account could make it). Problems name the settings file that pointed there;
+- problems end in `(gpu-settings-v1)` and go through the same `gpu-files-v1` refusal. A problem with HOME or a folder above `loader_settings.d` is reported once, by `gpu-home-v1`: until it's fixed, anyone could add a settings file there.
+
+**Proof:** the same run after the fix: refused with `gpu-files-v1: the Vulkan layer manifest named by .../loader_settings.d/vk_loader_settings.json (.../shared/fast_layer.json) belongs to another user (uid 65534) ...; other users can add or swap files in .../shared ...; run: chmod go-w ...`, no prompt written, nothing stolen. A settings file naming your own layer passes. `tests/test_gpu_files.py`: **29 new tests** (101 in the file); two use the real loader with a compiled planted library (as the real `nobody` when run as root): one replays the old hole and passes on purpose, the other shows it refused. **15 deliberate breaks of the fix, all 15 caught** (one only after a test was made stricter).
+
+**Limits:** like the other file rules, this protects you from *other accounts*, not from root or programs running as you. `additional_drivers` comes from the loader's documentation for newer versions; the 1.3.275 loader here has no sign of it, so that part is tested only against our own check. Layers the settings file names *without* a path (ones found in the usual folders) are covered by `gpu-home-v1` and the system's own folders. Settings that only change logging (`stderr_log`, `log_locations`) aren't checked. Mesa ran on the CPU only; no GPU here.
+
 ## Vulkan layers, drivers and shader cache found through HOME are checked too (0.5.176, `gpu-home-v1`)
 
 Code audit, hundredth pass, following the limit the last section listed. llama-cli gets `HOME` but no `XDG_*` settings, so even with **no driver setting at all** the Vulkan loader searches `$HOME/.config/vulkan/` and `$HOME/.local/share/vulkan/` for drivers (`icd.d`) and layers (`implicit_layer.d`, `explicit_layer.d`), and Mesa keeps its shader cache in `$HOME/.cache/` (`mesa_shader_cache*`). An **implicit layer** is loaded into every Vulkan program without being asked for. Shown on 0.5.175 on this cloud machine with the real loader (libvulkan 1.3.275), real Mesa 25.2.8 drivers (CPU only) and the real `nobody` account, with `HOME` naming a folder others can write (a shared service folder, say):

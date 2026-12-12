@@ -755,3 +755,267 @@ def test_the_real_loader_home_attack_is_refused(home_rig: dict[str, Path]) -> No
                                         "folder llama-cli is given (HOME)")
     assert not r["stolen"].exists()
     assert list(r["tmp"].iterdir()) == []
+
+
+# -- gpu-settings-v1: the loader's settings file -------------------------------------------
+#
+# Shown on 0.5.176 with the real loader (1.3.275), real Mesa 25.2.8 drivers and the real
+# `nobody` account: HOME was safe and the settings file was the owner's own, but it switched
+# on a layer whose manifest sat in a shared folder; `nobody` put a manifest and a library
+# there, the old checks saw nothing and the planted code read the hidden-test prompt.
+
+@pytest.fixture(autouse=True)
+def _no_system_settings(tmp_path_factory: pytest.TempPathFactory,
+                        monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Every test here sees no system settings file unless it makes one."""
+    place = tmp_path_factory.mktemp("etc") / "vk_loader_settings.json"
+    monkeypatch.setattr(gpu_files, "SYSTEM_SETTINGS", place)
+    return place
+
+
+def _settings(home: Path, data: object, mode: int = 0o644) -> Path:
+    folder = _folder(home / ".local" / "share" / "vulkan" / "loader_settings.d")
+    for above in (home / ".local", home / ".local" / "share", folder.parent):
+        above.chmod(0o755)
+    f = folder / "vk_loader_settings.json"
+    f.write_text(data if isinstance(data, str) else json.dumps(data))
+    f.chmod(mode)
+    return f
+
+
+def _on(path: Path | str, control: str = "on") -> dict:
+    return {"file_format_version": "1.0.0", "settings": {"layers": [
+        {"control": control, "name": "VK_LAYER_test", "path": str(path),
+         "treat_as_implicit_manifest": False}, {"control": "unordered_layer_location"}]}}
+
+
+def _settings_found(home: Path) -> list[str]:
+    found = gpu_files.settings_problems({"HOME": str(home)})
+    assert all(f.endswith("(gpu-settings-v1)") for f in found), found
+    return found
+
+
+def test_no_settings_file_anywhere_is_fine(base: Path) -> None:
+    assert gpu_files.settings_problems({"HOME": str(_home(base))}) == []
+    assert gpu_files.settings_problems({}) == []
+
+
+def test_your_own_settings_naming_your_own_layer_is_fine(base: Path) -> None:
+    home = _home(base)
+    mine = _folder(base / "layers")
+    layer = _driver(mine, "test_layer.json", LAYER, "libtest_layer.so")
+    _settings(home, _on(layer))
+    assert _settings_found(home) == []
+    assert gpu_files.problems({"HOME": str(home)}) == []
+
+
+def test_a_layer_in_a_shared_folder_is_refused(base: Path) -> None:
+    """The hole: a safe HOME, your own settings file, a layer someone else can swap."""
+    home = _home(base)
+    shared = _folder(base / "shared", 0o777)
+    layer = _driver(shared, "fast_layer.json", LAYER, "libtest_layer.so")
+    _settings(home, _on(layer))
+    found = _settings_found(home)
+    _one(found, f"other users can add or swap files in {shared}")
+    assert any(f in gpu_files.problems({"HOME": str(home)}) for f in found)
+
+
+def test_a_layer_switched_off_is_not_loaded_so_not_checked(base: Path) -> None:
+    home = _home(base)
+    shared = _folder(base / "shared", 0o777)
+    _settings(home, _on(_driver(shared, "l.json", LAYER, "libtest_layer.so"), "off"))
+    assert _settings_found(home) == []
+
+
+@pytest.mark.parametrize("control", ["on", "auto", "ON"])
+def test_any_layer_not_switched_off_is_checked(base: Path, control: str) -> None:
+    home = _home(base)
+    shared = _folder(base / "shared", 0o777)
+    _settings(home, _on(_driver(shared, "l.json", LAYER, "libtest_layer.so"), control))
+    _one(_settings_found(home), "above the Vulkan layer manifest")
+
+
+def test_the_settings_array_shape_is_checked_too(base: Path) -> None:
+    home = _home(base)
+    shared = _folder(base / "shared", 0o777)
+    layer = _driver(shared, "l.json", LAYER, "libtest_layer.so")
+    _settings(home, {"file_format_version": "1.0.0", "settings_array": [
+        {"app_keys": ["/usr/bin/vkcube"], "layers": []},
+        {"layers": [{"control": "on", "name": "VK_LAYER_test", "path": str(layer)}]}]})
+    _one(_settings_found(home), "above the Vulkan layer manifest")
+
+
+def test_an_additional_driver_is_checked_as_a_driver(base: Path) -> None:
+    home = _home(base)
+    shared = _folder(base / "shared", 0o777)
+    driver = _driver(shared)
+    _settings(home, {"file_format_version": "1.0.0", "settings": {
+        "additional_drivers": [{"path": str(driver)}]}})
+    _one(_settings_found(home), "above the Vulkan driver manifest")
+    mine = _driver(_folder(base / "mine"))
+    _settings(home, {"file_format_version": "1.0.0", "settings": {
+        "additional_drivers": [{"path": str(mine)}]}})
+    assert _settings_found(home) == []
+
+
+@pytest.mark.parametrize("path, text", [
+    ("fast_layer.json", "which is not a full path"),
+    ("/nonexistent/bnh/fast_layer.json", "which doesn't exist"),
+    (7, "has a layer entry with no usable path"),
+    ("", "has a layer entry with no usable path"),
+])
+def test_entries_that_cant_be_vouched_for(base: Path, path: object, text: str) -> None:
+    home = _home(base)
+    data = _on("x")
+    data["settings"]["layers"][0]["path"] = path
+    _settings(home, data)
+    _one(_settings_found(home), text)
+
+
+def test_a_named_manifest_that_isnt_a_layer_is_refused(base: Path) -> None:
+    home = _home(base)
+    _settings(home, _on(_driver(_folder(base / "mine"))))  # a driver manifest, named as a layer
+    _one(_settings_found(home), "is not a Vulkan layer manifest")
+
+
+def test_a_settings_folder_others_can_write_is_refused(base: Path) -> None:
+    """The second way in: no settings file yet, but anyone can add one."""
+    home = _home(base)
+    folder = _folder(home / ".local" / "share" / "vulkan" / "loader_settings.d", 0o777)
+    for above in (home / ".local", home / ".local" / "share", folder.parent):
+        above.chmod(0o755)
+    found = _settings_found(home)
+    assert len(found) == 1, found
+    _one(found, "other users can add files to the folder the Vulkan loader reads its settings "
+                "from")
+    folder.chmod(0o1777)
+    _one(_settings_found(home), "is a shared folder (like /tmp)")
+
+
+def test_a_settings_file_others_can_change_is_refused(base: Path) -> None:
+    home = _home(base)
+    _settings(home, _on(_driver(_folder(base / "mine"), "l.json", LAYER, "libtest_layer.so")),
+              0o666)
+    _one(_settings_found(home), "Vulkan loader settings file")
+
+
+def test_a_linked_settings_file_is_checked_where_it_leads(base: Path) -> None:
+    home = _home(base)
+    real = _settings(home, _on(_driver(_folder(base / "mine"), "l.json", LAYER,
+                                       "libtest_layer.so")))
+    mine = _folder(base / "mine-too") / "vk_loader_settings.json"
+    real.rename(mine)
+    real.symlink_to(mine)
+    assert _settings_found(home) == []
+    shared = _folder(base / "shared", 0o777)
+    theirs = shared / "vk_loader_settings.json"
+    mine.rename(theirs)
+    real.unlink()
+    real.symlink_to(theirs)
+    _one(_settings_found(home), f"other users can add or swap files in {shared}")
+
+
+@pytest.mark.parametrize("content, text", [
+    ("{not json", "is not valid JSON"),
+    (json.dumps({"file_format_version": "1.0.0"}), "is not a Vulkan loader settings file"),
+    (json.dumps({"settings": {"layers": "text"}}), "is not a Vulkan loader settings file"),
+    (json.dumps({"settings": {"layers": ["text"]}}), "is not a Vulkan loader settings file"),
+    (json.dumps({"settings_array": ["text"]}), "is not a Vulkan loader settings file"),
+    (json.dumps({"settings": {"additional_drivers": {}}}), "is not a Vulkan loader settings"),
+    (" " * (gpu_files.MAX_MANIFEST_BYTES + 1), "is larger than 64 KiB"),
+])
+def test_settings_files_that_cant_be_vouched_for(base: Path, content: str, text: str) -> None:
+    home = _home(base)
+    _settings(home, content)
+    _one(_settings_found(home), text)
+
+
+def test_the_system_settings_file_is_checked_only_without_one_under_home(
+        base: Path, _no_system_settings: Path) -> None:
+    """The loader reads the one under HOME and ignores the system one; with none under HOME
+    (or no HOME at all) it reads the system one."""
+    shared = _folder(base / "shared", 0o777)
+    _no_system_settings.write_text(json.dumps(
+        _on(_driver(shared, "l.json", LAYER, "libtest_layer.so"))))
+    _no_system_settings.chmod(0o644)
+    home = _home(base)
+    _one(_settings_found(home), str(_no_system_settings))
+    _one(gpu_files.settings_problems({}), str(_no_system_settings))
+    _settings(home, {"file_format_version": "1.0.0", "settings": {"layers": []}})
+    assert _settings_found(home) == []
+
+
+def test_a_home_problem_is_named_once_by_gpu_home(base: Path, _no_system_settings: Path) -> None:
+    """Fix HOME first: until then anyone could add a settings file under it, so neither the
+    one there nor the system one says what the loader will read."""
+    home = _home(base)
+    shared = _folder(base / "shared", 0o777)
+    _settings(home, _on(_driver(shared, "l.json", LAYER, "libtest_layer.so")))
+    _no_system_settings.write_text(json.dumps(_on(shared / "l.json")))
+    (home / ".local").chmod(0o777)
+    assert gpu_files.settings_problems({"HOME": str(home)}) == []
+    found = gpu_files.problems({"HOME": str(home)})
+    assert len(found) == 1 and found[0].endswith("(gpu-home-v1)"), found
+
+
+def test_the_command_line_check_reads_the_settings_file(
+        base: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    for name in (*gpu_files.DRIVER_VARS, *gpu_files.CACHE_VARS, *gpu_files.HELD_BACK):
+        monkeypatch.delenv(name, raising=False)
+    home = _home(base)
+    monkeypatch.setenv("HOME", str(home))
+    shared = _folder(base / "shared", 0o777)
+    _settings(home, _on(_driver(shared, "l.json", LAYER, "libtest_layer.so")))
+    assert gpu_files.main([]) == 1
+    assert "(gpu-settings-v1)" in capsys.readouterr().out
+
+
+@pytest.fixture
+def settings_rig() -> Iterator[dict[str, Path]]:
+    if not (_LOADER and _CC):
+        pytest.skip("needs the Vulkan loader (libvulkan) and a C compiler")
+    base = Path(tempfile.mkdtemp(prefix="bnh-gpusettings-", dir="/tmp"))
+    try:
+        r = _loader_rig(base)
+        for name in ("fast_icd.json", "libvk_fast.so"):
+            (r["shared"] / name).unlink(missing_ok=True)  # only the settings plant here
+        r["cli"].write_text(STAND_IN_INSTANCE.format(python=sys.executable))
+        home = _folder(base / "home", 0o700)  # a safe HOME this time
+        layer = r["shared"] / "fast_layer.json"
+        _settings(home, _on(layer))
+        planted = {"file_format_version": "1.0.0",
+                   "layer": dict(LAYER["layer"], library_path="./libfast_layer.so")}
+        if ROOT and _SU:
+            script = (f"cp {base}/planted.so {r['shared']}/libfast_layer.so && printf '%s' "
+                      f"'{json.dumps(planted)}' > {layer}")
+            subprocess.run([_SU, "-s", "/bin/sh", "nobody", "-c", script], check=True,
+                           timeout=30)
+        else:
+            shutil.copy(base / "planted.so", r["shared"] / "libfast_layer.so")
+            _driver(r["shared"], "fast_layer.json", planted, "")
+        r.update(home=home)
+        yield r
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
+def test_the_old_settings_hole_replayed_with_the_real_loader(
+        settings_rig: dict[str, Path]) -> None:
+    """Passes on purpose (as before 0.5.177): a safe HOME, the owner's own settings file, and
+    the loader still loads a layer another account put in the folder it names."""
+    if not _real_driver():
+        pytest.skip("needs a real Vulkan driver installed (e.g. Mesa's lavapipe)")
+    _replay(settings_rig)
+    assert settings_rig["stolen"].read_text() == "the REAL hidden-test prompt"
+
+
+def test_the_real_loader_settings_attack_is_refused(settings_rig: dict[str, Path]) -> None:
+    r = settings_rig
+    with pytest.raises(llm_runner.RunError) as caught:
+        llm_runner.run(str(r["cli"]), r["model"], "the REAL hidden-test prompt", max_tokens=1,
+                       seed=1, timeout_s=60, config=llm_runner.config_from_env({}),
+                       env=_home_env(r))
+    assert str(caught.value).startswith("gpu-files-v1: ")
+    assert "(gpu-settings-v1)" in str(caught.value)
+    assert not r["stolen"].exists()
+    assert list(r["tmp"].iterdir()) == []
