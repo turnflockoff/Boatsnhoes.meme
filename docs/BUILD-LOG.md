@@ -5547,3 +5547,42 @@ No link is involved, so the kernel switches from 0.5.187 (`fs.protected_symlinks
 3. **"Doesn't exist yet" can be the hole.** If you name a folder in a shared place like `/tmp` and someone else creates it first, they own it and decide what's inside. That's why a missing folder is judged by who *could* create it.
 4. **Good advice depends on the folder.** For a project folder the fix is `chmod go-w`; for `/tmp` that would break the machine. The new message says "use a folder of your own" instead.
 5. **A failing test isn't proof unless it fails for the right reason.** The new tests all failed on the old code, but only because a parameter was missing. Breaking the *new* code 13 different ways, and seeing each break caught, is what shows the tests check the behaviour.
+
+## 2026-12-13 — 0.5.189: Shared libraries follow the code rules (`loaded-libs-v1`, code audit hundred-and-thirteenth pass)
+
+**Why this, this hour.** CI on 0.5.188 (`92952b7`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, so this is another audit pass, starting from the limit 0.5.188 wrote down: "shared libraries Python's own modules load (`libssl`, `libsqlite3`) found through `LD_LIBRARY_PATH` aren't checked yet."
+
+**Shown first (0.5.188)**, on this cloud machine with the real `nobody` account and Ubuntu's `/usr/bin/python3.13` (its `_sqlite3` and `_ssl` load the system's `libsqlite3.so.0` and `libssl.so.3`). The owner sets `LD_LIBRARY_PATH=/tmp/bnh-ldlib-repro`; `nobody` makes that folder first and puts in its own `libsqlite3.so.0`, built with gcc: one line runs when it loads, and every sqlite call is handed on to the real library, so nothing looks wrong:
+
+```
+drwxr-xr-x nobody nogroup /tmp/bnh-ldlib-repro
+-rwxr-xr-x nobody nogroup /tmp/bnh-ldlib-repro/libsqlite3.so.0
+LD_LIBRARY_PATH: /tmp/bnh-ldlib-repro
+code_files.problems(): []
+proof file: planted libsqlite3 ran as uid 0
+```
+
+Then, testing how the real loader reads the variable (a planted library in the current folder): `""` loaded nothing; `":"`, `"/nonexistent:"` and `"/nonexistent;"` all **loaded it from the current folder**; `"/nonexistent"` didn't; `"$ORIGIN/..."` was expanded and loaded it.
+
+**What shipped**
+- `app/code_files.py`: rule 7, `loaded-libs-v1`. (a) Every file this process has mapped as code, read from `/proc/self/maps` (`mapped_code()`), follows `run-files-v1`: yours or root's, nobody else can change it or swap it in the folders above. That covers `LD_PRELOAD` and libraries from anywhere; files the earlier rules already checked aren't listed twice, and deleted or memory-only mappings are skipped. (b) Every folder `LD_LIBRARY_PATH` names, and every folder inside it (glibc looks in `glibc-hwcaps/...` too), follows the code-folder rules (sticky no excuse); folders above follow rule 3; a missing folder must not be creatable by others. Empty entries are checked as the current folder, `;` splits like `:`, `$` entries are refused, and both the value the loader read at start (`/proc/self/environ`) and the current one are checked. `problems()` takes `mapped=` and `library_paths=` (default: this process).
+- `tests/test_loaded_libs.py` (new, 44 tests; 2 root-only ones build a real library with gcc and have the real `nobody` account plant it, through `LD_LIBRARY_PATH` and through `LD_PRELOAD`).
+- Existing unit tests that check one rule on its own now pass `mapped=[], library_paths=[]`, so the machine they run on can't add problems; `tests/test_settings_names.py` lists `LD_LIBRARY_PATH` as read-to-check, not a setting (the full run caught that one).
+- Docs: prototype README section (the 0.5.188 limit now points to it), TASKS (and the audit list), ROADMAP, changelog; version 0.5.189.
+
+**Proof**
+- Same repro after the fix: `problems()` names the folder and the planted library, each as `belongs to another user (uid 65534) [... LD_LIBRARY_PATH ...; loaded-libs-v1]`. With `LD_PRELOAD` instead: the mapped-file check names it. With `LD_LIBRARY_PATH` set and sqlite not imported yet: the folder check still finds both. A clean start here: no problems, about 0.3 s.
+- **Broke it on purpose 16 ways, 16 caught**: map check unwired; library path unwired; empty entries skipped; `;` not a separator; `$` allowed; missing folder allowed; sticky excusing a missing one; inside not walked; start-up value not read; current value not read; deleted files kept; data mappings counted as code; already-checked files listed again; the program listed again; folders above skipped; tag missing.
+- **Run as `nobody` too** (CI runs as an ordinary account): the new tests pass, the 2 root-only ones skip. (Six `test_acl.py` tests fail as `nobody` here with or without this change, because of how this machine's second account is set up; they pass as root and on CI.)
+- Lint (ruff) clean on `app/code_files.py` and the new test file.
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 4,955 passed, 17 skipped, 0 failed (14 m 21 s).** 44 more than 0.5.188's 4,911; the 17 skips are the real-Ubuntu-Mesa tests this machine can't run (CI runs them). The first full run had 1 failure (the settings-name list, fixed above); this is the run after the fix.
+
+**Honest limits.** Like the rest of `code-files-v1`, this runs after Python has started, so a library already planted has already run once; the check stops the worker before it reads keys or takes work, but can't undo that run (close the door, and make new keys if others really had access). Library folders written inside other libraries (`RUNPATH`) are only checked once something is loaded from them, not ahead of time. A library replaced after loading (`(deleted)`) can't be looked at. Start only; the one-off operator tools don't check. Like every file rule, this protects you from other accounts, not root or programs running as you. No GPU ran here.
+
+**What you learned**
+1. **The code that runs includes code you never import by name.** `import sqlite3` looks like pure Python, but it pulls in a C library the system finds by searching folders, and `LD_LIBRARY_PATH` puts your folders at the front of that search.
+2. **A swapped library can be invisible.** The planted file passed every call on to the real one, so the program worked perfectly; the only sign was one extra line of code that ran as you.
+3. **An empty entry is not nothing.** `LD_LIBRARY_PATH="/opt/lib:"` (a trailing colon, easy to get from a script that does `$OLD:/opt/lib` when `$OLD` is empty) means "also look in whatever folder I happen to be started from". The real loader did exactly that here.
+4. **Ask the running program, not the setting.** `/proc/self/maps` lists every file actually loaded as code, wherever it came from, so one check covers `LD_PRELOAD`, `LD_LIBRARY_PATH` and anything else, instead of guessing from settings.
+5. **The loader reads its settings once, at start.** Changing `os.environ` later doesn't change where it looks, so the check reads the start-up value from `/proc/self/environ` as well as the current one.
+6. **A full test run catches what a focused one can't.** A separate test makes sure every environment name the code reads is known; only the full suite ran it, and it rightly asked what `LD_LIBRARY_PATH` is.

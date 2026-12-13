@@ -61,7 +61,7 @@ def check(base: Path, *extra: Path) -> list[str]:
     site = base / "venv" / "lib" / "python3.13" / "site-packages"
     return code_files.problems([str(base / "proj"), str(site), *map(str, extra)],
                                executable=str(base / "venv" / "bin" / "python"),
-                               prefix=str(base / "venv"))
+                               prefix=str(base / "venv"), mapped=[], library_paths=[])
 
 
 def as_someone_else(monkeypatch: pytest.MonkeyPatch, path: Path) -> None:
@@ -258,7 +258,8 @@ def test_many_open_files_become_one_line_but_planted_ones_stay_listed(monkeypatc
     if os.geteuid() != 0:
         pytest.skip("needs a file owned by another account")
     os.chown(planted, 65534, 65534)
-    found = code_files.problems([str(proj)], executable="", prefix=str(tree / "none"))
+    found = code_files.problems([str(proj)], executable="", prefix=str(tree / "none"),
+                                mapped=[], library_paths=[])
     assert len(found) == 2, found
     assert f"{planted}, which Python may load, belongs to another user" in found[0]
     assert f"run: chmod -R go-w {proj}" in found[1]

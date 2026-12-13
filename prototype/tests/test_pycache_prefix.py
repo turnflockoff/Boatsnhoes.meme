@@ -58,7 +58,8 @@ def make_prefix(base: Path) -> Path:
 def check(prefix: Path | str | None) -> list[str]:
     """Only the cache folder: no path entries, no program, no venv."""
     return code_files.problems([], executable="", prefix="/nonexistent-venv",
-                               cache_prefix=None if prefix is None else str(prefix))
+                               cache_prefix=None if prefix is None else str(prefix),
+                               mapped=[], library_paths=[])
 
 
 def as_someone_else(monkeypatch: pytest.MonkeyPatch, path: Path) -> None:
@@ -236,10 +237,12 @@ def test_the_default_is_this_process_s_prefix(monkeypatch, base: Path) -> None:
     prefix = make_prefix(base)
     prefix.chmod(0o777)
     monkeypatch.setattr(sys, "pycache_prefix", str(prefix))
-    found = code_files.problems([], executable="", prefix="/nonexistent-venv")
+    found = code_files.problems([], executable="", prefix="/nonexistent-venv", mapped=[],
+                                library_paths=[])
     assert any(f"other users can add files to {prefix}" in p and TAG in p for p in found)
     monkeypatch.setattr(sys, "pycache_prefix", None)
-    assert code_files.problems([], executable="", prefix="/nonexistent-venv") == []
+    assert code_files.problems([], executable="", prefix="/nonexistent-venv", mapped=[],
+                               library_paths=[]) == []
 
 
 def test_the_prefix_is_checked_with_the_rest(monkeypatch, base: Path) -> None:
@@ -250,7 +253,7 @@ def test_the_prefix_is_checked_with_the_rest(monkeypatch, base: Path) -> None:
     prefix = make_prefix(base)
     prefix.chmod(0o777)
     found = code_files.problems([str(code)], executable="", prefix="/nonexistent-venv",
-                                cache_prefix=str(prefix))
+                                cache_prefix=str(prefix), mapped=[], library_paths=[])
     assert any(f"other users can add files to {code}," in p and TAG not in p for p in found)
     assert any(f"other users can add files to {prefix}," in p and TAG in p for p in found)
 

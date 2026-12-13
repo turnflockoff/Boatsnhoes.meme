@@ -1967,6 +1967,32 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## Shared libraries follow the code rules (0.5.189, `loaded-libs-v1`)
+
+Code audit, hundred-and-thirteenth pass: the limit 0.5.188 left. Python's own modules load system libraries: on Ubuntu's Python, `import sqlite3` loads `libsqlite3.so.0` and `import ssl` loads `libssl.so.3`. The system loader looks for those first in every folder `LD_LIBRARY_PATH` names. None of those folders, and none of the library files, are on `sys.path`, so `code-files-v1` never looked at them.
+
+**Shown first (0.5.188)**, on this cloud machine with the real `nobody` account and Ubuntu's `/usr/bin/python3.13`. The owner set `LD_LIBRARY_PATH=/tmp/bnh-ldlib-repro`; `nobody` made that folder first and put its own `libsqlite3.so.0` in it. The library runs one line of its own code when loaded and then hands every call on to the real library, so sqlite works and nothing looks wrong:
+
+```
+LD_LIBRARY_PATH: /tmp/bnh-ldlib-repro
+code_files.problems(): []
+proof file: planted libsqlite3 ran as uid 0
+```
+
+Also seen with the real loader while working out the rule: `LD_LIBRARY_PATH=":"`, `"/nonexistent:"` and `"/nonexistent;"` all loaded a library from **the folder the program was started in** (an empty entry means "here", and `;` separates entries too), and `$ORIGIN/...` was expanded to a folder next to the program. An empty value loaded nothing.
+
+**Now (rule 7 in `app/code_files.py`):**
+- **7a, libraries already loaded:** every file this process has mapped as code (read from `/proc/self/maps`, so it covers `LD_PRELOAD` and anything else, wherever it came from) follows `run-files-v1`: yours or root's, nobody else can change it, and nobody else can swap it in the folders above. Files the earlier rules already checked (the Python program, files in walked code folders) aren't listed twice; files replaced since they were loaded (`(deleted)`, as after a system update) and memory-only mappings are skipped.
+- **7b, libraries loaded later:** every folder `LD_LIBRARY_PATH` names, and every folder inside it (glibc also looks in `glibc-hwcaps/x86-64-v3` and similar), follows rules 1 and 2 (nobody else can add or change files, the sticky bit is no excuse, since adding a new `libsqlite3.so.0` is the attack); folders above follow rule 3; a folder that doesn't exist yet must not be creatable by others. Empty entries are checked as the current folder; entries with `$` are refused (fix: write the folder out in full). Both the value the loader read when Python started (`/proc/self/environ`) and the current `os.environ` value are checked.
+
+Problems carry `[loaded-libs-v1]` (and say which `LD_LIBRARY_PATH` folder they're about). The worker and coordinator check at start with the rest of `code-files-v1`; `python -m app.code_files` reports it too (CI runs it on GitHub's Python).
+
+The same repro after the fix: `problems()` names the folder `/tmp/bnh-ldlib-repro` and the planted `libsqlite3.so.0` as belonging to another user (uid 65534). With `LD_PRELOAD` pointing at the planted file instead, rule 7a names it. With `LD_LIBRARY_PATH` set but sqlite not imported yet, rule 7b still finds both. A clean start here: no problems, about 0.3 s.
+
+**Proof:** `tests/test_loaded_libs.py`, 44 tests (two root-only tests build a real library with gcc, have the real `nobody` account plant it, and show both that the owner's Python really runs it, through `LD_LIBRARY_PATH` and through `LD_PRELOAD`, and that the check names it). 16 deliberate breaks of the new code (map check unwired; library path unwired; empty entries skipped; `;` not a separator; `$` allowed; a missing folder allowed; sticky excusing a missing one; inside not walked; start-up value not read; current value not read; deleted files kept; data mappings counted as code; already-checked files listed again; the program listed again; folders above skipped; tag missing), **16 caught**. Also run as `nobody` (CI runs as an ordinary account): the new tests pass, the root-only ones skip.
+
+**Limits:** like the rest of `code-files-v1`, it runs after Python has started, so a library already planted has already run once; it stops the worker before keys and work but can't undo that run (close the door, and make new keys if others really had access). Folders named inside other libraries (`RUNPATH`/`RPATH`) are only checked once something from them is loaded (7a), not ahead of time. A library replaced after loading can't be looked at. Start only; only the worker and coordinator check. Guards against *other accounts*, not root or anything running as you. Nothing ran on a GPU.
+
 ## The bytecode cache folder follows the code rules (0.5.188, `pycache-prefix-v1`)
 
 Code audit, hundred-and-twelfth pass, back from Mesa to the worker's own Python. `code-files-v1` (0.5.138) checks every folder on `sys.path`, because Python runs any `.pyc` there whose header matches the source. But with `PYTHONPYCACHEPREFIX` set (or `python -X pycache_prefix=...`), Python keeps **all** its `.pyc` files in a mirror tree under that one folder instead of in `__pycache__` beside the code, and reads them from there. That folder is not on `sys.path`, so nothing checked it.
@@ -1987,7 +2013,7 @@ The same repro after the fix: `python -m app.code_files` exits 1 with 7 problems
 
 **Proof:** `tests/test_pycache_prefix.py`, 24 tests (one root-only test replays it with the real `nobody` account: the owner's Python really runs the planted cache, the old check returns nothing, the new one names both). 13 deliberate breaks of the new code (unwired; `sys.pycache_prefix` ignored; inside not walked; folders above skipped; no folding; a missing folder allowed; sticky excusing a missing one; another account's parent allowed; default access lists ignored; nearest existing folder not searched; relative not made absolute; tag missing; a file walked as a folder), **13 caught**. Also run as `nobody` (CI runs as an ordinary account): 53 passed, the 3 root-only tests skipped.
 
-**Limits:** the same as `code-files-v1`: it runs after Python has started, so a cache already planted has already run once; it stops the worker before keys and work, it can't undo that run (close the door, and make new keys if others really had access). Start only. Only the worker and coordinator check; the one-off operator tools don't. Shared libraries Python's own modules load (`libssl`, `libsqlite3`) found through `LD_LIBRARY_PATH` in the worker's environment aren't checked yet: a possible next pass. Guards against *other accounts*, not root or anything running as you. Nothing ran on a GPU.
+**Limits:** the same as `code-files-v1`: it runs after Python has started, so a cache already planted has already run once; it stops the worker before keys and work, it can't undo that run (close the door, and make new keys if others really had access). Start only. Only the worker and coordinator check; the one-off operator tools don't. Shared libraries Python's own modules load (`libssl`, `libsqlite3`) found through `LD_LIBRARY_PATH` weren't checked: done in 0.5.189 (`loaded-libs-v1`, above). Guards against *other accounts*, not root or anything running as you. Nothing ran on a GPU.
 
 ## A recording checks /tmp when a Mesa setting writes there (0.5.187, `record-tmp-v1`)
 

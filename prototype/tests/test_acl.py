@@ -219,7 +219,8 @@ def test_code_files_file_and_default_list_are_found(tmp_path: Path, monkeypatch)
             return access((acl.USER, 7, STRANGER))
         return None
     monkeypatch.setattr(acl, "read", fake)
-    found = code_files.problems([str(proj)], executable="", prefix=str(tmp_path / "none"))
+    found = code_files.problems([str(proj)], executable="", prefix=str(tmp_path / "none"),
+                                mapped=[], library_paths=[])
     assert any(p.startswith(f"other users can change {screen}") for p in found)
     assert any(p.startswith(f"new files made in {proj / 'app'}") and "setfacl -k" in p
                for p in found)
@@ -233,7 +234,8 @@ def test_many_default_lists_fold_into_one_line(tmp_path: Path, monkeypatch) -> N
         path.chmod(0o755)
     monkeypatch.setattr(acl, "read", lambda where, name=acl.ACCESS:
                         access((acl.USER, 7, STRANGER)) if name == acl.DEFAULT else None)
-    found = code_files.problems([str(proj)], executable="", prefix=str(tmp_path / "none"))
+    found = code_files.problems([str(proj)], executable="", prefix=str(tmp_path / "none"),
+                                mapped=[], library_paths=[])
     folded = [p for p in found if "setfacl -R -k" in p]
     assert len(folded) == 1 and "6 folders" in folded[0]
     assert not any("setfacl -k " in p for p in found)
@@ -281,9 +283,12 @@ def test_real_default_list_on_a_code_folder_is_found(tmp_path: Path) -> None:
     proj.mkdir()
     tmp_path.chmod(0o755)
     proj.chmod(0o755)
-    assert code_files.problems([str(proj)], executable="", prefix=str(tmp_path / "x")) == []
+    assert code_files.problems([str(proj)], executable="", prefix=str(tmp_path / "x"),
+                               mapped=[], library_paths=[]) == []
     _setfacl("-d", "-m", f"u:{STRANGER}:rwx", str(proj))
-    found = code_files.problems([str(proj)], executable="", prefix=str(tmp_path / "x"))
+    found = code_files.problems([str(proj)], executable="", prefix=str(tmp_path / "x"),
+                                mapped=[], library_paths=[])
     assert any(p.startswith(f"new files made in {proj}") for p in found)
     _setfacl("-k", str(proj))  # the printed fix
-    assert code_files.problems([str(proj)], executable="", prefix=str(tmp_path / "x")) == []
+    assert code_files.problems([str(proj)], executable="", prefix=str(tmp_path / "x"),
+                               mapped=[], library_paths=[]) == []

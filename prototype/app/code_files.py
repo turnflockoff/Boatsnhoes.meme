@@ -55,6 +55,29 @@ The rules, checked when the worker or coordinator starts (problems stop it, with
      counts, since making it is the attack). A relative setting is read from the folder
      the program runs in, as Python does. A setting that names a file is harmless (Python
      can't keep caches there) and is skipped.
+  7. **Shared libraries** (`loaded-libs-v1`, code audit hundred-and-thirteenth pass,
+     0.5.189). Python's own modules load system libraries (`_sqlite3` loads
+     `libsqlite3.so.0`, `_ssl` loads `libssl.so.3` on Ubuntu's Python), and the system
+     loader looks for them first in the folders `LD_LIBRARY_PATH` names. None of those
+     folders is on `sys.path`, so rules 1-6 never looked. Found on 0.5.188 with the real
+     `nobody` account and Ubuntu's `/usr/bin/python3.13`: the owner set
+     `LD_LIBRARY_PATH=/tmp/bnh-ldlib-repro`, a folder `nobody` made; `nobody` put its own
+     `libsqlite3.so.0` there (it passes every call on to the real one, so nothing looks
+     wrong); `import sqlite3` ran `nobody`'s code as the owner (uid 0) and `problems()`
+     returned nothing. Now:
+       a. **every file this process has mapped as code** (read from `/proc/self/maps`:
+          libraries already loaded, wherever they came from, `LD_PRELOAD` included)
+          follows `run-files-v1` (yours or root's, nobody else can change it or swap it
+          in the folders above), except files rules 1-5 already checked;
+       b. **every folder `LD_LIBRARY_PATH` names** (for libraries loaded later) and every
+          folder inside it (the loader also looks in `glibc-hwcaps/...` subfolders)
+          follows rules 1 and 2, folders above it rule 3, and one that doesn't exist yet
+          must not be creatable by others (a sticky `/tmp` is no excuse). An empty entry
+          (`a::b`, a leading or trailing `:` or `;`) means **the current folder** to the
+          loader, so it is checked as that; an entry with `$` (`$ORIGIN`, `$LIB`,
+          `$PLATFORM`) is refused, since what it expands to can't be checked from here.
+          Both the value the loader read when Python started (`/proc/self/environ`) and
+          the current one are checked.
 
 "Nobody else" uses the same rule as `env-file-v1`: group bits count only when the group
 holds another account. Messages name paths (printable ASCII, cut short) and the fix.
@@ -65,7 +88,9 @@ Honest limits: this runs **after** Python has started and loaded the modules it 
 code that was already planted has already run once; the check makes sure the open door is
 found and the program stops before it reads keys or takes work, but it can't undo that run.
 Close the door (`chmod go-w ...`) and, if others really had access, treat keys on that
-machine as seen. It guards against *other accounts*, not root or anything running as you.
+machine as seen. A library file replaced after it was loaded (`(deleted)` in the map, as
+after a system update) can't be looked at and is skipped; library folders named inside
+other libraries (`RUNPATH`) are only checked once something from them is loaded. It guards against *other accounts*, not root or anything running as you.
 It runs at start only (about 0.2 s here, even for a Python with ~46,000 code files on
 its path), not before every job. Only the worker and coordinator check it, not the one-off
 operator tools. Windows keeps permissions differently; there nothing is checked.
@@ -167,7 +192,9 @@ def _above(folder: Path) -> list[str]:
     return found
 
 
-def _walk(root: Path, found: list[str], seen: set[str]) -> None:
+def _walk(root: Path, found: list[str], seen: set[str],
+          too_many: str = "which Python loads code from; start the program from its own "
+                          "project folder") -> None:
     """Rules 1 and 2 on `root` and everything under it (hidden folders skipped). A link
     inside is checked where it points; a linked folder is walked as a root of its own."""
     queue = [root]
@@ -192,9 +219,8 @@ def _walk(root: Path, found: list[str], seen: set[str]) -> None:
         for entry in entries:
             count += 1
             if count > MAX_ENTRIES:
-                found.append(f"more than {MAX_ENTRIES:,} files under {_shown(root)}, which "
-                             f"Python loads code from; start the program from its own "
-                             f"project folder")
+                found.append(f"more than {MAX_ENTRIES:,} files under {_shown(root)}, "
+                             f"{too_many}")
                 return
             path = Path(entry.path)
             try:
@@ -321,15 +347,138 @@ def _cache_prefix_missing(entry: Path) -> list[str]:
     return found + [f"{p} [{_PYCACHE_WHAT}; {PYCACHE_RULE}]" for p in _above(parent)]
 
 
+LIBS_RULE = "loaded-libs-v1"
+_LIB_WHAT = "shared library loaded into this Python"
+_LIBPATH_WHAT = ("a folder LD_LIBRARY_PATH tells the system loader to load libraries from "
+                 "before the system's own")
+_LIBPATH_FIX = "write it out in full, or unset LD_LIBRARY_PATH"
+# Map names that are not files anyone could swap: the kernel's own areas and memory files.
+_NOT_FILES = ("/memfd:", "/dev/", "/SYSV", "/anon_hugepage", "/proc/", "/[")
+
+
+def mapped_code(maps_text: str) -> list[str]:
+    """Rule 7a: the files a `/proc/<pid>/maps` text shows mapped as code (an `x` in the
+    permissions), each once, in order. Kernel areas (`[vdso]`), anonymous memory, memory
+    files and files deleted since they were mapped are left out."""
+    found: list[str] = []
+    for line in maps_text.splitlines():
+        parts = line.split(None, 5)
+        if len(parts) < 6 or "x" not in parts[1]:
+            continue
+        name = parts[5]
+        if not name.startswith("/") or name.startswith(_NOT_FILES):
+            continue
+        if name.endswith(" (deleted)"):
+            continue  # replaced since it was loaded (a system update): nothing to look at
+        found.append(name)
+    return list(dict.fromkeys(found))
+
+
+def _this_mapped() -> list[str]:
+    try:
+        with open("/proc/self/maps", encoding="utf-8", errors="surrogateescape") as f:
+            return mapped_code(f.read())
+    except OSError:
+        return []  # no /proc (macOS, some sandboxes): nothing to read
+
+
+def _this_library_paths() -> list[str]:
+    """LD_LIBRARY_PATH as the loader read it when this process started (the start-up
+    environment in /proc/self/environ) and as it is now, each value once."""
+    values: list[str] = []
+    try:
+        with open("/proc/self/environ", "rb") as f:
+            for item in f.read().split(b"\0"):
+                if item.startswith(b"LD_LIBRARY_PATH="):
+                    values.append(os.fsdecode(item[len(b"LD_LIBRARY_PATH="):]))
+    except OSError:
+        pass
+    now = os.environ.get("LD_LIBRARY_PATH")
+    if now is not None:
+        values.append(now)
+    return list(dict.fromkeys(values))
+
+
+def _mapped_problems(mapped: Iterable[str], seen: set[str], skip: set[str]) -> list[str]:
+    """Rule 7a: each mapped file not already checked follows `run-files-v1`."""
+    found: list[str] = []
+    for name in mapped:
+        real = os.path.realpath(name)
+        if real in skip or os.path.dirname(real) in seen:
+            continue  # the Python program, or a file in a folder rules 1-2 walked
+        found.extend(f"{p} [{LIBS_RULE}]" for p in run_files.problems(name, _LIB_WHAT))
+    return found
+
+
+def _library_path(raw: str, seen: set[str]) -> list[str]:
+    """Rule 7b: every folder one LD_LIBRARY_PATH value names. The loader splits on `:` and
+    `;`, and reads an empty entry as the current folder; an empty value names nothing."""
+    if not raw:
+        return []
+    found: list[str] = []
+    for part in raw.replace(";", ":").split(":"):
+        if "$" in part:
+            found.append(f"LD_LIBRARY_PATH names {_shown(part)}, which the loader expands "
+                         f"($ORIGIN, $LIB, $PLATFORM) to a folder this check can't be sure "
+                         f"of; {_LIBPATH_FIX} ({LIBS_RULE})")
+            continue
+        entry = Path(os.path.abspath(part or os.curdir))
+        empty = " (an empty entry: the current folder)" if not part else ""
+        tag = f" [{_LIBPATH_WHAT}{empty}; {LIBS_RULE}]"
+        try:
+            info = os.stat(entry)
+        except FileNotFoundError:
+            found.extend(_library_folder_missing(entry, tag))
+            continue
+        except OSError:
+            continue
+        if not stat.S_ISDIR(info.st_mode):
+            continue  # the loader looks for libraries only inside folders
+        inside: list[str] = []
+        _walk(entry, inside, seen, too_many="which LD_LIBRARY_PATH names; point it at a "
+                                            "folder that holds only the libraries you need")
+        found.extend(p + tag for p in _above(entry) + _fold(entry, inside))
+    return found
+
+
+def _library_folder_missing(entry: Path, tag: str) -> list[str]:
+    """A missing LD_LIBRARY_PATH folder: whoever can create it first decides which
+    libraries load (a sticky folder like `/tmp` is no excuse)."""
+    parent = entry.parent
+    while not parent.exists() and parent != parent.parent:
+        parent = parent.parent
+    try:
+        info = os.stat(parent)
+    except OSError:
+        return []
+    start = f"LD_LIBRARY_PATH names {_shown(entry)}, which doesn't exist yet, and "
+    found = []
+    if not _ours(info):
+        found.append(f"{start}{_shown(parent)} belongs to another user (uid {info.st_uid}), "
+                     f"who could create it with their own libraries in it; "
+                     f"{_LIBPATH_FIX.replace('write it out in full', 'remove that entry')}")
+    elif _others_write(info, parent):
+        found.append(f"{start}other users can create it first in {_shown(parent)}, with "
+                     f"their own libraries in it; "
+                     f"{_LIBPATH_FIX.replace('write it out in full', 'remove that entry')}")
+    elif _new_files_open(parent, info):
+        found.append(f"{start}new folders made in {_shown(parent)} would be writable by "
+                     f"other users (its default access list says so); "
+                     f"{_LIBPATH_FIX.replace('write it out in full', 'remove that entry')}")
+    return [p + tag for p in found + _above(parent)]
+
+
 _THIS_PROCESS = object()
 
 
 def problems(paths: Iterable[str] | None = None, executable: str | None = None,
              prefix: str | None = None,
-             cache_prefix: str | None | object = _THIS_PROCESS) -> list[str]:
-    """Every rule-1..6 problem, each listed once (empty when nobody else can change the
-    code). Defaults: this process's `sys.path`, `sys.executable`, `sys.prefix` and
-    `sys.pycache_prefix`."""
+             cache_prefix: str | None | object = _THIS_PROCESS,
+             mapped: Iterable[str] | object = _THIS_PROCESS,
+             library_paths: Iterable[str] | object = _THIS_PROCESS) -> list[str]:
+    """Every rule-1..7 problem, each listed once (empty when nobody else can change the
+    code). Defaults: this process's `sys.path`, `sys.executable`, `sys.prefix`,
+    `sys.pycache_prefix`, the files it has mapped as code and its LD_LIBRARY_PATH."""
     if not _POSIX:
         return []
     found: list[str] = []
@@ -364,6 +513,12 @@ def problems(paths: Iterable[str] | None = None, executable: str | None = None,
             found.append(problem)
     raw = sys.pycache_prefix if cache_prefix is _THIS_PROCESS else cache_prefix
     found.extend(_cache_prefix(raw if isinstance(raw, str) else None, seen))
+    values = _this_library_paths() if library_paths is _THIS_PROCESS else library_paths
+    for value in values:  # type: ignore[union-attr]
+        found.extend(_library_path(value, seen))
+    skip = {os.path.realpath(program)} if program else set()
+    maps = _this_mapped() if mapped is _THIS_PROCESS else mapped
+    found.extend(_mapped_problems(maps, seen, skip))  # type: ignore[arg-type]
     return list(dict.fromkeys(found))
 
 

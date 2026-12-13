@@ -250,8 +250,10 @@ def test_the_worker_loads_a_clean_file_and_prints_notes(worker_dotenv, capsys) -
 
 # --- the list of names stays complete -------------------------------------------------
 
-# Read from the environment but set by the system, not by the owner (sudo sets SUDO_USER).
-NOT_SETTINGS = {"SUDO_USER"}
+# Read from the environment but set by the system, not by the owner (sudo sets SUDO_USER),
+# or read only to check it: `code_files` reads LD_LIBRARY_PATH to check the folders the
+# system loader takes libraries from (`loaded-libs-v1`); it is never a project setting.
+NOT_SETTINGS = {"SUDO_USER", "LD_LIBRARY_PATH"}
 
 
 def _reads_environment(func: ast.expr) -> bool:
