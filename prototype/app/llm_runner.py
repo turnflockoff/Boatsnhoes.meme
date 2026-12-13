@@ -113,11 +113,13 @@ def config_from_env(env: Mapping[str, str] | None = None) -> RunnerConfig:
 def child_env(config: RunnerConfig, env: Mapping[str, str] | None = None) -> dict[str, str]:
     """The only environment llama-cli sees. `gpu-files-v1`, `gpu-writes-v1`, `device-order-v1`:
     driver settings that make it read or write files in a place named in them, or change
-    which card a device number names (`gpu_files.HELD_BACK`), are never passed."""
+    which card a device number names (`gpu_files.HELD_BACK`), are never passed.
+    `debug-flags-v1`: nor is a debug flag list naming a flag that writes files."""
     env = os.environ if env is None else env
+    withheld = gpu_files.withheld(env)
     out = {name: value for name, value in env.items()
            if (name in _PASS_NAMES or name.startswith(_PASS_PREFIXES))
-           and name not in gpu_files.HELD_BACK
+           and name not in withheld
            and not settings_names.looks_secret(name)}
     if config.vk_device is not None:
         out["GGML_VK_VISIBLE_DEVICES"] = str(config.vk_device)

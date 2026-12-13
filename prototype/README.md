@@ -1967,6 +1967,41 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## Debug flags that write files never reach llama-cli (0.5.182, `debug-flags-v1`)
+
+Code audit, hundred-and-sixth pass (a lead 0.5.180 left). `RADV_DEBUG` is a list of flags (`nodcc,zerovram`...), mostly workarounds a rig may need, so it was reviewed as harmless and passed to llama-cli. But a few flags make the AMD driver write files, and some of those files have **fixed names in `/tmp`**, a folder every account can write. The drivers of eight Ubuntu Mesa releases say where (now recorded in `tests/mesa_survey/mesa_survey.json`, `evidence`):
+
+| Flag | Writes | Releases |
+|---|---|---|
+| `pso_history` | `/tmp/radv_pso_history.log` | 25.2.8 (what Ubuntu 24.04 ships today), 26.2.8 |
+| `hang` | `/tmp/radv_bo_history.log` (at device start), plus hang reports in `<HOME>/radv_dumps_<pid>_<time>/` | 26.2.8; reports since 21.2.6 |
+| `dump_trap_handler` | a dump (`trap_handler.log` in the report folder, most likely) | 25.0.3 to 26.2.8 |
+| `dumpibs` | a dump (where not confirmed) | 26.2.8 |
+
+`all` switches on every flag. A fixed name in `/tmp` is the `gpu-writes-v1` hole again: another account makes `/tmp/radv_pso_history.log` a link to the worker's key before llama-cli starts, and the driver's write wrecks the key. Linux's `fs.protected_symlinks`/`fs.protected_regular` (on in Ubuntu's defaults) block that, but they are off on many machines (this cloud machine included), so the rig shouldn't depend on them.
+
+Shown first on 0.5.181, through `llm_runner.child_env` (what llama-cli is handed) and the start-up note:
+
+```
+RADV_DEBUG=pso_history  -> reached llama-cli | start-up note: []
+RADV_DEBUG=hang         -> reached llama-cli | start-up note: []
+RADV_DEBUG=all          -> reached llama-cli | start-up note: []
+```
+
+**The rule.** A flag list naming a flag that writes files (`gpu_files.WRITE_FLAGS`: today `RADV_DEBUG` with `hang`, `pso_history`, `dump_trap_handler`, `dumpibs`), or `all`, is **held back whole**, like the other held-back settings: AI jobs still run, and the start-up note and `python -m app.gpu_files` say which flags to take out:
+
+```
+RADV_DEBUG is set but is never passed to llama-cli (debug-flags-v1: pso_history writes files).
+```
+
+Flags are read the way Mesa reads them (split on commas and spaces), plus `;`, `:` and tabs, ignoring case: a spelling Mesa ignores is held back too, never one it obeys let through. Only whole flags count (`nohang`, `hangs` don't). A list without such a flag (`RADV_DEBUG=nodcc,zerovram`) is passed exactly as it is; nothing is rewritten. Use the debug flags with `gpu_run` if you need them.
+
+**A standing check for `/tmp` names too.** The survey now also lists every `/tmp/...` name in the RADV driver of each release (13 of them). A test gives each a reason it's safe (captures named from the time that only a held-back capture switch writes, `XXXXXX` names filled in fresh, names only held-back settings use), and **fails when a new release, CI's Mesa or a rig's Mesa has a `/tmp` name nobody has looked at**. One is listed as open: `/tmp/xdg-runtime-mesa-<n>` (26.2 only, a folder Mesa makes when `XDG_RUNTIME_DIR` is unset), next pass's lead. `make_mesa_survey.py` rebuilds the file byte for byte (format `bnh-mesa-survey/2`; the names part is unchanged).
+
+**Proof:** 25 new test cases in `tests/test_gpu_files.py` (171 in the file, all pass with the real Mesa 25.2.8 installed), including the real worker path with a stand-in llama-cli that prints the `RADV_DEBUG` it got. Broke it on purpose 11 ways (a flag left out, a misspelled flag, `all` not read, split on commas only, case compared, the start-up note missing it, `llm_runner` unwired, part of a word counted, the note not naming the flags, and both survey readers loosened or tightened): 11 caught.
+
+**Limits:** found by reading the drivers' text, not by watching them: RADV only starts on an AMD card, so none of these files was seen being written here. Which flag switches on 26.2's `/tmp/radv_bo_history.log` is inferred (`hang`, which drives RADV's hang reports; the string sits in the driver's start-up code); if it's another flag, the `/tmp` names test still lists the file. Where `dump_trap_handler` and `dumpibs` write wasn't confirmed; they're held back because their names say they dump, and losing debug output costs a compute run nothing. `RADV_PERFTEST` and the other flag lists still pass (no file-writing flag found in them). Like the other file rules, this protects you from *other accounts*, not from root or programs running as you.
+
 ## Card numbers mean the same card in every worker (0.5.181, `device-order-v1`)
 
 Code audit, hundred-and-fifth pass (the lead 0.5.180 left). A worker pinned with `LLM_VK_DEVICE=N` locks `card-N` (`card-lock-v1`, so two rigs can't share a card) and tells llama-cli to use Vulkan card number N (`GGML_VK_VISIBLE_DEVICES=N`). That number counts in the list Vulkan hands out, so it only names the same physical card if every worker on the rig gets the same list. Mesa's **device-select layer** (installed with Mesa and switched on for every Vulkan program) rearranges that list from two settings llama-cli used to receive with the other `MESA_*` ones:
@@ -2013,7 +2048,7 @@ python -I tests/mesa_survey/make_mesa_survey.py <folder with the .deb files> unp
 
 **Proof:** **16 new tests** (one older name check replaced by them; 139 in `test_gpu_files.py`); **12 fail on 0.5.179** (all nine names reached llama-cli, the start-up note didn't name them, and the survey and installed-driver checks found unreviewed names: the installed 25.2.8 Intel driver already has `MESA_GPU_TRACES`). The survey file is rebuilt byte for byte from the eight packages. **Broke it on purpose 11 ways, 11 caught** (a name left out, a misspelled name, a name in both lists, a held name also "reviewed", a reviewed name dropped, the reader splitting on NUL (which missed `RADV_THREAD_TRACE_PIPELINE`), the reader skipping Mesa's layers, evidence removed from the survey, "not a setting" stretched over real names, the list unwired from `llm_runner`).
 
-**Limits:** found by reading the drivers' text, not by watching them: none of these was seen writing here (no AMD card; most only act on a real GPU). The reasons for the 55 passed names are a person's reading of names and nearby strings, not of Mesa's source. `RADV_DEBUG` still passes; one of its flags in 26.2 (`bo_history`) writes `/tmp/radv_bo_history.log`, a fixed name in a shared folder (Ubuntu's default `fs.protected_symlinks`/`protected_regular` settings block the usual link trick there; not checked yet). `MESA_VK_DEVICE_SELECT` can change which card is listed first, so it can disagree with `LLM_VK_DEVICE` and the card lock; that's a lead for a later pass, not a file problem. Only Ubuntu packages were surveyed.
+**Limits:** found by reading the drivers' text, not by watching them: none of these was seen writing here (no AMD card; most only act on a real GPU). The reasons for the 55 passed names are a person's reading of names and nearby strings, not of Mesa's source. `RADV_DEBUG` still passes; one of its flags in 26.2 (`bo_history`) writes `/tmp/radv_bo_history.log`, a fixed name in a shared folder (Ubuntu's default `fs.protected_symlinks`/`protected_regular` settings block the usual link trick there; not checked yet). *(0.5.182: there is no `bo_history` flag; the file comes with `hang` in 26.2, and `RADV_DEBUG` naming a file-writing flag is now held back, see `debug-flags-v1` above.)* `MESA_VK_DEVICE_SELECT` can change which card is listed first, so it can disagree with `LLM_VK_DEVICE` and the card lock; that's a lead for a later pass, not a file problem. Only Ubuntu packages were surveyed.
 
 ## Mesa settings that write files are never passed to llama-cli (0.5.179, `gpu-writes-v1`)
 

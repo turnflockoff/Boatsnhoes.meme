@@ -183,6 +183,33 @@ to stop. Rule:
      (which can also reorder, filter or switch off drivers and layers) were never passed.
      `MESA_VK_DEVICE_SELECT_DEBUG` only prints the list, so it still passes.
 
+**Debug flags that write files** (`debug-flags-v1`, 0.5.182, code audit hundred-and-sixth
+pass). `RADV_DEBUG` is a list of flags (`nodcc,zerovram`...), mostly workarounds, so it was
+reviewed as harmless and passed. But some flags in it make RADV write files, and the survey's
+driver text says where (`tests/mesa_survey/mesa_survey.json`, `evidence`):
+
+    pso_history        /tmp/radv_pso_history.log          25.2.8 (Ubuntu 24.04 today), 26.2.8
+    hang               /tmp/radv_bo_history.log           26.2.8 (BO log, at device start)
+                       <HOME>/radv_dumps_<pid>_<time>/    21.2.6 to 26.2.8 (hang reports)
+    dump_trap_handler  (a dump; where not confirmed)      25.0.3 to 26.2.8
+    dumpibs            (a dump; where not confirmed)      26.2.8
+
+`/tmp/radv_pso_history.log` is a fixed name in a folder every account can write: another
+account makes it a link to the worker's key (or a ledger) before llama-cli starts, and the
+driver's write wrecks that file, the `gpu-writes-v1` hole again. Linux's
+`fs.protected_symlinks` / `fs.protected_regular` (on in Ubuntu's defaults, off in many
+containers, this cloud machine included) block that in `/tmp`, but a rig shouldn't depend on
+them. The dump folder under HOME is safe on its own (HOME is checked, `gpu-home-v1`; with no
+HOME it lands in llama-cli's private working folder), but `hang` also switches on the 26.2
+BO log in `/tmp`. Rule:
+
+ 12. A flag list (`WRITE_FLAGS`: today `RADV_DEBUG`) that names a flag which writes files, or
+     `all`, is held back whole: never passed to llama-cli, named in the start-up note and by
+     `python -m app.gpu_files` with the flags to take out. Flags are read the way Mesa reads
+     them (split on commas and spaces) and, to be safe, also split on `;`, `:` and tabs and
+     compared ignoring case: a spelling Mesa ignores is held back too, never one it obeys let
+     through. A list without such a flag still passes untouched; nothing is rewritten.
+
 Honest limits: this guards against *other accounts* on the rig, not against root or
 programs running as the rig's owner. A bare `library_path`, the default driver list and the
 system's own layer folders (`/etc/vulkan`, `/usr/share/vulkan`...) are root's files, which this
@@ -195,6 +222,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import stat
 from collections.abc import Mapping
 from pathlib import Path
@@ -208,6 +236,7 @@ SETTINGS_RULE = "gpu-settings-v1"
 DRIRC_RULE = "gpu-drirc-v1"
 WRITES_RULE = "gpu-writes-v1"
 ORDER_RULE = "device-order-v1"
+FLAGS_RULE = "debug-flags-v1"
 
 # The settings llm_runner passes that name driver manifests (the loader reads the first that
 # is set; both are checked so switching between them can't skip a check).
@@ -244,6 +273,16 @@ CHANGES_ORDER = frozenset({
 })
 HELD_BACK = READS_FILES | WRITES_FILES | CHANGES_ORDER
 
+# debug-flags-v1: flag lists llama-cli would get, and the flags in each that make the driver
+# write files (see the module notes for where). A list naming one of them, or `all`, is held
+# back whole; any other list passes as it is.
+WRITE_FLAGS: dict[str, frozenset[str]] = {
+    "RADV_DEBUG": frozenset({"hang", "pso_history", "dump_trap_handler", "dumpibs"}),
+}
+ALL_FLAGS = "all"
+# Mesa splits on commas and spaces; tabs, `;` and `:` too here, so nothing Mesa obeys slips by.
+_FLAG_SPLIT = re.compile(r"[\s,;:]+")
+
 # gpu-home-v1: the loader's own folders under HOME (llama-cli gets no XDG_CONFIG_HOME or
 # XDG_DATA_HOME, so these defaults are what it searches), and the kinds of manifest in each.
 HOME_BASES = (".config", ".local/share")
@@ -268,15 +307,47 @@ MAX_FOLDER_MANIFESTS = 64
 _POSIX = os.name == "posix"
 
 
+def write_flags(name: str, value: str) -> list[str]:
+    """`debug-flags-v1`: the flags in `value` (the flag list `name`) that make the driver write
+    files, sorted; `all` counts as every one of them. Empty for any other setting."""
+    risky = WRITE_FLAGS.get(name)
+    if not risky:
+        return []
+    found: set[str] = set()
+    for flag in _FLAG_SPLIT.split(value.casefold()):
+        if flag == ALL_FLAGS:
+            found |= risky
+        elif flag in risky:
+            found.add(flag)
+    return sorted(found)
+
+
 def held_back(environ: Mapping[str, str] | None = None) -> list[str]:
-    """The HELD_BACK settings that are set (non-empty) here, sorted."""
+    """The settings set (non-empty) here that llama-cli never gets, sorted: the HELD_BACK
+    names, and flag lists naming a flag that writes files (`debug-flags-v1`)."""
     env = os.environ if environ is None else environ
-    return sorted(name for name in HELD_BACK if env.get(name, "").strip())
+    held = {name for name in HELD_BACK if env.get(name, "").strip()}
+    held |= {name for name in WRITE_FLAGS if write_flags(name, env.get(name, ""))}
+    return sorted(held)
 
 
-def held_back_rule(name: str) -> str:
+def withheld(environ: Mapping[str, str]) -> frozenset[str]:
+    """Every name `llm_runner.child_env` leaves out for these settings: all of HELD_BACK (set or
+    not) plus the flag lists `held_back` names."""
+    return HELD_BACK | {name for name in WRITE_FLAGS if write_flags(name, environ.get(name, ""))}
+
+
+def held_back_rule(name: str, environ: Mapping[str, str] | None = None) -> str:
     """The rule that holds this setting back: `gpu-writes-v1` for the ones that write files,
-    `device-order-v1` for the ones that change which card is which."""
+    `device-order-v1` for the ones that change which card is which, and for a flag list
+    `debug-flags-v1` plus the flags to take out."""
+    if name in WRITE_FLAGS:
+        env = os.environ if environ is None else environ
+        flags = write_flags(name, env.get(name, ""))
+        if not flags:
+            return FLAGS_RULE
+        verb = "writes" if len(flags) == 1 else "write"
+        return f"{FLAGS_RULE}: {', '.join(flags)} {verb} files"
     if name in WRITES_FILES:
         return WRITES_RULE
     return ORDER_RULE if name in CHANGES_ORDER else RULE
@@ -673,8 +744,9 @@ def main(argv: list[str] | None = None) -> int:
                     f"under HOME, the loader's settings file and Mesa's .drirc; {RULE}, "
                     f"{HOME_RULE}, {SETTINGS_RULE}, {DRIRC_RULE}). Driver settings that "
                     f"make the driver read or write files elsewhere, or change which card "
-                    f"is which, are never passed to llama-cli and are listed as notes "
-                    f"({RULE}, {WRITES_RULE}, {ORDER_RULE}).")
+                    f"is which, and debug flag lists naming a flag that writes files, are "
+                    f"never passed to llama-cli and are listed as notes "
+                    f"({RULE}, {WRITES_RULE}, {ORDER_RULE}, {FLAGS_RULE}).")
     parser.parse_args(argv)
     found = problems()
     for name in held_back():

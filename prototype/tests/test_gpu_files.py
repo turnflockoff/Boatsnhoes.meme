@@ -278,7 +278,7 @@ def rig(base: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
     monkeypatch.setenv("LLAMA_CLI", str(cli))
     monkeypatch.setenv("MODEL_DIR", str(model_dir))
     for name in ("LLM_VK_DEVICE", "LLM_GPU_LAYERS", "LLM_THREADS", *gpu_files.DRIVER_VARS,
-                 *gpu_files.CACHE_VARS, *gpu_files.HELD_BACK):
+                 *gpu_files.CACHE_VARS, *gpu_files.HELD_BACK, *gpu_files.WRITE_FLAGS):
         monkeypatch.delenv(name, raising=False)
     tmp = _folder(base / "tmp", 0o700)
     for name in ("TMPDIR", "TEMP", "TMP"):
@@ -1466,7 +1466,8 @@ REVIEWED = {
     "MESA_VK_WSI_DEBUG": "window/display output, which llama-cli doesn't use",
     "MESA_VK_WSI_HEADLESS_SWAPCHAIN": "window/display output, which llama-cli doesn't use",
     "MESA_VK_WSI_PRESENT_MODE": "window/display output, which llama-cli doesn't use",
-    "RADV_DEBUG": "flag list, mostly workarounds; `hang` dumps go under the checked HOME",
+    "RADV_DEBUG": "flag list, mostly workarounds; one naming a flag that writes files is "
+                  "held back whole (debug-flags-v1, tested below)",
     "RADV_PERFTEST": "flag list of optional features",
     "RADV_EXPERIMENTAL": "flag list of optional features",
     "RADV_FORCE_FAMILY": _NO_FILE,
@@ -1517,7 +1518,7 @@ def test_every_held_back_or_reviewed_name_is_a_real_one() -> None:
 
 
 def test_the_survey_says_where_each_name_came_from() -> None:
-    assert _SURVEY["format"] == "bnh-mesa-survey/1"
+    assert _SURVEY["format"] == "bnh-mesa-survey/2"
     releases = list(_SURVEY["packages"])
     assert releases == ["20.0.4", "21.2.6", "22.0.1", "23.2.1", "24.0.5", "25.0.3", "25.2.8",
                         "26.2.8"]
@@ -1736,3 +1737,171 @@ def test_the_real_driver_dump_attack_finds_nothing_to_write(
     assert out.startswith("ANSWER to: the REAL hidden-test prompt"), out
     assert r["key"].read_text() == KEY_TEXT
     assert [p.name for p in r["shared"].iterdir()] == ["spirv-0.spirv"]  # only the link
+
+
+# -- debug-flags-v1: debug flag lists that name a flag which writes files ----------------------
+
+@pytest.mark.parametrize("value, flags", [
+    ("pso_history", ["pso_history"]),            # /tmp/radv_pso_history.log, Mesa 25.2.8+
+    ("hang", ["hang"]),                          # 26.2.8: /tmp/radv_bo_history.log
+    ("nodcc,hang", ["hang"]),
+    ("nodcc hang", ["hang"]),                    # Mesa splits on spaces too
+    (" , hang , ", ["hang"]),
+    ("all", ["dump_trap_handler", "dumpibs", "hang", "pso_history"]),  # Mesa: every flag
+    ("nodcc,all", ["dump_trap_handler", "dumpibs", "hang", "pso_history"]),
+    ("HANG", ["hang"]),                          # Mesa ignores it; held back anyway, to be safe
+    ("nodcc;hang", ["hang"]),
+    ("nodcc\thang", ["hang"]),
+    ("dumpibs,dump_trap_handler", ["dump_trap_handler", "dumpibs"]),
+    ("nodcc,zerovram", []),
+    ("hangs,nohang,pso_history_off,shaders", []),  # whole flags only, as Mesa reads them
+    ("", []),
+])
+def test_write_flags_are_read_like_mesa_or_stricter(value: str, flags: list[str]) -> None:
+    assert gpu_files.write_flags("RADV_DEBUG", value) == flags
+    env = {"RADV_DEBUG": value, "PATH": "/bin"}
+    child = llm_runner.child_env(llm_runner.config_from_env({}), env)
+    assert ("RADV_DEBUG" in child) is (not flags)
+    assert gpu_files.held_back(env) == (["RADV_DEBUG"] if flags else [])
+
+
+def test_a_flag_list_with_a_write_flag_never_reaches_llama_cli() -> None:
+    """On 0.5.181 `RADV_DEBUG=pso_history` (or `hang`, or `all`) reached llama-cli."""
+    env = {"RADV_DEBUG": "nodcc,pso_history", "RADV_PERFTEST": "sam", "PATH": "/bin"}
+    child = llm_runner.child_env(llm_runner.config_from_env({"LLM_VK_DEVICE": "0"}), env)
+    assert "RADV_DEBUG" not in child
+    assert child["RADV_PERFTEST"] == "sam" and child["GGML_VK_VISIBLE_DEVICES"] == "0"
+    assert gpu_files.held_back_rule("RADV_DEBUG", env) == \
+        "debug-flags-v1: pso_history writes files"
+    assert gpu_files.held_back_rule("RADV_DEBUG", {"RADV_DEBUG": "hang,dumpibs"}) == \
+        "debug-flags-v1: dumpibs, hang write files"
+
+
+def test_a_flag_list_without_one_passes_untouched() -> None:
+    """Nothing is rewritten: a list is passed as it is, or not at all."""
+    value = "nodcc, zerovram,nofastclears"
+    child = llm_runner.child_env(llm_runner.config_from_env({}), {"RADV_DEBUG": value})
+    assert child["RADV_DEBUG"] == value
+    assert gpu_files.withheld({"RADV_DEBUG": value}) == gpu_files.HELD_BACK
+
+
+def test_only_flag_lists_are_read_for_flags() -> None:
+    assert set(gpu_files.WRITE_FLAGS) == {"RADV_DEBUG"}
+    assert not set(gpu_files.WRITE_FLAGS) & gpu_files.HELD_BACK
+    # Another setting holding the same words is not a flag list this rule reads.
+    assert gpu_files.write_flags("RADV_PERFTEST", "hang,all") == []
+    child = llm_runner.child_env(llm_runner.config_from_env({}), {"RADV_PERFTEST": "all"})
+    assert child["RADV_PERFTEST"] == "all"
+
+
+def test_a_write_flag_is_noted_at_start_not_refused(
+        rig: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RADV_DEBUG", "nodcc,pso_history")
+    assert demo_worker.run_file_notes() == [
+        ("RADV_DEBUG is set but is never passed to llama-cli "
+         "(debug-flags-v1: pso_history writes files).")]
+    assert _executor().available()[0]
+    assert _executor().execute(PAYLOAD) == "The Salty Hoe"
+    # A list with no such flag is no news at start.
+    monkeypatch.setenv("RADV_DEBUG", "nodcc")
+    assert demo_worker.run_file_notes() == []
+
+
+def test_the_real_runner_hands_llama_cli_no_write_flags(
+        rig: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+    """Through the real worker path: the stand-in llama-cli says what RADV_DEBUG it got."""
+    cli = Path(os.environ["LLAMA_CLI"])
+    cli.write_text("#!/bin/sh\necho \"RADV_DEBUG=${RADV_DEBUG-unset}\"\n")
+    for value, seen in (("pso_history", "unset"), ("nodcc,hang", "unset"), ("all", "unset"),
+                        ("nodcc,zerovram", "nodcc,zerovram")):
+        monkeypatch.setenv("RADV_DEBUG", value)
+        assert _executor().execute(PAYLOAD) == f"RADV_DEBUG={seen}", value
+
+
+def test_the_command_line_check_names_the_flags(
+        base: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    for name in (*gpu_files.DRIVER_VARS, *gpu_files.CACHE_VARS, *gpu_files.HELD_BACK):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HOME", str(_home(base)))
+    monkeypatch.setenv("RADV_DEBUG", "all")
+    assert gpu_files.main([]) == 0
+    out = capsys.readouterr().out
+    assert ("note (debug-flags-v1: dump_trap_handler, dumpibs, hang, pso_history write files): "
+            "RADV_DEBUG is set but is never passed to llama-cli.") in out
+    monkeypatch.setenv("RADV_DEBUG", "nodcc")
+    assert gpu_files.main([]) == 0
+    assert "RADV_DEBUG" not in capsys.readouterr().out
+
+
+def test_every_write_flag_and_the_files_it_writes_are_in_the_drivers() -> None:
+    """The flags (and the fixed /tmp names) are whole strings in the RADV releases Ubuntu
+    ships, so a misspelled flag can't hold back nothing (`evidence` in the survey)."""
+    evidence = _SURVEY["evidence"]
+    for flag in gpu_files.WRITE_FLAGS["RADV_DEBUG"]:
+        assert evidence[flag], flag
+    # pso_history and its fixed name in /tmp: the Mesa Ubuntu 24.04 ships today, and 26.2.
+    assert evidence["pso_history"] == evidence["/tmp/radv_pso_history.log"] == ["25.2.8", "26.2.8"]
+    # hang: a dump folder under HOME since 21.2, and a BO log in /tmp in 26.2.
+    assert evidence["hang"][0] == evidence["%s/radv_dumps_%d_%s"][0] == "21.2.6"
+    assert evidence["/tmp/radv_bo_history.log"] == ["26.2.8"]
+    assert evidence["dump_trap_handler"] == evidence["%s/trap_handler.log"]
+    assert set(evidence) == set(_survey_tool().EVIDENCE)
+
+
+def test_the_survey_tool_finds_whole_strings_only(tmp_path: Path) -> None:
+    lib = tmp_path / "libvulkan_radeon.so"
+    lib.write_bytes(b"\0nohang\0hangs\0changes\0pso_history\0/tmp/radv_pso_history.log\0hang")
+    assert _survey_tool().strings_in(lib) == {"pso_history", "/tmp/radv_pso_history.log"}
+    lib.write_bytes(b"x\0hang\0")
+    assert _survey_tool().strings_in(lib) == {"hang"}
+
+
+_CAPTURE = ("a capture named from the time; written only with a capture switch "
+            "(MESA_VK_TRACE*, RADV_THREAD_TRACE*), all held back (gpu-writes-v1)")
+# Every name in /tmp the surveyed RADV drivers have, and why each is no longer a way in.
+TMP_NAMES_LOOKED_AT = {
+    "/tmp/%s_%04d.%02d.%02d_%02d.%02d.%02d%s.rgp": _CAPTURE,
+    "/tmp/%s_%04d.%02d.%02d_%02d.%02d.%02d.rgp": _CAPTURE,
+    "/tmp/%s_%04d.%02d.%02d_%02d.%02d.%02d.ctxroll": _CAPTURE,
+    "/tmp/%s_%04d.%02d.%02d_%02d.%02d.%02d.gamma": _CAPTURE + "; saved beside the RRA one",
+    "/tmp/%s_%04d.%02d.%02d_%02d.%02d.%02d.rmv": _CAPTURE,
+    "/tmp/%s_%04d.%02d.%02d_%02d.%02d.%02d.rra": _CAPTURE,
+    "/tmp/fileXXXXXX": "the XXXXXX is filled in fresh each time (mkstemp): nothing to plant",
+    "/tmp/mesa_%s_%d_XXXXXX.log": "MESA_LOG_FILE_AUTO's log, held back (gpu-writes-v1)",
+    "/tmp/radv_client_%s_%u": "RADV_SECURE_COMPILE_THREADS (20.0), held back (gpu-writes-v1)",
+    "/tmp/radv_server_%s_%u": "RADV_SECURE_COMPILE_THREADS (20.0), held back (gpu-writes-v1)",
+    "/tmp/radv_bo_history.log": "RADV_DEBUG=hang (26.2), held back (debug-flags-v1)",
+    "/tmp/radv_pso_history.log": "RADV_DEBUG=pso_history (25.2+), held back (debug-flags-v1)",
+}
+# Seen, not settled yet: listed so the test stays honest about it (next pass's lead).
+TMP_NAMES_OPEN = {
+    "/tmp/xdg-runtime-mesa-%ld": "26.2 only: a folder Mesa makes when XDG_RUNTIME_DIR is "
+                                 "unset, for shared memory files; not looked at closely yet",
+}
+
+
+def _unlooked_tmp_names(names) -> list[str]:
+    return sorted(set(names) - set(TMP_NAMES_LOOKED_AT) - set(TMP_NAMES_OPEN))
+
+
+def test_every_fixed_name_in_tmp_in_eight_radv_releases_has_been_looked_at() -> None:
+    """Fails when a new survey finds a /tmp name in RADV nobody has looked at."""
+    names = _SURVEY["radv_tmp_names"]
+    assert _unlooked_tmp_names(names) == []
+    assert sorted(set(TMP_NAMES_LOOKED_AT) | set(TMP_NAMES_OPEN)) == sorted(names)
+    assert all(TMP_NAMES_LOOKED_AT.values()) and all(TMP_NAMES_OPEN.values())
+
+
+@pytest.mark.skipif(not (_SYSTEM_LIBS / "libvulkan_radeon.so").is_file(),
+                    reason="needs Mesa's RADV driver")
+def test_every_name_in_tmp_in_the_installed_radv_has_been_looked_at() -> None:
+    """The same check against whatever Mesa this machine has (CI's runner, a rig)."""
+    names = _survey_tool().tmp_names_in(_SYSTEM_LIBS / "libvulkan_radeon.so")
+    assert names, "no /tmp names found: the reader is broken"
+    assert _unlooked_tmp_names(names) == []
+
+
+def test_the_survey_tool_finds_tmp_names_after_binary_bytes(tmp_path: Path) -> None:
+    lib = tmp_path / "libvulkan_radeon.so"
+    lib.write_bytes(b"\x01\x8f/tmp/after_bytes_%u\0x/tmp/inside\0\0/tmp/plain.log\0/tmp/unended")
+    assert _survey_tool().tmp_names_in(lib) == {"/tmp/after_bytes_%u", "/tmp/plain.log"}
