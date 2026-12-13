@@ -52,6 +52,10 @@ Now:
   * files are hashed through one open file handle: regular files only, never a pipe, and
     the bytes hashed must equal the size seen when it was opened.
 
+Since 0.5.193 (`code-before-registry-v1`, app/code_files.py) `pin`, `verify` and
+`download`, and the library's `pin()` and `download()`, refuse first when other accounts
+can change the code doing the hashing; `list` decides nothing and isn't checked.
+
 What it can't do: tell whether the publisher's own file is honest (the sha256 on the model
 page only shows the download wasn't changed on the way), or stop someone with write access
 to the model folder from swapping the file between the worker's check and llama-cli
@@ -74,7 +78,7 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urljoin, urlsplit
 
-from app import ca_file, durable, registry_lock, secret_file
+from app import ca_file, code_files, durable, registry_lock, secret_file
 from app.json_file import UnsafeJSONError
 from app.json_file import load as load_json
 from app.worker_guard import say
@@ -326,12 +330,28 @@ def _write_registry(reg_path: Path, data: Any) -> None:
         raise
 
 
+def pin_doing(reg_path: Path) -> str:
+    """`code-before-registry-v1`: what a refused `pin` stopped before."""
+    return f"pinning a model in {say(reg_path.name, 80)}"
+
+
+def verify_doing(file: Path) -> str:
+    return f"checking {say(file.name, 80)} against the pin"
+
+
+def download_doing(dest_dir: Path) -> str:
+    return f"downloading a model into {say(dest_dir.name or str(dest_dir), 80)}"
+
+
 def pin(model_id: str, file: Path, path: Path | None = None, *,
         expect_sha256: str | None = None, replace: bool = False) -> dict[str, Any]:
     """Record `file`'s sha256 and size as the pin for `model_id`. Refuses a file whose
     hash isn't `expect_sha256` (when given) and, unless `replace`, a file that differs
-    from an existing pin. Raises KeyError for an unknown model, ValueError otherwise."""
+    from an existing pin. Raises KeyError for an unknown model, ValueError otherwise, and
+    CodeFilesError (`code-before-registry-v1`) before anything is read when other accounts
+    can change the code doing the hashing."""
     reg_path = path or registry_path()
+    code_files.before_registry(pin_doing(reg_path))
     if model_id not in vet(_read_registry(reg_path)):  # before hashing a big file for nothing
         raise KeyError(f"unknown model_id {say(model_id, 80)}")
     expected = _normal_hex(expect_sha256)
@@ -393,7 +413,10 @@ def download(entry: ModelEntry, dest_dir: Path, *, expect_sha256: str | None = N
              client: Any = None, clock: Callable[[], float] = time.monotonic,
              progress: Callable[[int, int | None], None] | None = None) -> Downloaded:
     """Opt-in download of one registry model into `dest_dir` (see the module notes).
-    Raises DownloadError with a one-line reason; nothing is left behind on failure."""
+    Raises DownloadError with a one-line reason; nothing is left behind on failure.
+    Raises CodeFilesError (`code-before-registry-v1`) first, before any folder is made or
+    the network is used, when other accounts can change the code checking the hash."""
+    code_files.before_registry(download_doing(dest_dir))
     try:
         expected = _normal_hex(expect_sha256)
     except ValueError as exc:
@@ -570,6 +593,16 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--deadline-minutes", type=float, default=DOWNLOAD_DEADLINE_SECONDS / 60,
                    metavar="N", help="give up after this long (default 60)")
     args = p.parse_args(argv)
+    # `code-before-registry-v1`: the commands that decide which model file is trusted
+    # check first, before the registry, the model file or the network is touched.
+    doing = {"pin": lambda: pin_doing(registry_path()),
+             "verify": lambda: verify_doing(args.file),
+             "download": lambda: download_doing(args.dest)}.get(args.cmd)
+    if doing is not None:
+        refusal = code_files.registry_refusal(doing())
+        if refusal:
+            print(refusal, file=sys.stderr)
+            return 2
     try:
         models = load()
     except RegistryError as exc:

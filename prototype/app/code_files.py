@@ -611,6 +611,32 @@ def pool_refusal(path: str | os.PathLike[str]) -> str | None:
     return None
 
 
+REGISTRY_RULE = "code-before-registry-v1"
+
+
+def before_registry(doing: str) -> None:
+    """`code-before-registry-v1`: raise CodeFilesError when other accounts can change code
+    this program runs, before `app/model_registry.py` decides which model file is trusted.
+    `pin` writes the sha256 every job's model is checked against, `verify` answers "is this
+    the pinned file?", and `download` fetches a model and checks its hash, all with this
+    code. Before 0.5.193 none of them checked: with the door open, `pin` wrote a new pin,
+    `verify` said ok and `download` went to the network, all exit 0 or a network error.
+    Called first by those three commands and by `pin()`/`download()` themselves, so the
+    registry, its lock file, the model file and the network are not touched. `list` (it
+    only shows what the file says) is not checked. `doing` names the step ("pinning a
+    model in registry.json")."""
+    enforce("program", doing)
+
+
+def registry_refusal(doing: str) -> str | None:
+    """before_registry() for the command line: the message to print (exit 2), or None."""
+    try:
+        before_registry(doing)
+    except CodeFilesError as exc:
+        return f"Refusing: {exc}"
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m app.code_files",

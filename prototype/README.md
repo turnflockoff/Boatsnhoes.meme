@@ -1967,6 +1967,37 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## The code check comes before the model pin (0.5.193, `code-before-registry-v1`)
+
+Code audit, hundred-and-seventeenth pass: the limit 0.5.192 left. The model registry (`python -m app.model_registry`, `models/registry.json`) holds the pin: the sha256 and size every AI job's model file is checked against. `pin` writes it, `verify` answers "is this the pinned file?", and `download` fetches a model and checks its hash, all with this code. None of them ran the code check, so code planted by another account could pin a file of its choosing, or say a swapped file matches.
+
+**Shown first (0.5.192)**, on a copy of the prototype with `app/__pycache__` left open to other accounts (mode 777) and the registry in a private folder. `python -m app.code_files` named the problem; the registry commands went ahead:
+
+```
+$ python -m app.code_files
+1 problem(s) (code-files-v1):
+  - other users can add files to <repro>/prototype/app/__pycache__, ...
+$ python -m app.model_registry pin tiny-test-model <repro>/m/tiny.gguf --no-expected-hash
+pinned tiny-test-model: sha256=cfcf9be1... size=9                     # exit 0, registry rewritten
+$ python -m app.model_registry verify tiny-test-model <repro>/m/tiny.gguf
+ok                                                                     # exit 0
+$ python -m app.model_registry download tiny-test-model <repro>/m2 --yes-download
+download refused: download failed (ProxyError)                         # folder made, network tried
+```
+
+**Now:**
+- `code_files.before_registry(doing)` runs the check (`... so it stopped before pinning a model in registry.json; ...`, `... checking tiny.gguf against the pin`, `... downloading a model into m2`) and `code_files.registry_refusal()` turns it into one printable `Refusing: ...` line plus the problems.
+- `pin`, `verify` and `download` check first, before the registry, its lock file, the model file or the network is touched (and `download` before its `--yes-download` check): exit 2, nothing on standard output, no traceback. File names in the message are made safe to print.
+- Backstop: the library's `pin()` and `download()` call it too, so a script using them is refused (`CodeFilesError`) before any hashing, reading, folder or request.
+- `list` is not checked: it only shows what the file says and decides nothing.
+- `verify_file()` (what the worker runs before every AI job) is not checked again: the worker already refuses to start with the door open (`code-files-v1`), and the check runs once per process.
+
+The same repro after the fix: all three printed the problem with its `chmod go-w` fix and exit 2; the registry was unchanged byte for byte and no `m2` folder was made. `list` still worked. After the printed `chmod go-w`, `pin` worked again.
+
+**Proof:** `tests/test_code_before_registry.py`, 20 tests (fake problem lists, so they don't depend on this machine's folders; no network, no model run): all 6 command forms exit 2 with one plain refusal and leave the folder unchanged with no client made; each message says what was not done; `verify` never hashes; the registry is never read; the library's `pin()` and `download()` refuse before hashing, locking, making a folder or sending a request; a file name with terminal control characters is printed safely; with the door shut, `pin`, `verify` and an already-present `download` work and the check runs once; a refusal is asked again and never remembered as a pass. **17 of the 20 fail on 0.5.192's code** (the 3 that pass: `list` still works, the command-list check and the message-format check). 14 deliberate breaks (each backstop removed; the command-line check removed; `verify` or `download` left out of it; the refusal on standard output or with exit 1; `registry_refusal` swallowing the error; the "stopped before" words or the registry file name dropped; the file name printed raw; the check doing nothing; a refusal cached as a pass; the once-per-process rule dropped), **14 caught**.
+
+**Limits:** the same as `code-files-v1`: code already planted has run once before any check, as you. This stops our tools from writing or vouching for a pin with that door open, and tells you; if others really had access, re-check the model file against the sha256 on the model's page and pin again. `python -m app.repeat_check` (which runs the pinned model on the rig) relies on `verify_file` and doesn't check up front yet; `meme_gallery` doesn't check either (it holds nothing secret). Guards against *other accounts*, not root or anything running as you. Nothing ran on a GPU and nothing was downloaded.
+
 ## The code check comes before the hidden-test pool (0.5.192, `code-before-pool-v1`)
 
 Code audit, hundred-and-sixteenth pass. 0.5.190 put the code check before every key and the operator token, and 0.5.191 before the ledger. The private hidden-test pool (`python -m app.challenge_pool`, `test-pool-v1`) is the third place the answers live: it holds the expected answer of every test not sent yet, `make-demo` computes those answers with this code, and `add` reads an answers file. Only the three commands that talk to a coordinator (`issue`, `issue-leads`, `reclaim`) checked, through the operator URL check.
@@ -1997,7 +2028,7 @@ The same repro after the fix: `init`, `make-demo`, `add`, `stamp-model` and `sta
 
 **Proof:** `tests/test_code_before_pool.py`, 26 tests (fake problem lists, so they don't depend on this machine's folders): all 9 command forms exit 2 with one plain refusal and leave the folder unchanged; `add` never reads the answers file; `make-demo` computes nothing; `issue`, `issue-leads` and `reclaim` never make a client; the four library calls refuse before reading, writing or locking; with the door shut every local command works and the check runs once; a refusal is asked again and never remembered as a pass. **21 of the 26 fail on 0.5.191's code** (the 5 that pass are the three "coordinator never contacted" cases, which the operator URL check already covered, the list check and the message check). 14 deliberate breaks (the command-line check removed or skipped; each of the four backstops removed; the refusal printed to standard output or with exit 1; `pool_refusal` swallowing the error; the "stopped before" words or the file name dropped; the check doing nothing; a refusal cached as a pass; the once-per-process rule dropped), **14 caught**.
 
-**Limits:** the same as `code-files-v1`: code already planted has run once by the time any check runs, and it runs as you, so it could have read the pool itself; this stops our tool from reading, adding to or making answers with that door open, and tells you, so you know to close it (and, if others really had access, treat the unsent tests as seen: retire them and make new ones). `model_registry` (which model file is pinned) and `meme_gallery` don't check yet; neither holds a secret, but the pin decides which model file jobs are checked against. Guards against *other accounts*, not root or anything running as you. Nothing ran on a GPU.
+**Limits:** the same as `code-files-v1`: code already planted has run once by the time any check runs, and it runs as you, so it could have read the pool itself; this stops our tool from reading, adding to or making answers with that door open, and tells you, so you know to close it (and, if others really had access, treat the unsent tests as seen: retire them and make new ones). `model_registry` (which model file is pinned) and `meme_gallery` don't check yet; neither holds a secret, but the pin decides which model file jobs are checked against. *(Since 0.5.193 `model_registry` does: see the section above.)* Guards against *other accounts*, not root or anything running as you. Nothing ran on a GPU.
 
 ## The code check comes before the ledger (0.5.191, `code-before-ledger-v1`)
 

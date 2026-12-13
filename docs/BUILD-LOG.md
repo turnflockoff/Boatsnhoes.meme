@@ -5714,3 +5714,42 @@ $ OPERATOR_TOKEN=x python -m app.challenge_pool issue ...                       
 2. **"It refused once" isn't the same as "it's covered".** `issue` already refused, which made the pool look protected; the quiet commands (`status`, `add`) were the gap. Testing every command, not just the scary one, is what found it.
 3. **Check before you *make* a secret, not only before you read one.** `make-demo` computes answers with the program's own code, so planted code could choose the "right" answers. The check now runs before that computation.
 4. **Backstops catch the scripts you didn't write.** The command line gives a nice message; the check inside `load_pool`/`save_pool` catches anyone who imports the library and calls it directly.
+
+## 2026-12-13 — 0.5.193: The code check comes before the model pin (`code-before-registry-v1`, code audit hundred-and-seventeenth pass)
+
+**Why this, this hour.** CI on 0.5.192 (`a4a6fd9`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, so this is another audit pass, the one 0.5.192 named as next: `model_registry`. Its pin is the sha256 every AI job's model file is checked against, and `pin`, `verify` and `download` compute or vouch for that hash with this code, without the code check.
+
+**Shown first (0.5.192)**, on a copy of the prototype with `app/__pycache__` left open to other accounts (mode 777), registry in a private folder:
+
+```
+$ python -m app.code_files
+1 problem(s) (code-files-v1):
+  - other users can add files to <repro>/prototype/app/__pycache__, ...
+$ python -m app.model_registry pin tiny-test-model <repro>/m/tiny.gguf --no-expected-hash
+pinned tiny-test-model: sha256=cfcf9be1... size=9          # exit 0, registry rewritten
+$ python -m app.model_registry verify tiny-test-model <repro>/m/tiny.gguf
+ok                                                          # exit 0
+$ python -m app.model_registry download tiny-test-model <repro>/m2 --yes-download
+download refused: download failed (ProxyError)              # folder made, network tried
+```
+
+**What shipped**
+- `app/code_files.py`: `before_registry(doing)` and `registry_refusal(doing)` (one printable `Refusing: ...` plus the problems); rule name `code-before-registry-v1`.
+- `app/model_registry.py`: `pin`, `verify` and `download` check first, before the registry, its lock file, the model file or the network (exit 2, nothing on standard output); each message says what was not done ("pinning a model in registry.json", "checking tiny.gguf against the pin", "downloading a model into m2"), file names made safe to print. Backstop in the library's `pin()` and `download()`. `list` is not checked (it decides nothing); `verify_file()` isn't checked again (the worker already refuses to start with the door open).
+- `tests/test_code_before_registry.py` (new, 20 tests). Docs: prototype README section (and a note on 0.5.192's limit), module notes, TASKS (and the audit list), ROADMAP, changelog; version 0.5.193.
+
+**Proof**
+- Same repro after the fix: `pin`, `verify` and `download` each printed the problem with its `chmod go-w` fix and exit 2; the registry was unchanged byte for byte and no `m2` folder was made. `list` still worked. After the printed `chmod go-w`, `pin` worked again.
+- **17 of the 20 new tests fail on 0.5.192's code**, for the right reason (pin written, file hashed, "ok" printed, folder made). The 3 that pass: `list` still works, the command-list check and the message-format check.
+- **Broke it on purpose 14 ways, 14 caught**: each library backstop removed (`pin()`, `download()`); the command-line check removed; `verify` or `download` left out of it; the refusal on standard output; exit 1 instead of 2; `registry_refusal` swallowing the error; the "stopped before" words dropped; the registry file name dropped; the file name printed raw; the check doing nothing; a refusal remembered as a pass; the once-per-process rule dropped.
+- **Run as `nobody` too** (CI runs as an ordinary account): the new file, model-fetch, registry-lock and 0.5.192's pool file, 165 passed.
+- Lint (ruff): no new findings (the 4 older ones in `model_registry.py` are unchanged).
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 5,055 passed, 17 skipped, 0 failed (16 m 53 s).** 20 more than 0.5.192's 5,035; the 17 skips are the real-Ubuntu-Mesa tests this machine can't run (CI runs them).
+
+**Honest limits.** Code already planted has run once before any check, and it runs as you. This stops our tools from writing or vouching for a pin while the door is open, and tells you; if others really had access, re-check the model file against the sha256 on the model's page and pin again. `python -m app.repeat_check` (runs the pinned model on the rig to measure repeatability) relies on `verify_file` and doesn't check up front yet, which is the natural next pass; `meme_gallery` doesn't check (it holds nothing secret). Guards against other accounts, not root or anything running as you. No GPU ran here and nothing was downloaded.
+
+**What you learned**
+1. **A "public" file can still be a trust anchor.** The registry isn't secret (it's in the repo), but the pin inside it decides which model file every job is checked against. Protect what *decides* trust, not only what's secret.
+2. **Read-only isn't the same as harmless.** `verify` changes nothing, but it answers a question you act on ("is this the right file?"). A lying answer is as bad as a bad write. `list`, which only shows the file, decides nothing, so it's left alone.
+3. **Say what you didn't do.** "Stopped before pinning a model in registry.json" tells you exactly which step was skipped, so you know nothing changed and what to re-run after the fix.
+4. **Don't pay twice for one check.** The worker already checks at start-up and the result is remembered for that process, so the per-job `verify_file()` doesn't need its own check; the command-line tools, which never started a worker, do.
