@@ -48,7 +48,8 @@ def rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
     monkeypatch.setenv("MODEL_REGISTRY", str(reg))
     monkeypatch.setenv("LLAMA_CLI", str(cli))
     monkeypatch.setenv("MODEL_DIR", str(model_dir))
-    for name in ("LLM_VK_DEVICE", "LLM_GPU_LAYERS", "LLM_THREADS", "GGML_VK_VISIBLE_DEVICES"):
+    for name in ("LLM_VK_DEVICE", "LLM_GPU_LAYERS", "LLM_THREADS", "GGML_VK_VISIBLE_DEVICES",
+                 "XDG_RUNTIME_DIR"):
         monkeypatch.delenv(name, raising=False)
     model_registry.pin(MODEL_ID, model)
     return {"cli": cli, "bin": bin_dir, "model": model, "models": model_dir, "mark": mark,

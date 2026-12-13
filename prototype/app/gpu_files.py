@@ -224,9 +224,31 @@ made and removed there, which overwrites nothing (and `fs.protected_symlinks`, o
 stops Mesa following another account's link in /tmp at all). Releases before 26.2 never
 read `XDG_RUNTIME_DIR` in RADV (memfd only, 22.0+). The survey records the check's messages
 and `test_gpu_files.py` fails for any release, or a rig's Mesa, with the folder but not the
-check. `XDG_RUNTIME_DIR` itself is still passed untouched: Mesa makes the same owner-only,
-randomly named file there and doesn't check the folder, so a shared one could at worst leave
-that file behind (unreadable to others) or stop the fallback.
+check. `XDG_RUNTIME_DIR` itself was still passed untouched then; see the next note.
+
+**The runtime folder must be private** (`runtime-dir-v1`, 0.5.184, code audit hundred-and-
+eighth pass). Mesa makes its random-named file in `$XDG_RUNTIME_DIR` without checking that
+folder at all. Shown on 0.5.183 on this cloud machine with a real Mesa 26.0.8 driver (the
+lavapipe build in `/opt/lavapipe`, which has the same fallback; lavapipe makes such a file at
+device start-up and for every exportable allocation), `memfd_create` made to fail with an
+`LD_PRELOAD` stand-in (as on a kernel or sandbox without it), the environment the real
+`llm_runner.child_env` built, and the real `nobody` account renaming every `mesa-shared-*`
+file it saw in a shared (0777) `XDG_RUNTIME_DIR`:
+
+    XDG_RUNTIME_DIR handed to llama-cli: /home/claude/xdg-demo/shared    start-up note: []
+    100 runs -> 20 of Mesa's GPU memory files left behind under names `nobody` chose
+
+Each such file holds the driver's copy of GPU memory (for llama-cli: model buffers and the
+prompt's tokens), owner-only, so `nobody` can't read it, but it stays on disk in a folder
+another account controls after llama-cli ends, where the worker's clean-up never looks. Rule
+13, from the XDG Base Directory spec itself ("MUST be owned by the user ... the only one
+having read and write access ... Its Unix access mode MUST be 0700"): `XDG_RUNTIME_DIR` is
+passed to llama-cli only when it is a full path to a folder owned by the account running the
+worker, with no access for group or others (an access list can't add any: with no group bits
+its mask is empty), in folders above it nobody else can swap. Otherwise it is **held back,
+not refused**: AI jobs still run, the start-up note and `python -m app.gpu_files` say why,
+and Mesa falls back to memfd or its own `/tmp/xdg-runtime-mesa-<uid>`, which it checks. The
+system's usual `/run/user/<uid>` (made 0700 by systemd-logind) passes unchanged.
 
 Honest limits: this guards against *other accounts* on the rig, not against root or
 programs running as the rig's owner. A bare `library_path`, the default driver list and the
@@ -255,6 +277,10 @@ DRIRC_RULE = "gpu-drirc-v1"
 WRITES_RULE = "gpu-writes-v1"
 ORDER_RULE = "device-order-v1"
 FLAGS_RULE = "debug-flags-v1"
+RUNTIME_RULE = "runtime-dir-v1"
+
+# runtime-dir-v1: passed to llama-cli only when it names a private folder of this account.
+RUNTIME_VAR = "XDG_RUNTIME_DIR"
 
 # The settings llm_runner passes that name driver manifests (the loader reads the first that
 # is set; both are checked so switching between them can't skip a check).
@@ -340,27 +366,72 @@ def write_flags(name: str, value: str) -> list[str]:
     return sorted(found)
 
 
+def runtime_dir_problem(value: str) -> str | None:
+    """`runtime-dir-v1`: why `value` is not the private folder the XDG Base Directory spec says
+    `XDG_RUNTIME_DIR` must be (a full path to a folder owned by this account, mode 700, in
+    folders nobody else can swap), or None when it is. Short, for the start-up note."""
+    if not value.strip():
+        return "it is empty"
+    path = Path(value)
+    if not path.is_absolute():
+        return f"{_shown(value)} is not a full path"
+    try:
+        info = os.stat(path)  # follows a link: the folder Mesa would really write in
+    except OSError as exc:
+        return f"{_shown(path)} can't be checked ({exc.strerror or 'error'})"
+    if not stat.S_ISDIR(info.st_mode):
+        return f"{_shown(path)} is not a folder"
+    if not _POSIX:
+        return None
+    if info.st_uid != os.geteuid():
+        return (f"{_shown(path)} belongs to another account (uid {info.st_uid}); it must be "
+                f"a folder of your own")
+    if info.st_mode & 0o077:
+        return (f"{_shown(path)} is open to other accounts (mode "
+                f"{stat.S_IMODE(info.st_mode):o}); it must be mode 700")
+    for above in run_files._folders(path):
+        problem = run_files._folder_problem(above, "runtime folder")
+        if problem is not None:
+            return problem
+    return None
+
+
+def _runtime_held(env: Mapping[str, str]) -> bool:
+    """`runtime-dir-v1`: True when XDG_RUNTIME_DIR is set to something llama-cli mustn't get."""
+    value = env.get(RUNTIME_VAR)
+    return value is not None and runtime_dir_problem(value) is not None
+
+
 def held_back(environ: Mapping[str, str] | None = None) -> list[str]:
     """The settings set (non-empty) here that llama-cli never gets, sorted: the HELD_BACK
-    names, and flag lists naming a flag that writes files (`debug-flags-v1`)."""
+    names, flag lists naming a flag that writes files (`debug-flags-v1`) and a runtime
+    folder that isn't private (`runtime-dir-v1`)."""
     env = os.environ if environ is None else environ
     held = {name for name in HELD_BACK if env.get(name, "").strip()}
     held |= {name for name in WRITE_FLAGS if write_flags(name, env.get(name, ""))}
+    if env.get(RUNTIME_VAR, "").strip() and _runtime_held(env):
+        held.add(RUNTIME_VAR)
     return sorted(held)
 
 
 def withheld(environ: Mapping[str, str]) -> frozenset[str]:
     """Every name `llm_runner.child_env` leaves out for these settings: all of HELD_BACK (set or
-    not) plus the flag lists `held_back` names."""
-    return HELD_BACK | {name for name in WRITE_FLAGS if write_flags(name, environ.get(name, ""))}
+    not), the flag lists `held_back` names, and XDG_RUNTIME_DIR when it isn't private (an
+    empty one too, quietly: it names no folder, and Mesa 26.0 treats it as unset)."""
+    names = HELD_BACK | {name for name in WRITE_FLAGS if write_flags(name, environ.get(name, ""))}
+    return names | {RUNTIME_VAR} if _runtime_held(environ) else names
 
 
 def held_back_rule(name: str, environ: Mapping[str, str] | None = None) -> str:
     """The rule that holds this setting back: `gpu-writes-v1` for the ones that write files,
-    `device-order-v1` for the ones that change which card is which, and for a flag list
-    `debug-flags-v1` plus the flags to take out."""
+    `device-order-v1` for the ones that change which card is which, for a flag list
+    `debug-flags-v1` plus the flags to take out, and for the runtime folder `runtime-dir-v1`
+    plus what is wrong with it."""
+    env = os.environ if environ is None else environ
+    if name == RUNTIME_VAR:
+        problem = runtime_dir_problem(env.get(name, ""))
+        return f"{RUNTIME_RULE}: {problem}" if problem else RUNTIME_RULE
     if name in WRITE_FLAGS:
-        env = os.environ if environ is None else environ
         flags = write_flags(name, env.get(name, ""))
         if not flags:
             return FLAGS_RULE
@@ -764,7 +835,9 @@ def main(argv: list[str] | None = None) -> int:
                     f"make the driver read or write files elsewhere, or change which card "
                     f"is which, and debug flag lists naming a flag that writes files, are "
                     f"never passed to llama-cli and are listed as notes "
-                    f"({RULE}, {WRITES_RULE}, {ORDER_RULE}, {FLAGS_RULE}).")
+                    f"({RULE}, {WRITES_RULE}, {ORDER_RULE}, {FLAGS_RULE}), and so is "
+                    f"{RUNTIME_VAR} unless it is a private folder of yours, mode 700 "
+                    f"({RUNTIME_RULE}).")
     parser.parse_args(argv)
     found = problems()
     for name in held_back():

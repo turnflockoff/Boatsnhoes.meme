@@ -1967,6 +1967,39 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## The runtime folder llama-cli gets must be private (0.5.184, `runtime-dir-v1`)
+
+Code audit, hundred-and-eighth pass: the limit 0.5.183 left. When Mesa can't make its shared-memory file with `memfd_create`, it makes a randomly named file in **`$XDG_RUNTIME_DIR`**, and unlike its own `/tmp` folder it **never checks who owns that folder**. llama-cli was handed `XDG_RUNTIME_DIR` exactly as the worker's shell had it.
+
+**Shown first (0.5.183)**, on this cloud machine with a real Mesa 26.0.8 driver (the `lavapipe` CPU driver in `/opt/lavapipe`, which has the same fallback and uses it when the device starts and for every exportable allocation), the environment the real `llm_runner.child_env` built, `memfd_create` made to fail with a small `LD_PRELOAD` stand-in (as on a kernel or sandbox without it), and the real `nobody` account renaming every `mesa-shared-*` file it saw in a shared (0777) folder:
+
+```
+XDG_RUNTIME_DIR handed to llama-cli: /home/claude/xdg-demo/shared   start-up note: []
+Mesa made its memory files in: /home/claude/xdg-demo/shared
+100 runs -> 20 files left behind, under names nobody chose (kept-0 ... kept-19), 1 MiB each
+```
+
+Each leftover is the driver's copy of GPU memory (for llama-cli: model buffers and the prompt's tokens). It's owner-only, so `nobody` couldn't read it (`cat` -> Permission denied), but it stays on disk after the job, in a folder another account controls, where the worker's clean-up never looks.
+
+**The rule** comes from the XDG Base Directory spec itself ("MUST be owned by the user, and he MUST be the only one having read and write access to it. Its Unix access mode MUST be 0700"). `XDG_RUNTIME_DIR` is passed to llama-cli only when it is:
+
+- a full path to a folder (a link is judged by the folder it leads to),
+- owned by the account running the worker (not even root's),
+- mode `700`: no access at all for group or others (an access list can't add any then),
+- in folders above it nobody else can swap (sticky folders like `/tmp` are fine).
+
+Otherwise it is **held back, not refused**: AI jobs still run, and the start-up note and `python -m app.gpu_files` say what's wrong:
+
+```
+XDG_RUNTIME_DIR is set but is never passed to llama-cli (runtime-dir-v1: /srv/shared is open to other accounts (mode 777); it must be mode 700).
+```
+
+Mesa then falls back to `memfd_create` or its own `/tmp/xdg-runtime-mesa-<uid>`, which it checks (`tmp-folder-v1`). The same 100 runs after the fix: Mesa's files went to `/tmp/xdg-runtime-mesa-0`, **0 left behind** in the shared folder. The usual `/run/user/<uid>` that a login makes (mode 700, yours) passes unchanged. An empty `XDG_RUNTIME_DIR` is dropped without a note (it names no folder).
+
+**Proof:** 24 new test cases in `tests/test_gpu_files.py` (199 in the file): private folders, links, sticky parents pass; every mode with a group or other bit, a missing folder, a relative path, a file, another account's folder (root-only test) and a folder others can swap are held back; the start-up note and the command-line note; and the real runner with a stand-in llama-cli that prints what it was handed (`700` -> passed, `777`/`755` -> unset). **23 of the 24 fail or error on 0.5.183** (5 of those only because the test fixture names the new setting). Broke it on purpose 9 ways (no mode check, group access allowed, no owner check, no check of the folders above, `llm_runner` unwired, no start-up note, note without the reason, `lstat` instead of `stat`, an empty value passed): 9 caught.
+
+**Limits:** `memfd_create` was made to fail with a stand-in, and the race was won by a tight loop on a 2-core machine (20 of 200 files); on a normal rig `memfd_create` works and none of this runs. The driver used here is lavapipe, not RADV (no AMD card); the survey shows RADV has the same fallback from 26.2. Like the other file rules, this protects you from *other accounts*, not root or programs running as you. `gpu_run` (the one-run test recorder) still passes your shell's `XDG_RUNTIME_DIR` to the program it records.
+
 ## Mesa's own folder in `/tmp` is checked by Mesa itself (0.5.183, `tmp-folder-v1`)
 
 Code audit, hundred-and-seventh pass: the lead 0.5.182 left open. Every Mesa 26.2 driver (the RADV one included) has a **fixed** name in `/tmp`, `/tmp/xdg-runtime-mesa-<uid>`. A fixed name in a folder every account can write to is how `pso_history` could be turned against the worker's key, so this one needed a real answer, not a guess.
@@ -1987,7 +2020,7 @@ So another account that makes the folder first only stops this fallback; it can'
 
 **Proof:** 4 new tests (175 in `test_gpu_files.py`, all pass with Ubuntu 24.04's real Mesa 25.2.8 installed); **2 fail with 0.5.182's survey**, which didn't record the check. Broke it on purpose: a copy of the real 26.2.8 RADV driver with the owner-check message changed by one letter fails the installed-driver check; the unchanged driver passes; a release with the folder name and any one of the three guards missing, or listed for another release only, is caught.
 
-**Limits:** read from machine code, not watched: making `memfd_create` fail needs the 26.2 driver running, which needs a newer Ubuntu than this machine (and an AMD card for RADV). `XDG_RUNTIME_DIR` is still passed to llama-cli untouched, and Mesa doesn't check *that* folder's owner; with a shared one, the worst seen is the owner-only file left behind there (if another account renames it before Mesa deletes the name) or the fallback failing. That only matters if `memfd_create` fails first. No GPU ran here; the RX 470s still need Phase 3.
+**Limits:** read from machine code, not watched: making `memfd_create` fail needs the 26.2 driver running, which needs a newer Ubuntu than this machine (and an AMD card for RADV). `XDG_RUNTIME_DIR` was still passed to llama-cli untouched (0.5.184 closed that, `runtime-dir-v1`, above), and Mesa doesn't check *that* folder's owner; with a shared one, the worst seen is the owner-only file left behind there (if another account renames it before Mesa deletes the name) or the fallback failing. That only matters if `memfd_create` fails first. No GPU ran here; the RX 470s still need Phase 3.
 
 ## Debug flags that write files never reach llama-cli (0.5.182, `debug-flags-v1`)
 

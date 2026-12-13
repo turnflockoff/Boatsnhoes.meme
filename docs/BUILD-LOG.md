@@ -5353,3 +5353,44 @@ So no: another account making that folder first only stops a fallback that norma
 3. **A fallback only matters when the main path fails.** `memfd_create` makes a file that lives only in memory, with no name anyone could hijack. The `/tmp` folder is plan B, and plan B almost never runs.
 4. **Turn a finding into a tripwire.** Instead of just noting "Mesa checks the owner", a test now fails if a Mesa release ever has the folder without the check. Safety that depends on someone else's code should be re-checked automatically when that code changes.
 5. **Test the test.** The first version of the new check had a logic slip that would have let a bad release through. A small made-up example caught it in seconds.
+
+## 2026-12-13 — 0.5.184: The runtime folder llama-cli gets must be private (`runtime-dir-v1`, code audit hundred-and-eighth pass)
+
+**Why this, this hour.** CI on 0.5.183 (`3f1806f`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, so this is another audit pass, on the limit 0.5.183 wrote down: "`XDG_RUNTIME_DIR` is still passed to llama-cli untouched, and Mesa doesn't check *that* folder's owner."
+
+**The problem, in plain words.** When the GPU driver needs a scratch file for GPU memory and the normal memory-only way (`memfd_create`) fails, Mesa makes the file in the folder `XDG_RUNTIME_DIR` names, then removes its name right away. It never checks who else can use that folder. If it's a shared folder, another account can grab the file (rename it) in the split second before Mesa removes the name, and the file then stays there after the job.
+
+Last hour this was only read from RADV 26.2's machine code. This hour I found this cloud machine ships a **real Mesa 26.0.8 driver** (lavapipe, a CPU Vulkan driver in `/opt/lavapipe`) with the same fallback, so it could be watched instead of guessed.
+
+**Shown first (0.5.183)**, with that driver, the environment the real `llm_runner.child_env` builds, `memfd_create` made to fail by a 15-line `LD_PRELOAD` stand-in (as on a kernel or sandbox without it), and the real `nobody` account renaming any `mesa-shared-*` file it saw in a shared (0777) folder:
+
+```
+XDG_RUNTIME_DIR handed to llama-cli: /home/claude/xdg-demo/shared
+start-up notes: []
+Mesa made its memory files in: ['/home/claude/xdg-demo/shared']
+left behind in the shared folder after 100 runs: kept-0 ... kept-19 (1 MiB each, -rw------- root)
+nobody: cat kept-0 -> Permission denied
+```
+
+So: nothing readable leaked to `nobody`, but copies of GPU memory (for llama-cli that's model buffers and the hidden test's tokens) piled up on disk in a folder another account controls. Small, but exactly the kind of "data the worker never meant to keep" these passes close.
+
+**What shipped**
+- `app/gpu_files.py`: `runtime_dir_problem()` and rule 13 (`runtime-dir-v1`). `XDG_RUNTIME_DIR` reaches llama-cli only when it is a full path to a folder owned by the worker's account, mode 700, in folders nobody else can swap. That's the XDG Base Directory spec's own requirement, so a normal `/run/user/<uid>` passes unchanged. Otherwise it is **held back, not refused**: AI jobs still run and the start-up note says why, e.g. `XDG_RUNTIME_DIR is set but is never passed to llama-cli (runtime-dir-v1: /srv/shared is open to other accounts (mode 777); it must be mode 700).` An empty value is dropped quietly (checked: Mesa 26.0.8 treats empty as unset). `python -m app.gpu_files` prints the same note and names the rule in `--help`.
+- `tests/test_gpu_files.py`, `tests/test_run_files.py`: the worker test fixtures clear `XDG_RUNTIME_DIR`, so a developer's own setting can't change the start-up-note tests.
+- Docs: prototype README (new section; 0.5.183's limit now points to it), TASKS, ROADMAP, changelog; version 0.5.184.
+
+**Proof**
+- Same 100 runs after the fix: `XDG_RUNTIME_DIR handed to llama-cli: (held back)`, Mesa's files went to `/tmp/xdg-runtime-mesa-0` (its own checked folder), **0 left behind** in the shared folder.
+- **24 new test cases** (199 in `test_gpu_files.py`): private folders, links to them and private folders inside sticky `/tmp`-like folders pass; every mode with a group or other bit (777, 1777, 755, 750, 710, 701, 720), a missing folder, a relative path, a file, another account's folder (root-only) and a folder inside one others can write are held back; start-up note, command-line note, `--help`; and the real runner with a stand-in llama-cli that prints what it got (700 passed; 777 and 755 unset). **23 of 24 fail or error on 0.5.183** (5 of those only because the fixture names the new setting).
+- **Broke it on purpose 9 ways, 9 caught**: no mode check, group access allowed, no owner check, folders above not checked, `llm_runner` unwired, no start-up note, note without the reason, `lstat` instead of `stat` (a link to a private folder would be refused), an empty value passed.
+- Lint (ruff) clean on the changed files.
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 4,768 passed, 17 skipped, 0 failed (11 m 59 s).** 24 more tests than 0.5.183's 4,761; 13 more skipped because this fresh machine has no Ubuntu Mesa installed (those real-driver tests run on CI's runner). The changed test files plus the docs-reading ones, re-run after the doc edits: 345 passed, 12 skipped.
+
+**Honest limits.** `memfd_create` was made to fail on purpose; on a normal rig it works and none of this runs. The race was won 20 times in 200 files by a tight loop on a 2-core machine. The driver watched is lavapipe (CPU), not RADV (no AMD card here); the survey shows RADV has the same fallback from 26.2. `gpu_run`, the one-run test recorder, still passes your shell's `XDG_RUNTIME_DIR` to what it records. Like the other file rules, this protects you from *other accounts*, not root. No GPU ran here; the RX 470s still need Phase 3.
+
+**What you learned**
+1. **A fallback is still code that runs.** Mesa's plan A (a memory-only file) has no name to attack. Plan B (a file in a folder) does. Security reviews have to look at plan B too, because "when plan A fails" is exactly what an attacker or an odd machine arranges.
+2. **"Check the folder, not just the file."** Mesa made its file safely (random name, owner-only). The weak spot was the folder it put it in: in a shared folder, someone else can move your file even if they can't open it.
+3. **Use the rule the standard already wrote.** The XDG spec says the runtime folder must be yours and mode 700. Enforcing that exact sentence is easier to explain and less likely to be wrong than inventing our own rule.
+4. **Watching beats reading.** Last hour's conclusion came from reading machine code. This hour a real driver on this machine let me *see* the files appear and get grabbed, which turned "probably minor" into a measured 20-in-100.
+5. **Drop, don't refuse, when the setting isn't needed.** llama-cli doesn't need `XDG_RUNTIME_DIR` to compute anything, so a bad value is simply not passed and AI jobs keep running, with a note so you know.
