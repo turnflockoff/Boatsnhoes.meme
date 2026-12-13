@@ -5510,3 +5510,40 @@ same run with protected_symlinks=1 -> the open fails, key intact
 4. **Three switches, three different tricks.** Links (followed to your file), hard links (a second name for your key) and someone else's file (you write your data into it). Each switch covers one; you need all three.
 5. **A test that loops over a list can't notice the list shrinking.** Deleting a switch from the list made one parametrized test quietly run one fewer case. Pinning the exact list in its own test caught it.
 6. **Run the tests as the user CI is.** Everything passed here as root, and 15 tests failed on GitHub, where tests run as an ordinary account. A rule about *who owns a folder* behaves differently depending on who you are, so its tests should be run both ways.
+
+## 2026-12-13 — 0.5.188: The bytecode cache folder follows the code rules (`pycache-prefix-v1`, code audit hundred-and-twelfth pass)
+
+**Why this, this hour.** CI on 0.5.187 (`d2d0275`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you. The site checks were re-run first: links, share cards, forms and accessibility all pass, and every page fits a 390 px phone screen with no sideways scroll (two pages looked too wide when opened as local files, but that was only the `/assets/` links not loading that way; over a real web server all 12 fit). So this is another audit pass, this time stepping back from Mesa to the worker's own Python: `code-files-v1` checks every folder on `sys.path`, but Python can be told to keep its compiled `.pyc` files somewhere else entirely.
+
+**Shown first (0.5.187)**, on this cloud machine with the real `nobody` account. The owner sets `PYTHONPYCACHEPREFIX=/tmp/bnh-pyc-repro` (not made yet); `nobody` makes it first and writes a cache for `app/screen.py` with a header built from the source's time and size (anyone who can see the file can read those):
+
+```
+planted /tmp/bnh-pyc-repro/home/claude/boatsnhoes.meme/prototype/app/screen.cpython-313.pyc
+drwxr-xr-x nobody nogroup /tmp/bnh-pyc-repro
+pycache_prefix: /tmp/bnh-pyc-repro
+code_files.problems(): []
+import app.screen  ->  proof: ran as uid 0
+```
+
+No link is involved, so the kernel switches from 0.5.187 (`fs.protected_symlinks` and friends) don't help: this works on stock Ubuntu.
+
+**What shipped**
+- `app/code_files.py`: rule 6, `pycache-prefix-v1`. When `sys.pycache_prefix` is set (from `PYTHONPYCACHEPREFIX` or `-X pycache_prefix`), that folder is walked like a code folder (rules 1 and 2: yours or root's, nobody else can add or change files, sticky no excuse), the folders above it follow rule 3, and a folder that doesn't exist yet must not be creatable by others (a sticky `/tmp` included). The fix offered for that case is a folder of your own (`mkdir -m 700 ~/.cache/bnh-pycache`) or unsetting the variable, not `chmod go-w /tmp`. Relative settings are read from the current folder, as Python does; one naming a file is skipped. `problems()` takes `cache_prefix=` (default: this process's).
+- `tests/test_pycache_prefix.py` (new, 24 tests, 1 with the real `nobody` account that also shows the owner's Python really running the planted cache).
+- Docs: prototype README section, TASKS (and the audit list, which was missing the 0.5.187 pass too), ROADMAP, changelog; version 0.5.188.
+
+**Proof**
+- Same repro after the fix: `python -m app.code_files` exits 1 with 7 problems, each folder `nobody` made and the planted cache named `belongs to another user (uid 65534) [Python's bytecode cache folder, ...; pycache-prefix-v1]`. A prefix not made yet under `/tmp`: refused with the "folder of your own" fix. A private `~/.cache/bnh-pycache`, or a `/tmp` folder the owner's Python made first: OK.
+- **Broke it on purpose 13 ways, 13 caught**: unwired, `sys.pycache_prefix` ignored, inside not walked, folders above skipped, no folding, missing folder allowed, sticky excusing a missing one, another account's parent allowed, default access lists ignored, nearest existing folder not searched, relative not made absolute, tag missing, a file walked as a folder. (On the old code all 24 tests fail, but only because `cache_prefix=` didn't exist, so the breaks are the real evidence.)
+- **Run as `nobody` too** (CI runs as an ordinary account, last session's lesson): 53 passed, 3 root-only skipped.
+- Lint (ruff) clean on the changed files.
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 4,911 passed, 17 skipped, 0 failed (11 m 33 s).** 24 more than 0.5.187's 4,887; the 17 skips are the real-Ubuntu-Mesa tests this machine can't run (CI runs them). The 32 test files that read the docs, re-run after the doc edits: 902 passed, 3 skipped.
+
+**Honest limits.** Like the rest of `code-files-v1`, this runs after Python has started, so a cache that was already planted has already run once; the check stops the worker before it reads keys or takes work, but can't undo that run (close the door, and make new keys if others really had access). Start only; the one-off operator tools don't check. Shared libraries Python's own modules load (`libssl`, `libsqlite3`) found through `LD_LIBRARY_PATH` aren't checked yet: a possible next pass. Like every file rule, this protects you from other accounts, not root or programs running as you. No GPU ran here.
+
+**What you learned**
+1. **The code you read isn't always the code that runs.** Python runs a compiled `.pyc` copy whenever its header matches the source's time and size. The `.py` file was never touched; the copy was swapped.
+2. **One environment variable can move where code comes from.** `PYTHONPYCACHEPREFIX` is a harmless-looking speed or tidiness setting, but it relocates every compiled file to one folder, and a check that only looks at the usual places misses it.
+3. **"Doesn't exist yet" can be the hole.** If you name a folder in a shared place like `/tmp` and someone else creates it first, they own it and decide what's inside. That's why a missing folder is judged by who *could* create it.
+4. **Good advice depends on the folder.** For a project folder the fix is `chmod go-w`; for `/tmp` that would break the machine. The new message says "use a folder of your own" instead.
+5. **A failing test isn't proof unless it fails for the right reason.** The new tests all failed on the old code, but only because a parameter was missing. Breaking the *new* code 13 different ways, and seeing each break caught, is what shows the tests check the behaviour.

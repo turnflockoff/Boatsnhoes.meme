@@ -39,6 +39,22 @@ The rules, checked when the worker or coordinator starts (problems stop it, with
   5. **The Python program** (`sys.executable`, through any link) follows `run-files-v1`,
      and a venv's `pyvenv.cfg` (it says which Python and which packages a venv uses)
      follows rule 2.
+  6. **The bytecode cache folder** (`pycache-prefix-v1`, code audit hundred-and-twelfth
+     pass, 0.5.188). With `PYTHONPYCACHEPREFIX` (or `-X pycache_prefix`) set, Python
+     keeps every `.pyc` in a mirror tree under that folder instead of in `__pycache__`
+     beside the code, and runs a cache from there whenever its header matches the
+     source. That folder is not on `sys.path`, so rules 1-4 never looked at it. Found on
+     0.5.187 with the real `nobody` account: the owner set
+     `PYTHONPYCACHEPREFIX=/tmp/bnh-pyc-repro` (a folder that didn't exist yet); `nobody`
+     created it first and wrote its own cache for `app/screen.py` (the header needs only
+     the source's time and size, which anyone can read); `problems()` returned nothing
+     and the next `import app.screen` ran `nobody`'s code as the owner. No link is
+     involved, so Ubuntu's `fs.protected_*` switches don't stop it. Now the folder and
+     everything in it follow rules 1 and 2, folders above it rule 3; a folder that doesn't
+     exist yet must not be one others could create first (here even a sticky `/tmp`
+     counts, since making it is the attack). A relative setting is read from the folder
+     the program runs in, as Python does. A setting that names a file is harmless (Python
+     can't keep caches there) and is skipped.
 
 "Nobody else" uses the same rule as `env-file-v1`: group bits count only when the group
 holds another account. Messages name paths (printable ASCII, cut short) and the fix.
@@ -251,10 +267,69 @@ def _missing(entry: Path) -> list[str]:
     return found + _above(parent)
 
 
+PYCACHE_RULE = "pycache-prefix-v1"
+_PYCACHE_WHAT = ("Python's bytecode cache folder, set by PYTHONPYCACHEPREFIX or -X "
+                 "pycache_prefix")
+_PYCACHE_FIX = ("point PYTHONPYCACHEPREFIX at a folder of your own (mkdir -m 700 "
+                "~/.cache/bnh-pycache) or unset it")
+
+
+def _cache_prefix(raw: str | None, seen: set[str]) -> list[str]:
+    """Rule 6 (`pycache-prefix-v1`): the folder Python keeps and loads `.pyc` files from
+    when a cache prefix is set. Not on `sys.path`, so rules 1-4 don't reach it."""
+    if not raw:
+        return []
+    entry = Path(os.path.abspath(raw))  # relative: from the current folder, as Python does
+    try:
+        info = os.stat(entry)
+    except FileNotFoundError:
+        return _cache_prefix_missing(entry)
+    except OSError:
+        return []
+    if not stat.S_ISDIR(info.st_mode):
+        return []  # Python can't keep (or find) caches under a file
+    inside: list[str] = []
+    _walk(entry, inside, seen)
+    found = _above(entry) + _fold(entry, inside)
+    return [f"{p} [{_PYCACHE_WHAT}; {PYCACHE_RULE}]" for p in found]
+
+
+def _cache_prefix_missing(entry: Path) -> list[str]:
+    """Python makes the cache folder on its first write; until then, whoever can create
+    it first decides what's in it. A sticky folder (`/tmp`) is no excuse here."""
+    parent = entry.parent
+    while not parent.exists() and parent != parent.parent:
+        parent = parent.parent
+    try:
+        info = os.stat(parent)
+    except OSError:
+        return []
+    start = (f"the bytecode cache folder {_shown(entry)} (set by PYTHONPYCACHEPREFIX or -X "
+             f"pycache_prefix) doesn't exist yet, and ")
+    found = []
+    if not _ours(info):
+        found.append(f"{start}{_shown(parent)} belongs to another user (uid {info.st_uid}), "
+                     f"who could create it with their own code in it; {_PYCACHE_FIX} "
+                     f"({PYCACHE_RULE})")
+    elif _others_write(info, parent):
+        found.append(f"{start}other users can create it first in {_shown(parent)}, with "
+                     f"their own code in it; {_PYCACHE_FIX} ({PYCACHE_RULE})")
+    elif _new_files_open(parent, info):
+        found.append(f"{start}new folders made in {_shown(parent)} would be writable by "
+                     f"other users (its default access list says so); {_PYCACHE_FIX} "
+                     f"({PYCACHE_RULE})")
+    return found + [f"{p} [{_PYCACHE_WHAT}; {PYCACHE_RULE}]" for p in _above(parent)]
+
+
+_THIS_PROCESS = object()
+
+
 def problems(paths: Iterable[str] | None = None, executable: str | None = None,
-             prefix: str | None = None) -> list[str]:
-    """Every rule-1..5 problem, each listed once (empty when nobody else can change the
-    code). Defaults: this process's `sys.path`, `sys.executable` and `sys.prefix`."""
+             prefix: str | None = None,
+             cache_prefix: str | None | object = _THIS_PROCESS) -> list[str]:
+    """Every rule-1..6 problem, each listed once (empty when nobody else can change the
+    code). Defaults: this process's `sys.path`, `sys.executable`, `sys.prefix` and
+    `sys.pycache_prefix`."""
     if not _POSIX:
         return []
     found: list[str] = []
@@ -287,6 +362,8 @@ def problems(paths: Iterable[str] | None = None, executable: str | None = None,
         problem = _code_file(cfg, cfg_info)
         if problem is not None:
             found.append(problem)
+    raw = sys.pycache_prefix if cache_prefix is _THIS_PROCESS else cache_prefix
+    found.extend(_cache_prefix(raw if isinstance(raw, str) else None, seen))
     return list(dict.fromkeys(found))
 
 

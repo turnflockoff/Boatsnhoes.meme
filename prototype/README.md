@@ -1967,6 +1967,28 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## The bytecode cache folder follows the code rules (0.5.188, `pycache-prefix-v1`)
+
+Code audit, hundred-and-twelfth pass, back from Mesa to the worker's own Python. `code-files-v1` (0.5.138) checks every folder on `sys.path`, because Python runs any `.pyc` there whose header matches the source. But with `PYTHONPYCACHEPREFIX` set (or `python -X pycache_prefix=...`), Python keeps **all** its `.pyc` files in a mirror tree under that one folder instead of in `__pycache__` beside the code, and reads them from there. That folder is not on `sys.path`, so nothing checked it.
+
+**Shown first (0.5.187)**, on this cloud machine with the real `nobody` account. The owner chose `PYTHONPYCACHEPREFIX=/tmp/bnh-pyc-repro` (not made yet). `nobody` made it first and wrote its own cache for `app/screen.py`; the header needs only the source's change time and size, which anyone who can see the file can read. No link is involved, so Ubuntu's `fs.protected_*` switches don't help:
+
+```
+planted /tmp/bnh-pyc-repro/home/claude/boatsnhoes.meme/prototype/app/screen.cpython-313.pyc
+drwxr-xr-x nobody nogroup /tmp/bnh-pyc-repro
+pycache_prefix: /tmp/bnh-pyc-repro
+code_files.problems(): []
+import app.screen  ->  proof: ran as uid 0
+```
+
+**Now (rule 6 in `app/code_files.py`):** when `sys.pycache_prefix` is set, that folder and everything in it follow rules 1 and 2 (yours or root's, nobody else can add or change files; the sticky bit is no excuse) and the folders above it rule 3. A folder that doesn't exist yet must not be one others could create first; here even a sticky `/tmp` counts, since making it first is the attack, and the fix offered is a folder of your own (`mkdir -m 700 ~/.cache/bnh-pycache`) or unsetting the variable. A relative setting is read from the folder the program runs in, as Python does; one naming a file is skipped (Python can't keep caches there). Problems carry `[Python's bytecode cache folder, ...; pycache-prefix-v1]`. The worker and coordinator check it at start with the rest of `code-files-v1`; `python -m app.code_files` reports it too.
+
+The same repro after the fix: `python -m app.code_files` exits 1 with 7 problems, every folder `nobody` made and the planted cache named as `belongs to another user (uid 65534)`. The prefix not made yet under `/tmp`: refused with the "folder of your own" fix. A private `~/.cache/bnh-pycache`, or a `/tmp` folder the owner's own Python made first (755, theirs): OK.
+
+**Proof:** `tests/test_pycache_prefix.py`, 24 tests (one root-only test replays it with the real `nobody` account: the owner's Python really runs the planted cache, the old check returns nothing, the new one names both). 13 deliberate breaks of the new code (unwired; `sys.pycache_prefix` ignored; inside not walked; folders above skipped; no folding; a missing folder allowed; sticky excusing a missing one; another account's parent allowed; default access lists ignored; nearest existing folder not searched; relative not made absolute; tag missing; a file walked as a folder), **13 caught**. Also run as `nobody` (CI runs as an ordinary account): 53 passed, the 3 root-only tests skipped.
+
+**Limits:** the same as `code-files-v1`: it runs after Python has started, so a cache already planted has already run once; it stops the worker before keys and work, it can't undo that run (close the door, and make new keys if others really had access). Start only. Only the worker and coordinator check; the one-off operator tools don't. Shared libraries Python's own modules load (`libssl`, `libsqlite3`) found through `LD_LIBRARY_PATH` in the worker's environment aren't checked yet: a possible next pass. Guards against *other accounts*, not root or anything running as you. Nothing ran on a GPU.
+
 ## A recording checks /tmp when a Mesa setting writes there (0.5.187, `record-tmp-v1`)
 
 Code audit, hundred-and-eleventh pass: the limit 0.5.186 left. Some Mesa settings a recording passes name no place at all, yet make the RADV driver write in `/tmp`, spelled out in its code (from the survey of eight Ubuntu Mesa releases in `tests/mesa_survey/`): `RADV_DEBUG=pso_history` writes `/tmp/radv_pso_history.log`, `RADV_DEBUG=hang` writes `/tmp/radv_bo_history.log` (26.2), `MESA_VK_TRACE` (and the older `RADV_THREAD_TRACE`) writes captures named `/tmp/<program>_<date>_<time>.rgp` and so on, and Mesa 20.0's `RADV_SECURE_COMPILE_THREADS` makes `/tmp/radv_server_<id>_<n>`. Anyone can work those names out in advance.
