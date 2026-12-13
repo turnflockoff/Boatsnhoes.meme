@@ -1967,6 +1967,29 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## Card numbers mean the same card in every worker (0.5.181, `device-order-v1`)
+
+Code audit, hundred-and-fifth pass (the lead 0.5.180 left). A worker pinned with `LLM_VK_DEVICE=N` locks `card-N` (`card-lock-v1`, so two rigs can't share a card) and tells llama-cli to use Vulkan card number N (`GGML_VK_VISIBLE_DEVICES=N`). That number counts in the list Vulkan hands out, so it only names the same physical card if every worker on the rig gets the same list. Mesa's **device-select layer** (installed with Mesa and switched on for every Vulkan program) rearranges that list from two settings llama-cli used to receive with the other `MESA_*` ones:
+
+- `MESA_VK_DEVICE_SELECT=vid:did` moves the first card with that id to the front, and every other card moves down one. Without it the layer puts the card the screen is plugged into first, so on two identical RX 470s with the screen on the second card, setting it swaps card 0 and card 1.
+- `MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1` hides every card but the first.
+
+Shown on 0.5.180 on this cloud machine with the real loader (libvulkan 1.3.275), Mesa's real device-select layer and two Mesa 25.2.8 lavapipe (CPU) "cards", through `llm_runner.run` with `LLM_VK_DEVICE=1`:
+
+```
+(no device setting)                           -> llama-cli sees 2 cards, asked for card 1
+MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1   -> llama-cli sees 1 card,  asked for card 1
+MESA_VK_DEVICE_SELECT=10005:0                  -> passed to llama-cli
+```
+
+So if one worker's `.env` has a select setting (say, copied from a desktop guide) and the other's doesn't, worker A's "card 0" can be worker B's "card 1": both run on one physical card while each holds a different card's lock, exactly what `card-lock-v1` exists to stop.
+
+Now `app/gpu_files.py` holds both back (`CHANGES_ORDER`), like the file settings: `llm_runner` never passes them to llama-cli, and the worker's start-up note and `python -m app.gpu_files` say `NAME is set but is never passed to llama-cli (device-order-v1)`. Dropped, never refused: AI jobs still run. **`LLM_VK_DEVICE` is how you pick a card.** `MESA_VK_DEVICE_SELECT_DEBUG` only prints the list, so it still passes. `DRI_PRIME`, `NODEVICE_SELECT` and the loader's own `VK_LOADER_*` settings (which can also reorder, filter or switch off drivers and layers) were never passed to llama-cli.
+
+**Proof:** `tests/test_gpu_files.py`, **7 new tests** (146 in the file). Two use the real loader and the real layer with a stand-in llama-cli that counts the cards it's handed: one replays the old hole and passes on purpose, the other shows llama-cli sees both cards whatever the worker has set. One checks both names are in Mesa's real device-select layer and in the 23.2.1 and 24.0.5 releases Ubuntu 22.04 and 24.04 use. **5 of the new tests fail on 0.5.180** (plus the two survey tests, because both names left the "reviewed, passed on purpose" list). **Broke it on purpose 8 ways, 8 caught** (a name left out, a misspelled name, the wrong rule in the note, the list not part of `HELD_BACK`, the harmless debug setting held back, `llm_runner` unwired, the command-line note gone, the worker's own `GGML_VK_VISIBLE_DEVICES` winning over `LLM_VK_DEVICE`).
+
+**Limits:** both lavapipe "cards" here are identical, so the swap itself wasn't seen: the order rule comes from the layer's own text (`device_select_find_explicit_default`, `..._boot_vga`) and Mesa's documentation; only "hides every card but the first" was seen. No GPU ran here. With `LLM_VK_DEVICE` unset the worker locks every card, so it was never a sharing problem there; the settings are held back anyway, so every tool on the rig sees one list. A card that fails or is unplugged still shifts the numbers for every worker at once; the card lock can't see that.
+
 ## The held-back list covers the Mesa a rig really runs, not just this machine's (0.5.180, `mesa-names-v1`)
 
 Code audit, hundred-and-fourth pass. llama-cli gets every `MESA_*` and `RADV_*` setting except the ones `app/gpu_files.py` holds back, and that list was made by reading the names in **one** Mesa release (25.2.8, the one installed here). A rig runs whatever its Ubuntu ships: 22.04 shipped Mesa 22.0.1 (now 23.2.1), 24.04 shipped 24.0.5, newer Ubuntu has 26.x. Older and newer releases spell the same debugging jobs differently, and on 0.5.179 every one of these reached llama-cli:

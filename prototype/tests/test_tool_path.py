@@ -60,7 +60,10 @@ def _ran(result: hw.CommandResult, marker: str) -> bool:
 
 # --- the folder you're standing in -----------------------------------------------------------
 
-@pytest.mark.parametrize("path_value", [".:{safe}", "{safe}:", "{safe}::/bin", ":{safe}",
+# `{other}` is a second private folder, not /bin: a machine with vulkan-tools installed (a rig,
+# or this cloud machine once it had Mesa for the GPU-file tests) has a real /bin/vulkaninfo,
+# and finding it is right, not the failure this test looks for (0.5.181).
+@pytest.mark.parametrize("path_value", [".:{safe}", "{safe}:", "{safe}::{other}", ":{safe}",
                                         "here:{safe}"])
 def test_relative_or_empty_path_entries_never_run_a_planted_tool(home, monkeypatch, path_value):
     cwd = home / "downloads"
@@ -68,8 +71,10 @@ def test_relative_or_empty_path_entries_never_run_a_planted_tool(home, monkeypat
     _tool(cwd / "here", "vulkaninfo", "PLANTED")
     safe = home / "safe"
     safe.mkdir()
+    other = home / "other"
+    other.mkdir()
     monkeypatch.chdir(cwd)
-    monkeypatch.setenv("PATH", path_value.format(safe=safe))
+    monkeypatch.setenv("PATH", path_value.format(safe=safe, other=other))
     result = hw.run_command(["vulkaninfo", "--summary"])
     assert not _ran(result, "PLANTED")
     assert result.available is False

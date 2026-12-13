@@ -111,8 +111,9 @@ def config_from_env(env: Mapping[str, str] | None = None) -> RunnerConfig:
 
 
 def child_env(config: RunnerConfig, env: Mapping[str, str] | None = None) -> dict[str, str]:
-    """The only environment llama-cli sees. `gpu-files-v1`: driver settings that make it read
-    files from a place named in them (`gpu_files.HELD_BACK`) are never passed."""
+    """The only environment llama-cli sees. `gpu-files-v1`, `gpu-writes-v1`, `device-order-v1`:
+    driver settings that make it read or write files in a place named in them, or change
+    which card a device number names (`gpu_files.HELD_BACK`), are never passed."""
     env = os.environ if env is None else env
     out = {name: value for name, value in env.items()
            if (name in _PASS_NAMES or name.startswith(_PASS_PREFIXES))

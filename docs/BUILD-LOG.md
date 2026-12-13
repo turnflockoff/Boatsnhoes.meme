@@ -5225,3 +5225,44 @@ MESA_LOG_FILE_AUTO          26.2.8                        (/tmp/mesa_<name>_<pid
 3. **You can inspect a program without running it.** A `.deb` is just an archive; unpacking it and listing the text inside the driver shows which settings it reads, safely.
 4. **Turn a one-time check into a standing one.** Instead of "I looked at these names today", the tests now fail whenever a name shows up that nobody has looked at, so the check keeps working after this hour.
 5. **Test your tests.** Two of the deliberate breaks slipped through the first draft of the tests; they were only caught because we tried breaking things on purpose.
+
+## 2026-12-13 — 0.5.181: Card numbers mean the same card in every worker (`device-order-v1`, code audit hundred-and-fifth pass)
+
+**Why this, this hour.** CI on 0.5.180 (`9431bbf`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, so this is another audit pass, on the lead the last one left: `MESA_VK_DEVICE_SELECT` can change which card Vulkan lists first, so it could disagree with `LLM_VK_DEVICE` and the card lock.
+
+**The problem, in plain words.** Each worker on a two-card rig is told "use card 0" or "use card 1" (`LLM_VK_DEVICE`), and it puts a lock on that card number so no other worker uses it (`card-lock-v1`). But "card 1" is just a position in a list Vulkan hands out, and Mesa's device-select layer (it ships with Mesa and runs in every Vulkan program) rearranges that list from two settings llama-cli was still getting:
+
+- `MESA_VK_DEVICE_SELECT=vid:did` moves that card to the front. Without it the layer puts the card your screen is plugged into first; with two identical RX 470s and the screen on the second one, setting it **swaps** card 0 and card 1.
+- `MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1` hides every card but the first.
+
+So if one worker's `.env` has one of these (copied from a gaming or desktop guide, say) and the other doesn't, both can end up on the same physical card while each holds a *different* card number's lock. That's exactly the "two jobs on one card at once" mess `card-lock-v1` was built to stop, back through a side door.
+
+**Shown first (0.5.180)**, on this cloud machine with the real Vulkan loader 1.3.275, Mesa's real device-select layer and Mesa's CPU driver (lavapipe) listed twice as two "cards", through the real `llm_runner.run` with `LLM_VK_DEVICE=1` and a stand-in llama-cli that counts the cards it's handed:
+
+```
+(no device setting)                           -> cards seen=2 asked for card 1
+MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1   -> cards seen=1 asked for card 1
+MESA_VK_DEVICE_SELECT=10005:0                  -> reached llama-cli (select='10005:0')
+```
+
+**What shipped**
+- `app/gpu_files.py`: new `CHANGES_ORDER` list (both settings), part of `HELD_BACK`, so `llm_runner` never passes them to llama-cli. Like the file settings they're **dropped, not refused**: AI jobs still run, and the start-up note and `python -m app.gpu_files` say `NAME is set but is never passed to llama-cli (device-order-v1)`. Rule 11 written up in the module. **`LLM_VK_DEVICE` is the one way to pick a card.**
+- `MESA_VK_DEVICE_SELECT_DEBUG` still passes (it only prints the list). `DRI_PRIME`, `NODEVICE_SELECT` and the loader's `VK_LOADER_*` settings, which can also reorder or drop cards, were already never passed (checked: they're outside the allow-list).
+- The two names moved out of the survey test's "reviewed, passed on purpose" list.
+- Docs: prototype README (new section), TASKS, ROADMAP, changelog and status line; version 0.5.181.
+
+**Proof**
+- After the fix, the same runs: llama-cli sees **2 cards** with every combination of the two settings.
+- **7 new tests** in `tests/test_gpu_files.py` (146 in the file, all pass with the real Mesa 25.2.8 and its layer installed). Two use the real loader and layer: one replays the old hole and passes on purpose (so the danger stays visible), the other shows the fix. One checks both names really are in Mesa's device-select layer and in the 23.2.1 / 24.0.5 releases Ubuntu 22.04 and 24.04 use, so a typo can't hold back nothing. **5 of the new tests fail on 0.5.180**, plus the two survey tests (the names left the "reviewed" list).
+- **Broke it on purpose 8 ways, 8 caught**: a name left out, a misspelled name, the wrong rule in the note, the list not wired into `HELD_BACK`, the harmless debug setting held back, `llm_runner` unwired, the command-line note gone, the worker's own `GGML_VK_VISIBLE_DEVICES` winning over `LLM_VK_DEVICE`.
+- Lint (ruff) clean on the changed files.
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 4,726 passed, 1 failed, 5 skipped (9 m 48 s).** The one failure was not this change: `tests/test_tool_path.py` assumed `/bin` has no `vulkaninfo`, which stopped being true here once I installed Mesa's tools for the real-layer tests, and **will be false on your rig** too (Phase 3 needs `vulkaninfo`). Same kind of fix as 0.5.165: the test now uses a second private folder instead of `/bin` (19 of 19 pass). The 32 test files that read the docs plus the GPU and runner tests, re-run after the doc edits: 1,074 passed, 3 skipped.
+
+**Honest limits.** Both CPU "cards" here are identical, so the *swap* wasn't seen; that part comes from the layer's own text (`device_select_find_explicit_default`, `..._boot_vga`) and Mesa's documentation. Only "hides all but the first" was seen. No GPU ran here; the RX 470s still need Phase 3. A card that dies or is unplugged still shifts every worker's numbers at once, which a lock on a number can't notice (a lock keyed to the card's PCI address would; possible later pass).
+
+**What you learned**
+1. **A number is only a name if everyone counts the same way.** "Card 1" means "the second card in the list", and the list can be rearranged by a setting. Two workers counting different lists can both point at the same card.
+2. **Locks protect labels, not things.** The card lock locks the *number* 1. If two workers disagree on which card is number 1, both locks succeed and both workers share a card.
+3. **Side doors reopen old bugs.** `card-lock-v1` fixed two workers on one card weeks ago; this was the same bug coming back through a driver setting nobody had connected to it.
+4. **Tests can depend on the machine by accident.** One old test quietly assumed a tool was *missing* from `/bin`. Installing that tool here broke it; installing it on the rig would have too.
+5. **One knob, not two.** Rather than trying to keep `LLM_VK_DEVICE` and Mesa's select setting in agreement, llama-cli only gets the project's own knob. Fewer ways to say the same thing means fewer ways for them to disagree.

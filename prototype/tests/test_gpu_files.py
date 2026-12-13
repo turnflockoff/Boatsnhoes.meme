@@ -1262,7 +1262,8 @@ def test_the_real_driver_drirc_attack_is_refused(drirc_rig: dict[str, Path]) -> 
 def test_settings_that_write_files_never_reach_llama_cli() -> None:
     assert gpu_files.WRITES_FILES <= gpu_files.HELD_BACK
     assert not gpu_files.WRITES_FILES & gpu_files.READS_FILES
-    assert gpu_files.HELD_BACK == gpu_files.READS_FILES | gpu_files.WRITES_FILES
+    assert gpu_files.HELD_BACK == (gpu_files.READS_FILES | gpu_files.WRITES_FILES
+                                   | gpu_files.CHANGES_ORDER)
     env = {name: "/tmp/shared" for name in gpu_files.WRITES_FILES}
     env.update({"RADV_PERFTEST": "x", "RADV_THREAD_TRACE_BUFFER_SIZE": "1", "PATH": "/bin"})
     child = llm_runner.child_env(llm_runner.config_from_env({}), env)
@@ -1274,6 +1275,135 @@ def test_settings_that_write_files_never_reach_llama_cli() -> None:
         assert gpu_files.held_back_rule(name) == "gpu-writes-v1"
     for name in gpu_files.READS_FILES:
         assert gpu_files.held_back_rule(name) == "gpu-files-v1"
+
+
+# -- device-order-v1: settings that change which card a device number names ------------------
+
+def test_settings_that_change_which_card_is_which_never_reach_llama_cli() -> None:
+    assert gpu_files.CHANGES_ORDER == {"MESA_VK_DEVICE_SELECT",
+                                       "MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE"}
+    assert not gpu_files.CHANGES_ORDER & (gpu_files.READS_FILES | gpu_files.WRITES_FILES)
+    env = {"MESA_VK_DEVICE_SELECT": "1002:67df", "MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE": "1",
+           "MESA_VK_DEVICE_SELECT_DEBUG": "1", "PATH": "/bin"}
+    child = llm_runner.child_env(llm_runner.config_from_env({"LLM_VK_DEVICE": "1"}), env)
+    assert not set(child) & gpu_files.CHANGES_ORDER
+    assert child["GGML_VK_VISIBLE_DEVICES"] == "1"
+    # Printing the list changes nothing, so it still passes.
+    assert child["MESA_VK_DEVICE_SELECT_DEBUG"] == "1"
+    assert gpu_files.held_back(env) == sorted(gpu_files.CHANGES_ORDER)
+    for name in gpu_files.CHANGES_ORDER:
+        assert gpu_files.held_back_rule(name) == "device-order-v1"
+
+
+def test_without_a_pinned_card_they_are_held_back_too() -> None:
+    """With no LLM_VK_DEVICE the worker locks every card, but the rule stays simple: the
+    device list llama-cli sees is the one every other tool on the rig sees."""
+    env = {"MESA_VK_DEVICE_SELECT": "1002:67df", "PATH": "/bin"}
+    assert "MESA_VK_DEVICE_SELECT" not in llm_runner.child_env(llm_runner.config_from_env({}), env)
+
+
+def test_a_card_order_setting_is_noted_at_start(
+        rig: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MESA_VK_DEVICE_SELECT", "1002:67df")
+    assert demo_worker.run_file_notes() == [
+        "MESA_VK_DEVICE_SELECT is set but is never passed to llama-cli (device-order-v1)."]
+    # AI jobs still run: a held-back setting is dropped, never a refusal.
+    assert _executor().available()[0]
+
+
+def test_the_command_line_check_names_the_card_order_rule(
+        base: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    for name in (*gpu_files.DRIVER_VARS, *gpu_files.CACHE_VARS, *gpu_files.HELD_BACK):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HOME", str(_home(base)))
+    monkeypatch.setenv("MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE", "1")
+    assert gpu_files.main([]) == 0
+    out = capsys.readouterr().out
+    assert ("note (device-order-v1): MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE is set but is "
+            "never passed to llama-cli.") in out
+
+
+# Stand-in llama-cli that starts Vulkan like llama.cpp and says how many cards it was handed
+# and which one it was asked for.
+STAND_IN_CARDS = """#!{python}
+import ctypes, os, sys
+vk = ctypes.CDLL("libvulkan.so.1")
+class CreateInfo(ctypes.Structure):
+    _fields_ = [("sType", ctypes.c_int), ("pNext", ctypes.c_void_p), ("flags", ctypes.c_uint32),
+                ("pApplicationInfo", ctypes.c_void_p), ("layers", ctypes.c_uint32),
+                ("layer_names", ctypes.c_void_p), ("extensions", ctypes.c_uint32),
+                ("extension_names", ctypes.c_void_p)]
+instance = ctypes.c_void_p()
+vk.vkCreateInstance(ctypes.byref(CreateInfo(1, None, 0, None, 0, None, 0, None)), None,
+                    ctypes.byref(instance))
+n = ctypes.c_uint32(0)
+vk.vkEnumeratePhysicalDevices(instance, ctypes.byref(n), None)
+print(f"CARDS {{n.value}} ASKED {{os.environ.get('GGML_VK_VISIBLE_DEVICES')}}")
+"""
+
+_LVP = Path("/usr/share/vulkan/icd.d/lvp_icd.json")
+_SELECT_LAYER = Path("/usr/share/vulkan/implicit_layer.d/VkLayer_MESA_device_select.json")
+
+
+@pytest.fixture
+def cards_rig(tmp_path: Path) -> dict[str, object]:
+    """Two cards for the real loader: Mesa's CPU driver (lavapipe) listed twice, in the
+    owner's own drivers folder, with Mesa's real device-select layer installed."""
+    if not (_LOADER and _LVP.is_file() and _SELECT_LAYER.is_file()):
+        pytest.skip("needs the Vulkan loader, lavapipe and Mesa's device-select layer")
+    tmp_path.chmod(0o755)
+    drivers = _folder(tmp_path / "icd", 0o700)
+    for name in ("card_a.json", "card_b.json"):
+        shutil.copy(_LVP, drivers / name)
+        (drivers / name).chmod(0o644)
+    cli = tmp_path / "llama-cli"
+    cli.write_text(STAND_IN_CARDS.format(python=sys.executable))
+    cli.chmod(0o755)
+    model = tmp_path / "model.gguf"
+    model.write_bytes(b"x")
+    tmp = _folder(tmp_path / "tmp", 0o700)
+    env = {"PATH": "/usr/bin:/bin", "TMPDIR": str(tmp),
+           "VK_DRIVER_FILES": f"{drivers / 'card_a.json'}:{drivers / 'card_b.json'}"}
+    return {"cli": cli, "model": model, "env": env}
+
+
+def _cards(r: dict[str, object], extra: dict[str, str], direct: bool = False) -> str:
+    env = {**r["env"], **extra}  # type: ignore[dict-item]
+    if direct:  # as 0.5.180's child_env did: the worker's MESA_ settings went straight through
+        env["GGML_VK_VISIBLE_DEVICES"] = "1"
+        return subprocess.run([str(r["cli"])], env=env, capture_output=True, text=True,
+                              timeout=60, check=True).stdout.strip()
+    return llm_runner.run(str(r["cli"]), r["model"], "a prompt", max_tokens=1,  # type: ignore[arg-type]
+                          seed=1, timeout_s=60,
+                          config=llm_runner.config_from_env({"LLM_VK_DEVICE": "1"}),
+                          env=env).strip()
+
+
+def test_the_old_card_order_hole_replayed_with_the_real_layer(
+        cards_rig: dict[str, object]) -> None:
+    """Passes on purpose (as before 0.5.181): pinned to card 1, llama-cli was handed one card."""
+    assert _cards(cards_rig, {}, direct=True) == "CARDS 2 ASKED 1"
+    assert _cards(cards_rig, {"MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE": "1"},
+                  direct=True) == "CARDS 1 ASKED 1"
+
+
+def test_the_real_layer_sees_the_same_cards_whatever_the_worker_has_set(
+        cards_rig: dict[str, object]) -> None:
+    for extra in ({}, {"MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE": "1"},
+                  {"MESA_VK_DEVICE_SELECT": "10005:0"},
+                  {"MESA_VK_DEVICE_SELECT": "10005:0",
+                   "MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE": "1"}):
+        assert _cards(cards_rig, extra) == "CARDS 2 ASKED 1", extra
+
+
+def test_every_card_order_name_is_in_the_real_layer() -> None:
+    """A misspelled name would hold back nothing: each is in Mesa's device-select layer."""
+    layer = _SYSTEM_LIBS / "libVkLayer_MESA_device_select.so"
+    if not layer.is_file():
+        pytest.skip("needs Mesa's device-select layer")
+    names = _survey_tool().names_in(layer)
+    assert gpu_files.CHANGES_ORDER <= names
+    assert all(set(_SURVEY["names"][n]) >= {"23.2.1", "24.0.5"} for n in gpu_files.CHANGES_ORDER)
 
 
 # -- mesa-names-v1: every MESA_/RADV_ name in eight Ubuntu Mesa releases has been looked at ----
@@ -1325,9 +1455,7 @@ REVIEWED = {
     "MESA_SPIRV_DEBUG": "shader compiler debug output to stderr",
     "MESA_SPIRV_FORCE_UNSTRUCTURED": "a shader compiler switch",
     "MESA_HW_ACCEL_SELECT": "which device (card or CPU) is picked; no file",
-    "MESA_VK_DEVICE_SELECT": "which card is listed first; no file",
-    "MESA_VK_DEVICE_SELECT_DEBUG": "lists the cards on stderr",
-    "MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE": "which card is listed first; no file",
+    "MESA_VK_DEVICE_SELECT_DEBUG": "lists the cards on stderr; the order is unchanged",
     "MESA_VK_ABORT_ON_DEVICE_LOSS": "stops llama-cli when the card is lost (the job fails)",
     "MESA_VK_DYNAMIC_ATTACHMENT_FEEDBACK_LOOP_ENABLE": _NO_FILE,
     "MESA_VK_ENABLE_SUBMIT_THREAD": _NO_FILE,

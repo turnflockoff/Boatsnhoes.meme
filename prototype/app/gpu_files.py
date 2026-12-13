@@ -155,6 +155,34 @@ every one of them reached llama-cli. They are held back under rule 10 too, and
 drivers of eight Ubuntu Mesa releases (20.0.4 to 26.2.8, package hashes included); a test
 fails until each name in it is held back, checked, or reviewed as harmless with a reason.
 
+**Settings that change which card is which** (`device-order-v1`, 0.5.181, code audit
+hundred-and-fifth pass). A worker pinned with `LLM_VK_DEVICE=N` locks `card-N` (`card-lock-v1`)
+and gives llama-cli `GGML_VK_VISIBLE_DEVICES=N`, which counts in the list Vulkan hands out. That
+only names one physical card if every process on the rig sees the same list. Mesa's
+device-select layer (installed with Mesa, switched on for every Vulkan program) changes the
+list from two settings llama-cli used to receive: `MESA_VK_DEVICE_SELECT=vid:did` moves that
+card to the front (every other card moves down one), and
+`MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1` hides every card but the first. Shown on
+0.5.180 with the real loader (libvulkan 1.3.275), the real device-select layer and two Mesa
+25.2.8 lavapipe devices (CPU), through `llm_runner.run` with `LLM_VK_DEVICE=1`:
+
+    (no device setting)                           -> llama-cli sees 2 cards, asked for card 1
+    MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1   -> llama-cli sees 1 card,  asked for card 1
+    MESA_VK_DEVICE_SELECT=10005:0                  -> reached llama-cli
+
+Without a setting the layer puts the card the screen is plugged into (`boot_vga`) first; with
+`MESA_VK_DEVICE_SELECT` it puts the first card matching the id first. On two identical RX 470s
+with the screen on the second one, that swaps them. So one worker's `.env` with a select
+setting (copied from a desktop guide, say) can make its card 0 the other worker's card 1: both
+run on one card while each holds a different card's lock, which is what `card-lock-v1` exists
+to stop. Rule:
+
+ 11. These settings (`CHANGES_ORDER`) are held back like the file ones: never passed to
+     llama-cli, named in the start-up note and by `python -m app.gpu_files`. `LLM_VK_DEVICE`
+     picks the card. `DRI_PRIME`, `NODEVICE_SELECT` and the loader's `VK_LOADER_*` settings
+     (which can also reorder, filter or switch off drivers and layers) were never passed.
+     `MESA_VK_DEVICE_SELECT_DEBUG` only prints the list, so it still passes.
+
 Honest limits: this guards against *other accounts* on the rig, not against root or
 programs running as the rig's owner. A bare `library_path`, the default driver list and the
 system's own layer folders (`/etc/vulkan`, `/usr/share/vulkan`...) are root's files, which this
@@ -179,6 +207,7 @@ HOME_RULE = "gpu-home-v1"
 SETTINGS_RULE = "gpu-settings-v1"
 DRIRC_RULE = "gpu-drirc-v1"
 WRITES_RULE = "gpu-writes-v1"
+ORDER_RULE = "device-order-v1"
 
 # The settings llm_runner passes that name driver manifests (the loader reads the first that
 # is set; both are checked so switching between them can't skip a check).
@@ -207,7 +236,13 @@ WRITES_FILES = frozenset({
     "RADV_TRACE_FILE", "RADV_SECURE_COMPILE_THREADS", "RADV_BVH_STATS_FILE",
     "MESA_LOG_FILE_AUTO", "MESA_GPU_TRACES", "MESA_GPU_TRACEFILE",
 })
-HELD_BACK = READS_FILES | WRITES_FILES
+# device-order-v1: never passed either: each changes which card a Vulkan device number names
+# (moves a card to the front, or hides all but one), so llama-cli's card N could be another
+# worker's card N while each holds its own card lock.
+CHANGES_ORDER = frozenset({
+    "MESA_VK_DEVICE_SELECT", "MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE",
+})
+HELD_BACK = READS_FILES | WRITES_FILES | CHANGES_ORDER
 
 # gpu-home-v1: the loader's own folders under HOME (llama-cli gets no XDG_CONFIG_HOME or
 # XDG_DATA_HOME, so these defaults are what it searches), and the kinds of manifest in each.
@@ -240,8 +275,11 @@ def held_back(environ: Mapping[str, str] | None = None) -> list[str]:
 
 
 def held_back_rule(name: str) -> str:
-    """The rule that holds this setting back: `gpu-writes-v1` for the ones that write files."""
-    return WRITES_RULE if name in WRITES_FILES else RULE
+    """The rule that holds this setting back: `gpu-writes-v1` for the ones that write files,
+    `device-order-v1` for the ones that change which card is which."""
+    if name in WRITES_FILES:
+        return WRITES_RULE
+    return ORDER_RULE if name in CHANGES_ORDER else RULE
 
 
 def _strict_folder(folder: Path, what: str) -> list[str]:
@@ -634,8 +672,9 @@ def main(argv: list[str] | None = None) -> int:
                     f"({', '.join(DRIVER_VARS)}, {', '.join(CACHE_VARS)} and the folders "
                     f"under HOME, the loader's settings file and Mesa's .drirc; {RULE}, "
                     f"{HOME_RULE}, {SETTINGS_RULE}, {DRIRC_RULE}). Driver settings that "
-                    f"make the driver read or write files elsewhere are never passed to "
-                    f"llama-cli and are listed as notes ({RULE}, {WRITES_RULE}).")
+                    f"make the driver read or write files elsewhere, or change which card "
+                    f"is which, are never passed to llama-cli and are listed as notes "
+                    f"({RULE}, {WRITES_RULE}, {ORDER_RULE}).")
     parser.parse_args(argv)
     found = problems()
     for name in held_back():
