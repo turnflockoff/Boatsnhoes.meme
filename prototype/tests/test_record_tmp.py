@@ -87,6 +87,8 @@ def machine(tmp_path: Path, monkeypatch) -> dict[str, Path]:
     fs = sysctl(tmp_path, **ON)
     monkeypatch.setattr(gpu_files, "TMP_ROOT", tmp)
     monkeypatch.setattr(gpu_files, "SYSCTL_FS", fs)
+    # The stand-in is ours; root's only when the tests run as root (CI runs as a user).
+    monkeypatch.setattr(gpu_files, "TMP_OWNER", os.geteuid())
     return {"tmp": tmp, "fs": fs, "base": tmp_path}
 
 
@@ -227,6 +229,10 @@ def test_a_tmp_of_another_account_is_refused(machine) -> None:
     os.chown(machine["tmp"], 65534, 65534)
     found = problems(RADV_DEBUG="pso_history")
     assert "not the usual root-owned sticky shared folder" in found[0]
+
+
+def test_the_usual_tmp_is_roots() -> None:
+    assert gpu_files.TMP_OWNER == 0
 
 
 def test_a_tmp_that_cant_be_checked_is_refused(machine, monkeypatch) -> None:

@@ -389,6 +389,7 @@ MAX_LIST_BYTES = 64 * 1024   # the DYNAMIC_LIST file read to check its names
 # recording needs the kernel switches that stop their links and files there being used.
 TMP_RULE = "record-tmp-v1"
 TMP_ROOT = Path("/tmp")
+TMP_OWNER = 0  # the usual /tmp is root's: the kernel follows links its owner made there
 SYSCTL_FS = Path("/proc/sys/fs")
 TMP_GUARDS: dict[str, int] = {
     "protected_symlinks": 1,   # another account's link in a shared sticky folder isn't followed
@@ -1136,7 +1137,7 @@ def tmp_problems(environ: Mapping[str, str], *, tmp: Path | None = None,
                  f"({exc.strerror or 'error'}) ({TMP_RULE})")]
     shared = _POSIX and (not _ours(info) or bool(_others(info, 0o222, tmp)))
     if shared:
-        usual = (stat.S_ISDIR(info.st_mode) and info.st_uid == 0
+        usual = (stat.S_ISDIR(info.st_mode) and info.st_uid == TMP_OWNER
                  and info.st_mode & stat.S_ISVTX and info.st_mode & stat.S_IWOTH)
         off = [f"fs.{key}={'unreadable' if value is None else value}"
                for key, need in TMP_GUARDS.items()
