@@ -6,6 +6,11 @@ Run it on the Ubuntu machine that holds the cards, putting your own test command
         ./llama-cli -m models/tiny.gguf -p "Hello" -n 16 --seed 1
 
 What it does, in order:
+0. Checks that no other account on this machine can change the Python code it runs
+   (`code-before-rig-v1`, 0.5.195; `python -m app.code_files` names how). If one can, it
+   prints `Refusing: ...` and exits 2 before anything else: planted code could choose the
+   exit code, output hash or busy card the report says. `hw_inventory`, `gpu_sensors` and
+   `phase3_check` check the same way.
 1. Refuses to start if --out already exists, if the command is sudo/su/doas/pkexec/runuser,
    if an --env name looks like a secret (TOKEN, SECRET, PASSWORD, KEY, CODE, ...; the one
    rule in `settings_names.looks_secret`), or if LD_PRELOAD or LD_AUDIT is set (in your
@@ -79,7 +84,16 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app import card_lock, child_guard, gpu_files, out_file, run_files, secret_file, settings_names
+from app import (
+    card_lock,
+    child_guard,
+    code_files,
+    gpu_files,
+    out_file,
+    run_files,
+    secret_file,
+    settings_names,
+)
 from app import gpu_sensors as gs
 from app.hw_inventory import _redactor
 from app.screen import say
@@ -352,6 +366,12 @@ def _iso(ts: float) -> str:
 
 # --- the run -------------------------------------------------------------------------------
 
+def run_doing(card: str, out: str | None = None) -> str:
+    """`code-before-rig-v1`: what a refused recording stopped before."""
+    where = f" and saving its report in {say(Path(out).name or out, 80)}" if out else ""
+    return f"running the test command on {say(card, 32)}{where}"
+
+
 def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
         timeout: float = 900.0, interval: float = 1.0, env: dict[str, str] | None = None,
         expect_sha256: str | None = None, expect_text: str | None = None,
@@ -361,6 +381,7 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
         ambient: Mapping[str, str] | None = None) -> dict[str, Any]:
     """Run `command` once, reading every card's sensors while it runs. Returns the report.
     `ambient` is the environment to inherit from (default: this process's, `run-env-v1`)."""
+    code_files.before_rig(run_doing(card))  # before the card lock, any file or the command
     if not command:
         raise RunRefused("give the command to run after --")
     if not gs._CARD_RE.match(card):
@@ -789,6 +810,12 @@ def main(argv: list[str] | None = None, *, sysfs_root: Path = gs.DEFAULT_SYSFS,
                         help="file with the expected output; compared after collapsing whitespace")
     parser.add_argument("command", nargs=argparse.REMAINDER, help="-- then the command to run")
     args = parser.parse_args(argv)
+    # `code-before-rig-v1`: checked first, before the report name, the card lock, any file
+    # or the command.
+    refusal = code_files.rig_refusal(run_doing(args.card, args.out))
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 2
 
     command = list(args.command)
     if command and command[0] == "--":

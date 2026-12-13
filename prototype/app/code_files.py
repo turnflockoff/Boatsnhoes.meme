@@ -663,6 +663,33 @@ def repeat_refusal(doing: str) -> str | None:
     return None
 
 
+RIG_RULE = "code-before-rig-v1"
+
+
+def before_rig(doing: str) -> None:
+    """`code-before-rig-v1`: raise CodeFilesError when other accounts can change code
+    this program runs, before one of the Phase 3 rig tools makes or judges evidence that
+    a card really did the work. `hw_inventory` records the rig (OS, kernel, PCI slots,
+    Vulkan devices), `gpu_sensors` records temperature, power and VRAM, `gpu_run` runs a
+    test command on a card and records its exit code, output hash and which card was
+    busy, and `phase3_check` reads those files and ticks the Phase 3 checklist. Before
+    0.5.195 none of them checked: with the door open, all four wrote their reports
+    (`gpu_run` ran the test command) and `phase3_check` gave its verdict. Called first by
+    each command and by `collect_inventory()`, `collect()`, `run()` and `check()`
+    themselves, so no command runs, no sensor or file is read and nothing is saved.
+    `doing` names the step ("running the test command on card0")."""
+    enforce("program", doing)
+
+
+def rig_refusal(doing: str) -> str | None:
+    """before_rig() for the command line: the message to print (exit 2), or None."""
+    try:
+        before_rig(doing)
+    except CodeFilesError as exc:
+        return f"Refusing: {exc}"
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m app.code_files",

@@ -18,6 +18,11 @@ changes), install anything, or read serial numbers / unique ids.
 
 Sensor readings are not proof that inference works. They tell you how hot, busy and
 full a card was while something else ran on it.
+
+The code check comes first (`code-before-rig-v1`, 0.5.195): when other accounts on this
+machine can change the Python code it runs (`python -m app.code_files` names how), it
+prints `Refusing: ...` and exits 2 before any sensor is read. Planted code could otherwise choose
+what the report says, and Phase 3 is ticked off from it.
 """
 from __future__ import annotations
 
@@ -31,7 +36,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
-from app import out_file
+from app import code_files, out_file
 
 SCHEMA_VERSION = "bnh-gpu-sensors/1"
 NOTE = ("These are sensor readings published by the kernel driver. They are not proof that a "
@@ -247,12 +252,16 @@ def _findings(cards: list[dict[str, Any]], wanted: list[str] | None,
 
 # --- collection ----------------------------------------------------------------------------
 
+SENSORS_DOING = "reading the cards' sensors"  # `code-before-rig-v1`
+
+
 def collect(*, sysfs_root: Path = DEFAULT_SYSFS, cards: list[str] | None = None,
             samples: int = 1, interval: float = 1.0,
             sleep: Callable[[float], None] = time.sleep,
             clock: Callable[[], float] = time.time,
             on_sample: Callable[[int, list[dict[str, Any]]], None] | None = None) -> dict[str, Any]:
     """Take `samples` readings `interval` seconds apart and return a JSON-ready report."""
+    code_files.before_rig(SENSORS_DOING)  # before any sensor file is read
     if not 1 <= samples <= MAX_SAMPLES:
         raise ValueError(f"samples must be between 1 and {MAX_SAMPLES}")
     if samples > 1 and not MIN_INTERVAL <= interval <= MAX_INTERVAL:
@@ -324,6 +333,11 @@ def main(argv: list[str] | None = None, *, sysfs_root: Path = DEFAULT_SYSFS,
                         help=f"seconds between readings ({MIN_INTERVAL:g}-{MAX_INTERVAL:g}, default 1)")
     parser.add_argument("--out", help="write the JSON report here (refuses to overwrite)")
     args = parser.parse_args(argv)
+    # `code-before-rig-v1`: checked first, before the --out name or any sensor.
+    refusal = code_files.rig_refusal(SENSORS_DOING)
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 2
     for name in args.card or []:
         if not _CARD_RE.match(name):
             parser.error(f"--card must look like card0, card1, ... (got {name!r})")

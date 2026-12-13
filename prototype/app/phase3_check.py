@@ -38,6 +38,11 @@ kernel, slots, card and driver names) must be printable text of at most 200 char
 so a report can't hide terminal codes or right-to-left marks in them. Missing fields are
 fine, as before: the check then simply finds less evidence. Anything else is refused with
 one line naming the file and the field, exit code 2.
+
+The code check comes first (`code-before-rig-v1`, 0.5.195): when other accounts on this
+machine can change the Python code it runs (`python -m app.code_files` names how), it
+prints `Refusing: ...` and exits 2 before any report is read or any item is ticked. Planted code could otherwise choose
+what the checklist says, and Phase 3 is ticked off from it.
 """
 from __future__ import annotations
 
@@ -48,7 +53,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from app import json_file, out_file
+from app import code_files, json_file, out_file
 from app.worker_guard import say
 
 SCHEMA_VERSION = "bnh-phase3-check/1"
@@ -334,7 +339,14 @@ def _model_note(amd: list[dict[str, Any]], vk: list[dict[str, Any]]) -> tuple[bo
                   "470/480/570/580; the names don't say which, so check the sticker")
 
 
+def check_doing(runs: int) -> str:
+    """`code-before-rig-v1`: what a refused check stopped before."""
+    return (f"checking the inventory and {runs} run report{'' if runs == 1 else 's'} "
+            "against the Phase 3 checklist")
+
+
 def check(inventory: dict[str, Any], runs: list[dict[str, Any]]) -> dict[str, Any]:
+    code_files.before_rig(check_doing(len(runs)))  # before any item gets a status
     items: dict[str, dict[str, str]] = {}
     amd = _amd_pci(inventory)
     vk_all = (inventory.get("vulkan") or {}).get("devices") or []
@@ -487,6 +499,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("runs", nargs="*", help="report files from app.gpu_run")
     parser.add_argument("--out", help="also save the JSON result here (refuses to overwrite)")
     args = parser.parse_args(argv)
+    # `code-before-rig-v1`: checked first, before the --out name or any report is read.
+    refusal = code_files.rig_refusal(check_doing(len(args.runs)))
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 2
     if args.out:  # `rig-out-v1`: a used or impossible name is refused before checking
         try:
             out_file.check_new(Path(args.out), out_file.CHECKED_NOTHING)

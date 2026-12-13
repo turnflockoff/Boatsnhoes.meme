@@ -14,6 +14,11 @@ anything, or touch the GPUs beyond asking the system what it can see.
 
 An inventory is not proof that inference works. It only says what the operating
 system and the Vulkan loader report.
+
+The code check comes first (`code-before-rig-v1`, 0.5.195): when other accounts on this
+machine can change the Python code it runs (`python -m app.code_files` names how), it
+prints `Refusing: ...` and exits 2 before any command runs or any file is read. Planted code could otherwise choose
+what the inventory says, and Phase 3 is ticked off from it.
 """
 from __future__ import annotations
 
@@ -29,7 +34,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from app import out_file
+from app import code_files, out_file
 
 SCHEMA_VERSION = "bnh-hw-inventory/1"
 NOTE = ("This is an inventory of what the system reports. It is not proof that a GPU can run "
@@ -315,11 +320,15 @@ def _findings(results: dict[tuple[str, ...], CommandResult], pci: list[dict[str,
     return out
 
 
+INVENTORY_DOING = "reading the rig's inventory"  # `code-before-rig-v1`
+
+
 def collect_inventory(*, runner: Callable[[list[str]], CommandResult] = run_command,
                       dri_dir: Path = Path("/dev/dri"),
                       os_release_path: Path = Path("/etc/os-release"),
                       access: Callable[[str], bool] = _default_access,
                       hostname: str | None = None, username: str | None = None) -> dict[str, Any]:
+    code_files.before_rig(INVENTORY_DOING)  # before any command runs or file is read
     if hostname is None:
         hostname = socket.gethostname()
     if username is None:
@@ -369,6 +378,11 @@ def main(argv: list[str] | None = None) -> int:
                                      description="Read-only GPU rig inventory (no sudo, no installs).")
     parser.add_argument("--out", help="write the JSON report here (refuses to overwrite)")
     args = parser.parse_args(argv)
+    # `code-before-rig-v1`: checked first, before the --out name, any command or any file.
+    refusal = code_files.rig_refusal(INVENTORY_DOING)
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 2
     if args.out:  # `rig-out-v1`: a used or impossible name is refused before reading anything
         try:
             out_file.check_new(Path(args.out), "Nothing was read or written.")

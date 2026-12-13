@@ -5790,3 +5790,42 @@ Current rule holds.                                         # exit 0
 2. **Check before the expensive part.** On the rig, `collect` can run for many minutes per card. Refusing *before* locking the card and loading the model saves that time and leaves nothing half-made to clean up.
 3. **"Files only" doesn't mean "harmless".** `compare` never touches the GPU, but its yes/no is the decision. Same lesson as `verify` last hour: guard what decides, not only what writes.
 4. **Count what the old code gets wrong.** 16 of 19 new tests fail on the old code. That's the proof the tests test the fix, not just that the new code runs.
+
+## 2026-12-13 — 0.5.195: The code check comes before the rig tools (`code-before-rig-v1`, code audit hundred-and-nineteenth pass)
+
+**Why this, this hour.** CI on 0.5.194 (`c190707`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, so this is another audit pass, the one 0.5.194 named as next: the four Phase 3 rig tools. Their reports are how you'll show a card really did the work, and none of them ran the code check.
+
+**Shown first (0.5.194)**, on a copy of the prototype with `app/__pycache__` left open to other accounts (mode 777). No GPU here, so the cards were missing, but every file was written:
+
+```
+$ python -m app.code_files
+1 problem(s) (code-files-v1):
+  - other users can add files to <repro>/prototype/app/__pycache__, ...
+$ python -m app.hw_inventory --out inv.json                          # exit 0, saved
+$ python -m app.gpu_sensors --out sens.json                          # exit 0, saved
+$ python -m app.gpu_run --card card0 --out run0.json -- /bin/echo hi # exit 0, command ran, saved
+$ python -m app.phase3_check --inventory inv.json run0.json --out p3.json
+[x] Record Ubuntu release: Ubuntu 24.04.5 LTS
+[x] Record kernel: kernel 6.18.44-fc-v1607                           # items ticked, saved
+```
+
+**What shipped**
+- `app/code_files.py`: `before_rig(doing)` and `rig_refusal(doing)` (one printable `Refusing: ...` plus the problems); rule name `code-before-rig-v1`.
+- `app/hw_inventory.py`, `app/gpu_sensors.py`, `app/gpu_run.py`, `app/phase3_check.py`: each checks first, right after reading its options, before the `--out` name, the card lock, any command, sensor or report (exit 2, nothing on standard output). Each message says what was not done ("running the test command on card0 and saving its report in run0.json", "checking the inventory and 1 run report against the Phase 3 checklist"), names made safe to print. Backstops in `collect_inventory()`, `collect()`, `run()` and `check()`.
+- `tests/test_code_before_rig.py` (new, 28 tests). Docs: prototype README section (and a note on 0.5.194's limit), module notes in all four tools, TASKS (and the audit list), ROADMAP, USER_TODO (the inventory step now says what to do on `Refusing`), changelog; version 0.5.195.
+
+**Proof**
+- Same repro after the fix: all four printed the problem with its `chmod go-w` fix and exit 2; nothing was saved. After the printed `chmod go-w`, `gpu_run` recorded and saved again.
+- **20 of the 26 tests first written fail on 0.5.194's code**, for the right reason (reports saved, the command run, a checklist printed). The 6 that pass: the tool list, `--help` on each of the four, and the hostile-name test (the old card-name check already refused that one).
+- **Broke it on purpose 16 ways, 16 caught**: each of the four library backstops removed; each of the four command-line checks removed; the refusal on standard output; exit 1 instead of 2; `rig_refusal` swallowing the error; the "stopped before" words dropped; the file name or card name printed raw; "saving its report" reworded; and "run reports" for a single report. That last one was **missed** at first, so I added a one-report case and it's caught now.
+- Lint (ruff): no new findings in the changed files (the 3 older ones in `gpu_sensors.py` and `hw_inventory.py` are unchanged).
+- **Run as `nobody` too** (CI runs as an ordinary account): the new file plus the four tools' own tests and `test_code_files`, 201 passed, 2 skipped.
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 5,102 passed, 17 skipped, 0 failed (13 m 28 s).** 28 more than 0.5.194's 5,073 + 1 machine-only failure (5,091 + 28 = 5,119 run); the 17 skips are the real-Ubuntu-Mesa tests this machine can't run (CI runs them).
+
+**Honest limits.** Code already planted has run once before any check, and it runs as you. This stops our tools from making or judging Phase 3 evidence while the door is open, and tells you; if others really had access, throw away reports made then and record again. The reports are still unsigned records, not proof (`proves_inference` stays false). `gpu_probe_cli` (the volunteer probe; saves nothing, decides nothing) and `meme_gallery` (nothing secret) still don't check. Guards against other accounts, not root or anything running as you. No GPU ran here.
+
+**What you learned**
+1. **Evidence tools are part of the trust chain.** A report that says "card1 was busy and the answer matched" is only as honest as the code that wrote it. If someone else can change that code, the report proves nothing.
+2. **Check before you do anything you can't take back.** `gpu_run` starts a real program on a real card. Refusing *before* the card is locked and the program starts means a refusal leaves nothing behind.
+3. **Breaking your own fix finds weak tests.** One deliberate break (a wrong plural in the message) slipped past my first tests. That's what this step is for: it showed a case the tests never tried, and now they do.
+4. **A tool's own safety checks can trip you up in testing.** Running the tests as `nobody` with `HOME=/tmp` failed: `gpu_run` correctly refused a shared home folder. The fix was a private test home (mode 700), not weakening the check.
