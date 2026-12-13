@@ -88,6 +88,31 @@ rule 6 only walked to the layer and driver folders. Rule 8:
      names a full path to a manifest that exists and passes rule 2 (layer or driver). With
      no settings file under HOME, the system one's entries are checked the same way.
 
+**Mesa's own settings file in HOME** (`gpu-drirc-v1`, 0.5.178, code audit hundred-and-second
+pass). Mesa's Vulkan drivers (RADV, the RX 470's, among them) read driver settings ("driconf")
+from `/usr/share/drirc.d/`, `/etc/drirc` and `$HOME/.drirc` every time Vulkan starts. Those
+settings change how the driver builds GPU programs for llama-cli (RADV's `radv_split_fma`,
+`radv_zero_vram`, `radv_invariant_geom`, `radv_app_layer`...), so whoever can change them
+can make an honest rig's answers differ from everyone else's. Rules 5-8 only made sure nobody
+else can *add* a file to HOME: a `.drirc` that was already there, but that others could change
+(a `chmod 666`, or a link to a file in a shared folder), was never looked at. Shown on 0.5.177
+with the real loader (libvulkan 1.3.275), real Mesa 25.2.8 drivers (no AMD card: RADV reads the
+file when Vulkan starts, before it looks for one) and the real `nobody` account:
+
+    HOME=/tmp/bnh-drirc-repro/home   (root's own, chmod 700: safe)
+    home/.drirc -> /tmp/bnh-drirc-repro/shared/drirc   (shared = chmod 777)
+    nobody: writes <option name="radv_split_fma" value="true"/> for every program
+    gpu_files.problems: []
+    llm_runner.run(...) -> strace inside llama-cli:
+      openat(".../home/.drirc") = 3; read(3, "<driconf><device driver=\"radv\">...") = 166
+
+  9. If `$HOME/.drirc` exists (HOME llama-cli gets, which passed rule 5), it is yours or
+     root's and nobody else can change it, a link is followed and where it leads is checked
+     the same way (no folder above it others can swap files in), and a link to nothing is
+     refused (another account could make what it points at). Mesa reads no `.drirc` when
+     there is no HOME, and `DRIRC_CONFIGDIR` (which moves `/usr/share/drirc.d`) is never
+     passed to llama-cli. A problem with HOME itself is left to `gpu-home-v1`.
+
 Honest limits: this guards against *other accounts* on the rig, not against root or
 programs running as the rig's owner. A bare `library_path`, the default driver list and the
 system's own layer folders (`/etc/vulkan`, `/usr/share/vulkan`...) are root's files, which this
@@ -110,6 +135,7 @@ from .env_file import _others, _ours, _shown
 RULE = "gpu-files-v1"
 HOME_RULE = "gpu-home-v1"
 SETTINGS_RULE = "gpu-settings-v1"
+DRIRC_RULE = "gpu-drirc-v1"
 
 # The settings llm_runner passes that name driver manifests (the loader reads the first that
 # is set; both are checked so switching between them can't skip a check).
@@ -137,6 +163,9 @@ SETTINGS_PARENT = ".local/share/vulkan"
 SETTINGS_FOLDER = "loader_settings.d"
 SETTINGS_NAME = "vk_loader_settings.json"
 SYSTEM_SETTINGS = Path("/etc/vulkan") / SETTINGS_FOLDER / SETTINGS_NAME
+
+# gpu-drirc-v1: Mesa's per-account driver settings file (read only through HOME).
+DRIRC_NAME = ".drirc"
 
 MAX_MANIFEST_BYTES = 64 * 1024
 MAX_FOLDER_MANIFESTS = 64
@@ -480,8 +509,31 @@ def settings_problems(environ: Mapping[str, str] | None = None) -> list[str]:
     return [f"{problem} ({SETTINGS_RULE})" for problem in dict.fromkeys(found)]
 
 
+def drirc_problems(environ: Mapping[str, str] | None = None) -> list[str]:
+    """`gpu-drirc-v1`, rule 9: the `.drirc` Mesa reads from the HOME llama-cli gets. Nothing
+    without HOME (Mesa then reads none); a problem with HOME itself is `home_problems`'."""
+    env = os.environ if environ is None else environ
+    raw = env.get("HOME", "")
+    if not raw or not os.path.isabs(raw) or not os.path.isdir(raw):
+        return []
+    home = Path(raw)
+    if _strict_folder(home, "home folder llama-cli is given (HOME)"):
+        return []  # home_problems names it: anyone could add a .drirc there
+    drirc = home / DRIRC_NAME
+    what = "Mesa driver settings file in HOME (.drirc)"
+    if not os.path.lexists(drirc):
+        return []
+    if drirc.is_symlink() and not drirc.exists():
+        found = [(f"the {what} ({_shown(drirc)}) is a link to {_shown(os.readlink(drirc))}, "
+                  f"which doesn't exist, so another account could make it; remove the link "
+                  f"or point it at a file of your own")]
+    else:
+        found = run_files.problems(drirc, what)
+    return [f"{problem} ({DRIRC_RULE})" for problem in dict.fromkeys(found)]
+
+
 def problems(environ: Mapping[str, str] | None = None) -> list[str]:
-    """Every rule-1..8 problem with the driver, layer and shader cache settings and folders
+    """Every rule-1..9 problem with the driver, layer and shader cache settings and folders
     llama-cli would get (empty when none is set, or all are safe)."""
     env = os.environ if environ is None else environ
     found: list[str] = []
@@ -495,6 +547,7 @@ def problems(environ: Mapping[str, str] | None = None) -> list[str]:
             found.extend(_cache_problems(name, value))
     found.extend(home_problems(env))
     found.extend(settings_problems(env))
+    found.extend(drirc_problems(env))
     return list(dict.fromkeys(found))
 
 
@@ -514,8 +567,8 @@ def main(argv: list[str] | None = None) -> int:
         description=f"Check that no other account on this machine can change the GPU driver "
                     f"files, Vulkan layers and shader cache llama-cli would load "
                     f"({', '.join(DRIVER_VARS)}, {', '.join(CACHE_VARS)} and the folders "
-                    f"under HOME, and the loader's settings file; {RULE}, {HOME_RULE}, "
-                    f"{SETTINGS_RULE}).")
+                    f"under HOME, the loader's settings file and Mesa's .drirc; {RULE}, "
+                    f"{HOME_RULE}, {SETTINGS_RULE}, {DRIRC_RULE}).")
     parser.parse_args(argv)
     found = problems()
     for name in held_back():
@@ -523,8 +576,9 @@ def main(argv: list[str] | None = None) -> int:
     if found:
         print(f"{len(found)} problem(s) ({RULE}):\n{reason(found)}")
         return 1
-    print(f"OK ({RULE}, {HOME_RULE}, {SETTINGS_RULE}): no other account can change the GPU "
-          f"driver files, Vulkan layers, loader settings or shader cache llama-cli would use.")
+    print(f"OK ({RULE}, {HOME_RULE}, {SETTINGS_RULE}, {DRIRC_RULE}): no other account can "
+          f"change the GPU driver files, Vulkan layers, loader settings, Mesa driver settings "
+          f"or shader cache llama-cli would use.")
     return 0
 
 

@@ -5106,3 +5106,43 @@ I also checked the loader's real rules by moving the file around: it reads the o
 3. **"Whichever is found first" matters.** The loader uses HOME's settings file and ignores the system's when both exist, so the check reads the same one the loader will, not both and not the wrong one.
 4. **Relative paths depend on where a program is standing.** The loader read a relative layer path from llama-cli's working folder, so the check refuses relative paths outright.
 5. **One problem, one message.** If `HOME` is open, anyone can add a settings file anyway, so the HOME message is the only fix to show; the test now makes sure it isn't repeated.
+
+## 2026-12-13 — 0.5.178: Mesa's own driver settings file, `~/.drirc`, can't be changed by another account (`gpu-drirc-v1`, code audit hundred-and-second pass)
+
+**Why this, this hour.** CI on 0.5.177 (`21058e0`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, so this is another audit pass. The last three hours covered what the *Vulkan loader* reads. This hour I looked at what the *driver itself* (Mesa) reads: running `strings` on Mesa's RADV driver showed `/usr/share/drirc.d`, `/etc/drirc` and `%s/.drirc`.
+
+**The problem, in plain words.** Mesa's drivers read a settings file called **`.drirc`** from your home folder every time a program starts Vulkan. It can switch on driver options for any program, such as RADV's `radv_split_fma`, which changes how the card does certain maths. Someone who can change that file can make an honest rig's answers come out different, so it fails its re-checks. Last hours' checks stopped other accounts *adding* files to HOME, but never looked at a `.drirc` already there. Shown on 0.5.177 with the **real loader** (libvulkan 1.3.275), **real Mesa 25.2.8 drivers** (installed again this hour) and the real `nobody` account. No AMD card needed: RADV reads the file before it looks for one.
+
+```
+HOME=/tmp/bnh-drirc-repro/home                     (root's own, chmod 700: safe)
+home/.drirc -> /tmp/bnh-drirc-repro/shared/drirc   (shared = chmod 777)
+nobody: writes <option name="radv_split_fma" value="true"/> for every program
+gpu_files.problems: []                             (nothing wrong as far as it could see)
+llm_runner.run(...) -> strace inside llama-cli:
+  openat(".../home/.drirc", O_RDONLY) = 3
+  read(3, "<driconf><device driver=\"radv\">...radv_split_fma...") = 166
+```
+
+I also checked Mesa's real rules with strace: it reads `/usr/share/drirc.d/*.conf`, then `/etc/drirc`, then `$HOME/.drirc`; with no `HOME` it opens no `.drirc` at all. `DRIRC_CONFIGDIR` (which moves the first folder) is already never passed to llama-cli.
+
+**What shipped** (`app/gpu_files.py`, new `drirc_problems`, wired into `problems()` so every AI job, the worker's start-up note and `python -m app.gpu_files` use it)
+- If the HOME llama-cli gets has a `.drirc`, it must be yours or root's and unchangeable by others. A link is followed and the file it leads to is checked, with every folder above it (nobody may add or swap files there).
+- A link to a file that doesn't exist is refused (another account could make it), and so is a `.drirc` that isn't a plain file.
+- A problem with `HOME` itself is still reported once, by `gpu-home-v1`, not twice.
+- Docs: prototype README (new section), `llm_runner` notes, TASKS, ROADMAP, changelog and status line; version 0.5.178.
+
+**Proof**
+- After the fix, the same run: refused with `gpu-files-v1: other users can change the Mesa driver settings file in HOME (.drirc) ...; run: chmod go-w .../shared/drirc ...; other users can add or swap files in .../shared ... (gpu-drirc-v1)`. llama-cli never started, no prompt written. Your own `.drirc`, or a link to your own file, passes.
+- **17 new tests** in `tests/test_gpu_files.py` (118 in the file). Two use the real loader and the real RADV driver, with a stand-in llama-cli that uses the kernel's file-watch (inotify) to see whether anything opened `.drirc`: one replays the old hole (a file the real `nobody` wrote gets read inside llama-cli) and passes on purpose, so the danger stays visible; the other shows it refused, and that your own file still runs (and is read).
+- **Broke the fix on purpose 10 ways: 10 caught first time** (unwired, no file check, links to nothing skipped, HOME problems repeated, the wrong file name, the account's home used without HOME, no rule tag, the OK line, and `DRIRC_CONFIGDIR` passed to llama-cli).
+- Lint (ruff): all changed files clean.
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 4,699 passed, 5 skipped, 0 failed (12 m 10 s; 4,682 before + 17 new).** The test files that read the docs, re-run after the doc edits: 794 passed, 3 skipped.
+
+**Honest limits.** Like the other file rules, this protects you from *other accounts*, not from root or programs running as you. `/usr/share/drirc.d` and `/etc/drirc` are root's and aren't re-checked. I didn't measure what each RADV option does to llama.cpp's answers; that needs the RX 470s (Phase 3). Settings that make Mesa *write* files (`MESA_SPIRV_DUMP_PATH`, `MESA_LOG_FILE`, `MESA_VK_TRACE`) aren't checked yet: a likely next pass.
+
+**What you learned**
+1. **Drivers have their own settings files.** Checking what the Vulkan *loader* reads wasn't the whole story: the driver it loads (Mesa) reads `~/.drirc` too.
+2. **"Can't add files" isn't "can't change files".** A locked home folder stops strangers making a new `.drirc`, but an existing one that's `chmod 666`, or a link into a shared folder, is still open to them.
+3. **You can catch a program reading a file.** `strace` lists every file a program opens; the tests use inotify, the kernel's "tell me when this file is opened", to prove the same thing without strace.
+4. **Changing the maths is an attack too.** Nothing was stolen here; the danger is a stranger making your rig give different answers, so it looks like a cheater and loses its points.
+5. **Absence matters.** With no `HOME`, Mesa reads no `.drirc`, so the check says nothing then. Checking the real behaviour first kept it from refusing a setup that is actually safe.

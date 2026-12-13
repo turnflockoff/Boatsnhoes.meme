@@ -1019,3 +1019,238 @@ def test_the_real_loader_settings_attack_is_refused(settings_rig: dict[str, Path
     assert "(gpu-settings-v1)" in str(caught.value)
     assert not r["stolen"].exists()
     assert list(r["tmp"].iterdir()) == []
+
+
+# -- gpu-drirc-v1: Mesa's own settings file in HOME ------------------------------------------
+#
+# Shown on 0.5.177 with the real loader (1.3.275), real Mesa 25.2.8 drivers and the real
+# `nobody` account: HOME was safe (0700) but its `.drirc` was a link to a file in a shared
+# folder; `nobody` wrote a RADV option there, the old checks saw nothing, and strace showed
+# the driver inside llama-cli opening and reading it.
+
+DRIRC = ('<driconf><device driver="radv"><application name="all" executable_regexp=".*">'
+         '<option name="radv_split_fma" value="true"/></application></device></driconf>\n')
+
+
+def _drirc(home: Path, mode: int = 0o644) -> Path:
+    f = home / ".drirc"
+    f.write_text(DRIRC)
+    f.chmod(mode)
+    return f
+
+
+def _drirc_found(home: Path) -> list[str]:
+    found = gpu_files.drirc_problems({"HOME": str(home)})
+    assert all(f.endswith("(gpu-drirc-v1)") for f in found), found
+    return found
+
+
+def test_no_drirc_is_fine(base: Path) -> None:
+    assert _drirc_found(_home(base)) == []
+
+
+def test_your_own_drirc_is_fine(base: Path) -> None:
+    home = _home(base)
+    _drirc(home)
+    assert _drirc_found(home) == []
+    assert gpu_files.problems({"HOME": str(home)}) == []
+
+
+def test_a_link_to_your_own_file_is_fine(base: Path) -> None:
+    home = _home(base)
+    own = _folder(base / "dotfiles")
+    target = own / "drirc"
+    target.write_text(DRIRC)
+    target.chmod(0o644)
+    (home / ".drirc").symlink_to(target)
+    assert _drirc_found(home) == []
+
+
+@pytest.mark.parametrize("mode", [0o666, 0o646, 0o777])
+def test_a_drirc_others_can_change_is_refused(base: Path, mode: int) -> None:
+    home = _home(base)
+    f = _drirc(home, mode)
+    found = _drirc_found(home)
+    assert len(found) == 1, found
+    _one(found, f"other users can change the Mesa driver settings file in HOME (.drirc) ({f})")
+    _one(found, f"chmod go-w {f}")
+
+
+@pytest.mark.skipif(not ROOT, reason="needs root to give the file to another account")
+def test_a_drirc_belonging_to_another_account_is_refused(base: Path) -> None:
+    home = _home(base)
+    f = _drirc(home)
+    os.chown(f, 65534, 65534)
+    _one(_drirc_found(home), "belongs to another user (uid 65534)")
+
+
+def test_a_link_into_a_shared_folder_is_refused(base: Path) -> None:
+    """The 0.5.177 hole: a safe HOME, and a .drirc that leads somewhere others can swap."""
+    home = _home(base)
+    shared = _folder(base / "shared", 0o777)
+    target = shared / "drirc"
+    target.write_text(DRIRC)
+    target.chmod(0o644)
+    (home / ".drirc").symlink_to(target)
+    found = _drirc_found(home)
+    _one(found, f"other users can add or swap files in {shared}")
+    _one(found, "Mesa driver settings file in HOME (.drirc)")
+
+
+def test_a_link_to_nothing_is_refused(base: Path) -> None:
+    home = _home(base)
+    shared = _folder(base / "shared", 0o777)
+    (home / ".drirc").symlink_to(shared / "not-made-yet")
+    found = _drirc_found(home)
+    assert len(found) == 1, found
+    _one(found, f"is a link to {shared / 'not-made-yet'}, which doesn't exist, so another "
+                "account could make it")
+
+
+def test_a_drirc_that_is_not_a_file_is_refused(base: Path) -> None:
+    home = _home(base)
+    _folder(home / ".drirc")
+    _one(_drirc_found(home), "is not a regular file")
+
+
+def test_no_home_means_no_drirc(base: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Mesa reads `.drirc` only through HOME (seen with strace: no HOME, no `.drirc` opened),
+    so the account's home from the user list isn't looked at for it."""
+    home = _home(base)
+    _drirc(home, 0o666)
+    monkeypatch.setattr(gpu_files, "_account_home", lambda: home)
+    assert gpu_files.drirc_problems({}) == []
+    assert gpu_files.drirc_problems({"HOME": ""}) == []
+
+
+def test_a_home_problem_hides_the_drirc_one(base: Path) -> None:
+    """Fix HOME first: until then anyone could add a .drirc to it."""
+    home = _home(base, 0o777)
+    _drirc(home, 0o666)
+    assert gpu_files.drirc_problems({"HOME": str(home)}) == []
+    found = gpu_files.problems({"HOME": str(home)})
+    assert len(found) == 1 and found[0].endswith("(gpu-home-v1)"), found
+    for bad in ("relative/home", str(base / "missing")):
+        assert gpu_files.drirc_problems({"HOME": bad}) == []
+        assert all(f.endswith("(gpu-home-v1)") for f in gpu_files.problems({"HOME": bad}))
+
+
+def test_drirc_configdir_never_reaches_llama_cli() -> None:
+    """`DRIRC_CONFIGDIR` swaps Mesa's /usr/share/drirc.d for another folder."""
+    env = {"DRIRC_CONFIGDIR": "/tmp/shared", "HOME": "/home/rig", "MESA_LOADER_DRIVER_OVERRIDE": "x"}
+    child = llm_runner.child_env(llm_runner.config_from_env({}), env)
+    assert "DRIRC_CONFIGDIR" not in child and child["HOME"] == "/home/rig"
+
+
+def test_drirc_problems_are_part_of_every_check(rig: dict[str, Path],
+                                                monkeypatch: pytest.MonkeyPatch) -> None:
+    home = _home(rig["root"])
+    f = _drirc(home, 0o666)
+    monkeypatch.setenv("HOME", str(home))
+    ok, why = _executor().available()
+    assert not ok and why.startswith("gpu-files-v1: ") and "(gpu-drirc-v1)" in why
+    with pytest.raises(tasks.TaskError):
+        _executor().execute(PAYLOAD)
+    assert not rig["mark"].exists(), "llama-cli ran"
+    assert list(rig["tmp"].iterdir()) == [], "the prompt was written"
+    notes = demo_worker.run_file_notes()
+    assert len(notes) == 1 and "(gpu-drirc-v1)" in notes[0]
+    f.chmod(0o644)
+    assert _executor().available()[0]
+    assert _executor().execute(PAYLOAD) == "The Salty Hoe"
+
+
+def test_the_command_line_check_reads_drirc(
+        base: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    for name in (*gpu_files.DRIVER_VARS, *gpu_files.CACHE_VARS, *gpu_files.HELD_BACK):
+        monkeypatch.delenv(name, raising=False)
+    home = _home(base)
+    monkeypatch.setenv("HOME", str(home))
+    f = _drirc(home, 0o666)
+    assert gpu_files.main([]) == 1
+    assert "(gpu-drirc-v1)" in capsys.readouterr().out
+    f.chmod(0o600)
+    assert gpu_files.main([]) == 0
+    assert "gpu-drirc-v1" in capsys.readouterr().out
+
+
+# Stand-in llama-cli that starts Vulkan like llama.cpp and says whether anything opened
+# HOME/.drirc (where it leads) meanwhile, using the kernel's file-watch (inotify).
+STAND_IN_DRIRC = """#!{python}
+import ctypes, os, sys
+libc = ctypes.CDLL(None, use_errno=True)
+watch = libc.inotify_init1(os.O_NONBLOCK)
+libc.inotify_add_watch(watch, os.path.join(os.environ["HOME"], ".drirc").encode(), 0x20)
+vk = ctypes.CDLL("libvulkan.so.1")
+class CreateInfo(ctypes.Structure):
+    _fields_ = [("sType", ctypes.c_int), ("pNext", ctypes.c_void_p), ("flags", ctypes.c_uint32),
+                ("pApplicationInfo", ctypes.c_void_p), ("layers", ctypes.c_uint32),
+                ("layer_names", ctypes.c_void_p), ("extensions", ctypes.c_uint32),
+                ("extension_names", ctypes.c_void_p)]
+instance = ctypes.c_void_p()
+vk.vkCreateInstance(ctypes.byref(CreateInfo(1, None, 0, None, 0, None, 0, None)), None,
+                    ctypes.byref(instance))
+try:
+    opened = bool(os.read(watch, 4096))
+except BlockingIOError:
+    opened = False
+print(("DRIRC READ; " if opened else "") + "ANSWER to: " +
+      open(sys.argv[sys.argv.index("-f") + 1]).read())
+"""
+
+_RADV = Path("/usr/share/vulkan/icd.d/radeon_icd.json")
+
+
+@pytest.fixture
+def drirc_rig() -> Iterator[dict[str, Path]]:
+    if not (_LOADER and _RADV.is_file()):
+        pytest.skip("needs the Vulkan loader and Mesa's RADV driver (mesa-vulkan-drivers)")
+    base = Path(tempfile.mkdtemp(prefix="bnh-gpudrirc-", dir="/tmp"))
+    try:
+        base.chmod(0o755)
+        shared = _folder(base / "shared", 0o777)
+        target = shared / "drirc"
+        home = _folder(base / "home", 0o700)  # a safe HOME
+        tmp = _folder(base / "tmp", 0o700)
+        cli = base / "llama-cli"
+        cli.write_text(STAND_IN_DRIRC.format(python=sys.executable))
+        cli.chmod(0o755)
+        model = base / "model.gguf"
+        model.write_bytes(b"x")
+        if ROOT and _SU:  # the other account is the real `nobody`
+            subprocess.run([_SU, "-s", "/bin/sh", "nobody", "-c",
+                            f"printf '%s' '{DRIRC}' > {target}"], check=True, timeout=30)
+        else:
+            target.write_text(DRIRC)
+        (home / ".drirc").symlink_to(target)
+        yield {"cli": cli, "model": model, "home": home, "tmp": tmp, "target": target}
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
+def test_the_old_drirc_hole_replayed_with_the_real_driver(drirc_rig: dict[str, Path]) -> None:
+    """Passes on purpose (as before 0.5.178): a safe HOME, and RADV still reads a settings
+    file another account wrote, inside llama-cli, before the prompt is answered."""
+    out = _replay(drirc_rig)
+    assert out.startswith("DRIRC READ; ANSWER to: the REAL hidden-test prompt"), out
+    if ROOT and _SU:
+        assert drirc_rig["target"].stat().st_uid == 65534
+
+
+def test_the_real_driver_drirc_attack_is_refused(drirc_rig: dict[str, Path]) -> None:
+    r = drirc_rig
+    with pytest.raises(llm_runner.RunError) as caught:
+        llm_runner.run(str(r["cli"]), r["model"], "the REAL hidden-test prompt", max_tokens=1,
+                       seed=1, timeout_s=60, config=llm_runner.config_from_env({}),
+                       env=_home_env(r))
+    assert str(caught.value).startswith("gpu-files-v1: ")
+    assert "(gpu-drirc-v1)" in str(caught.value)
+    assert list(r["tmp"].iterdir()) == []
+    # The same rig with the owner's own file runs, and the driver reads that one.
+    r["target"].unlink()
+    (r["home"] / ".drirc").unlink()
+    _drirc(r["home"])
+    out = llm_runner.run(str(r["cli"]), r["model"], "the REAL hidden-test prompt",
+                         max_tokens=1, seed=1, timeout_s=60,
+                         config=llm_runner.config_from_env({}), env=_home_env(r))
+    assert out.startswith("DRIRC READ; ANSWER to: the REAL hidden-test prompt"), out

@@ -1967,6 +1967,25 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## Mesa's own driver settings file can't be changed by another account (0.5.178, `gpu-drirc-v1`)
+
+Code audit, hundred-and-second pass. Besides the loader's files, Mesa's Vulkan drivers (RADV, the RX 470's driver, among them) read **driver settings** ("driconf") every time Vulkan starts: `/usr/share/drirc.d/*.conf`, `/etc/drirc` and **`$HOME/.drirc`** (seen with strace here, in that order; with no `HOME`, no `.drirc` is opened). These settings change how RADV builds GPU programs for a program (`radv_split_fma`, `radv_zero_vram`, `radv_invariant_geom`, `radv_app_layer` and more), so whoever can change them can make an honest rig's answers come out different from everyone else's, and fail its checks. `gpu-home-v1` made sure nobody else can *add* a file to HOME, but a `.drirc` already there that others can change was never looked at. Shown on 0.5.177 on this cloud machine with the real loader (libvulkan 1.3.275), real Mesa 25.2.8 drivers and the real `nobody` account (no AMD card is needed: RADV reads the file before it looks for one):
+
+- `HOME` was safe (root's own, `0700`), but `~/.drirc` was a link to a file in a shared folder (`chmod 777`);
+- `nobody` wrote `<option name="radv_split_fma" value="true"/>` for every program into that file;
+- `gpu_files.problems` found nothing wrong;
+- `llm_runner.run(...)` started llama-cli (a stand-in that starts Vulkan), and strace inside it showed `openat(".../home/.drirc") = 3` and the driver reading `nobody`'s text.
+
+Now `app/gpu_files.py` also checks, in the same places (before every AI job, at worker start, `python -m app.gpu_files`), if the HOME llama-cli gets has a `.drirc`:
+
+- it is yours or root's and nobody else can change it; a link is followed and where it leads is checked the same way, including every folder above it (nobody may add or swap files there);
+- a link to a file that doesn't exist is refused (another account could make it), and so is a `.drirc` that isn't a plain file;
+- problems end in `(gpu-drirc-v1)` and go through the same `gpu-files-v1` refusal. A problem with HOME itself is reported once, by `gpu-home-v1`. `DRIRC_CONFIGDIR` (which swaps `/usr/share/drirc.d` for another folder) was already never passed to llama-cli; a test now keeps it that way.
+
+**Proof:** the same run after the fix: refused with `gpu-files-v1: other users can change the Mesa driver settings file in HOME (.drirc) (.../home/.drirc); run: chmod go-w .../shared/drirc ...; other users can add or swap files in .../shared ... (gpu-drirc-v1)`; llama-cli never started and no prompt was written. Your own `.drirc` (or a link to your own file) passes. `tests/test_gpu_files.py`: **17 new tests** (118 in the file); two use the real loader and Mesa's RADV driver with a stand-in llama-cli that watches the file with the kernel's file-watch (inotify): one replays the old hole (a file the real `nobody` wrote is read inside llama-cli) and passes on purpose, the other shows it refused, and that your own file still runs. They are skipped where RADV isn't installed (GitHub's runner). **10 deliberate breaks of the fix, all 10 caught.**
+
+**Limits:** like the other file rules, this protects you from *other accounts*, not from root or programs running as you. `/usr/share/drirc.d` and `/etc/drirc` are root's and aren't re-checked. What each RADV option does to llama.cpp's answers wasn't measured: that needs the RX 470s. Settings that make Mesa *write* files (`MESA_SPIRV_DUMP_PATH`, `MESA_LOG_FILE`, `MESA_VK_TRACE`) aren't checked yet.
+
 ## The Vulkan loader's settings file can't point llama-cli at someone else's layer (0.5.177, `gpu-settings-v1`)
 
 Code audit, hundred-and-first pass. Since loader 1.3.2xx the Vulkan loader also reads a **settings file**, `vk_loader_settings.json`, the one the Vulkan Configurator (vkconfig) writes. It can switch layers on and say *where* each layer's manifest is, anywhere on disk. The loader reads `$HOME/.local/share/vulkan/loader_settings.d/vk_loader_settings.json`, or, when there is none, `/etc/vulkan/loader_settings.d/vk_loader_settings.json` (both seen with the real loader here: the one under HOME wins; `.config/vulkan/` is *not* searched for it). `gpu-home-v1` checked the layer and driver folders under HOME, not this file or the places it names. Shown on 0.5.176 on this cloud machine with the real loader (libvulkan 1.3.275), real Mesa 25.2.8 drivers (CPU only) and the real `nobody` account:

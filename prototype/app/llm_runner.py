@@ -32,6 +32,8 @@ line and the worker's whole environment. This module is the safer way to start i
   find through the HOME llama-cli gets.
   Since 0.5.177 (`gpu-settings-v1`) also the loader's settings file and every layer and driver
   manifest it names.
+  Since 0.5.178 (`gpu-drirc-v1`) also Mesa's own driver settings file, `$HOME/.drirc`, which
+  RADV reads every time Vulkan starts.
 * **Full paths** (`run-paths-v1`, 0.5.163): llama-cli runs inside the private folder, so the
   program and model paths are made full from the worker's own folder first (links not
   followed) and a bare program name is never looked up on PATH. Before, the documented
