@@ -938,6 +938,29 @@
    "25.0.3",
    "25.2.8",
    "26.2.8"
+  ],
+  "memfd_create": [
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "XDG_RUNTIME_DIR": [
+   "26.2.8"
+  ],
+  "%s/mesa-shared-%s-XXXXXX": [
+   "26.2.8"
+  ],
+  "/tmp/xdg-runtime-mesa-%ld": [
+   "26.2.8"
+  ],
+  "%s: %s exists but has wrong owner": [
+   "26.2.8"
+  ],
+  "%s: %s exists but is not a directory": [
+   "26.2.8"
   ]
  },
  "radv_tmp_names": {

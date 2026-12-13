@@ -1967,6 +1967,28 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## Mesa's own folder in `/tmp` is checked by Mesa itself (0.5.183, `tmp-folder-v1`)
+
+Code audit, hundred-and-seventh pass: the lead 0.5.182 left open. Every Mesa 26.2 driver (the RADV one included) has a **fixed** name in `/tmp`, `/tmp/xdg-runtime-mesa-<uid>`. A fixed name in a folder every account can write to is how `pso_history` could be turned against the worker's key, so this one needed a real answer, not a guess.
+
+**What Mesa does with it**, read from the RADV driver's machine code in Ubuntu's `mesa-vulkan-drivers_26.2.8-2ubuntu1` (sha256 matches the survey; unpacked, nothing installed or run). The function is named in its own error messages, `get_or_create_user_temp_dir`, and one place in the driver calls it:
+
+1. Make a shared-memory file with `memfd_create` (a file that lives only in memory, with no name in any folder). If that works, which it does on any normal Linux, **nothing below runs**.
+2. Only if it fails: use `$XDG_RUNTIME_DIR` if set, else `/tmp/xdg-runtime-mesa-<uid>`.
+3. For the `/tmp` folder: `stat` it; if it's missing, `mkdir` it with mode `700`; if it exists but **isn't a folder** or **isn't owned by the account running llama-cli**, give up ("exists but is not a directory" / "exists but has wrong owner").
+4. Make the file with `mkostemp` (a fresh random name, readable only by you) and delete its name at once.
+
+So another account that makes the folder first only stops this fallback; it can't read the shared memory or point it at a file. A planted *link* to one of your own folders passes the owner check (`stat` follows links), but the random file made and removed there overwrites nothing, and Ubuntu's default `fs.protected_symlinks` stops Mesa following another account's link in `/tmp` at all. Releases before 26.2 don't read `XDG_RUNTIME_DIR` in RADV: `memfd_create` only (22.0.1 onward).
+
+**What shipped (tests and notes, no change to what the worker does):**
+- `tests/mesa_survey/make_mesa_survey.py` now also records, per release, `memfd_create`, `XDG_RUNTIME_DIR`, the file name pattern, the `/tmp` folder name and Mesa's two refusal messages. Rebuilt from all eight packages; everything else in the survey is byte for byte the same.
+- `tests/test_gpu_files.py`: the `/tmp` folder moves from "open" to "looked at", with its reason. **New rule for the future:** any release in the survey, or the Mesa installed on CI or a rig, that has the fixed folder name but not Mesa's owner check (or `memfd_create`) fails the tests. A Mesa that one day drops the check gets noticed instead of trusted.
+- `app/gpu_files.py`: the reading written up in the module notes.
+
+**Proof:** 4 new tests (175 in `test_gpu_files.py`, all pass with Ubuntu 24.04's real Mesa 25.2.8 installed); **2 fail with 0.5.182's survey**, which didn't record the check. Broke it on purpose: a copy of the real 26.2.8 RADV driver with the owner-check message changed by one letter fails the installed-driver check; the unchanged driver passes; a release with the folder name and any one of the three guards missing, or listed for another release only, is caught.
+
+**Limits:** read from machine code, not watched: making `memfd_create` fail needs the 26.2 driver running, which needs a newer Ubuntu than this machine (and an AMD card for RADV). `XDG_RUNTIME_DIR` is still passed to llama-cli untouched, and Mesa doesn't check *that* folder's owner; with a shared one, the worst seen is the owner-only file left behind there (if another account renames it before Mesa deletes the name) or the fallback failing. That only matters if `memfd_create` fails first. No GPU ran here; the RX 470s still need Phase 3.
+
 ## Debug flags that write files never reach llama-cli (0.5.182, `debug-flags-v1`)
 
 Code audit, hundred-and-sixth pass (a lead 0.5.180 left). `RADV_DEBUG` is a list of flags (`nodcc,zerovram`...), mostly workarounds a rig may need, so it was reviewed as harmless and passed to llama-cli. But a few flags make the AMD driver write files, and some of those files have **fixed names in `/tmp`**, a folder every account can write. The drivers of eight Ubuntu Mesa releases say where (now recorded in `tests/mesa_survey/mesa_survey.json`, `evidence`):
@@ -1996,7 +2018,7 @@ RADV_DEBUG is set but is never passed to llama-cli (debug-flags-v1: pso_history 
 
 Flags are read the way Mesa reads them (split on commas and spaces), plus `;`, `:` and tabs, ignoring case: a spelling Mesa ignores is held back too, never one it obeys let through. Only whole flags count (`nohang`, `hangs` don't). A list without such a flag (`RADV_DEBUG=nodcc,zerovram`) is passed exactly as it is; nothing is rewritten. Use the debug flags with `gpu_run` if you need them.
 
-**A standing check for `/tmp` names too.** The survey now also lists every `/tmp/...` name in the RADV driver of each release (13 of them). A test gives each a reason it's safe (captures named from the time that only a held-back capture switch writes, `XXXXXX` names filled in fresh, names only held-back settings use), and **fails when a new release, CI's Mesa or a rig's Mesa has a `/tmp` name nobody has looked at**. One is listed as open: `/tmp/xdg-runtime-mesa-<n>` (26.2 only, a folder Mesa makes when `XDG_RUNTIME_DIR` is unset), next pass's lead. `make_mesa_survey.py` rebuilds the file byte for byte (format `bnh-mesa-survey/2`; the names part is unchanged).
+**A standing check for `/tmp` names too.** The survey now also lists every `/tmp/...` name in the RADV driver of each release (13 of them). A test gives each a reason it's safe (captures named from the time that only a held-back capture switch writes, `XXXXXX` names filled in fresh, names only held-back settings use), and **fails when a new release, CI's Mesa or a rig's Mesa has a `/tmp` name nobody has looked at**. One was listed as open: `/tmp/xdg-runtime-mesa-<n>` (26.2 only, a folder Mesa makes when `XDG_RUNTIME_DIR` is unset); 0.5.183 looked at it (`tmp-folder-v1`, below). `make_mesa_survey.py` rebuilds the file byte for byte (format `bnh-mesa-survey/2`; the names part is unchanged).
 
 **Proof:** 25 new test cases in `tests/test_gpu_files.py` (171 in the file, all pass with the real Mesa 25.2.8 installed), including the real worker path with a stand-in llama-cli that prints the `RADV_DEBUG` it got. Broke it on purpose 11 ways (a flag left out, a misspelled flag, `all` not read, split on commas only, case compared, the start-up note missing it, `llm_runner` unwired, part of a word counted, the note not naming the flags, and both survey readers loosened or tightened): 11 caught.
 

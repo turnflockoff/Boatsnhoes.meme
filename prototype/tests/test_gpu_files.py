@@ -1872,12 +1872,24 @@ TMP_NAMES_LOOKED_AT = {
     "/tmp/radv_server_%s_%u": "RADV_SECURE_COMPILE_THREADS (20.0), held back (gpu-writes-v1)",
     "/tmp/radv_bo_history.log": "RADV_DEBUG=hang (26.2), held back (debug-flags-v1)",
     "/tmp/radv_pso_history.log": "RADV_DEBUG=pso_history (25.2+), held back (debug-flags-v1)",
+    "/tmp/xdg-runtime-mesa-%ld": "26.2: shared-memory fallback, used only when memfd_create "
+                                 "fails and XDG_RUNTIME_DIR is unset; Mesa refuses the folder "
+                                 "unless it is a folder owned by this account, and the file "
+                                 "in it is mkostemp's (fresh name, owner-only) (tmp-folder-v1)",
 }
-# Seen, not settled yet: listed so the test stays honest about it (next pass's lead).
-TMP_NAMES_OPEN = {
-    "/tmp/xdg-runtime-mesa-%ld": "26.2 only: a folder Mesa makes when XDG_RUNTIME_DIR is "
-                                 "unset, for shared memory files; not looked at closely yet",
-}
+# Seen, not settled yet: listed so the test stays honest about it (a later pass's lead).
+TMP_NAMES_OPEN: dict[str, str] = {}
+# tmp-folder-v1: a fixed folder name in /tmp is only safe because Mesa checks who owns it.
+# Every release that has the name must also have the check's messages and try memfd first.
+_FIXED_TMP_FOLDER = "/tmp/xdg-runtime-mesa-%ld"
+_FOLDER_GUARDS = ("%s: %s exists but has wrong owner", "%s: %s exists but is not a directory",
+                  "memfd_create")
+
+
+def _tmp_folder_without_guard(evidence: dict[str, list[str]]) -> list[str]:
+    """Releases with Mesa's fixed /tmp folder name but without its owner check (or memfd)."""
+    return sorted(r for r in evidence.get(_FIXED_TMP_FOLDER, [])
+                  if any(r not in evidence.get(guard, []) for guard in _FOLDER_GUARDS))
 
 
 def _unlooked_tmp_names(names) -> list[str]:
@@ -1899,6 +1911,49 @@ def test_every_name_in_tmp_in_the_installed_radv_has_been_looked_at() -> None:
     names = _survey_tool().tmp_names_in(_SYSTEM_LIBS / "libvulkan_radeon.so")
     assert names, "no /tmp names found: the reader is broken"
     assert _unlooked_tmp_names(names) == []
+
+
+def test_mesas_fixed_folder_in_tmp_comes_with_its_owner_check() -> None:
+    """tmp-folder-v1: /tmp/xdg-runtime-mesa-<uid> is a fixed name another account could make
+    first. It is safe only because Mesa (26.2) refuses it unless it is a folder this account
+    owns, and only reaches it when memfd_create fails. A release with the name but without
+    those messages fails here."""
+    evidence = _SURVEY["evidence"]
+    assert evidence[_FIXED_TMP_FOLDER] == ["26.2.8"]
+    assert _tmp_folder_without_guard(evidence) == []
+    # Before 26.2 the RADV driver doesn't read XDG_RUNTIME_DIR at all: memfd only (22.0+).
+    assert evidence["XDG_RUNTIME_DIR"] == evidence["%s/mesa-shared-%s-XXXXXX"] == ["26.2.8"]
+    assert evidence["memfd_create"] == ["22.0.1", "23.2.1", "24.0.5", "25.0.3", "25.2.8",
+                                        "26.2.8"]
+
+
+def test_a_fixed_tmp_folder_without_the_owner_check_is_caught() -> None:
+    ok = {_FIXED_TMP_FOLDER: ["26.2.8"], **{g: ["26.2.8"] for g in _FOLDER_GUARDS}}
+    assert _tmp_folder_without_guard(ok) == []
+    assert _tmp_folder_without_guard({}) == []
+    for guard in _FOLDER_GUARDS:
+        assert _tmp_folder_without_guard({**ok, guard: []}) == ["26.2.8"], guard
+        assert _tmp_folder_without_guard({**ok, guard: ["25.2.8"]}) == ["26.2.8"], guard
+    two = {_FIXED_TMP_FOLDER: ["26.2.8", "27.0.1"], **{g: ["26.2.8"] for g in _FOLDER_GUARDS}}
+    assert _tmp_folder_without_guard(two) == ["27.0.1"]
+
+
+@pytest.mark.skipif(not (_SYSTEM_LIBS / "libvulkan_radeon.so").is_file(),
+                    reason="needs Mesa's RADV driver")
+def test_the_installed_radv_checks_its_tmp_folder_if_it_has_one() -> None:
+    """The same rule against the Mesa on this machine (CI's runner, a rig)."""
+    lib = _SYSTEM_LIBS / "libvulkan_radeon.so"
+    found = _survey_tool().strings_in(lib, (_FIXED_TMP_FOLDER, *_FOLDER_GUARDS))
+    evidence = {s: ["installed"] for s in found}
+    assert _tmp_folder_without_guard(evidence) == []
+
+
+def test_the_survey_tool_finds_the_folder_check_strings(tmp_path: Path) -> None:
+    lib = tmp_path / "libvulkan_radeon.so"
+    lib.write_bytes(b"\0/tmp/xdg-runtime-mesa-%ld\0%s: %s exists but has wrong owner\0"
+                    b"memfd_create\0XDG_RUNTIME_DIRS\0")
+    assert _survey_tool().strings_in(lib) == {
+        "/tmp/xdg-runtime-mesa-%ld", "%s: %s exists but has wrong owner", "memfd_create"}
 
 
 def test_the_survey_tool_finds_tmp_names_after_binary_bytes(tmp_path: Path) -> None:

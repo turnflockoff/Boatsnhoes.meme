@@ -210,6 +210,24 @@ BO log in `/tmp`. Rule:
      compared ignoring case: a spelling Mesa ignores is held back too, never one it obeys let
      through. A list without such a flag still passes untouched; nothing is rewritten.
 
+**Mesa 26.2's own folder in /tmp** (`tmp-folder-v1`, 0.5.183, code audit hundred-and-seventh
+pass): looked at, no change here. Every 26.2 driver has `/tmp/xdg-runtime-mesa-<uid>`, a fixed
+name another account could make first. Read from RADV's machine code
+(`get_or_create_user_temp_dir` and the one place that calls it): Mesa makes a shared-memory
+file with `memfd_create` and only if that fails uses `$XDG_RUNTIME_DIR`, else that folder.
+It `stat`s the folder, makes it (mode 700) if missing, and refuses it ("exists but has wrong
+owner" / "is not a directory") unless it is a folder owned by the account running llama-cli;
+the file is `mkostemp`'s (fresh random name, owner-only) and is unlinked at once. So a planted
+folder only stops that fallback; it can't read or redirect anything. `stat` follows links, so
+a planted link to one of the worker's own folders passes the check; the random file is then
+made and removed there, which overwrites nothing (and `fs.protected_symlinks`, on in Ubuntu,
+stops Mesa following another account's link in /tmp at all). Releases before 26.2 never
+read `XDG_RUNTIME_DIR` in RADV (memfd only, 22.0+). The survey records the check's messages
+and `test_gpu_files.py` fails for any release, or a rig's Mesa, with the folder but not the
+check. `XDG_RUNTIME_DIR` itself is still passed untouched: Mesa makes the same owner-only,
+randomly named file there and doesn't check the folder, so a shared one could at worst leave
+that file behind (unreadable to others) or stop the fallback.
+
 Honest limits: this guards against *other accounts* on the rig, not against root or
 programs running as the rig's owner. A bare `library_path`, the default driver list and the
 system's own layer folders (`/etc/vulkan`, `/usr/share/vulkan`...) are root's files, which this

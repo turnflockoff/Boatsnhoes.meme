@@ -5312,3 +5312,44 @@ RADV_DEBUG=all          -> reached llama-cli | start-up note: []
 3. **"All" is a switch too.** `RADV_DEBUG=all` turns on every flag, including the risky ones, without ever spelling them.
 4. **When unsure, be stricter than the program.** Mesa ignores `HANG` in capitals; the worker holds it back anyway. Being stricter than needed costs a debug message; being looser costs a key.
 5. **Correct your own notes.** Last session's log said a flag called `bo_history` writes the file. Reading the driver's flag list showed there's no such flag; the log entry is now corrected rather than quietly left.
+
+## 2026-12-13 — 0.5.183: Mesa's own folder in `/tmp` is checked by Mesa itself (`tmp-folder-v1`, code audit hundred-and-seventh pass)
+
+**Why this, this hour.** CI on 0.5.182 (`6ce3978`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, so this is another audit pass, on the lead 0.5.182 left listed as open in its own test: `/tmp/xdg-runtime-mesa-<n>`, a fixed name in `/tmp` found only in Mesa 26.2.
+
+**The question, in plain words.** Last pass showed that a driver writing to the *same name in `/tmp` every time* can be tricked: another account leaves a link there first, and the driver's write lands on the worker's key. Mesa 26.2 has a fixed folder name in `/tmp` too. Is it the same hole?
+
+Downloaded the eight Ubuntu Mesa packages again (all eight hashes match the survey), unpacked them (nothing installed or run), and read the code around that name in the 26.2.8 AMD driver with `objdump`. The function names itself in its error messages (`get_or_create_user_temp_dir`), and one place in the driver calls it:
+
+```
+memfd_create("mesa-shared")          -> works on any normal Linux: done, nothing below runs
+only if that fails:
+  XDG_RUNTIME_DIR set?               -> use it
+  else /tmp/xdg-runtime-mesa-<uid>:
+    stat: missing                    -> mkdir 0700
+          not a folder               -> "exists but is not a directory", give up
+          owner isn't this account   -> "exists but has wrong owner", give up
+  mkostemp("<dir>/mesa-shared-...-XXXXXX")  (random name, owner-only), unlink at once
+```
+
+So no: another account making that folder first only stops a fallback that normally never runs. Releases before 26.2 don't read `XDG_RUNTIME_DIR` in the AMD driver at all (`memfd_create` only, 22.0.1 onward).
+
+**What shipped (no change to what the worker does)**
+- `tests/mesa_survey/make_mesa_survey.py`: also records per release `memfd_create`, `XDG_RUNTIME_DIR`, the file pattern, the `/tmp` folder name and both refusal messages. Rebuilt the survey from the eight packages; checked first that the old tool rebuilds the committed file byte for byte, and after the change everything but the new evidence lines is identical.
+- `tests/test_gpu_files.py`: the folder moves from "open" to "looked at", with its reason. **New standing rule:** any surveyed release, or the Mesa installed on CI or a rig, with the fixed folder name but without Mesa's owner check (or `memfd_create`) fails the tests. If a future Mesa drops the check, it gets noticed instead of trusted.
+- `app/gpu_files.py` module notes and a new prototype README section; TASKS, ROADMAP, changelog; version 0.5.183.
+
+**Proof**
+- **4 new tests** (175 in `test_gpu_files.py`, all pass with Ubuntu 24.04's real Mesa 25.2.8 installed here). **2 fail with 0.5.182's survey files** (the check wasn't recorded).
+- **Broke it on purpose**: a copy of the real 26.2.8 AMD driver with "wrong owner" changed to "wrong 0wner" fails the installed-driver check, and the untouched copy passes; a release with the folder name and any one of the three guards missing, or present only in another release, is caught (checked for each guard). My own first version of the guard check subtracted release lists the wrong way and would have missed that last case; the synthetic test caught it before commit.
+- Lint (ruff) clean on the changed files.
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 4,757 passed, 4 skipped, 0 failed (11 m 32 s).** One more test runs than last time because Mesa's real driver is installed here again.
+
+**Honest limits.** Read from machine code, not watched: making `memfd_create` fail needs the 26.2 driver running, which needs a newer Ubuntu than this machine (and an AMD card for that driver). `stat` follows links, so a planted link to one of the worker's own folders passes Mesa's owner check; the random file is then made and removed there, which overwrites nothing (and Ubuntu's `fs.protected_symlinks` blocks following another account's link in `/tmp`). `XDG_RUNTIME_DIR` is still passed to llama-cli untouched, and Mesa doesn't check *that* folder's owner; with a shared one the worst is an owner-only file left behind, and only after `memfd_create` fails. No GPU ran here; the RX 470s still need Phase 3.
+
+**What you learned**
+1. **Not every lead is a bug.** A fixed name in `/tmp` looked like last hour's hole. Reading what the program does with it showed the program already defends itself. Writing "looked at, safe, and here's why" is real work too.
+2. **"Who owns it?" is the key question for shared folders.** Anyone can *make* a folder in `/tmp`, but nobody can make one that's *owned by you*. Mesa checks the owner, so a fake folder gets refused.
+3. **A fallback only matters when the main path fails.** `memfd_create` makes a file that lives only in memory, with no name anyone could hijack. The `/tmp` folder is plan B, and plan B almost never runs.
+4. **Turn a finding into a tripwire.** Instead of just noting "Mesa checks the owner", a test now fails if a Mesa release ever has the folder without the check. Safety that depends on someone else's code should be re-checked automatically when that code changes.
+5. **Test the test.** The first version of the new check had a logic slip that would have let a bad release through. A small made-up example caught it in seconds.

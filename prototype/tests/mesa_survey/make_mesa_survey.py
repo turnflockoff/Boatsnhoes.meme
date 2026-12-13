@@ -37,6 +37,13 @@ EVIDENCE = (
     "hang", "pso_history", "dump_trap_handler", "dumpibs",
     "/tmp/radv_pso_history.log", "/tmp/radv_bo_history.log", "%s/radv_dumps_%d_%s",
     "%s/trap_handler.log", "%s/shader_dump.log",
+    # tmp-folder-v1 (0.5.183): Mesa 26.2's shared-memory fallback. It tries memfd_create
+    # first; only if that fails does it make a file in XDG_RUNTIME_DIR, or else in its own
+    # folder /tmp/xdg-runtime-mesa-<uid>, which it refuses unless it is a folder owned by
+    # the account running it (the two error messages below are that check).
+    "memfd_create", "XDG_RUNTIME_DIR", "%s/mesa-shared-%s-XXXXXX",
+    "/tmp/xdg-runtime-mesa-%ld", "%s: %s exists but has wrong owner",
+    "%s: %s exists but is not a directory",
 )
 # Every file or folder name in /tmp the RADV driver has as a C string, so a new fixed name in
 # a shared folder shows up in the next survey. Like NAME, it may start right after binary bytes
