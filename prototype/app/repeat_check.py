@@ -53,6 +53,12 @@ two folders with the same label, an answer file that doesn't match its recorded 
 (edited or swapped), and anything `json_file` refuses. Exit code 0 = at least two answers
 and every one agreed under the current rule, with no failed runs; 1 = not.
 
+Both commands run the code check first (`code-before-repeat-v1`, 0.5.194): when other
+accounts on this machine can change the Python code it runs (`python -m app.code_files`
+names how), it prints `Refusing: ...` and exits 2 before any card is locked, folder made,
+model hashed, job run or answer read. Planted code could otherwise choose the answers
+`collect` saves or the verdict `compare` prints, and the tolerance rule is set from that.
+
 What it can't tell: whether the card did the work (that's `gpu_run`), or whether an
 answer is *right*. Same answers on one machine are evidence about repeatability on that
 machine only. `proves_inference` is always false.
@@ -72,7 +78,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app import card_lock, json_file, llm_runner, out_file, secret_file, tasks
+from app import card_lock, code_files, json_file, llm_runner, out_file, secret_file, tasks
 from app.screen import say
 
 RULE = "repeat-check-v1"
@@ -106,6 +112,20 @@ def _now() -> str:
     return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
+def collect_doing(out_dir: Path) -> str:
+    """`code-before-repeat-v1`: what a refused `collect` stopped before."""
+    where = say(out_dir.name or str(out_dir), 80)
+    return f"running the AI job and saving its answers in {where}"
+
+
+def read_doing(path: Path) -> str:
+    return f"reading the answers in {say(path.name or str(path), 80)}"
+
+
+def compare_doing(count: int) -> str:
+    return f"comparing the answers in {count} folder{'' if count == 1 else 's'}"
+
+
 # --------------------------------------------------------------------------- collect
 
 
@@ -113,6 +133,7 @@ def collect(payload_text: str, runs: int, out_dir: Path, label: str,
             executor: tasks.TaskExecutor | None = None) -> dict[str, Any]:
     """Run the job `runs` times through the worker's own executor and write the answers and
     `repeat-runs.json` into the new folder `out_dir`. Returns the manifest."""
+    code_files.before_repeat(collect_doing(out_dir))  # before the model, card or folder
     executor = executor or tasks.EXECUTORS[TASK_TYPE]
     if not LABEL_RE.fullmatch(label):
         raise Refused("--label must be 1-32 small letters, digits, '.', '_' or '-' "
@@ -273,6 +294,7 @@ def _vet_manifest(data: Any, where: str) -> dict[str, Any]:
 
 
 def load_folder(path: Path) -> Folder:
+    code_files.before_repeat(read_doing(path))  # before any answer is read or re-hashed
     where = say(str(path), 120)
     if not path.is_dir():
         raise _fail(where, "is not a folder")
@@ -328,6 +350,7 @@ def classify(a: str, b: str) -> dict[str, Any]:
 
 def compare(folders: list[Folder],
             executor: tasks.TaskExecutor | None = None) -> dict[str, Any]:
+    code_files.before_repeat(compare_doing(len(folders)))  # before any verdict
     if not folders:
         raise Refused("give at least one folder made with `collect`")
     if len(folders) > MAX_FOLDERS:
@@ -517,6 +540,13 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--show", action="store_true",
                    help="print a few words around each first difference (terminal only)")
     args = parser.parse_args(argv)
+    # `code-before-repeat-v1`: both commands check first, before the payload, the folders,
+    # the card lock, the model file or any answer is touched.
+    refusal = code_files.repeat_refusal(collect_doing(args.out_dir) if args.cmd == "collect"
+                                        else compare_doing(len(args.folders)))
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 2
     try:
         if args.cmd == "collect":
             if os.path.lexists(args.out_dir):  # a link to nothing counts (`rig-out-v1`)

@@ -5753,3 +5753,40 @@ download refused: download failed (ProxyError)              # folder made, netwo
 2. **Read-only isn't the same as harmless.** `verify` changes nothing, but it answers a question you act on ("is this the right file?"). A lying answer is as bad as a bad write. `list`, which only shows the file, decides nothing, so it's left alone.
 3. **Say what you didn't do.** "Stopped before pinning a model in registry.json" tells you exactly which step was skipped, so you know nothing changed and what to re-run after the fix.
 4. **Don't pay twice for one check.** The worker already checks at start-up and the result is remembered for that process, so the per-job `verify_file()` doesn't need its own check; the command-line tools, which never started a worker, do.
+
+## 2026-12-13 — 0.5.194: The code check comes before the repeat check (`code-before-repeat-v1`, code audit hundred-and-eighteenth pass)
+
+**Why this, this hour.** CI on 0.5.193 (`de049e3`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, so this is another audit pass, the one 0.5.193 named as next: `repeat_check`. It's the tool you'll run on both RX 470s to decide the tolerance rule (when two rigs' answers count as "the same"), and neither of its commands ran the code check.
+
+**Shown first (0.5.193)**, on a copy of the prototype with `app/__pycache__` left open to other accounts (mode 777), a tiny pinned file and a fake llama-cli:
+
+```
+$ python -m app.code_files
+1 problem(s) (code-files-v1):
+  - other users can add files to <repro>/prototype/app/__pycache__, ...
+$ python -m app.repeat_check collect --payload job.json --runs 2 --label card0 --out-dir <repro>/out0
+2 of 2 runs answered; saved in <repro>/out0                 # exit 0: model hashed, job run, answers saved
+$ python -m app.repeat_check compare <repro>/out0
+Current rule holds.                                         # exit 0
+```
+
+**What shipped**
+- `app/code_files.py`: `before_repeat(doing)` and `repeat_refusal(doing)` (one printable `Refusing: ...` plus the problems); rule name `code-before-repeat-v1`.
+- `app/repeat_check.py`: `collect` and `compare` check first, before the payload, the output folder, the card lock, the model file or any answer (exit 2, nothing on standard output); each message says what was not done ("running the AI job and saving its answers in out1", "comparing the answers in 2 folders"), folder names made safe to print. Backstop in the library's `collect()`, `load_folder()` and `compare()`.
+- `tests/test_code_before_repeat.py` (new, 19 tests). Docs: prototype README section (and a note on 0.5.193's limit), module notes, TASKS (and the audit list), ROADMAP, USER_TODO (one line: what to do if the repeat check says `Refusing`), changelog; version 0.5.194.
+
+**Proof**
+- Same repro after the fix: `collect` and `compare` each printed the problem with its `chmod go-w` fix and exit 2; no `out1` folder was made and every file outside the code was unchanged. After the printed `chmod go-w`, `compare` said "Current rule holds." again.
+- **16 of the 19 new tests fail on 0.5.193's code**, for the right reason (answers saved, fake llama-cli run, files read, a verdict given). The 3 that pass: the command-list check, `--help` still working, and the message format.
+- **Broke it on purpose 14 ways, 14 caught**: the command-line check removed; `compare` or `collect` left out of it; each library backstop removed (`collect()`, `load_folder()`, `compare()`); the refusal on standard output; exit 1 instead of 2; `repeat_refusal` swallowing the error; the "stopped before" words dropped; the folder name dropped; the name printed raw; the check doing nothing; "folders" always plural.
+- Lint (ruff): no findings in the three changed files.
+- **Run as `nobody` too** (CI runs as an ordinary account): the new file, `test_repeat_check`, `test_code_before_registry`, `test_card_lock` and `test_pycache_prefix`, 148 passed, 1 skipped.
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 5,073 passed, 17 skipped, 1 failed (16 m 50 s).** The one failure was this machine, not the code: `test_pycache_prefix`'s real-`nobody` test couldn't start Python because I'd put the venv in a private folder (`Permission denied`); with the venv somewhere `nobody` can read, it passes. That's 19 more tests than 0.5.193's 5,055 + 17 skipped; the 17 skips are the real-Ubuntu-Mesa tests this machine can't run (CI runs them).
+
+**Honest limits.** Code already planted has run once before any check, and it runs as you. This stops our tool from making or judging repeat-check evidence while the door is open, and tells you; if others really had access, throw away the folders made while it was open and collect again. The Phase 3 rig tools (`gpu_run`, `phase3_check`, `hw_inventory`, `gpu_sensors`) still don't check up front; their reports are the evidence that a card really did the work, so they're the natural next pass. Guards against other accounts, not root or anything running as you. No GPU ran here.
+
+**What you learned**
+1. **Evidence is only as good as the tool that made it.** The repeat check doesn't hold a secret, but you'll set a rule from what it prints. If someone could change the tool, they could change the rule you pick.
+2. **Check before the expensive part.** On the rig, `collect` can run for many minutes per card. Refusing *before* locking the card and loading the model saves that time and leaves nothing half-made to clean up.
+3. **"Files only" doesn't mean "harmless".** `compare` never touches the GPU, but its yes/no is the decision. Same lesson as `verify` last hour: guard what decides, not only what writes.
+4. **Count what the old code gets wrong.** 16 of 19 new tests fail on the old code. That's the proof the tests test the fix, not just that the new code runs.

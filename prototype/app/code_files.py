@@ -637,6 +637,32 @@ def registry_refusal(doing: str) -> str | None:
     return None
 
 
+REPEAT_RULE = "code-before-repeat-v1"
+
+
+def before_repeat(doing: str) -> None:
+    """`code-before-repeat-v1`: raise CodeFilesError when other accounts can change code
+    this program runs, before `app/repeat_check.py` measures how much honest AI answers
+    differ. `collect` re-hashes the pinned model file, runs the job through the worker's
+    own code and saves each answer; `compare` re-hashes those answers ("edited or
+    swapped?") and says whether the tolerance rule holds, which is what the owner sets
+    the rule from. Before 0.5.194 neither checked: with the door open, `collect` ran the
+    job and saved its answers and `compare` said "Current rule holds", both exit 0.
+    Called first by both commands and by `collect()`, `load_folder()` and `compare()`
+    themselves, so no card is locked, no folder made, no job run and no answer read.
+    `doing` names the step ("comparing the answers in 2 folders")."""
+    enforce("program", doing)
+
+
+def repeat_refusal(doing: str) -> str | None:
+    """before_repeat() for the command line: the message to print (exit 2), or None."""
+    try:
+        before_repeat(doing)
+    except CodeFilesError as exc:
+        return f"Refusing: {exc}"
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m app.code_files",

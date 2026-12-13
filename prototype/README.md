@@ -1967,6 +1967,36 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## The code check comes before the repeat check (0.5.194, `code-before-repeat-v1`)
+
+Code audit, hundred-and-eighteenth pass: the limit 0.5.193 left. The repeat check (`python -m app.repeat_check`, see "Repeat check for AI answers" above) is how the tolerance rule gets set: `collect` runs one AI job several times on a card through the worker's own code (re-hashing the pinned model, locking the card) and saves each answer, and `compare` re-hashes those answers ("edited or swapped?") and says whether the current rule holds. Neither ran the code check, so code planted where Python loads it could choose the answers `collect` saves or the verdict `compare` prints, and you would set the rule from that.
+
+**Shown first (0.5.193)**, on a copy of the prototype with `app/__pycache__` left open to other accounts (mode 777), a tiny pinned file and a fake llama-cli (no GPU here). `python -m app.code_files` named the problem; the repeat check went ahead:
+
+```
+$ python -m app.code_files
+1 problem(s) (code-files-v1):
+  - other users can add files to <repro>/prototype/app/__pycache__, ...
+$ python -m app.repeat_check collect --payload job.json --runs 2 --label card0 --out-dir <repro>/out0
+2 of 2 runs answered; saved in <repro>/out0                            # exit 0, model hashed, job run
+$ python -m app.repeat_check compare <repro>/out0
+2 answers from 1 folder(s); 1 different byte for byte, 1 under the current rule (...)
+- all 2 answers are identical byte for byte
+Current rule holds.                                                    # exit 0
+```
+
+**Now:**
+- `code_files.before_repeat(doing)` runs the check (`... so it stopped before running the AI job and saving its answers in out1; ...`, `... comparing the answers in 2 folders`, `... reading the answers in repeat-card0`) and `code_files.repeat_refusal()` turns it into one printable `Refusing: ...` line plus the problems.
+- `collect` and `compare` both check first, before the payload file, the output folder, the card lock, the model file or any answer is touched: exit 2, nothing on standard output, no traceback. Folder names in the message are made safe to print. `--help` still works.
+- Backstop: the library's `collect()`, `load_folder()` and `compare()` call it too, so a script using them is refused (`CodeFilesError`) before any card is locked, folder made, job run, answer read or verdict given.
+- Why `compare` too, when it only reads files: its verdict is what you act on (the tolerance rule), the same reason `model_registry verify` is checked (0.5.193).
+
+The same repro after the fix: both printed the problem with its `chmod go-w` fix and exit 2; no `out1` folder was made and every file outside the code was unchanged. After the printed `chmod go-w`, `compare` said "Current rule holds." again.
+
+**Proof:** `tests/test_code_before_repeat.py`, 19 tests (fake problem lists, so they don't depend on this machine's folders; a fake llama-cli, no GPU): all 5 command forms exit 2 with one plain refusal, leave the folder unchanged (the fake llama-cli's call counter included) and lock no card; each message says what was not done; no payload, record or answer file is read; `--help` still works; the library's `collect()`, `load_folder()` and `compare()` refuse; with the door shut both commands work and the check runs once; a fixed door is noticed without a restart; a refusal is never remembered as a pass; a hostile folder name is printed safely. 16 of the 19 fail on 0.5.193's code (the 3 that pass: the command list, `--help`, the message format); 14 of 14 deliberate breaks caught.
+
+**Limits:** the same as `code-files-v1`: code already planted has run once before any check, as you. This stops our tool from making or judging repeat-check evidence with that door open, and tells you; if others really had access, throw away folders made while it was open and collect again. Still unchecked: the Phase 3 rig tools (`gpu_run`, `phase3_check`, `hw_inventory`, `gpu_sensors`), whose reports are the evidence that a card did the work, which is the natural next pass; and `meme_gallery` (nothing secret). Guards against *other accounts*, not root or anything running as you. Nothing ran on a GPU.
+
 ## The code check comes before the model pin (0.5.193, `code-before-registry-v1`)
 
 Code audit, hundred-and-seventeenth pass: the limit 0.5.192 left. The model registry (`python -m app.model_registry`, `models/registry.json`) holds the pin: the sha256 and size every AI job's model file is checked against. `pin` writes it, `verify` answers "is this the pinned file?", and `download` fetches a model and checks its hash, all with this code. None of them ran the code check, so code planted by another account could pin a file of its choosing, or say a swapped file matches.
@@ -1996,7 +2026,7 @@ The same repro after the fix: all three printed the problem with its `chmod go-w
 
 **Proof:** `tests/test_code_before_registry.py`, 20 tests (fake problem lists, so they don't depend on this machine's folders; no network, no model run): all 6 command forms exit 2 with one plain refusal and leave the folder unchanged with no client made; each message says what was not done; `verify` never hashes; the registry is never read; the library's `pin()` and `download()` refuse before hashing, locking, making a folder or sending a request; a file name with terminal control characters is printed safely; with the door shut, `pin`, `verify` and an already-present `download` work and the check runs once; a refusal is asked again and never remembered as a pass. **17 of the 20 fail on 0.5.192's code** (the 3 that pass: `list` still works, the command-list check and the message-format check). 14 deliberate breaks (each backstop removed; the command-line check removed; `verify` or `download` left out of it; the refusal on standard output or with exit 1; `registry_refusal` swallowing the error; the "stopped before" words or the registry file name dropped; the file name printed raw; the check doing nothing; a refusal cached as a pass; the once-per-process rule dropped), **14 caught**.
 
-**Limits:** the same as `code-files-v1`: code already planted has run once before any check, as you. This stops our tools from writing or vouching for a pin with that door open, and tells you; if others really had access, re-check the model file against the sha256 on the model's page and pin again. `python -m app.repeat_check` (which runs the pinned model on the rig) relies on `verify_file` and doesn't check up front yet; `meme_gallery` doesn't check either (it holds nothing secret). Guards against *other accounts*, not root or anything running as you. Nothing ran on a GPU and nothing was downloaded.
+**Limits:** the same as `code-files-v1`: code already planted has run once before any check, as you. This stops our tools from writing or vouching for a pin with that door open, and tells you; if others really had access, re-check the model file against the sha256 on the model's page and pin again. `python -m app.repeat_check` (which runs the pinned model on the rig) relied on `verify_file` and didn't check up front (done in 0.5.194, `code-before-repeat-v1`, below); `meme_gallery` doesn't check either (it holds nothing secret). Guards against *other accounts*, not root or anything running as you. Nothing ran on a GPU and nothing was downloaded.
 
 ## The code check comes before the hidden-test pool (0.5.192, `code-before-pool-v1`)
 
