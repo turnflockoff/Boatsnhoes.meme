@@ -5433,3 +5433,41 @@ planted code ran: True  ('my own test prompt', written by uid 0)
 3. **Check the environment the program gets, not the one you have.** `--env` adds settings after your shell's; checking only your shell missed them (one of the deliberate breaks proved it).
 4. **Check before you lock or start anything.** Refusing early means a bad setup never touches a card, never writes a half report, and tells you every problem at once.
 5. **Old tests can encode old assumptions.** Two tests used a made-up home folder that doesn't exist; the new rule rightly refuses that, so the tests were fixed to use a real private folder instead of weakening the rule.
+
+## 2026-12-13 — 0.5.186: A recording checks the places Mesa's debugging settings name (`record-paths-v1`, code audit hundred-and-tenth pass)
+
+**Why this, this hour.** CI on 0.5.185 (`c58fbe3`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, so this is another audit pass, starting from the limit 0.5.185 wrote down: "`gpu_run` still passes the Mesa/RADV settings the worker holds back (dump and log paths, shader replacement folders) and records them; those name folders too."
+
+**Shown first (0.5.185)**, with a real Mesa 26.0.8 driver (lavapipe, the CPU driver on this machine), a stand-in llama-cli that starts Vulkan and builds one compute pipeline like llama.cpp, the real `gpu_run.run` and the real `nobody` account. Mesa names each dumped GPU program after the shader's hash, which anyone can work out:
+
+```
+MESA_SPIRV_DUMP_PATH=/tmp/bnh-paths-repro/shared   (chmod 777)
+nobody: ln -s .../keys/worker_key.json shared/0xe3fa4e...1594.comp
+exit: 0   recorded: {'MESA_SPIRV_DUMP_PATH': '/tmp/bnh-paths-repro/shared'}
+worker key now: 03022307 (140 bytes) -> OVERWRITTEN
+
+MESA_SPIRV_READ_PATH=<same folder>, nobody's file at that name
+output: "pipeline failed -4"   (nobody decided what Mesa built)
+```
+
+**What shipped**
+- `app/gpu_files.py`: rule 14, `place_problems()` and `record-paths-v1`. Each held-back setting is now classified from the Mesa source (25.2.8 and 26.2.8, 21.2.6 for the old RADV names, downloaded from Ubuntu's archive and only read): `PLACE_FOLDERS` (dump and replacement folders), `PLACE_FILES` (log, trace, stats, trigger and config files), `CACHE_NAME_LISTS` (shader-database names read inside the cache folder), or `NOT_PLACES` with what it is. Folders must exist, be yours or root's and closed to new files from others (sticky or not); files Mesa reads in them must be unchangeable by others; a named file's folder follows the same rule and an existing file must be safe; database names may not leave the cache with `..`.
+- `app/gpu_run.py`: the check runs with the other `record-files-v1` checks, on the environment the program gets (`--env` included), before any card is locked; problems refuse the recording (exit 2, no report). Reports carry `command.paths_rule`; `--help` and the module notes name the rule.
+- `tests/test_record_paths.py` (new, 47 tests, 4 with the real driver and `nobody`).
+- Docs: prototype README section (and the 0.5.185 limit now points to it), TASKS, ROADMAP, changelog; version 0.5.186.
+
+**Proof**
+- Same repro after the fix: `REFUSED: record-files-v1: ... other users can add files to the folder named by MESA_SPIRV_DUMP_PATH (...) (record-paths-v1) ...`, key intact; the read folder refused too, and after `chmod go-w` still refused for `nobody`'s leftover file ("belongs to another user (uid 65534)"). A private dump folder still got its dump.
+- **47 new tests, 35 fail with the check taken out** (the other 12 check things that were already true, like your own folders passing).
+- **Broke it on purpose 16 ways, 16 caught** (unwired; folders, files, existing files or a file's folder unchecked; sticky allowed; missing folder allowed; read folder's files unchecked; relative names from the wrong folder; `..` allowed; list file unread; checked against your shell instead of the program's environment; checked after the card lock; `paths_rule` missing; rule tag missing; a held-back name left unclassified).
+- Lint (ruff) clean on the changed files.
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 4,841 passed, 17 skipped, 0 failed (13 m 26 s).** 47 more than 0.5.185's 4,794; the 17 skips are the real-Ubuntu-Mesa tests this machine can't run (CI runs them). The docs-reading tests, re-run after the doc edits: all pass.
+
+**Honest limits.** Some held-back settings name no place but make Mesa write in `/tmp` under fixed or time-made names (`RADV_DEBUG=pso_history`, `MESA_VK_TRACE`, `RADV_THREAD_TRACE`); a recording still passes them, so where the kernel's `fs.protected_symlinks` is off (on in stock Ubuntu, off on this cloud machine) a planted `/tmp` link could still be written through: a possible next pass. Which file each setting opens comes from reading Mesa's code; only the SPIR-V dump and replacement were seen happening, on the CPU driver. Like every file rule, this protects you from other accounts, not root or programs running as you. No GPU ran here.
+
+**What you learned**
+1. **A debugging switch is still a door.** "Dump every GPU program to this folder" sounds harmless, but if someone else can put a link in that folder, the dump writes wherever the link points (here, over your worker key).
+2. **Predictable names are the problem, not the folder alone.** Mesa names its dump after the shader's hash; anyone with llama.cpp's shaders can work it out and be waiting with a link. That's why the rule refuses shared folders even with the sticky bit.
+3. **Reading and writing need different checks.** For a folder Mesa writes in, "nobody else can add files" is enough; for one it reads from, every file already there must be yours too (the leftover `nobody` file was still refused after `chmod go-w`).
+4. **Go to the source when docs are thin.** Whether `MESA_DISK_CACHE_READ_ONLY_FOZ_DBS` takes full paths or names inside the cache wasn't documented clearly; Mesa's own code (`"%s/%s.foz"`) settled it, so the check matches what Mesa really does.
+5. **Make the list prove itself complete.** A test fails if a held-back setting isn't classified, so the next Mesa setting someone adds can't slip through unexamined.

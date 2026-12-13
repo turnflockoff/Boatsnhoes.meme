@@ -15,8 +15,13 @@ What it does, in order:
    Mesa driver settings or shader cache the program would load: the same checks the worker
    makes before every AI job (`run-files-v1`, `gpu-files-v1` and the rules after it). Such
    code would run as you, and the report's hashes wouldn't say what really ran
-   (`record-files-v1`). An `XDG_RUNTIME_DIR` that isn't a private folder of yours (mode 700)
-   is not passed to the program, as for the worker (`runtime-dir-v1`), and the report says so.
+   (`record-files-v1`). The Mesa debugging settings the worker never passes (dump, log and
+   trace files, shader replacement folders...) are passed here, but the place each one names
+   is checked first: a folder or file's folder others can add files to, or a file they can
+   change, refuses the recording (`record-paths-v1`), because Mesa reads from or writes over
+   names there anyone can work out. An `XDG_RUNTIME_DIR` that isn't a private folder of
+   yours (mode 700) is not passed to the program, as for the worker (`runtime-dir-v1`), and
+   the report says so.
    The program gets your shell's environment except variables whose names look like secrets
    (OPERATOR_TOKEN, BNH_ENROLLMENT_CODE, HF_TOKEN, ...): those are held back, and only their
    names go in the report. Inherited settings that can change what runs or on which card
@@ -106,6 +111,8 @@ MAX_HELD_BACK_NAMES = 64         # at most this many held-back names listed in t
 # `record-files-v1` (0.5.185): what the recording runs and loads must be safe from other
 # accounts, by the worker's own rules.
 FILES_RULE = "record-files-v1"
+# `record-paths-v1` (0.5.186): ... and so must the places the held-back Mesa settings name.
+PATHS_RULE = gpu_files.PATHS_RULE
 SHOWN_HELD_BACK_NAMES = 8        # ... and on screen
 _SHA256 = re.compile(r"^[0-9a-f]{64}\Z")
 
@@ -224,11 +231,14 @@ def file_problems(written: str, argv: list[str], child_env: Mapping[str, str]) -
     along the path as written and the real one), each file an argument names (the model, a
     prompt file; same rule), and the GPU driver files, Vulkan layers, loader settings, Mesa
     driver settings and shader cache the program would find in `child_env` (`gpu-files-v1`,
-    `gpu-home-v1`, `gpu-settings-v1`, `gpu-drirc-v1`). Empty when all are safe."""
+    `gpu-home-v1`, `gpu-settings-v1`, `gpu-drirc-v1`), and the places the Mesa debugging
+    settings the worker holds back name (`record-paths-v1`: the program runs in this folder,
+    so relative ones are read from here). Empty when all are safe."""
     found = run_files.problems(written, "test program")
     for i, path in _argument_paths(argv):
         found.extend(run_files.problems(path, f"file argument {i} names"))
     found.extend(gpu_files.problems(child_env))
+    found.extend(gpu_files.place_problems(child_env))
     return list(dict.fromkeys(found))
 
 
@@ -237,8 +247,9 @@ def files_reason(found: list[str]) -> str:
     return (f"{FILES_RULE}: another account on this machine could change code or files this "
             f"test would run or load, as you, and the report couldn't say what really ran: "
             + "; ".join(found) + ". These are the checks the worker makes before every AI "
-            "job (python -m app.gpu_files checks the driver part on its own). Nothing was "
-            "run or written.")
+            "job (python -m app.gpu_files checks the driver part on its own), plus the places "
+            f"named by the Mesa debugging settings only a recording passes ({PATHS_RULE}). "
+            "Nothing was run or written.")
 
 
 def _argument_files(argv: list[str]) -> list[dict[str, Any]]:
@@ -559,6 +570,8 @@ def _record(command: list[str], written: str, program_path: Path, *, card: str,
             "held_back_env": {"count": held_count, "names": held_back},
             # `record-files-v1`: program, argument files and GPU driver files were checked.
             "files_rule": FILES_RULE,
+            # `record-paths-v1`: the places held-back Mesa settings name were checked too.
+            "paths_rule": PATHS_RULE,
         },
         "run": {
             "started_at": _iso(started_wall),
@@ -742,7 +755,9 @@ def main(argv: list[str] | None = None, *, sysfs_root: Path = gs.DEFAULT_SYSFS,
                     "readings while it runs. Put the command after --. Refused when another "
                     "account on this machine could change the program, a file an argument "
                     "names, or the GPU driver files, layers or shader cache it would load "
-                    f"(the worker's checks, {FILES_RULE}).")
+                    f"(the worker's checks, {FILES_RULE}), or a folder or file a Mesa "
+                    f"debugging setting names (dump, log, trace, shader replacement; "
+                    f"{PATHS_RULE}).")
     parser.add_argument("--card", required=True, metavar="cardN",
                         help="the card the test is meant to use, e.g. card1")
     parser.add_argument("--out", required=True, help="write the JSON report here (never overwrites)")

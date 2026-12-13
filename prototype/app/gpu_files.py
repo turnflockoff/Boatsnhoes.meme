@@ -250,6 +250,36 @@ not refused**: AI jobs still run, the start-up note and `python -m app.gpu_files
 and Mesa falls back to memfd or its own `/tmp/xdg-runtime-mesa-<uid>`, which it checks. The
 system's usual `/run/user/<uid>` (made 0700 by systemd-logind) passes unchanged.
 
+**The places held-back settings name, in a recording** (`record-paths-v1`, 0.5.186, code
+audit hundred-and-tenth pass). The worker never passes the held-back settings, but
+`python -m app.gpu_run` (the one-run recorder, `record-files-v1`) does: they are debugging
+knobs, and the recorder is the debugging tool. Shown on 0.5.185 with a real Mesa 26.0.8 driver
+(lavapipe), a stand-in llama-cli that builds one compute pipeline, the real `gpu_run.run` and
+the real `nobody` account:
+
+    MESA_SPIRV_DUMP_PATH=<shared folder, 0777>
+    nobody: ln -s <owner's keys/worker_key.json> shared/0xe3fa4e...1594.comp
+    gpu_run.run(...) -> exit 0; recorded: {'MESA_SPIRV_DUMP_PATH': ...}
+    worker key now: 03022307 (140 bytes) -> OVERWRITTEN with SPIR-V
+    MESA_SPIRV_READ_PATH=<same folder>, nobody's file at that name -> "pipeline failed -4"
+
+Mesa 26 names each dump or replacement after the shader's hash (25.2: `spirv-<n>`), which
+anyone can work out from llama.cpp's own shaders, so the first is the `gpu-writes-v1` hole and
+the second lets another account choose the GPU program the recording runs. Rule (from the
+Mesa 25.2.8 and 26.2.8 sources: `vtn_dump_shader`, `MESA_SPIRV_READ_PATH`'s
+`"%s/0x%s.%s"`, `mesa_log_init_once`, `u_trace`, `radv_rra`, `radv_spm`, the VRS notifier,
+`wsi_common`'s trigger `unlink`, `fossilize_db`'s `create_foz_db_filenames`):
+
+ 14. In a recording, each held-back setting that names a place is checked first, relative
+     names from the working folder. A folder (`PLACE_FOLDERS`) exists and passes rule 3
+     (yours or root's, nobody else can add files, sticky or not, safe folders above); in a
+     folder Mesa *reads* from, every file passes `run-files-v1`. A file (`PLACE_FILES`) sits
+     in a folder that passes rule 3, and if it exists it passes `run-files-v1` (a device or
+     pipe Mesa only writes to is fine). Database names (`MESA_DISK_CACHE_READ_ONLY_FOZ_DBS`,
+     and each line of the `..._DYNAMIC_LIST` file) are read inside the shader cache folder
+     (rules 4 and 7) and may not leave it with `..`. Any problem refuses the recording.
+     Every held-back name is either one of these or in `NOT_PLACES` with what it is.
+
 Honest limits: this guards against *other accounts* on the rig, not against root or
 programs running as the rig's owner. A bare `library_path`, the default driver list and the
 system's own layer folders (`/etc/vulkan`, `/usr/share/vulkan`...) are root's files, which this
@@ -281,6 +311,47 @@ RUNTIME_RULE = "runtime-dir-v1"
 
 # runtime-dir-v1: passed to llama-cli only when it names a private folder of this account.
 RUNTIME_VAR = "XDG_RUNTIME_DIR"
+
+# record-paths-v1 (0.5.186): `gpu_run` (the debugging recorder) still passes the held-back
+# settings, but first checks the place each one names, by what Mesa does there. Read from the
+# Mesa 25.2.8 and 26.2.8 sources (21.2.6 for the RADV_THREAD_TRACE* names); see the module notes.
+PATHS_RULE = "record-paths-v1"
+# A folder Mesa reads or writes files in, under names anyone can work out (25.2:
+# `spirv-<n>.spirv`, `fail-<n>.spirv`; 26: `0x<shader hash>.<stage>`, `0xfail.<stage>`).
+PLACE_FOLDERS: dict[str, str] = {
+    "MESA_SPIRV_DUMP_PATH": "writes", "MESA_SPIRV_FAIL_DUMP_PATH": "writes",
+    "MESA_SPIRV_READ_PATH": "reads", "MESA_SHADER_READ_PATH": "reads",
+}
+# One file, opened by the name as given (links followed).
+PLACE_FILES: dict[str, str] = {
+    "MESA_LOG_FILE": "writes", "MESA_GPU_TRACEFILE": "writes", "RADV_BVH_STATS_FILE": "writes",
+    "RADV_TRACE_FILE": "writes",
+    "MESA_VK_TRACE_TRIGGER": "deletes", "RADV_THREAD_TRACE_TRIGGER": "deletes",
+    "RADV_FORCE_VRS_CONFIG_FILE": "reads", "RADV_SPM_COUNTERS_CONFIG": "reads",
+    "MESA_DISK_CACHE_READ_ONLY_FOZ_DBS_DYNAMIC_LIST": "reads",
+}
+# Comma-separated database names that Mesa reads as `<shader cache>/<name>.foz` (and
+# `<name>_idx.foz`); so does each line of the DYNAMIC_LIST file. The cache is checked already.
+CACHE_NAME_LISTS = ("MESA_DISK_CACHE_READ_ONLY_FOZ_DBS",)
+LIST_FILE = "MESA_DISK_CACHE_READ_ONLY_FOZ_DBS_DYNAMIC_LIST"
+# The other held-back settings name no place: a switch, a number, a list of trace kinds or a
+# card id. Some make Mesa write in /tmp under fixed or time-made names (see the limits).
+NOT_PLACES: dict[str, str] = {
+    "MESA_VK_TRACE": "a list of trace kinds; captures go to /tmp under names made from the time",
+    "MESA_VK_TRACE_FRAME": "a frame number",
+    "MESA_VK_TRACE_PER_SUBMIT": "a switch",
+    "RADV_TRAP_HANDLER": "a switch; its log goes to a dump folder under HOME (checked)",
+    "RADV_TRAP_HANDLER_EXCP": "a list of exception kinds",
+    "RADV_THREAD_TRACE": "a switch or frame number; captures go to /tmp",
+    "RADV_THREAD_TRACE_PIPELINE": "a switch",
+    "RADV_SECURE_COMPILE_THREADS": "a number; Mesa 20.0 makes /tmp/radv_server_<id>_<n>",
+    "MESA_LOG_FILE_AUTO": "a switch; the log gets a random name in /tmp (mkstemp)",
+    "MESA_GPU_TRACES": "a list of trace kinds",
+    "MESA_VK_DEVICE_SELECT": "a card id",
+    "MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE": "a switch",
+}
+MAX_PLACE_ENTRIES = 256      # files checked one by one in a folder Mesa reads from
+MAX_LIST_BYTES = 64 * 1024   # the DYNAMIC_LIST file read to check its names
 
 # The settings llm_runner passes that name driver manifests (the loader reads the first that
 # is set; both are checked so switching between them can't skip a check).
@@ -812,6 +883,115 @@ def problems(environ: Mapping[str, str] | None = None) -> list[str]:
     found.extend(settings_problems(env))
     found.extend(drirc_problems(env))
     return list(dict.fromkeys(found))
+
+
+def _full(value: str, cwd: Path) -> Path:
+    """Where Mesa would look for `value`: as given when it is a full path, else from the
+    program's working folder (no `~`, links not followed: Mesa does neither)."""
+    path = Path(value)
+    return path if path.is_absolute() else cwd / path
+
+
+def _place_folder_problems(name: str, value: str, cwd: Path) -> list[str]:
+    """Rule 14, folders: Mesa makes `<value>/<file>` names anyone can work out, so nobody
+    else may add files to the folder (sticky or not), and a folder it reads from holds only
+    files nobody else can change."""
+    verb = PLACE_FOLDERS[name]
+    folder = _full(value, cwd) if value else Path("/")  # "" gives Mesa "/<file>"
+    what = f"folder named by {name}"
+    if not folder.exists():
+        return [(f"the {what} ({_shown(folder)}) doesn't exist, so another account could make "
+                f"it first (Mesa {verb} files there under names anyone can work out); run: "
+                f"mkdir -p -m 700 {_shown(folder)}")]
+    found = _strict_folder(folder, what)
+    if found or verb != "reads" or not folder.is_dir():
+        return found
+    try:
+        entries = sorted(folder.iterdir())
+    except OSError as exc:
+        return [f"the {what} ({_shown(folder)}) can't be listed ({exc.strerror or 'error'})"]
+    if len(entries) > MAX_PLACE_ENTRIES:
+        return [(f"the {what} ({_shown(folder)}) holds more than {MAX_PLACE_ENTRIES} entries to "
+                f"check; keep only the files you mean Mesa to read there")]
+    for entry in entries:
+        try:
+            if stat.S_ISDIR(os.lstat(entry).st_mode):
+                continue  # Mesa reads `0x<hash>.<stage>` files, never a folder's contents
+        except OSError:
+            continue
+        found.extend(run_files.problems(entry, f"file Mesa reads from the {what}"))
+    return found
+
+
+def _place_file_problems(name: str, value: str, cwd: Path) -> list[str]:
+    """Rule 14, files: nobody else may add files to the folder holding it (they could make
+    the name first, or a link by that name), and an existing file is yours or root's and
+    nobody else can change it. A device or pipe Mesa only writes to (`/dev/stderr`) is fine."""
+    if not value:
+        return []  # Mesa opens nothing for an empty name
+    verb = PLACE_FILES[name]
+    path = _full(value, cwd)
+    what = f"file named by {name}"
+    found = _strict_folder(path.parent, f"folder holding the {what} (Mesa {verb} it)")
+    if not os.path.lexists(path):
+        return found
+    if verb == "writes":
+        try:
+            mode = os.stat(path).st_mode
+        except OSError:
+            mode = 0
+        if stat.S_ISCHR(mode) or stat.S_ISFIFO(mode):
+            return found
+    return found + run_files.problems(path, what)
+
+
+def _cache_name_problems(source: str, names: list[str]) -> list[str]:
+    """Rule 14, database names: each is read inside the shader cache folder (checked by
+    rules 4 and 7) unless a `..` takes it out."""
+    return [f"{source} names a database outside the shader cache folder ({_shown(n)}): Mesa "
+            f"reads <cache folder>/<name>.foz and only the cache folder is checked; use a name "
+            f"without '..'" for n in names if ".." in Path(n).parts]
+
+
+def _list_file_problems(name: str, value: str, cwd: Path) -> list[str]:
+    """Rule 14, the DYNAMIC_LIST file (already found safe): its database names, one per
+    line as Mesa reads them, follow the database-name rule."""
+    try:
+        with open(_full(value, cwd), "rb") as fh:
+            data = fh.read(MAX_LIST_BYTES + 1)
+    except FileNotFoundError:
+        return []  # Mesa reads no names; nobody else can make it (its folder passed)
+    except OSError as exc:
+        return [f"the file named by {name} can't be read ({exc.strerror or 'error'})"]
+    if len(data) > MAX_LIST_BYTES:
+        return [(f"the file named by {name} is over {MAX_LIST_BYTES // 1024} KiB, too large "
+                f"to check")]
+    lines = data.decode("utf-8", "surrogateescape").split("\n")
+    return _cache_name_problems(f"the file named by {name}", lines)
+
+
+def place_problems(environ: Mapping[str, str], cwd: str | os.PathLike[str] | None = None
+                   ) -> list[str]:
+    """`record-paths-v1` (rule 14): for `gpu_run`, which passes the held-back settings, every
+    way another account could change what Mesa reads, or what it writes over, through the
+    place one of them names (`PLACE_FOLDERS`, `PLACE_FILES`, `CACHE_NAME_LISTS`). `cwd` is
+    the program's working folder (default: this one). Empty when none is set, or all are
+    safe."""
+    base = Path(os.getcwd() if cwd is None else cwd)
+    found: list[str] = []
+    for name in PLACE_FOLDERS:
+        if name in environ:
+            found.extend(_place_folder_problems(name, environ[name], base))
+    for name in PLACE_FILES:
+        if name in environ:
+            found.extend(_place_file_problems(name, environ[name], base))
+    for name in CACHE_NAME_LISTS:
+        if environ.get(name):
+            found.extend(_cache_name_problems(name, environ[name].split(",")))
+    listed = environ.get(LIST_FILE, "")
+    if listed and not _place_file_problems(LIST_FILE, listed, base):
+        found.extend(_list_file_problems(LIST_FILE, listed, base))
+    return [f"{problem} ({PATHS_RULE})" for problem in dict.fromkeys(found)]
 
 
 def reason(found: list[str]) -> str:
