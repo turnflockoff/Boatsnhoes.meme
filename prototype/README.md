@@ -1967,6 +1967,38 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## The code check comes before the hidden-test pool (0.5.192, `code-before-pool-v1`)
+
+Code audit, hundred-and-sixteenth pass. 0.5.190 put the code check before every key and the operator token, and 0.5.191 before the ledger. The private hidden-test pool (`python -m app.challenge_pool`, `test-pool-v1`) is the third place the answers live: it holds the expected answer of every test not sent yet, `make-demo` computes those answers with this code, and `add` reads an answers file. Only the three commands that talk to a coordinator (`issue`, `issue-leads`, `reclaim`) checked, through the operator URL check.
+
+**Shown first (0.5.191)**, on a copy of the prototype in `/srv/bnh-repro` with `app/__pycache__` left open to other accounts (mode 777) and the pool in a private folder. `python -m app.code_files` named the problem; the pool commands went ahead with exit 0 and not a word:
+
+```
+$ python -m app.code_files
+1 problem(s) (code-files-v1):
+  - other users can add files to /srv/bnh-repro/prototype/app/__pycache__, ...
+$ python -m app.challenge_pool init --pool /srv/bnh-pool/pool.json
+Created /srv/bnh-pool/pool.json (readable by you only). ...
+$ python -m app.challenge_pool make-demo --pool /srv/bnh-pool/pool.json --count 3
+Added 3 test(s); 3 ready in the pool.
+$ python -m app.challenge_pool add --pool /srv/bnh-pool/pool.json --file /srv/bnh-pool/answers.jsonl
+Added 1 test(s); 4 ready in the pool.
+$ python -m app.challenge_pool stamp-model --pool /srv/bnh-pool/pool.json     # exit 0
+$ python -m app.challenge_pool status --pool /srv/bnh-pool/pool.json          # exit 0
+```
+
+**Now:**
+- `code_files.before_pool()` runs the check (`... so it stopped before opening the hidden-test pool pool.json; ...` and the fixes); `code_files.pool_refusal()` turns it into one printable `Refusing: ...` line plus the problems.
+- `challenge_pool` checks first thing, for every command, before the pool, its lock file or an answers file is touched and before `make-demo` computes anything: exit 2, nothing on standard output, no traceback. With the code problem and no `OPERATOR_TOKEN`, the code problem is what it says (that's the one to fix first).
+- Backstop: `load_pool`, `save_pool`, `init_pool` and `locked_pool` call it too, so a script that calls the library directly (`issue_tests`, `reclaim_tests`, ...) is refused before any byte of the pool is read or any lock file made (`CodeFilesError`).
+- Still once per process; a refusal is never remembered as a pass, and fixing the folder works without a restart.
+
+The same repro after the fix: `init`, `make-demo`, `add`, `stamp-model` and `status` each printed the problem with the `chmod go-w` fix and exit 2, nothing on standard output, and the pool folder was unchanged byte for byte (no new pool, no lock file). After the printed `chmod go-w`, `status` worked again (4 ready).
+
+**Proof:** `tests/test_code_before_pool.py`, 26 tests (fake problem lists, so they don't depend on this machine's folders): all 9 command forms exit 2 with one plain refusal and leave the folder unchanged; `add` never reads the answers file; `make-demo` computes nothing; `issue`, `issue-leads` and `reclaim` never make a client; the four library calls refuse before reading, writing or locking; with the door shut every local command works and the check runs once; a refusal is asked again and never remembered as a pass. **21 of the 26 fail on 0.5.191's code** (the 5 that pass are the three "coordinator never contacted" cases, which the operator URL check already covered, the list check and the message check). 14 deliberate breaks (the command-line check removed or skipped; each of the four backstops removed; the refusal printed to standard output or with exit 1; `pool_refusal` swallowing the error; the "stopped before" words or the file name dropped; the check doing nothing; a refusal cached as a pass; the once-per-process rule dropped), **14 caught**.
+
+**Limits:** the same as `code-files-v1`: code already planted has run once by the time any check runs, and it runs as you, so it could have read the pool itself; this stops our tool from reading, adding to or making answers with that door open, and tells you, so you know to close it (and, if others really had access, treat the unsent tests as seen: retire them and make new ones). `model_registry` (which model file is pinned) and `meme_gallery` don't check yet; neither holds a secret, but the pin decides which model file jobs are checked against. Guards against *other accounts*, not root or anything running as you. Nothing ran on a GPU.
+
 ## The code check comes before the ledger (0.5.191, `code-before-ledger-v1`)
 
 Code audit, hundred-and-fifteenth pass: the limit 0.5.190 left ("operator tools that open neither a private key nor the token, `ledger_copy`, `backup`, ..., still don't check"). The ledger holds every hidden test's expected answer, enrollment codes and key hashes, and the tools that open it make one-time codes, write backups, restore, pause the coordinator and export the redacted copy that gets published (the redaction is this code).

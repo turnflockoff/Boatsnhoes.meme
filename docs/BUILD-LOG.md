@@ -5675,3 +5675,42 @@ $ python -m app.ledger_copy export ... --out data/copy.sqlite3   # the copy mean
 3. **Know who the check is for.** Your own ledger needs it; a stranger's published copy doesn't, because checking someone else's copy is exactly what any member of the public should be able to do with any download.
 4. **Tests can lie by being too kind.** The first tests only ever checked "refused once". A deliberate break that remembered a refusal as a pass slipped through, so a new test asks three times in a row.
 5. **The full run finds what the focused run can't.** The new file passed on its own; only the whole suite showed that an early exit in the rehearsal left a setting changed for every later test. Changing the *order* of two lines fixed it.
+
+## 2026-12-13 — 0.5.192: The code check comes before the hidden-test pool (`code-before-pool-v1`, code audit hundred-and-sixteenth pass)
+
+**Why this, this hour.** CI on 0.5.191 (`b553f91`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, so this is another audit pass. 0.5.190 put the code check before keys and the operator token, 0.5.191 before the ledger. The third place hidden-test answers live is the private pool file (`python -m app.challenge_pool`), and only its three network commands checked.
+
+**Shown first (0.5.191)**, on a copy of the prototype in `/srv/bnh-repro` with `app/__pycache__` left open to other accounts (mode 777), pool in a private folder:
+
+```
+$ python -m app.code_files
+1 problem(s) (code-files-v1):
+  - other users can add files to /srv/bnh-repro/prototype/app/__pycache__, ...
+$ python -m app.challenge_pool init --pool /srv/bnh-pool/pool.json                # Created ..., exit 0
+$ python -m app.challenge_pool make-demo --pool /srv/bnh-pool/pool.json --count 3 # Added 3, exit 0
+$ python -m app.challenge_pool add --pool /srv/bnh-pool/pool.json --file /srv/bnh-pool/answers.jsonl  # Added 1, exit 0
+$ python -m app.challenge_pool stamp-model --pool /srv/bnh-pool/pool.json         # exit 0
+$ python -m app.challenge_pool status --pool /srv/bnh-pool/pool.json              # 4 ready, exit 0
+$ OPERATOR_TOKEN=x python -m app.challenge_pool issue ...                         # Refusing (already covered)
+```
+
+**What shipped**
+- `app/code_files.py`: `before_pool()` ("so it stopped before opening the hidden-test pool <name>") and `pool_refusal()` (one printable `Refusing: ...` plus the problems); rule name `code-before-pool-v1`.
+- `app/challenge_pool.py`: every command checks first, before the pool, its lock file or an answers file is touched and before `make-demo` computes answers (exit 2, nothing on standard output). Backstop in `load_pool`, `save_pool`, `init_pool` and `locked_pool`, so a script calling the library directly is refused before any byte is read or lock file made.
+- `tests/test_code_before_pool.py` (new, 26 tests). Docs: prototype README section, TASKS (and the audit list), ROADMAP, changelog; version 0.5.192.
+
+**Proof**
+- Same repro after the fix: `init`, `make-demo`, `add`, `stamp-model` and `status` each printed the problem with its `chmod go-w` fix, exit 2, nothing on standard output; the pool folder's files were unchanged byte for byte (no new pool, no lock file). After the printed `chmod go-w`, `status` worked again (4 ready).
+- **21 of the 26 new tests fail on 0.5.191's code**, for the right reason (pool read or written, answers file read, practice answers computed). The 5 that pass: the three "coordinator never contacted" cases (the operator URL check already covered those), the command-list check and the message-format check.
+- **Broke it on purpose 14 ways, 14 caught**: the command-line check removed, or skipped; each of the four backstops removed (`load_pool`, `save_pool`, `init_pool`, `locked_pool`); the refusal printed to standard output; exit 1 instead of 2; `pool_refusal` swallowing the error; the "stopped before" words dropped; the file name dropped; the check doing nothing; a refusal remembered as a pass; the once-per-process rule dropped.
+- **Run as `nobody` too** (CI runs as an ordinary account): the new file, the pool and pool-lock tests and 0.5.191's file, 114 passed.
+- Lint (ruff): no findings in the three changed files.
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 5,035 passed, 17 skipped, 0 failed (11 m 21 s).** 26 more than 0.5.191's 5,009; the 17 skips are the real-Ubuntu-Mesa tests this machine can't run (CI runs them).
+
+**Honest limits.** Code that was already planted has run once before any check, and it runs as you, so it could have read the pool itself. This stops *our* tool from reading, adding to or making answers while the door is open, and tells you, so you know to close it (and, if others really had access, treat the unsent tests as seen: retire them and make new ones). `model_registry` (which model file is pinned) and `meme_gallery` still don't check; neither holds a secret, but the pin decides which model file jobs are checked against, so it's the natural next one. Guards against other accounts, not root or anything running as you. No GPU ran here.
+
+**What you learned**
+1. **Find every copy of the secret.** The hidden-test answers live in three places: the ledger, the pool file, and any answers file you hand to `add`. Guarding two of three still leaves a door.
+2. **"It refused once" isn't the same as "it's covered".** `issue` already refused, which made the pool look protected; the quiet commands (`status`, `add`) were the gap. Testing every command, not just the scary one, is what found it.
+3. **Check before you *make* a secret, not only before you read one.** `make-demo` computes answers with the program's own code, so planted code could choose the "right" answers. The check now runs before that computation.
+4. **Backstops catch the scripts you didn't write.** The command line gives a nice message; the check inside `load_pool`/`save_pool` catches anyone who imports the library and calls it directly.

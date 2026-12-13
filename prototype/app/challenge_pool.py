@@ -88,7 +88,7 @@ from typing import Any
 
 import httpx
 
-from app import durable, pool_lock, secret_file, tasks
+from app import code_files, durable, pool_lock, secret_file, tasks
 from app.operator_client import OperatorClient, ReplyRefused, check_operator_url
 from app.security import sha256_text
 from app.worker_guard import JOB_ID_PATTERN, say
@@ -142,6 +142,7 @@ def inside_git_folder(path: Path) -> Path | None:
 # ---- the file ---------------------------------------------------------------------------
 
 def load_pool(path: Path) -> dict[str, Any]:
+    code_files.before_pool(path)  # `code-before-pool-v1`: before any byte is read
     if not path.is_file():
         raise PoolError(f"{path} doesn't exist; make one with `init` first")
     if os.name == "posix" and path.stat().st_mode & 0o077:
@@ -165,6 +166,7 @@ def save_pool(path: Path, pool: dict[str, Any]) -> None:
     through a temporary file of its own. Before 0.5.122 every save used `<pool>.tmp`, so a
     second process deleted and re-created it while the first was still writing, and the first
     then swapped the *second's* half-written file in and crashed."""
+    code_files.before_pool(path)  # `code-before-pool-v1`
     with pool_lock.hold(path):
         tmp = path.with_name(f".{path.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp")
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL
@@ -193,12 +195,14 @@ def _holds_pool_lock(func: Callable[..., Any]) -> Callable[..., Any]:
 def locked_pool(path: Path) -> Any:
     """`pool-lock-v1`: the pool's lock, for a pool file that exists (a missing one gets the
     usual message, and no lock file is left beside nothing)."""
+    code_files.before_pool(path)  # `code-before-pool-v1`: before the lock file is made
     if not path.is_file():
         raise PoolError(f"{path} doesn't exist; make one with `init` first")
     return pool_lock.hold(path)
 
 
 def init_pool(path: Path, now: float) -> None:
+    code_files.before_pool(path)  # `code-before-pool-v1`
     if path.exists():
         raise PoolError(f"{path} already exists; refusing to overwrite it")
     repo = inside_git_folder(path)
@@ -1143,6 +1147,12 @@ def main(argv: list[str] | None = None) -> int:
                                 "cards (those cards can then spot the test); default: aim at "
                                 "the owner (lead-owner-v1)")
     args = parser.parse_args(argv)
+    # `code-before-pool-v1` (0.5.192): before the pool, its lock or an answers file is
+    # touched, and before `make-demo` computes answers with this code.
+    refusal = code_files.pool_refusal(args.pool)
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 2
 
     try:
         if args.command == "init":

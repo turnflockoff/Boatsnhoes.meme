@@ -586,6 +586,31 @@ def ledger_refusal(path: str | os.PathLike[str]) -> str | None:
     return None
 
 
+POOL_RULE = "code-before-pool-v1"
+
+
+def before_pool(path: str | os.PathLike[str]) -> None:
+    """`code-before-pool-v1`: raise CodeFilesError when other accounts can change code
+    this program runs, before it opens the private pool of hidden tests
+    (`app/challenge_pool.py`). The pool holds the expected answer of every test not sent
+    yet, `make-demo` computes those answers with this code, and `add` reads an answers
+    file. Before 0.5.192 only `issue`, `issue-leads` and `reclaim` checked (through the
+    operator URL check); `init`, `add`, `make-demo`, `stamp-model` and `status` read or
+    wrote the answers with the door open, exit 0. Called first by each of those commands
+    and by `load_pool`/`save_pool`/`init_pool`/`locked_pool`, so no lock file is made and
+    no byte is read."""
+    enforce("program", f"opening the hidden-test pool {Path(path).name}")
+
+
+def pool_refusal(path: str | os.PathLike[str]) -> str | None:
+    """before_pool() for the command line: the message to print (exit 2), or None."""
+    try:
+        before_pool(path)
+    except CodeFilesError as exc:
+        return f"Refusing: {exc}"
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m app.code_files",
