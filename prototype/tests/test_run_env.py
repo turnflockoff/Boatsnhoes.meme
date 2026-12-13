@@ -38,10 +38,24 @@ def rig(tmp_path):
     return make_card(tmp_path, 1, slot="0000:02:00.0", busy=0)
 
 
+_HOME: list[str] = []
+
+
+@pytest.fixture(autouse=True)
+def private_home(tmp_path):
+    """A HOME of the test's own (mode 700): since 0.5.185 (`record-files-v1`) a recording
+    refuses a HOME that doesn't exist or others could change, like the worker."""
+    home = tmp_path / "home"
+    home.mkdir(mode=0o700)
+    _HOME[:] = [str(home)]
+    yield home
+    _HOME.clear()
+
+
 def base_env() -> dict[str, str]:
     """A plain environment for the program, without whatever the test machine has."""
     return {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LANG": "C.UTF-8",
-            "HOME": "/srv/rig"}
+            "HOME": _HOME[0]}
 
 
 def seen(report) -> dict[str, str]:
@@ -62,7 +76,7 @@ def test_inherited_secrets_are_not_passed_to_the_program(rig):
     env = seen(r)
     for name in ("OPERATOR_TOKEN", "BNH_ENROLLMENT_CODE", "HF_TOKEN", "SSH_AUTH_SOCK"):
         assert name not in env
-    assert env["HOME"] == "/srv/rig" and env["LANG"] == "C.UTF-8"  # the rest still passes
+    assert env["HOME"] == _HOME[0] and env["LANG"] == "C.UTF-8"  # the rest still passes
 
 
 def test_a_program_that_prints_its_environment_puts_no_secret_in_the_report(rig):
@@ -182,15 +196,20 @@ def test_the_cards_are_free_after_a_loader_refusal(rig):
 
 # --- settings that change what runs are recorded ---------------------------------------------
 
-def test_settings_that_change_the_run_are_recorded_with_values(rig):
+def test_settings_that_change_the_run_are_recorded_with_values(rig, private_home):
+    # A driver manifest of your own (since 0.5.185 one that doesn't exist is refused).
+    icd = private_home / "radeon_icd.x86_64.json"
+    icd.write_text(json.dumps({"file_format_version": "1.0.0",
+                               "ICD": {"library_path": "./libvk.so", "api_version": "1.3.0"}}))
+    (private_home / "libvk.so").write_bytes(b"\x7fELF not really a driver")
     amb = {**base_env(), "GGML_VK_VISIBLE_DEVICES": "1", "LD_LIBRARY_PATH": "/opt/rocm/lib",
-           "VK_ICD_FILENAMES": "/usr/share/vulkan/icd.d/radeon_icd.x86_64.json",
+           "VK_ICD_FILENAMES": str(icd),
            "RADV_PERFTEST": "sam", "PYTHONPATH": "/opt/hook"}
     r = gr.run(PRINT_ENV, card="card1", sysfs_root=rig, interval=FAST, ambient=amb)
     rec = r["command"]["inherited_settings"]
     assert rec == {"GGML_VK_VISIBLE_DEVICES": "1", "LD_LIBRARY_PATH": "/opt/rocm/lib",
                    "PYTHONPATH": "/opt/hook", "RADV_PERFTEST": "sam",
-                   "VK_ICD_FILENAMES": "/usr/share/vulkan/icd.d/radeon_icd.x86_64.json"}
+                   "VK_ICD_FILENAMES": str(icd)}
     assert list(rec) == sorted(rec)
     env = seen(r)
     assert env["GGML_VK_VISIBLE_DEVICES"] == "1" and env["LD_LIBRARY_PATH"] == "/opt/rocm/lib"

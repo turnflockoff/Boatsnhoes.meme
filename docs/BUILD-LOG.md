@@ -5394,3 +5394,42 @@ So: nothing readable leaked to `nobody`, but copies of GPU memory (for llama-cli
 3. **Use the rule the standard already wrote.** The XDG spec says the runtime folder must be yours and mode 700. Enforcing that exact sentence is easier to explain and less likely to be wrong than inventing our own rule.
 4. **Watching beats reading.** Last hour's conclusion came from reading machine code. This hour a real driver on this machine let me *see* the files appear and get grabbed, which turned "probably minor" into a measured 20-in-100.
 5. **Drop, don't refuse, when the setting isn't needed.** llama-cli doesn't need `XDG_RUNTIME_DIR` to compute anything, so a bad value is simply not passed and AI jobs keep running, with a note so you know.
+
+## 2026-12-13 — 0.5.185: A recording only runs what no other account can change (`record-files-v1`, code audit hundred-and-ninth pass)
+
+**Why this, this hour.** CI on 0.5.184 (`c10efd6`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, so this is another audit pass, starting from the limit 0.5.184 wrote down: "`gpu_run`, the one-run test recorder, still passes your shell's `XDG_RUNTIME_DIR`."
+
+**The bigger gap behind it.** Pulling on that thread showed it wasn't just one setting. Over the last 40-odd passes every "who else can change this file?" rule (the llama-cli program, the model, GPU driver files, Vulkan layers, the loader's settings file, `.drirc`, the shader cache) was wired into the **worker only**. `gpu_run`, the tool you'll run *first* on the rig in Phase 3, checked none of them.
+
+**Shown first (0.5.184)**, with the real Vulkan loader on this machine, a stand-in program that starts Vulkan like llama.cpp, and the real `nobody` account planting a "driver" in a shared folder named by `VK_DRIVER_FILES`:
+
+```
+shared drivers folder: 0o777   manifest owner uid: 65534 (nobody)
+exit_ok: True
+recorded: {'VK_DRIVER_FILES': '/tmp/bnh-repro-.../shared'}
+findings: ... "Settings from your shell that can change what runs were recorded (VK_DRIVER_FILES)" ...
+planted code ran: True  ('my own test prompt', written by uid 0)
+```
+
+`nobody`'s code ran inside the recording as the rig's owner and read the prompt file, while the report looked complete.
+
+**What shipped**
+- `app/gpu_run.py`: `file_problems()` and `record-files-v1`. Before any card is locked or anything is hashed or started, the recording checks the program (along the path as written *and* the real file behind a link), every file an argument names (`--model=path` too), and the GPU driver files, layers, loader settings, `.drirc` and shader cache of the environment the program will really get (your shell plus `--env`). Any problem: refused, exit 2, no report, every problem listed, pointing to `python -m app.gpu_files`. A non-private `XDG_RUNTIME_DIR` is now **not passed** (`runtime-dir-v1`, same rule as the worker); the run goes on and the report says so (`command.runtime_dir` and a finding). Every report carries `command.files_rule`. `--help` names the rule.
+- `tests/test_record_files.py` (new, 26 tests); `tests/test_run_env.py` now gives its recordings a real private HOME and a real driver manifest (its made-up `/srv/rig` path is now refused, as it should be).
+- Docs: prototype README section (and the 0.5.184 limit now points to it), TASKS, ROADMAP, changelog; version 0.5.185.
+
+**Proof**
+- Same repro after the fix: `REFUSED: record-files-v1: ... other users can add files to the Vulkan drivers folder named by VK_DRIVER_FILES ...`, `planted code ran: False`.
+- **26 new tests, 23 fail on 0.5.184** (the other 3 check things that were already true: a program in a sticky folder still runs, a private runtime folder is passed, the rule matches the worker's).
+- **Broke it on purpose 12 ways, 12 caught**: no driver / argument / program check, program checked by its real path only, checked against your shell instead of the program's environment (misses `--env`), refusal unwired, runtime folder still passed, its finding or record missing, an empty one passed, `files_rule` missing, check moved after the card lock.
+- Lint (ruff) clean on the changed files.
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 4,794 passed, 17 skipped, 0 failed (11 m 32 s).** 26 more than 0.5.184's 4,768; the 17 skips are the real-Ubuntu-Mesa tests this machine can't run (CI runs them). The docs-reading tests, re-run after the doc edits: all pass.
+
+**Honest limits.** `gpu_run` is the debugging tool, so it still passes the Mesa/RADV settings the worker holds back (debug flags, dump and log paths, shader replacement folders) and records them; those name folders too, and checking them in a recording is a possible next pass. Files a program opens that its arguments don't name aren't covered. Like every file rule, this protects you from other accounts, not root or programs running as you. No GPU ran here; the RX 470s still need Phase 3.
+
+**What you learned**
+1. **A fix in one place isn't a fix everywhere.** The same "load a GPU driver" step happens in the worker *and* in the test recorder. Fixing only the worker left a side door open in the tool you'll use first.
+2. **A record is only as honest as what it can't see.** The report hashed the program and listed the setting, so it *looked* complete, but the code that actually ran came from somewhere it never checked.
+3. **Check the environment the program gets, not the one you have.** `--env` adds settings after your shell's; checking only your shell missed them (one of the deliberate breaks proved it).
+4. **Check before you lock or start anything.** Refusing early means a bad setup never touches a card, never writes a half report, and tells you every problem at once.
+5. **Old tests can encode old assumptions.** Two tests used a made-up home folder that doesn't exist; the new rule rightly refuses that, so the tests were fixed to use a real private folder instead of weakening the rule.

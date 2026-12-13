@@ -10,6 +10,13 @@ What it does, in order:
    if an --env name looks like a secret (TOKEN, SECRET, PASSWORD, KEY, CODE, ...; the one
    rule in `settings_names.looks_secret`), or if LD_PRELOAD or LD_AUDIT is set (in your
    shell or as --env): they load extra code the report can't hash (`run-env-v1`).
+   It also refuses when another account on the machine could change the program, a file an
+   argument names (the model, say), or the GPU driver files, Vulkan layers, loader settings,
+   Mesa driver settings or shader cache the program would load: the same checks the worker
+   makes before every AI job (`run-files-v1`, `gpu-files-v1` and the rules after it). Such
+   code would run as you, and the report's hashes wouldn't say what really ran
+   (`record-files-v1`). An `XDG_RUNTIME_DIR` that isn't a private folder of yours (mode 700)
+   is not passed to the program, as for the worker (`runtime-dir-v1`), and the report says so.
    The program gets your shell's environment except variables whose names look like secrets
    (OPERATOR_TOKEN, BNH_ENROLLMENT_CODE, HF_TOKEN, ...): those are held back, and only their
    names go in the report. Inherited settings that can change what runs or on which card
@@ -63,7 +70,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app import card_lock, child_guard, out_file, run_files, secret_file, settings_names
+from app import card_lock, child_guard, gpu_files, out_file, run_files, secret_file, settings_names
 from app import gpu_sensors as gs
 from app.hw_inventory import _redactor
 from app.screen import say
@@ -96,6 +103,9 @@ RECORDED_PREFIXES = ("LD_", "VK_", "GGML_", "LLAMA_", "MESA_", "RADV_", "AMD_", 
 MAX_RECORDED = 64                # at most this many recorded settings
 MAX_RECORDED_VALUE = 1024        # characters kept of each recorded value
 MAX_HELD_BACK_NAMES = 64         # at most this many held-back names listed in the report
+# `record-files-v1` (0.5.185): what the recording runs and loads must be safe from other
+# accounts, by the worker's own rules.
+FILES_RULE = "record-files-v1"
 SHOWN_HELD_BACK_NAMES = 8        # ... and on screen
 _SHA256 = re.compile(r"^[0-9a-f]{64}\Z")
 
@@ -186,9 +196,10 @@ def child_environment(ambient: Mapping[str, str], extra: Mapping[str, str]
     return env, recorded, held[:MAX_HELD_BACK_NAMES], held_count
 
 
-def _argument_files(argv: list[str]) -> list[dict[str, Any]]:
-    """Hash every argument (or the part after '=') that names an existing regular file."""
-    files, seen = [], set()
+def _argument_paths(argv: list[str]) -> list[tuple[int, str]]:
+    """(argument index, path) for every argument (or the part after '=') that names an
+    existing regular file, each path once: the files the report hashes."""
+    found, seen = [], set()
     for i, arg in enumerate(argv[1:], start=1):
         candidates = [arg]
         if "=" in arg:
@@ -196,26 +207,60 @@ def _argument_files(argv: list[str]) -> list[dict[str, Any]]:
         for cand in candidates:
             if not cand or cand in seen:
                 continue
-            p = Path(cand)
             try:
-                if not p.is_file():
+                if not Path(cand).is_file():
                     continue
-                size = p.stat().st_size
             except OSError:
                 continue
             seen.add(cand)
-            entry: dict[str, Any] = {"arg_index": i, "path": cand, "bytes": size}
-            if size > MAX_HASH_FILE_BYTES:
-                entry["sha256"] = None
-                entry["skipped"] = "too large to hash"
-            else:
-                try:
-                    entry["sha256"] = _sha256_file(p)
-                except OSError as exc:
-                    entry["sha256"] = None
-                    entry["skipped"] = f"could not read: {exc.strerror or exc}"
-            files.append(entry)
+            found.append((i, cand))
             break
+    return found
+
+
+def file_problems(written: str, argv: list[str], child_env: Mapping[str, str]) -> list[str]:
+    """`record-files-v1`: every way another account on this machine could change what this
+    recording would run or load, by the worker's rules: the program (`run-files-v1`, checked
+    along the path as written and the real one), each file an argument names (the model, a
+    prompt file; same rule), and the GPU driver files, Vulkan layers, loader settings, Mesa
+    driver settings and shader cache the program would find in `child_env` (`gpu-files-v1`,
+    `gpu-home-v1`, `gpu-settings-v1`, `gpu-drirc-v1`). Empty when all are safe."""
+    found = run_files.problems(written, "test program")
+    for i, path in _argument_paths(argv):
+        found.extend(run_files.problems(path, f"file argument {i} names"))
+    found.extend(gpu_files.problems(child_env))
+    return list(dict.fromkeys(found))
+
+
+def files_reason(found: list[str]) -> str:
+    """The refusal: the rule, every problem, and that nothing happened."""
+    return (f"{FILES_RULE}: another account on this machine could change code or files this "
+            f"test would run or load, as you, and the report couldn't say what really ran: "
+            + "; ".join(found) + ". These are the checks the worker makes before every AI "
+            "job (python -m app.gpu_files checks the driver part on its own). Nothing was "
+            "run or written.")
+
+
+def _argument_files(argv: list[str]) -> list[dict[str, Any]]:
+    """Hash every argument (or the part after '=') that names an existing regular file."""
+    files = []
+    for i, cand in _argument_paths(argv):
+        p = Path(cand)
+        try:
+            size = p.stat().st_size
+        except OSError:
+            continue
+        entry: dict[str, Any] = {"arg_index": i, "path": cand, "bytes": size}
+        if size > MAX_HASH_FILE_BYTES:
+            entry["sha256"] = None
+            entry["skipped"] = "too large to hash"
+        else:
+            try:
+                entry["sha256"] = _sha256_file(p)
+            except OSError as exc:
+                entry["sha256"] = None
+                entry["skipped"] = f"could not read: {exc.strerror or exc}"
+        files.append(entry)
     return files
 
 
@@ -339,6 +384,12 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
         raise RunRefused(f"refusing to run {Path(command[0]).name}: it leads to "
                          f"{program_path.name}, and this tool never uses elevated privileges. "
                          "Run the test as your normal user.")
+    # `record-files-v1`: before the cards are locked or anything is hashed or started. The
+    # environment is the one the program will get, so the driver checks see what it sees.
+    child = child_environment(ambient, extra_env)
+    found = file_problems(written, command, child[0])
+    if found:
+        raise RunRefused(files_reason(found))
 
     # `card-lock-v2`: a recording holds *every* card. Its `cardN` names are sysfs names that
     # don't reliably match Vulkan's numbers, and its readings of every card are the point of
@@ -352,7 +403,7 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
     try:
         return _record(command, written, program_path, card=card, sysfs_root=sysfs_root,
                        timeout=timeout, interval=interval, extra_env=extra_env,
-                       ambient=ambient,
+                       child=child,
                        expect_sha256=expect_sha256, expect_text=expect_text, label=label,
                        hostname=hostname, username=username, wall_clock=wall_clock,
                        on_reading=on_reading)
@@ -363,14 +414,23 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
 def _record(command: list[str], written: str, program_path: Path, *, card: str,
             sysfs_root: Path,
             timeout: float, interval: float, extra_env: dict[str, str],
-            ambient: Mapping[str, str],
+            child: tuple[dict[str, str], dict[str, str], list[str], int],
             expect_sha256: str | None, expect_text: str | None, label: str | None,
             hostname: str | None, username: str | None, wall_clock: Callable[[], float],
             on_reading: Callable[[int, list[dict[str, Any]]], None] | None) -> dict[str, Any]:
     """`run` after its checks, with every card held."""
     program_sha = _sha256_file(program_path)
     files = _argument_files(command)
-    child_env, recorded_env, held_back, held_count = child_environment(ambient, extra_env)
+    child_env, recorded_env, held_back, held_count = child
+    child_env = dict(child_env)
+    # `runtime-dir-v1`, as for the worker: a runtime folder that isn't private is not passed
+    # (Mesa then uses its own checked folder); an empty one is dropped quietly.
+    runtime: dict[str, Any] | None = None
+    if gpu_files.RUNTIME_VAR in child_env and gpu_files._runtime_held(child_env):
+        value = child_env.pop(gpu_files.RUNTIME_VAR)
+        if value.strip():
+            runtime = {"rule": gpu_files.RUNTIME_RULE, "passed": False,
+                       "why": gpu_files.runtime_dir_problem(value)}
 
     before = _read_all(sysfs_root)
     during: dict[str, list[dict[str, Any]]] = {}
@@ -497,6 +557,8 @@ def _record(command: list[str], written: str, program_path: Path, *, card: str,
             "env_rule": ENV_RULE,
             "inherited_settings": recorded_env,
             "held_back_env": {"count": held_count, "names": held_back},
+            # `record-files-v1`: program, argument files and GPU driver files were checked.
+            "files_rule": FILES_RULE,
         },
         "run": {
             "started_at": _iso(started_wall),
@@ -535,6 +597,8 @@ def _record(command: list[str], written: str, program_path: Path, *, card: str,
             "busy_elsewhere": busy_elsewhere,
         },
     }
+    if runtime is not None:
+        report["command"]["runtime_dir"] = runtime
     report["findings"] = _findings(report, target)
     return _redactor(hostname, username)(report)
 
@@ -594,6 +658,12 @@ def _findings(report: dict[str, Any], target: dict[str, Any] | None) -> list[dic
         add("info", "Settings from your shell that can change what runs were recorded "
                     f"({', '.join(inherited)}); set the same ones (or pass them with --env) "
                     "when you repeat this run.")
+
+    runtime = report["command"].get("runtime_dir")
+    if runtime:
+        add("info", f"XDG_RUNTIME_DIR from your shell was not passed to the test "
+                    f"({runtime['rule']}: {runtime['why']}). A GPU driver then uses a private "
+                    "folder of its own; the computation is the same.")
 
     if target is None:
         add("warn", f"{card} doesn't exist under /sys/class/drm, so there are no readings for it. "
@@ -669,7 +739,10 @@ def main(argv: list[str] | None = None, *, sysfs_root: Path = gs.DEFAULT_SYSFS,
     parser = argparse.ArgumentParser(
         prog="python -m app.gpu_run",
         description="Run one test command and record exit code, output hash and GPU sensor "
-                    "readings while it runs. Put the command after --.")
+                    "readings while it runs. Put the command after --. Refused when another "
+                    "account on this machine could change the program, a file an argument "
+                    "names, or the GPU driver files, layers or shader cache it would load "
+                    f"(the worker's checks, {FILES_RULE}).")
     parser.add_argument("--card", required=True, metavar="cardN",
                         help="the card the test is meant to use, e.g. card1")
     parser.add_argument("--out", required=True, help="write the JSON report here (never overwrites)")

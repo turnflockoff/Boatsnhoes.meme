@@ -1293,7 +1293,7 @@ When you're ready for the first smoke test, run it through the run recorder inst
     python -m app.gpu_run --card card1 --label "smoke test 1, gpu1" --out gpu1-run1.json \
         --expect-file expected.txt -- ./llama-cli -m models/tiny.gguf -p "Hello" -n 16 --seed 1
 
-It refuses to start if `--out` already exists, if the command is `sudo`/`su`/`doas`/`pkexec`/`runuser`, if an `--env NAME=value` name looks like a secret (`TOKEN`, `SECRET`, `PASS`, `KEY`, `CODE`, ...; every `--env` value is saved in the report), or if `LD_PRELOAD` or `LD_AUDIT` is set (`run-env-v1`, 0.5.168: they load code the report can't hash; `unset` them first). Your shell's secret-looking variables (`OPERATOR_TOKEN`, `BNH_ENROLLMENT_CODE`, `HF_TOKEN`, ...) are held back from the test, and inherited settings that change what runs (`LD_LIBRARY_PATH`, `VK_*`, `GGML_*`, `RADV_*`, `PYTHON*`, ...) are recorded in `command.inherited_settings`. It then hashes the program and every argument that names an existing file (the model, a prompt file), takes one sensor reading of every card, runs your command (no shell, stdin closed, its own process group), reads every card again every `--interval` seconds (0.5-60, default 1) until it ends, stops it and anything it started after `--timeout` seconds (default 900) or on Ctrl-C, and takes one last reading.
+It refuses to start if `--out` already exists, if the command is `sudo`/`su`/`doas`/`pkexec`/`runuser`, if an `--env NAME=value` name looks like a secret (`TOKEN`, `SECRET`, `PASS`, `KEY`, `CODE`, ...; every `--env` value is saved in the report), or if `LD_PRELOAD` or `LD_AUDIT` is set (`run-env-v1`, 0.5.168: they load code the report can't hash; `unset` them first). Since 0.5.185 it also refuses when another account on the machine could change the program, a file an argument names, or the GPU driver files, Vulkan layers, loader settings, `.drirc` or shader cache the program would load: the worker's own checks (`record-files-v1`, see below). Your shell's secret-looking variables (`OPERATOR_TOKEN`, `BNH_ENROLLMENT_CODE`, `HF_TOKEN`, ...) are held back from the test, and inherited settings that change what runs (`LD_LIBRARY_PATH`, `VK_*`, `GGML_*`, `RADV_*`, `PYTHON*`, ...) are recorded in `command.inherited_settings`. It then hashes the program and every argument that names an existing file (the model, a prompt file), takes one sensor reading of every card, runs your command (no shell, stdin closed, its own process group), reads every card again every `--interval` seconds (0.5-60, default 1) until it ends, stops it and anything it started after `--timeout` seconds (default 900) or on Ctrl-C, and takes one last reading.
 
 The JSON report (`bnh-gpu-run/1`) has the exit code, duration, the sha256 and last 40 lines of stdout and stderr, whether stdout matched what you expected (`--expect-sha256` exact, or `--expect-file` after collapsing whitespace, the same tolerance as `llm:generate`; partial output from a stopped run is never compared), and per card the readings before, the lowest/highest/average during, the readings after and the VRAM the run added. Hostname and username are blanked as in the inventory.
 
@@ -1967,6 +1967,43 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## A recording only runs what no other account can change (0.5.185, `record-files-v1`)
+
+Code audit, hundred-and-ninth pass: the limit 0.5.184 left (`gpu_run` passed `XDG_RUNTIME_DIR` untouched) led to a bigger gap. Every file rule from `run-files-v1` (0.5.137) to `gpu-drirc-v1` (0.5.178) was wired into the **worker** only. `python -m app.gpu_run`, the Phase 3 tool you'll run first on the rig, checked none of them: not the program, not the model file, not the GPU driver files, Vulkan layers, loader settings, `.drirc` or shader cache the program loads.
+
+**Shown first (0.5.184)**, on this cloud machine with the real Vulkan loader (libvulkan 1.3.275), a stand-in program that starts Vulkan the way llama.cpp does, and the real `nobody` account, which put a "driver" (a manifest and a library) in a shared folder (`chmod 777`) named by `VK_DRIVER_FILES`:
+
+```
+shared drivers folder: 0o777   manifest owner uid: 65534 (nobody)
+gpu_run.run([stand-in, -f, prompt.txt], VK_DRIVER_FILES=<shared folder>)
+exit_ok: True
+recorded: {'VK_DRIVER_FILES': '<shared folder>'}
+findings: ..., "Settings from your shell that can change what runs were recorded (VK_DRIVER_FILES) ..."
+planted code ran: True  ('my own test prompt', written by uid 0)
+```
+
+`nobody`'s code ran inside the recorded program **as the rig's owner** (root here) and read the prompt file. It could as well have read the worker key, or changed the output so the record "proves" something false. The report hashed the program and listed the setting, so it looked complete.
+
+**Now**, before any card is locked or anything is hashed or started, `gpu_run` runs the worker's checks on the environment the program will really get (your shell plus `--env`):
+
+- the program, along the path as written and the real one behind any link (`run-files-v1`: yours or root's, nobody else can change it, no folder above it others can swap files in);
+- every file an argument names, the same way (the model, a prompt file; `--model=path` counts too);
+- `VK_DRIVER_FILES`/`VK_ICD_FILENAMES`, `MESA_SHADER_CACHE_DIR`, HOME and the loader's folders under it, the loader's settings file and Mesa's `.drirc` (`gpu-files-v1`, `gpu-home-v1`, `gpu-settings-v1`, `gpu-drirc-v1`).
+
+Any problem stops the recording with every problem listed and exit 2; no report is written:
+
+```
+refused: record-files-v1: another account on this machine could change code or files this test would run or load, as you, and the report couldn't say what really ran: other users can add files to the Vulkan drivers folder named by VK_DRIVER_FILES (...); run: chmod go-w ..., then check every file in it is yours. These are the checks the worker makes before every AI job (python -m app.gpu_files checks the driver part on its own). Nothing was run or written.
+```
+
+An `XDG_RUNTIME_DIR` that isn't a private folder of yours (mode 700) is **not passed** to the program, as for the worker (`runtime-dir-v1`); the run goes on, the report has `command.runtime_dir` with the reason and a finding says so. Every report now carries `command.files_rule: "record-files-v1"`. Your own driver folder, model and program still run and are recorded as before.
+
+**What stays the same, on purpose:** `gpu_run` is the debugging tool, so it still passes the Mesa/RADV settings the worker holds back (debug flags, dump and log paths, shader replacement folders) and records them in `command.inherited_settings`. Those name folders too; checking them in a recording is a possible next pass.
+
+**Proof:** `tests/test_record_files.py`, 26 tests: the planted driver with the real loader and the real `nobody` (also given through `--env`), a planted layer under a shared HOME, a shared drivers folder, shader cache, HOME, a missing HOME, a program others can change or in a shared folder, a link in a shared folder to a safe program, argument files (also after `=`), nothing locked before the check, every problem listed at once, your own files still running, the runtime folder (shared, 755, 750, 1777, given with `--env`, private, empty), the same runtime rule as the worker, and the command line (exit 2, no report) and `--help`. **23 of the 26 fail on 0.5.184** (the other 3 check things that were already true). Broke it on purpose 12 ways (no driver, argument or program check, program checked by its real path only, checked against your shell instead of the program's environment, refusal unwired, runtime folder passed, its finding or record missing, an empty one passed, `files_rule` missing, check moved after the card lock): **12 of 12 caught.** `tests/test_run_env.py` now gives its recordings a real private HOME and a real driver manifest of its own (its made-up `/srv/rig` and `/usr/share/...` paths are refused now, as they should be).
+
+**Limits:** like the other file rules, this protects you from *other accounts*, not root or programs running as you. It checks files when the recording starts; a program that later opens files its arguments don't name (a second model, a config file) isn't covered. No GPU ran here; the RX 470s still need Phase 3.
+
 ## The runtime folder llama-cli gets must be private (0.5.184, `runtime-dir-v1`)
 
 Code audit, hundred-and-eighth pass: the limit 0.5.183 left. When Mesa can't make its shared-memory file with `memfd_create`, it makes a randomly named file in **`$XDG_RUNTIME_DIR`**, and unlike its own `/tmp` folder it **never checks who owns that folder**. llama-cli was handed `XDG_RUNTIME_DIR` exactly as the worker's shell had it.
@@ -1998,7 +2035,7 @@ Mesa then falls back to `memfd_create` or its own `/tmp/xdg-runtime-mesa-<uid>`,
 
 **Proof:** 24 new test cases in `tests/test_gpu_files.py` (199 in the file): private folders, links, sticky parents pass; every mode with a group or other bit, a missing folder, a relative path, a file, another account's folder (root-only test) and a folder others can swap are held back; the start-up note and the command-line note; and the real runner with a stand-in llama-cli that prints what it was handed (`700` -> passed, `777`/`755` -> unset). **23 of the 24 fail or error on 0.5.183** (5 of those only because the test fixture names the new setting). Broke it on purpose 9 ways (no mode check, group access allowed, no owner check, no check of the folders above, `llm_runner` unwired, no start-up note, note without the reason, `lstat` instead of `stat`, an empty value passed): 9 caught.
 
-**Limits:** `memfd_create` was made to fail with a stand-in, and the race was won by a tight loop on a 2-core machine (20 of 200 files); on a normal rig `memfd_create` works and none of this runs. The driver used here is lavapipe, not RADV (no AMD card); the survey shows RADV has the same fallback from 26.2. Like the other file rules, this protects you from *other accounts*, not root or programs running as you. `gpu_run` (the one-run test recorder) still passes your shell's `XDG_RUNTIME_DIR` to the program it records.
+**Limits:** `memfd_create` was made to fail with a stand-in, and the race was won by a tight loop on a 2-core machine (20 of 200 files); on a normal rig `memfd_create` works and none of this runs. The driver used here is lavapipe, not RADV (no AMD card); the survey shows RADV has the same fallback from 26.2. Like the other file rules, this protects you from *other accounts*, not root or programs running as you. `gpu_run` (the one-run test recorder) still passed your shell's `XDG_RUNTIME_DIR` to the program it records; 0.5.185 closed that (`record-files-v1`, above).
 
 ## Mesa's own folder in `/tmp` is checked by Mesa itself (0.5.183, `tmp-folder-v1`)
 
