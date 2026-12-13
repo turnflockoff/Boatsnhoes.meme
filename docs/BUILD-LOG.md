@@ -5471,3 +5471,40 @@ output: "pipeline failed -4"   (nobody decided what Mesa built)
 3. **Reading and writing need different checks.** For a folder Mesa writes in, "nobody else can add files" is enough; for one it reads from, every file already there must be yours too (the leftover `nobody` file was still refused after `chmod go-w`).
 4. **Go to the source when docs are thin.** Whether `MESA_DISK_CACHE_READ_ONLY_FOZ_DBS` takes full paths or names inside the cache wasn't documented clearly; Mesa's own code (`"%s/%s.foz"`) settled it, so the check matches what Mesa really does.
 5. **Make the list prove itself complete.** A test fails if a held-back setting isn't classified, so the next Mesa setting someone adds can't slip through unexamined.
+
+## 2026-12-13 — 0.5.187: A recording checks /tmp when a Mesa setting writes there (`record-tmp-v1`, code audit hundred-and-eleventh pass)
+
+**Why this, this hour.** CI on 0.5.186 (`2f27725`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, so this is another audit pass, starting from the limit 0.5.186 wrote down: "some held-back settings name no place but make Mesa write in `/tmp` under fixed or time-made names; a recording still passes them."
+
+**Shown first (0.5.186)**, on this cloud machine, whose kernel has `fs.protected_symlinks=0`, with the real `gpu_run.run`, the real `nobody` account and a stand-in llama-cli that opens `/tmp/radv_pso_history.log` for writing when `RADV_DEBUG` names `pso_history`, as RADV does at device start (no RADV device here, so the writer is a stand-in):
+
+```
+fs.protected_symlinks = 0  protected_regular = 0
+nobody's link: /tmp/radv_pso_history.log -> .../keys/worker_key.json  owner uid 65534
+recording: exit_ok True  recorded {'RADV_DEBUG': 'pso_history', ...}
+worker key now: 'PSO history: pipeline 0x1234\n'  -> OVERWRITTEN
+same run with protected_symlinks=1 -> the open fails, key intact
+```
+
+**What shipped**
+- `app/gpu_files.py`: rule 15, `tmp_writers()`, `tmp_problems()` and `record-tmp-v1`. `TMP_SETTINGS` (`MESA_VK_TRACE`, `RADV_THREAD_TRACE`, `RADV_THREAD_TRACE_TRIGGER`, `RADV_SECURE_COMPILE_THREADS`, counted when present even empty) and `TMP_FLAGS` (`RADV_DEBUG` `pso_history` and `hang`, plus `all`, read like the worker reads flags). When one is set: a private `/tmp` is fine; a shared one must be root's sticky 1777 folder with the kernel's `protected_symlinks`, `protected_hardlinks` and `protected_regular` on (read from `/proc/sys/fs`, unreadable = off); a fixed name already there must be your own plain file with one name. `TMP_NAMES` classifies all 13 `/tmp` names in the eight surveyed Mesa releases (fixed, worked out, random, checked by Mesa).
+- `app/gpu_run.py`: the check runs with the other `record-files-v1` checks, on the environment the program gets (`--env` included), before any card is locked; problems refuse the recording (exit 2, no report). Reports carry `command.tmp_rule`; `--help` and the module notes name the rule.
+- `tests/test_record_tmp.py` (new, 45 tests, 3 with the real `nobody` account, one of them following the real kernel's switches).
+- Docs: prototype README section (and the 0.5.186 limit now points to it), TASKS, ROADMAP, changelog; version 0.5.187.
+
+**Proof**
+- Same repro after the fix: `REFUSED: record-files-v1: ... RADV_DEBUG=pso_history makes Mesa write in /tmp under names anyone can work out (links followed), and the kernel switches ... are off (fs.protected_symlinks=0, fs.protected_regular=0) ...`, key intact.
+- The real-kernel test was also run once with the switches turned on for a moment (then set back): the recording ran and the kernel refused the write. Key intact both ways.
+- **6 of the 45 fail with the check unwired from the recording** (the other 39 test the new check directly; it didn't exist on 0.5.186).
+- **Broke it on purpose 16 ways, 16 caught**: unwired, switches ignored, unreadable counted as on, the hard-link switch dropped, `all` or capitals not read, fixed names unchecked, another account's file / a hard link / a link / a folder at the fixed name allowed, sticky bit or root ownership not required, empty values ignored, `tmp_rule` missing, a private `/tmp` treated as shared. (The first round caught 14 of 15: dropping the hard-link switch slipped through because the tests looped over the list itself, so a test now pins the list.)
+- Lint (ruff) clean on the changed files.
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 4,886 passed, 17 skipped, 0 failed (10 m 1 s).** 45 more than 0.5.186's 4,841; the 17 skips are the real-Ubuntu-Mesa tests this machine can't run (CI runs them). The docs-reading tests, re-run after the doc edits: all pass.
+
+**Honest limits.** Names made from the time can't be checked ahead; for those the kernel's switches are the protection, and this rule only makes sure they are on. Captures Mesa writes in `/tmp` get your normal file permissions, so other accounts may be able to read them; delete them after debugging. Which file each setting writes comes from Mesa's code and driver text; no RADV driver wrote one here. Like every file rule, this protects you from other accounts, not root or programs running as you. No GPU ran here.
+
+**What you learned**
+1. **A setting can write files without naming any.** `RADV_DEBUG=pso_history` looks like a harmless flag, but Mesa's code has the file name `/tmp/radv_pso_history.log` built in, and a name everyone knows ahead of time is a name someone else can booby-trap with a link.
+2. **The kernel has a guard for exactly this.** `fs.protected_symlinks` stops you following another account's link in a shared sticky folder like `/tmp`. Turning it on for one run here turned "key overwritten" into "write refused" with no code change at all.
+3. **Check the guard instead of assuming it.** Ubuntu turns these switches on by default, but containers and some setups turn them off (this machine has it off). Reading `/proc/sys/fs` takes microseconds and removes the guesswork.
+4. **Three switches, three different tricks.** Links (followed to your file), hard links (a second name for your key) and someone else's file (you write your data into it). Each switch covers one; you need all three.
+5. **A test that loops over a list can't notice the list shrinking.** Deleting a switch from the list made one parametrized test quietly run one fewer case. Pinning the exact list in its own test caught it.

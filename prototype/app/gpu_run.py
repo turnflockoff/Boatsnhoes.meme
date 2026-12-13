@@ -19,7 +19,11 @@ What it does, in order:
    trace files, shader replacement folders...) are passed here, but the place each one names
    is checked first: a folder or file's folder others can add files to, or a file they can
    change, refuses the recording (`record-paths-v1`), because Mesa reads from or writes over
-   names there anyone can work out. An `XDG_RUNTIME_DIR` that isn't a private folder of
+   names there anyone can work out. Settings that make Mesa write in /tmp under a fixed or
+   worked-out name (`RADV_DEBUG=pso_history` or `hang`, `MESA_VK_TRACE`, ...) are refused
+   where other accounts can add files to /tmp, unless the kernel's link protections
+   (`fs.protected_symlinks`, `..._hardlinks`, `..._regular`, on in Ubuntu) are on
+   (`record-tmp-v1`). An `XDG_RUNTIME_DIR` that isn't a private folder of
    yours (mode 700) is not passed to the program, as for the worker (`runtime-dir-v1`), and
    the report says so.
    The program gets your shell's environment except variables whose names look like secrets
@@ -113,6 +117,8 @@ MAX_HELD_BACK_NAMES = 64         # at most this many held-back names listed in t
 FILES_RULE = "record-files-v1"
 # `record-paths-v1` (0.5.186): ... and so must the places the held-back Mesa settings name.
 PATHS_RULE = gpu_files.PATHS_RULE
+# `record-tmp-v1` (0.5.187): ... and Mesa's fixed and worked-out names in /tmp.
+TMP_RULE = gpu_files.TMP_RULE
 SHOWN_HELD_BACK_NAMES = 8        # ... and on screen
 _SHA256 = re.compile(r"^[0-9a-f]{64}\Z")
 
@@ -233,12 +239,14 @@ def file_problems(written: str, argv: list[str], child_env: Mapping[str, str]) -
     driver settings and shader cache the program would find in `child_env` (`gpu-files-v1`,
     `gpu-home-v1`, `gpu-settings-v1`, `gpu-drirc-v1`), and the places the Mesa debugging
     settings the worker holds back name (`record-paths-v1`: the program runs in this folder,
-    so relative ones are read from here). Empty when all are safe."""
+    so relative ones are read from here), and /tmp when one of them makes Mesa write there
+    under a fixed or worked-out name (`record-tmp-v1`). Empty when all are safe."""
     found = run_files.problems(written, "test program")
     for i, path in _argument_paths(argv):
         found.extend(run_files.problems(path, f"file argument {i} names"))
     found.extend(gpu_files.problems(child_env))
     found.extend(gpu_files.place_problems(child_env))
+    found.extend(gpu_files.tmp_problems(child_env))
     return list(dict.fromkeys(found))
 
 
@@ -248,7 +256,8 @@ def files_reason(found: list[str]) -> str:
             f"test would run or load, as you, and the report couldn't say what really ran: "
             + "; ".join(found) + ". These are the checks the worker makes before every AI "
             "job (python -m app.gpu_files checks the driver part on its own), plus the places "
-            f"named by the Mesa debugging settings only a recording passes ({PATHS_RULE}). "
+            f"named by the Mesa debugging settings only a recording passes ({PATHS_RULE}), "
+            f"and the /tmp names some of them make Mesa write ({TMP_RULE}). "
             "Nothing was run or written.")
 
 
@@ -572,6 +581,8 @@ def _record(command: list[str], written: str, program_path: Path, *, card: str,
             "files_rule": FILES_RULE,
             # `record-paths-v1`: the places held-back Mesa settings name were checked too.
             "paths_rule": PATHS_RULE,
+            # `record-tmp-v1`: so were Mesa's fixed and worked-out names in /tmp.
+            "tmp_rule": TMP_RULE,
         },
         "run": {
             "started_at": _iso(started_wall),
@@ -757,7 +768,9 @@ def main(argv: list[str] | None = None, *, sysfs_root: Path = gs.DEFAULT_SYSFS,
                     "names, or the GPU driver files, layers or shader cache it would load "
                     f"(the worker's checks, {FILES_RULE}), or a folder or file a Mesa "
                     f"debugging setting names (dump, log, trace, shader replacement; "
-                    f"{PATHS_RULE}).")
+                    f"{PATHS_RULE}), or /tmp when a Mesa setting writes there under a "
+                    f"fixed or worked-out name and the kernel's link protections are off "
+                    f"({TMP_RULE}).")
     parser.add_argument("--card", required=True, metavar="cardN",
                         help="the card the test is meant to use, e.g. card1")
     parser.add_argument("--out", required=True, help="write the JSON report here (never overwrites)")

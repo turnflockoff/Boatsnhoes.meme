@@ -280,6 +280,34 @@ Mesa 25.2.8 and 26.2.8 sources: `vtn_dump_shader`, `MESA_SPIRV_READ_PATH`'s
      (rules 4 and 7) and may not leave it with `..`. Any problem refuses the recording.
      Every held-back name is either one of these or in `NOT_PLACES` with what it is.
 
+**Fixed and worked-out names in /tmp, in a recording** (`record-tmp-v1`, 0.5.187, code audit
+hundred-and-eleventh pass). Some settings a recording passes name no place at all, yet make
+Mesa write in `/tmp`, spelled out in its code: `RADV_DEBUG=pso_history`
+(`/tmp/radv_pso_history.log`), `RADV_DEBUG=hang` (`/tmp/radv_bo_history.log`, 26.2),
+`MESA_VK_TRACE` and the older `RADV_THREAD_TRACE` / `..._TRIGGER` (captures named
+`/tmp/<program>_<date>_<time>.rgp` and so on) and Mesa 20.0's `RADV_SECURE_COMPILE_THREADS`
+(`/tmp/radv_server_<id>_<n>`). Shown on 0.5.186 on this cloud machine
+(`fs.protected_symlinks=0`), with the real `gpu_run.run`, the real `nobody` account and a
+stand-in llama-cli that opens `/tmp/radv_pso_history.log` for writing when `RADV_DEBUG` names
+`pso_history`, as RADV does at device start (no RADV device here to do it for real):
+
+    nobody: ln -s <owner's keys/worker_key.json> /tmp/radv_pso_history.log
+    gpu_run.run(..., RADV_DEBUG=pso_history) -> exit_ok True; recorded: {'RADV_DEBUG': ...}
+    worker key now: 'PSO history: ...' -> OVERWRITTEN
+    the same with fs.protected_symlinks=1 -> the open fails, key intact
+
+Rule:
+
+ 15. In a recording, when a setting in `TMP_SETTINGS` is present, or a flag list names a flag
+     in `TMP_FLAGS` (or `all`), `/tmp` is checked. If nobody else can add files to it, fine.
+     If others can, it must be the usual root-owned sticky folder (1777) and the kernel's
+     `fs.protected_symlinks`, `fs.protected_hardlinks` and `fs.protected_regular` must be on
+     (Ubuntu's defaults), so another account's link, second name or file there is never
+     used; read from `/proc/sys/fs`, unreadable counts as off. A fixed name already there
+     must be a plain file of yours (or root's) with one name. Otherwise the recording is
+     refused, naming the switches to turn on or the settings to take out. `TMP_NAMES` lists
+     every `/tmp` name in the surveyed drivers and what kind it is; a test fails for a new one.
+
 Honest limits: this guards against *other accounts* on the rig, not against root or
 programs running as the rig's owner. A bare `library_path`, the default driver list and the
 system's own layer folders (`/etc/vulkan`, `/usr/share/vulkan`...) are root's files, which this
@@ -337,14 +365,16 @@ LIST_FILE = "MESA_DISK_CACHE_READ_ONLY_FOZ_DBS_DYNAMIC_LIST"
 # The other held-back settings name no place: a switch, a number, a list of trace kinds or a
 # card id. Some make Mesa write in /tmp under fixed or time-made names (see the limits).
 NOT_PLACES: dict[str, str] = {
-    "MESA_VK_TRACE": "a list of trace kinds; captures go to /tmp under names made from the time",
+    "MESA_VK_TRACE": "a list of trace kinds; captures go to /tmp under names made from the time "
+                     "(record-tmp-v1)",
     "MESA_VK_TRACE_FRAME": "a frame number",
     "MESA_VK_TRACE_PER_SUBMIT": "a switch",
     "RADV_TRAP_HANDLER": "a switch; its log goes to a dump folder under HOME (checked)",
     "RADV_TRAP_HANDLER_EXCP": "a list of exception kinds",
-    "RADV_THREAD_TRACE": "a switch or frame number; captures go to /tmp",
+    "RADV_THREAD_TRACE": "a switch or frame number; captures go to /tmp (record-tmp-v1)",
     "RADV_THREAD_TRACE_PIPELINE": "a switch",
-    "RADV_SECURE_COMPILE_THREADS": "a number; Mesa 20.0 makes /tmp/radv_server_<id>_<n>",
+    "RADV_SECURE_COMPILE_THREADS": "a number; Mesa 20.0 makes /tmp/radv_server_<id>_<n> "
+                                   "(record-tmp-v1)",
     "MESA_LOG_FILE_AUTO": "a switch; the log gets a random name in /tmp (mkstemp)",
     "MESA_GPU_TRACES": "a list of trace kinds",
     "MESA_VK_DEVICE_SELECT": "a card id",
@@ -352,6 +382,51 @@ NOT_PLACES: dict[str, str] = {
 }
 MAX_PLACE_ENTRIES = 256      # files checked one by one in a folder Mesa reads from
 MAX_LIST_BYTES = 64 * 1024   # the DYNAMIC_LIST file read to check its names
+
+# record-tmp-v1 (0.5.187): some held-back settings name no place but make Mesa write in /tmp
+# under a fixed name or one anyone can work out. Mesa's code spells "/tmp" out (TMPDIR is not
+# read for these), so that folder is checked. Where other accounts can add files to it, the
+# recording needs the kernel switches that stop their links and files there being used.
+TMP_RULE = "record-tmp-v1"
+TMP_ROOT = Path("/tmp")
+SYSCTL_FS = Path("/proc/sys/fs")
+TMP_GUARDS: dict[str, int] = {
+    "protected_symlinks": 1,   # another account's link in a shared sticky folder isn't followed
+    "protected_hardlinks": 1,  # nobody can make a second name for a file they can't write
+    "protected_regular": 1,    # nor make you write into their file there (O_CREAT)
+}
+# Present at all (Mesa reads some as numbers, where an empty value means 0, i.e. on).
+TMP_SETTINGS: dict[str, str] = {
+    "MESA_VK_TRACE": "captures named /tmp/<program>_<date>_<time>.rgp/.rmv/.rra/.ctxroll/.gamma",
+    "RADV_THREAD_TRACE": "captures named /tmp/<program>_<date>_<time>.rgp (Mesa 21.2 to 24.0)",
+    "RADV_THREAD_TRACE_TRIGGER": "the same captures, started by a trigger file (Mesa 21.2 to 24.0)",
+    "RADV_SECURE_COMPILE_THREADS": "/tmp/radv_server_<id>_<n> and /tmp/radv_client_<id>_<n> "
+                                   "(Mesa 20.0)",
+}
+# Flags in a flag list that make RADV write one fixed name in /tmp (`all` counts as each).
+TMP_FLAGS: dict[str, dict[str, str]] = {
+    "RADV_DEBUG": {"pso_history": "radv_pso_history.log", "hang": "radv_bo_history.log"},
+}
+# Every /tmp name in the Vulkan drivers of the surveyed Ubuntu Mesa releases
+# (tests/mesa_survey/mesa_survey.json, `radv_tmp_names`), what kind of name it is and what
+# makes Mesa use it. "fixed" and "worked out" ones are this rule's; "random" ones come from
+# mkstemp (a fresh name, owner-only, never an existing file); "checked by Mesa" is
+# `tmp-folder-v1`'s folder.
+TMP_NAMES: dict[str, tuple[str, str]] = {
+    "/tmp/%s_%04d.%02d.%02d_%02d.%02d.%02d%s.rgp": ("worked out", "MESA_VK_TRACE"),
+    "/tmp/%s_%04d.%02d.%02d_%02d.%02d.%02d.ctxroll": ("worked out", "MESA_VK_TRACE"),
+    "/tmp/%s_%04d.%02d.%02d_%02d.%02d.%02d.gamma": ("worked out", "MESA_VK_TRACE"),
+    "/tmp/%s_%04d.%02d.%02d_%02d.%02d.%02d.rgp": ("worked out", "MESA_VK_TRACE"),
+    "/tmp/%s_%04d.%02d.%02d_%02d.%02d.%02d.rmv": ("worked out", "MESA_VK_TRACE"),
+    "/tmp/%s_%04d.%02d.%02d_%02d.%02d.%02d.rra": ("worked out", "MESA_VK_TRACE"),
+    "/tmp/radv_pso_history.log": ("fixed", "RADV_DEBUG=pso_history"),
+    "/tmp/radv_bo_history.log": ("fixed", "RADV_DEBUG=hang"),
+    "/tmp/radv_server_%s_%u": ("worked out", "RADV_SECURE_COMPILE_THREADS"),
+    "/tmp/radv_client_%s_%u": ("worked out", "RADV_SECURE_COMPILE_THREADS"),
+    "/tmp/fileXXXXXX": ("random", "mkstemp"),
+    "/tmp/mesa_%s_%d_XXXXXX.log": ("random", "MESA_LOG_FILE_AUTO (mkstemp)"),
+    "/tmp/xdg-runtime-mesa-%ld": ("checked by Mesa", "tmp-folder-v1"),
+}
 
 # The settings llm_runner passes that name driver manifests (the loader reads the first that
 # is set; both are checked so switching between them can't skip a check).
@@ -992,6 +1067,100 @@ def place_problems(environ: Mapping[str, str], cwd: str | os.PathLike[str] | Non
     if listed and not _place_file_problems(LIST_FILE, listed, base):
         found.extend(_list_file_problems(LIST_FILE, listed, base))
     return [f"{problem} ({PATHS_RULE})" for problem in dict.fromkeys(found)]
+
+
+def tmp_writers(environ: Mapping[str, str]) -> list[tuple[str, str | None]]:
+    """`record-tmp-v1`: the settings here that make Mesa write in /tmp under a fixed name or
+    one anyone can work out, as (what to show, the fixed file name or None), in a set order.
+    A flag list is read as `debug-flags-v1` reads it (Mesa's spellings and stricter ones)."""
+    found: list[tuple[str, str | None]] = [(name, None) for name in TMP_SETTINGS
+                                           if name in environ]
+    for name, flags in TMP_FLAGS.items():
+        words = set(_FLAG_SPLIT.split(environ.get(name, "").casefold()))
+        for flag, fixed in flags.items():
+            if flag in words or ALL_FLAGS in words:
+                found.append((f"{name}={flag}", fixed))
+    return found
+
+
+def _sysctl(folder: Path, name: str) -> int | None:
+    """A kernel switch under /proc/sys/fs as a number, or None when it can't be read."""
+    try:
+        return int((folder / name).read_text(encoding="ascii").strip())
+    except (OSError, ValueError, UnicodeDecodeError):
+        return None
+
+
+def _fixed_name_problem(path: Path, shown: str) -> str | None:
+    """A fixed name Mesa opens for writing (links followed, emptied first): nothing there yet,
+    or a plain file of yours (or root's) with no other names."""
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        return f"{_shown(path)} ({shown}) can't be checked ({exc.strerror or 'error'})"
+    if stat.S_ISLNK(info.st_mode):
+        return (f"{_shown(path)} ({shown}) is already a link, made by uid {info.st_uid}; Mesa "
+                f"would write wherever it points. Remove it (and find out who made it)")
+    if not stat.S_ISREG(info.st_mode):
+        return f"{_shown(path)} ({shown}) is already there and is not a plain file; remove it"
+    if _POSIX and not _ours(info):
+        return (f"{_shown(path)} ({shown}) already exists and belongs to another user (uid "
+                f"{info.st_uid}), who would read what Mesa writes there; have it removed")
+    if info.st_nlink > 1:
+        return (f"{_shown(path)} ({shown}) has {info.st_nlink} names (hard links); Mesa would "
+                f"empty the file behind all of them. Remove it")
+    return None
+
+
+def tmp_problems(environ: Mapping[str, str], *, tmp: Path | None = None,
+                 sysctl: Path | None = None) -> list[str]:
+    """`record-tmp-v1` (rule 15): for `gpu_run`, which passes the held-back settings. When one
+    makes Mesa write in /tmp under a fixed or worked-out name (`tmp_writers`): a /tmp nobody
+    else can add files to is fine; a shared one must be the usual root-owned sticky folder
+    with the kernel's link protections on (`TMP_GUARDS`); and a fixed name already there must
+    be a plain file of yours. Empty when nothing such is set, or all is safe."""
+    writers = tmp_writers(environ)
+    if not writers:
+        return []
+    tmp = TMP_ROOT if tmp is None else tmp
+    sysctl = SYSCTL_FS if sysctl is None else sysctl
+    shown = ", ".join(label for label, _ in writers)
+    verb = "makes" if len(writers) == 1 else "make"
+    found: list[str] = []
+    try:
+        info = os.stat(tmp)
+    except OSError as exc:
+        return [(f"{_shown(tmp)}, where {shown} {verb} Mesa write, can't be checked "
+                 f"({exc.strerror or 'error'}) ({TMP_RULE})")]
+    shared = _POSIX and (not _ours(info) or bool(_others(info, 0o222, tmp)))
+    if shared:
+        usual = (stat.S_ISDIR(info.st_mode) and info.st_uid == 0
+                 and info.st_mode & stat.S_ISVTX and info.st_mode & stat.S_IWOTH)
+        off = [f"fs.{key}={'unreadable' if value is None else value}"
+               for key, need in TMP_GUARDS.items()
+               if (value := _sysctl(sysctl, key)) is None or value < need]
+        if not usual:
+            found.append(
+                f"{shown} {verb} Mesa write in {_shown(tmp)} under names anyone can work out, "
+                f"and other accounts can add files there but it is not the usual root-owned "
+                f"sticky shared folder, which the kernel's link protections cover; fix "
+                f"{_shown(tmp)} (chmod 1777, owned by root) or take out {shown}")
+        elif off:
+            found.append(
+                f"{shown} {verb} Mesa write in {_shown(tmp)} under names anyone can work out "
+                f"(links followed), and the kernel switches that stop another account's link "
+                f"or file there being used are off ({', '.join(off)}); turn them on (sudo "
+                f"sysctl -w fs.protected_symlinks=1 fs.protected_hardlinks=1 "
+                f"fs.protected_regular=2; Ubuntu has them on unless something changed them) "
+                f"or take out {shown}")
+    for label, fixed in writers:
+        if fixed is not None:
+            problem = _fixed_name_problem(tmp / fixed, f"written by {label}")
+            if problem is not None:
+                found.append(problem)
+    return [f"{problem} ({TMP_RULE})" for problem in dict.fromkeys(found)]
 
 
 def reason(found: list[str]) -> str:
