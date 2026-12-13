@@ -68,7 +68,16 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 
-from . import copy_guard, ledger_format, ledger_role, owners, run_lock, secret_file, tasks
+from . import (
+    code_files,
+    copy_guard,
+    ledger_format,
+    ledger_role,
+    owners,
+    run_lock,
+    secret_file,
+    tasks,
+)
 from .audit_policy import (
     AUDITOR_PICK_RULES,
     PASSED_STATUSES,
@@ -535,7 +544,8 @@ class Ledger:
                  auditor_pick: str = "uniform", tiebreak_decides: str = "always",
                  untrusted: bool = False,
                  stale_checker: Callable[[], StaleCheck] | None = None,
-                 release_with_work_max: int = 0, trust_window_seconds: int = 0):
+                 release_with_work_max: int = 0, trust_window_seconds: int = 0,
+                 check_code: bool = True):
         """`rng` picks auditors; the default uses the OS's secure randomness so workers
         can't predict who gets an audit. A worker counts as active for `active_seconds`
         after it last asked for a job, sent a result, or enrolled. An assigned worker has
@@ -561,7 +571,13 @@ class Ledger:
         time, for the next normal job of its type; 0 = the timer alone releases them.
         `trust_window_seconds` (`audit-tier-v2`): audit_history() also counts
         `checks_passed_recent`, the checks on results accepted in that many seconds before
-        now, and `tier_of` sees it; 0 = lifetime counts only, as in `audit-tier-v1`."""
+        now, and `tier_of` sees it; 0 = lifetime counts only, as in `audit-tier-v1`.
+        `check_code` (`code-before-ledger-v1`, app/code_files.py): a ledger that isn't a
+        stranger's copy is opened only once no other account can change the code this
+        program runs (CodeFilesError otherwise, before any byte is read). Only the empty
+        reference ledger copy_guard builds in a private folder passes False."""
+        if not untrusted and check_code:
+            code_files.before_ledger(path)
         if release_with_work_max < 0:
             raise ValueError("release_with_work_max can't be negative")
         if trust_window_seconds < 0:

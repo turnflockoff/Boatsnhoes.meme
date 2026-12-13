@@ -97,8 +97,14 @@ since 0.5.190 (`code-before-keys-v1`) every program checks it before it opens a 
 (the coordinator's key or the offline handover key: `app.signing`, `key_rotation`, `release
 sign`, `rewards report --sign`, `workers`, and the coordinator before it loads or makes its
 key) or sends the operator token (`challenge_pool issue|issue-leads|reclaim`, `submit send`,
-`rehearsal --url`). Operator tools that open neither (reading a ledger copy, checking a
-release) don't. Windows keeps permissions differently; there nothing is checked.
+`rehearsal --url`). Since 0.5.191 (`code-before-ledger-v1`) every program also checks it
+before it opens the operator's own ledger or a backup of it (`Ledger()` itself, and first
+thing in `workers`, `backup`, `incident`, `review`, `vouches`, `ledger_copy export`,
+`rewards report`, `practice_ledger`, `rehearsal --local`): that file holds every hidden
+test's answer and the enrollment codes, and the export that gets published is redacted by
+this code. Tools that read only a stranger's ledger copy (`ledger_copy info|compare`,
+`rewards report|verify` on a copy, `publish_report check`) or check a release don't: anyone
+may check with any clone. Windows keeps permissions differently; there nothing is checked.
 """
 from __future__ import annotations
 
@@ -554,6 +560,30 @@ def enforce(program: str, stopped_before: str = "") -> None:
             f"{before}; code they put there may already have run once, so fix these, "
             f"start again, and if others really had access, make new keys:\n{reason(found)}")
     _ok_in_this_process = True
+
+
+LEDGER_RULE = "code-before-ledger-v1"
+
+
+def before_ledger(path: str | os.PathLike[str]) -> None:
+    """`code-before-ledger-v1`: raise CodeFilesError when other accounts can change code
+    this program runs, before it opens the operator's own ledger (or a backup of it).
+    That file holds every hidden test's expected answer, enrollment codes and key hashes,
+    and the tools that open it make codes, write backups and export the copy that gets
+    published (its redaction is this code). Called by `Ledger()` for every ledger that
+    isn't a stranger's copy, and first thing by each tool that opens one, so the refusal
+    comes before any byte of the file is read. A stranger's copy (`untrusted=True`) is
+    not checked: checking one is what anyone may do with any clone."""
+    enforce("program", f"opening the ledger {Path(path).name}")
+
+
+def ledger_refusal(path: str | os.PathLike[str]) -> str | None:
+    """before_ledger() for command-line tools: the message to print (exit 2), or None."""
+    try:
+        before_ledger(path)
+    except CodeFilesError as exc:
+        return f"error: {exc}"
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:

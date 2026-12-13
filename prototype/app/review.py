@@ -48,7 +48,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
-from . import config, tasks
+from . import code_files, config, tasks
 from .ledger import SETTLEMENT, Ledger
 from .screen import say_lines
 
@@ -278,6 +278,11 @@ def main(argv: list[str] | None = None) -> int:
     args.db, source = config.tool_ledger_path(args.db)
     if not args.db.exists():
         print(config.tool_ledger_missing(args.db, source), file=sys.stderr)
+        return 2
+    # `code-before-ledger-v1`: before any byte of the ledger is read.
+    refusal = code_files.ledger_refusal(args.db)
+    if refusal:
+        print(refusal, file=sys.stderr)
         return 2
     queue = review_queue(Ledger(args.db, read_only=True), int(time.time()))
     if args.json:

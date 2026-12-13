@@ -134,7 +134,9 @@ def expected_schema() -> dict[str, Any]:
     try:
         with tmp_dir.private_dir("bnh-schema-") as tmp:
             path = Path(tmp) / "reference.sqlite3"
-            Ledger(path)
+            # `code-before-ledger-v1`: an empty table list in a private folder, made to
+            # check a stranger's copy against; no secrets, so no code check.
+            Ledger(path, check_code=False)
             with closing(sqlite3.connect(path)) as db:
                 db.execute(COPY_INFO_DDL)
                 return _schema_of(db)

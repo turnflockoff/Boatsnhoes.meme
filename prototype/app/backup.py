@@ -78,6 +78,7 @@ from pathlib import Path
 from typing import Any
 
 from . import (
+    code_files,
     config,
     copy_guard,
     ledger_clock,
@@ -615,6 +616,12 @@ def main(argv: list[str] | None = None) -> int:
         note = config.tool_ledger_note(args.db, source)
         if note:
             print(note, file=sys.stderr)
+    # `code-before-ledger-v1`: before any byte of the ledger or the backup is read (a
+    # backup holds every secret the ledger does).
+    refusal = code_files.ledger_refusal(args.backup if args.cmd == "check" else args.db)
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 2
     try:
         if args.cmd == "make":
             out = make_backup(args.db, args.out)

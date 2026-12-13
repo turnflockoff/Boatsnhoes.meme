@@ -73,7 +73,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-from . import config, copy_guard, ledger_clock, ledger_role, out_file, scratch_file
+from . import code_files, config, copy_guard, ledger_clock, ledger_role, out_file, scratch_file
 from .ledger import DECISION_EVENTS, Ledger, rule_in_detail, rule_note
 from .screen import MAX_SCREEN_LINE_CHARS, say, say_lines
 
@@ -395,6 +395,11 @@ def main(argv: list[str] | None = None) -> int:
     args.db, source = config.tool_ledger_path(args.db)
     if not args.db.exists():
         print(config.tool_ledger_missing(args.db, source), file=sys.stderr)
+        return 2
+    # `code-before-ledger-v1`: before any byte of the ledger is read.
+    refusal = code_files.ledger_refusal(args.db)
+    if refusal:
+        print(refusal, file=sys.stderr)
         return 2
     note = config.tool_ledger_note(args.db, source)
     if note:

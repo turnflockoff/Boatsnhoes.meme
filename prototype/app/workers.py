@@ -58,7 +58,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import config, key_rotation, ledger_clock, ledger_role, owners
+from . import code_files, config, key_rotation, ledger_clock, ledger_role, owners
 from .config import handover_public_key_env
 from .ledger import CoordinatorPaused, Ledger
 from .security import sha256_text
@@ -230,6 +230,11 @@ def main(argv: list[str] | None = None) -> int:
     args.db, source = config.tool_ledger_path(args.db)
     if not args.db.exists():
         print(config.tool_ledger_missing(args.db, source), file=sys.stderr)
+        return 2
+    # `code-before-ledger-v1`: before any byte of the ledger is read.
+    refusal = code_files.ledger_refusal(args.db)
+    if refusal:
+        print(refusal, file=sys.stderr)
         return 2
     if args.cmd in ("enroll", "revoke"):
         note = config.tool_ledger_note(args.db, source)

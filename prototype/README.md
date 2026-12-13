@@ -1967,6 +1967,39 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## The code check comes before the ledger (0.5.191, `code-before-ledger-v1`)
+
+Code audit, hundred-and-fifteenth pass: the limit 0.5.190 left ("operator tools that open neither a private key nor the token, `ledger_copy`, `backup`, ..., still don't check"). The ledger holds every hidden test's expected answer, enrollment codes and key hashes, and the tools that open it make one-time codes, write backups, restore, pause the coordinator and export the redacted copy that gets published (the redaction is this code).
+
+**Shown first (0.5.190)**, on a copy of the prototype in `/srv/bnh-repro` with `app/__pycache__` left open to other accounts (mode 777). `python -m app.code_files` named the problem; every ledger tool went ahead with exit 0 and not a word:
+
+```
+$ python -m app.code_files
+1 problem(s) (code-files-v1):
+  - other users can add files to /srv/bnh-repro/prototype/app/__pycache__, ...
+$ python -m app.workers --db data/ledger.sqlite3 enroll --owner alice
+bnhe_<a new one-time code>
+owner=alice expires_at=... (single use; share it privately)
+$ python -m app.backup make --db data/ledger.sqlite3 --out data/b.sqlite3      # full backup written
+$ python -m app.incident --db data/ledger.sqlite3 pause --reason test           # PAUSED
+$ python -m app.review --db data/ledger.sqlite3                                 # held results read
+$ python -m app.ledger_copy export --db data/ledger.sqlite3 --until 1 --out data/copy.sqlite3
+wrote data/copy.sqlite3 until=1 ...
+```
+
+**Now:**
+- `code_files.before_ledger()` runs the check (`... so it stopped before opening the ledger ledger.sqlite3; ...` and the fixes). `Ledger()` calls it first for every ledger that isn't a stranger's copy, before any byte of the file is read (no file, lock or side file is made), so a tool nobody wired up still can't open one; it raises `CodeFilesError`.
+- Each tool that opens the operator's own ledger (or a backup of it) checks first thing and prints one plain `error: ...` (exit 2, no traceback): `workers` (all four commands), `backup make|check|restore`, `incident status|pause|resume`, `review`, `vouches`, `ledger_copy export`, `rewards report` on the live ledger or a backup, `practice_ledger make|status`, and `rehearsal --local` (`Refusing: ...`).
+- Not checked, on purpose: a **stranger's** ledger copy (`Ledger(untrusted=True)`: `ledger_copy info|compare`, `rewards report|verify` on a copy, `publish_report check`) and the private, empty reference ledger `copy_guard` builds to compare copies against (`check_code=False`). Anyone may check a copy with any clone, and a copy holds nothing secret.
+- Still once per process (about 0.3 s); a refusal is never remembered as a pass, and fixing the folder works without a restart.
+- Found by the first full test run: `rehearsal --local` turned the `bnh` log level down to errors only *before* making its throwaway ledger, and put it back only if the coordinator part failed. Refused at the ledger, it left the level down for the rest of the process (three later tests saw no log lines). It now changes the level only once the ledger is made.
+
+The same repro after the fix: all eleven commands above (plus `backup check`, `restore`, `vouches`, `rewards report`, `practice_ledger make`, `rehearsal --local`) printed the problem with the `chmod go-w` fix and exit 2, and every file in `data/` kept its size and time. A report from the shared copy still worked. After the printed `chmod go-w`, `review` and `ledger_copy export` worked again.
+
+**Proof:** `tests/test_code_before_ledger.py`, 32 tests (fake problem lists, so they don't depend on this machine's folders): no ledger made, an existing one (and its folder) unchanged byte for byte, `sqlite3.connect` never called; 17 tool commands each exit 2 with one plain error, no traceback, no code shown, every file in the folder unchanged; `rehearsal --local` writes no report; a stranger's copy still opens, reports, `info` and `compare` with the door open; with the door shut the tools work and the check runs once; a refusal is asked again and never remembered as a pass; the local rehearsal puts the log level back. **28 of the 32 fail on 0.5.190's code** (the 4 that pass are the stranger's-copy ones and the list-length check). 17 deliberate breaks (the `Ledger()` backstop removed; `check_code` ignored; strangers' copies checked too; each of `workers`, `backup`, `incident`, `review`, `vouches`, `ledger_copy export`, `practice_ledger` unwired; `rewards` checking copies too or not catching the error; `rehearsal` not catching it; the printable refusal saying nothing; the "stopped before" words dropped; a refusal cached as a pass; the rehearsal turning the log level down before its ledger again), **17 caught**.
+
+**Limits:** the same as `code-files-v1`: code already planted has run once by the time any check runs, and it runs as you, so it could have read the ledger file itself; this stops our tools from making codes, backups and the published copy with that door open, and tells you, so you know to close it (and, if others really had access, treat the hidden tests and codes as seen: issue new tests, revoke unused codes). `rewards report` reads a file's copy header (through the hardened stranger's-copy path) before it knows whether the file is the live ledger. `ledger_format check` reads only the format number and doesn't check; `release verify` and the site checkers still don't (they read nothing secret). Guards against *other accounts*, not root or anything running as you. Nothing ran on a GPU.
+
 ## The code check comes before every key (0.5.190, `code-before-keys-v1`)
 
 Code audit, hundred-and-fourteenth pass: the limit `code-files-v1` has carried since 0.5.138 ("only the worker and coordinator check; the one-off operator tools don't"), and a gap in the coordinator itself that its docs didn't mention.
@@ -1996,7 +2029,7 @@ The same repro after the fix: `python -m app.signing` printed the problem and th
 
 **Proof:** `tests/test_code_before_keys.py`, 21 tests (fake problem lists, so they don't depend on this machine's folders): no key made or read, the coordinator stops before its key and lock and logs why, `app.signing`, `make-handover-key` (function and command), `rotate` (key, pending file and history untouched), `release keygen` and `sign`, `rewards report --sign` (nothing written), `check_operator_url`, `OperatorClient`, and `challenge_pool issue`, `submit send`, `rehearsal --url` with every network send made to fail the test; plus: keys still work with the door shut, the check runs once, and a refusal is asked again. **18 of the 21 fail on 0.5.189's code** (the 3 that pass are the door-shut ones). 7 deliberate breaks (key loader unwired; checked only for new keys; handover key unwired; coordinator unwired; operator tools unwired; `release keygen` not catching it; the "stopped before" words dropped), **7 caught**. One older test in `tests/test_code_files.py` now expects the coordinator to stop in `create_app()`; a new one keeps the start-of-serving check covered.
 
-**Limits:** the same as `code-files-v1`: code already planted has run once by the time any check runs, and it runs as you, so it could have read the key file itself; this stops our programs from *using* the key (or token) with that door open and tells you, so you know to close it and make new keys. Operator tools that open neither a private key nor the token (`ledger_copy`, `release verify`, `backup`, the checkers) still don't check. Guards against *other accounts*, not root or anything running as you. Nothing ran on a GPU.
+**Limits:** the same as `code-files-v1`: code already planted has run once by the time any check runs, and it runs as you, so it could have read the key file itself; this stops our programs from *using* the key (or token) with that door open and tells you, so you know to close it and make new keys. Operator tools that open neither a private key nor the token (`ledger_copy`, `release verify`, `backup`, the checkers) still don't check (since 0.5.191, `code-before-ledger-v1` above, the ones that open the operator's own ledger do). Guards against *other accounts*, not root or anything running as you. Nothing ran on a GPU.
 
 ## Shared libraries follow the code rules (0.5.189, `loaded-libs-v1`)
 

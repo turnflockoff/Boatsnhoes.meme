@@ -42,7 +42,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import config, ledger_clock, ledger_role
+from . import code_files, config, ledger_clock, ledger_role
 from .config import _int_env
 from .ledger import PAUSE_VERSION, Ledger
 from .screen import say_lines
@@ -92,6 +92,11 @@ def main(argv: list[str] | None = None) -> int:
     if not args.db.exists():
         # Never create an empty database here: a typo in --db would "pause" nothing.
         print(config.tool_ledger_missing(args.db, source), file=sys.stderr)
+        return 2
+    # `code-before-ledger-v1`: before any byte of the ledger is read.
+    refusal = code_files.ledger_refusal(args.db)
+    if refusal:
+        print(refusal, file=sys.stderr)
         return 2
     now = int(time.time())
     if args.cmd == "status":

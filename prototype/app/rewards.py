@@ -62,7 +62,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import json_file, ledger_clock, out_file
+from . import code_files, json_file, ledger_clock, out_file
 from .audit_policy import STRIKE_STATUSES
 from .ledger import SETTLEMENT, Ledger
 from .security import canonical_json, sha256_text
@@ -397,6 +397,10 @@ def main(argv: list[str] | None = None) -> int:
     from .ledger_copy import copy_info
     try:
         is_copy = copy_info(args.db) is not None
+        # `code-before-ledger-v1`: the operator's own ledger (or a backup) only once no
+        # other account can change this code; a stranger's copy is checked as before.
+        if not is_copy:
+            code_files.before_ledger(args.db)
         # `ledger-role-v1`: a backup (or a ledger a restore moved aside) is only read,
         # never written: a signature recorded there would never reach the coordinator.
         role = ledger_role.of_file(args.db)
@@ -408,6 +412,9 @@ def main(argv: list[str] | None = None) -> int:
         ledger = Ledger(args.db, untrusted=is_copy, read_only=not_live)
     except sqlite3.DatabaseError as exc:
         print(f"refusing to read {args.db}: {exc}", file=sys.stderr)
+        return 2
+    except code_files.CodeFilesError as exc:
+        print(f"error: {exc}", file=sys.stderr)
         return 2
     except ledger_role.NotLiveLedger as exc:
         print(f"refusing to sign: {exc}" if args.cmd == "report" and args.sign

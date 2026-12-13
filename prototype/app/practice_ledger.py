@@ -47,7 +47,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import config, ledger_clock, ledger_role
+from . import code_files, config, ledger_clock, ledger_role
 from .ledger import Ledger, NotEmptyLedger
 
 RULE = "practice-ledger-v1"
@@ -71,6 +71,11 @@ def main(argv: list[str] | None = None) -> int:
     status = sub.add_parser("status", help="say whether a ledger is a practice ledger")
     status.add_argument("--db", type=Path, required=True)
     args = parser.parse_args(argv)
+    # `code-before-ledger-v1`: before any byte of the ledger is read or a new one made.
+    refusal = code_files.ledger_refusal(args.db)
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 2
 
     if args.cmd == "status":
         if not args.db.exists():

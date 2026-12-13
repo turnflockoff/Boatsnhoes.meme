@@ -64,7 +64,7 @@ from typing import Any
 
 import httpx
 
-from app import out_file, schemas, tmp_dir
+from app import code_files, out_file, schemas, tmp_dir
 from app.operator_client import OperatorClient, check_operator_url
 from app.security import sha256_text
 from app.signing import fingerprint, parse_public_key
@@ -580,14 +580,16 @@ def local_coordinator() -> Iterator[tuple[httpx.Client, str, _Clock]]:
     # `tmp-dir-v1`: a temporary folder others can swap files in raises TmpDirError here,
     # before anything is made (and before the log level changes).
     with tmp_dir.private_dir("bnh-rehearsal-") as tmp:
-        quiet.setLevel(logging.ERROR)
         db = Path(tmp) / "rehearsal.sqlite3"
         # `practice-ledger-v1`: the throwaway ledger is a practice ledger like any other.
+        # `code-before-ledger-v1`: a refusal here comes before the log level changes too
+        # (until 0.5.191 the level was turned down first and never put back on an error).
         Ledger(db).mark_practice(int(clock()))
         settings = Settings(database_path=db,
                             operator_token=token, audit_rate=0.0, audit_rate_new=0.0,
                             audit_rate_suspect=0.0)
         try:
+            quiet.setLevel(logging.ERROR)
             # `browser-guard-v1`: the coordinator answers only to IP addresses, localhost and
             # ALLOWED_HOSTS, not to the test client's made-up name "testserver".
             with TestClient(create_app(settings, clock=clock),
@@ -658,7 +660,8 @@ def main(argv: list[str] | None = None) -> int:
         try:
             with local_coordinator() as (client, token, clock):
                 report = Rehearsal(client, token, now=clock, wait=clock.advance).run()
-        except tmp_dir.TmpDirError as exc:
+        # `code-before-ledger-v1`: the throwaway ledger and coordinator check the code first.
+        except (tmp_dir.TmpDirError, code_files.CodeFilesError) as exc:
             print(f"Refusing: {exc}", file=sys.stderr)
             return 2
     else:

@@ -5632,3 +5632,46 @@ The coordinator: `create_app()` returned with a **new signing key made and loade
 3. **Look for the side door.** One tool (`make-handover-key`) made its key without going through that function, so it needed its own check; a test that breaks the wiring proved it.
 4. **A test that fails for the wrong reason isn't proof.** The full run had one failure; it failed the same way on the old code, because of where this session put Python, not because of the change. Running it again from a folder the second account can reach showed that.
 5. **Error messages should say what didn't happen.** "So it stopped before opening the signing key coord.key" tells you the key wasn't touched by *this* tool, which is what you need to decide whether to make new keys.
+
+## 2026-12-13 — 0.5.191: The code check comes before the ledger (`code-before-ledger-v1`, code audit hundred-and-fifteenth pass)
+
+**Why this, this hour.** CI on 0.5.190 (`885b7a4`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, so this is another audit pass. It closes the limit 0.5.190 wrote down: "operator tools that open neither a private key nor the token (`ledger_copy`, `backup`, ...) still don't check". Those tools open the ledger, which holds every hidden test's answer and the enrollment codes, and one of them writes the copy that gets published.
+
+**Shown first (0.5.190)**, on a copy of the prototype in `/srv/bnh-repro` with `app/__pycache__` left open to other accounts (mode 777). `python -m app.code_files` named the problem, and then every ledger tool went ahead, exit 0, not a word:
+
+```
+$ python -m app.code_files
+1 problem(s) (code-files-v1):
+  - other users can add files to /srv/bnh-repro/prototype/app/__pycache__, ...
+$ python -m app.workers --db data/ledger.sqlite3 enroll --owner alice
+bnhe_<a new one-time code>                     # printed in full
+$ python -m app.backup make ...                # full backup written
+$ python -m app.incident ... pause --reason test   # PAUSED
+$ python -m app.review ...                     # held results read
+$ python -m app.ledger_copy export ... --out data/copy.sqlite3   # the copy meant for publishing
+```
+
+**What shipped**
+- `app/code_files.py`: `before_ledger()` (the check, "so it stopped before opening the ledger <name>") and `ledger_refusal()` (the same as one printable error for command-line tools).
+- `app/ledger.py`: `Ledger()` calls it first for every ledger that isn't a stranger's copy, before any byte is read (no file, lock or side file made). This is the backstop: a tool nobody wired up still can't open one. `check_code=False` only for the private, empty reference ledger `copy_guard` builds to compare copies against.
+- First-thing checks with one plain `error: ...` and exit 2 in `workers` (all commands), `backup make|check|restore`, `incident`, `review`, `vouches`, `ledger_copy export`, `rewards report` (live ledger or backup, not a copy), `practice_ledger`, and `rehearsal --local` (`Refusing: ...`).
+- Strangers' copies are not checked on purpose (`ledger_copy info|compare`, `rewards report|verify` on a copy, `publish_report check`): anyone may check a copy with any clone, and a copy holds nothing secret.
+- `app/rehearsal.py`: found by the first full test run. The local rehearsal turned the `bnh` log level down *before* making its ledger and only put it back if a later step failed; refused at the ledger, it left the level down, and three later tests in the same process saw no log lines. It now changes the level only once the ledger is made.
+- `tests/test_code_before_ledger.py` (new, 32 tests). Docs: prototype README section (the 0.5.190 limit points to it), `code_files` notes, TASKS (and the audit list), ROADMAP, changelog; version 0.5.191.
+
+**Proof**
+- Same repro after the fix: all of the above plus `backup check`, `backup restore`, `vouches`, `rewards report`, `practice_ledger make` and `rehearsal --local` printed the problem with its `chmod go-w` fix and exit 2; every file in `data/` kept its size and time. A report from the shared copy still worked. After the printed `chmod go-w`, `review` and `ledger_copy export` worked again.
+- **28 of the 32 new tests fail on 0.5.190's code**, for the right reason (ledger opened, code printed, files written). The 4 that pass are the "a stranger's copy still works" ones and the list-length check.
+- **Broke it on purpose 17 ways, 17 caught**: the `Ledger()` backstop removed; `check_code` ignored; strangers' copies checked too; each of `workers`, `backup`, `incident`, `review`, `vouches`, `ledger_copy export`, `practice_ledger` unwired; `rewards` checking copies too, or not catching the error; `rehearsal` not catching it; the printable refusal saying nothing; the "stopped before" words dropped; a refusal remembered as a pass; the rehearsal's log level turned down before its ledger again. (The "remembered as a pass" break was missed by the first version of the tests; a new test now opens the ledger three times with the door open.)
+- **Run as `nobody` too** (CI runs as an ordinary account): this file and 0.5.190's, 53 passed.
+- Lint (ruff): no new findings in the changed files (the older import-order notes in other files are unchanged in count).
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 5,009 passed, 17 skipped, 0 failed (11 m 22 s).** 32 more than 0.5.190's 4,977; the 17 skips are the real-Ubuntu-Mesa tests this machine can't run (CI runs them). The first full run had 3 failures (the rehearsal's log level, fixed above); this is the run after the fix.
+
+**Honest limits.** Code that was already planted has run once before any check, and it runs as you, so it could have read the ledger itself. This stops *our* tools from making codes, backups and the published copy while the door is open, and tells you, so you know to close it (and, if others really had access, treat the hidden tests and codes as seen: issue new tests, revoke unused codes). `rewards report` reads a file's copy header (through the hardened stranger's-copy path) before it knows whether the file is your live ledger. `ledger_format check`, `release verify` and the site checkers still don't check (they read nothing secret). Like every file rule, this protects you from other accounts, not root or programs running as you. No GPU ran here.
+
+**What you learned**
+1. **Secrets aren't only keys.** The ledger file is as sensitive as the signing key: it holds every hidden test's right answer. Anything that guards "before the key" should also guard "before the ledger".
+2. **One backstop plus clear front doors.** Putting the check inside `Ledger()` means a tool someone adds next year is covered automatically (it fails loudly). Checking again at the top of each tool turns that loud failure into one readable sentence instead of a wall of Python error text.
+3. **Know who the check is for.** Your own ledger needs it; a stranger's published copy doesn't, because checking someone else's copy is exactly what any member of the public should be able to do with any download.
+4. **Tests can lie by being too kind.** The first tests only ever checked "refused once". A deliberate break that remembered a refusal as a pass slipped through, so a new test asks three times in a row.
+5. **The full run finds what the focused run can't.** The new file passed on its own; only the whole suite showed that an early exit in the rehearsal left a setting changed for every later test. Changing the *order* of two lines fixed it.
