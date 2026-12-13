@@ -705,7 +705,10 @@ def keygen(out: Path, name: str) -> dict[str, str]:
     if repo is not None:
         raise ReleaseError(f"{out} is inside the git folder {repo}; keep signing keys out of "
                            "repositories (a USB stick or ~/bnh-private)")
-    signer = ManifestSigner.load_or_create(out)
+    try:
+        signer = ManifestSigner.load_or_create(out)
+    except SigningKeyError as exc:  # incl. `code-before-keys-v1`
+        raise ReleaseError(str(exc)) from None
     return {"name": name, "public_key": signer.public_key_hex,
             "fingerprint": signer.fingerprint}
 

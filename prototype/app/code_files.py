@@ -92,8 +92,13 @@ machine as seen. A library file replaced after it was loaded (`(deleted)` in the
 after a system update) can't be looked at and is skipped; library folders named inside
 other libraries (`RUNPATH`) are only checked once something from them is loaded. It guards against *other accounts*, not root or anything running as you.
 It runs at start only (about 0.2 s here, even for a Python with ~46,000 code files on
-its path), not before every job. Only the worker and coordinator check it, not the one-off
-operator tools. Windows keeps permissions differently; there nothing is checked.
+its path), not before every job. The worker and coordinator check it when they start, and
+since 0.5.190 (`code-before-keys-v1`) every program checks it before it opens a signing key
+(the coordinator's key or the offline handover key: `app.signing`, `key_rotation`, `release
+sign`, `rewards report --sign`, `workers`, and the coordinator before it loads or makes its
+key) or sends the operator token (`challenge_pool issue|issue-leads|reclaim`, `submit send`,
+`rehearsal --url`). Operator tools that open neither (reading a ledger copy, checking a
+release) don't. Windows keeps permissions differently; there nothing is checked.
 """
 from __future__ import annotations
 
@@ -533,18 +538,21 @@ def reason(found: list[str]) -> str:
 _ok_in_this_process = False
 
 
-def enforce(program: str) -> None:
+def enforce(program: str, stopped_before: str = "") -> None:
     """Raise CodeFilesError when other accounts can change code `program` runs. Checked
-    once per process: after one clean check, later calls return at once."""
+    once per process: after one clean check, later calls return at once.
+    `stopped_before` (`code-before-keys-v1`) names what the program didn't do because of
+    it, for programs where that isn't obvious ("opening the signing key ...")."""
     global _ok_in_this_process
     if _ok_in_this_process:
         return
     found = problems()
     if found:
+        before = f", so it stopped before {stopped_before}" if stopped_before else ""
         raise CodeFilesError(
-            f"other users on this machine can change code the {program} runs ({RULE}); "
-            f"code they put there may already have run once, so fix these, start again, "
-            f"and if others really had access, make new keys:\n{reason(found)}")
+            f"other users on this machine can change code the {program} runs ({RULE})"
+            f"{before}; code they put there may already have run once, so fix these, "
+            f"start again, and if others really had access, make new keys:\n{reason(found)}")
     _ok_in_this_process = True
 
 

@@ -355,11 +355,27 @@ def test_the_coordinator_does_not_start(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(code_files, "_ok_in_this_process", False)
     monkeypatch.setattr(code_files, "problems", lambda: ["other users can change /x"])
     db = tmp_path / "ledger.sqlite3"
+    # Since 0.5.190 (`code-before-keys-v1`) it stops in create_app(), before its key.
+    with pytest.raises(code_files.CodeFilesError):
+        create_app(Settings(database_path=db, operator_token="t" * 32,
+                            recheck_release_tick_seconds=0))
+    # It stopped before taking the ledger's coordinator lock.
+    assert not Path(str(db) + ".coordinator.lock").exists()
+
+
+def test_serving_still_checks_when_the_check_changes_after_create_app(monkeypatch,
+                                                                     tmp_path) -> None:
+    # The start-of-serving check stays: an app built earlier in the same process (or a
+    # clean answer remembered before the door opened, reset here) is checked again.
+    monkeypatch.setattr(code_files, "_ok_in_this_process", False)
+    monkeypatch.setattr(code_files, "problems", list)
+    db = tmp_path / "ledger.sqlite3"
     app = create_app(Settings(database_path=db, operator_token="t" * 32,
                               recheck_release_tick_seconds=0))
+    monkeypatch.setattr(code_files, "_ok_in_this_process", False)
+    monkeypatch.setattr(code_files, "problems", lambda: ["other users can change /x"])
     with pytest.raises(code_files.CodeFilesError), TestClient(app):
         pass
-    # It stopped before taking the ledger's coordinator lock.
     assert not Path(str(db) + ".coordinator.lock").exists()
 
 

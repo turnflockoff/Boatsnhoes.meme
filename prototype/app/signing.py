@@ -21,7 +21,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
-from . import secret_file
+from . import code_files, secret_file
 from .security import canonical_json
 
 SIGNATURE_PREFIX = "ed25519:"
@@ -31,6 +31,18 @@ SIGNATURE_HEX_LEN = 128  # 64 raw bytes
 
 class SigningKeyError(Exception):
     """The coordinator's signing key file is missing, unreadable, unsafe or invalid."""
+
+
+def check_code_before_key(path: str | Path) -> None:
+    """`code-before-keys-v1`: SigningKeyError when other accounts on this machine can change
+    the code this program runs (app/code_files.py), so no program opens, makes or signs
+    with a private key while that door is open. Every way into a private key goes through
+    here: ManifestSigner.load_or_create (and so load) and the key tools that generate one
+    (`key_rotation make-handover-key`)."""
+    try:
+        code_files.enforce("program", f"opening the signing key {Path(path).name}")
+    except code_files.CodeFilesError as exc:
+        raise SigningKeyError(str(exc)) from None
 
 
 def fingerprint(public_key_hex: str) -> str:
@@ -79,8 +91,13 @@ class ManifestSigner:
     @classmethod
     def load_or_create(cls, path: Path) -> ManifestSigner:
         """Load the key at `path`, or create it (readable by this user only) if absent.
-        Refuses a key file that other users on the machine can read."""
+        Refuses a key file that other users on the machine can read.
+        `code-before-keys-v1`: first, refuses when other accounts on this machine can change
+        the code this program runs (app/code_files.py), so no program opens, makes or signs
+        with a key while that door is open. Before 0.5.190 only the worker and coordinator
+        checked, and the coordinator only after it had loaded (or made) its key."""
         path = Path(path)
+        check_code_before_key(path)
         if not path.exists():
             key = Ed25519PrivateKey.generate()
             pem = key.private_bytes(serialization.Encoding.PEM,

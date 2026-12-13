@@ -61,8 +61,8 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from . import durable, key_lock, secret_file
-from .signing import ManifestSigner, SigningKeyError, fingerprint, parse_public_key, \
-    verify_manifest
+from .signing import ManifestSigner, SigningKeyError, check_code_before_key, fingerprint, \
+    parse_public_key, verify_manifest
 
 HISTORY_FORMAT = "bnh-key-history/1"
 ROTATION_PURPOSE = "bnh-coordinator-key-rotation/1"
@@ -350,6 +350,7 @@ def make_handover_key(out: Path, signing_key_path: Path) -> ManifestSigner:
     overwrite a file, and refuses the coordinator key's own folder: a key that sits next to
     the signing key is stolen together with it, which defeats the point."""
     out = Path(out)
+    check_code_before_key(out)  # `code-before-keys-v1`
     if out.resolve().parent == Path(signing_key_path).resolve().parent:
         raise SigningKeyError(f"{out.parent} also holds the coordinator signing key; put the "
                               "handover key somewhere offline (e.g. a USB stick) instead")

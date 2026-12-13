@@ -120,6 +120,14 @@ def create_app(settings: Settings | None = None,
     settings = settings or get_settings()
     if settings.points_table and dict(settings.points_table).keys() != tasks.EXECUTORS.keys():
         raise ValueError("points_table must list every task type exactly once")
+    # `code-before-keys-v1`: the code check comes before the key is loaded or made (before
+    # 0.5.190 it ran only when serving began, after this line had already opened the key).
+    try:
+        code_files.enforce("coordinator", "loading or making its signing key")
+    except code_files.CodeFilesError as exc:
+        log.error("coordinator not started", extra={"reason": str(exc),
+                                                    "rule": code_files.RULE})
+        raise
     # Threat model #9: only the coordinator holds the private key; workers get the public one.
     signer = ManifestSigner.load_or_create(settings.resolved_signing_key_path())
     # Planned rotations (app/key_rotation.py): the public handover chain must end on the key

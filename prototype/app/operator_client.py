@@ -37,7 +37,7 @@ from typing import Any, Callable
 
 import httpx
 
-from app import ca_file, net_route
+from app import ca_file, code_files, net_route
 from app.worker_guard import (MAX_RESPONSE_BYTES, RESPONSE_DEADLINE_SECONDS, CoordinatorError,
                               check_url, parse_json, read_limited, say)
 
@@ -69,7 +69,14 @@ class GuardedResponse(httpx.Response):
 def check_operator_url(url: str, allow_plain_http: bool = False) -> str:
     """`url` if the operator tools may send the token there, else ValueError (one line).
     `ca-file-v1`: for https, also refuses a certificate list (SSL_CERT_FILE/SSL_CERT_DIR)
-    other accounts can change (ca_file.CertFileError, a ValueError)."""
+    other accounts can change (ca_file.CertFileError, a ValueError).
+    `code-before-keys-v1`: first, refuses when other accounts on this machine can change
+    the code this tool runs (app/code_files.py; the ValueError then lists the problems,
+    one per line), before the token or any hidden-test answer leaves the machine."""
+    try:
+        code_files.enforce("operator tool", "sending the operator token or hidden tests")
+    except code_files.CodeFilesError as exc:
+        raise ValueError(str(exc)) from None
     try:
         checked = check_url(url, allow_plain_http)
     except CoordinatorError as exc:

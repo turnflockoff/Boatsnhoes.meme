@@ -5586,3 +5586,49 @@ Then, testing how the real loader reads the variable (a planted library in the c
 4. **Ask the running program, not the setting.** `/proc/self/maps` lists every file actually loaded as code, wherever it came from, so one check covers `LD_PRELOAD`, `LD_LIBRARY_PATH` and anything else, instead of guessing from settings.
 5. **The loader reads its settings once, at start.** Changing `os.environ` later doesn't change where it looks, so the check reads the start-up value from `/proc/self/environ` as well as the current one.
 6. **A full test run catches what a focused one can't.** A separate test makes sure every environment name the code reads is known; only the full suite ran it, and it rightly asked what `LD_LIBRARY_PATH` is.
+
+## 2026-12-13 — 0.5.190: The code check comes before every key (`code-before-keys-v1`, code audit hundred-and-fourteenth pass)
+
+**Why this, this hour.** CI on 0.5.189 (`295ea0c`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, so this is another audit pass. This time it closes a limit `code-files-v1` has written down since 0.5.138 ("only the worker and coordinator check; the one-off operator tools don't"), and while checking it, a gap in the coordinator its docs didn't mention.
+
+**Shown first (0.5.189)**, on a copy of the prototype in `/srv/bnh-repro` with `app/__pycache__` left open to other accounts (mode 777):
+
+```
+$ python -m app.code_files
+1 problem(s) (code-files-v1):
+  - other users can add files to /srv/bnh-repro/prototype/app/__pycache__, ...
+$ python -m app.signing --key-file /srv/bnh-repro/keys/coord.key
+public_key  abb42adb6de29fd548ce69653e99914db32227335a2d3a2e7358a3ab9271d3d8
+fingerprint ddc7-40a7-6598-2b11
+$ ls /srv/bnh-repro/keys
+coord.key
+```
+
+The coordinator: `create_app()` returned with a **new signing key made and loaded** (`signing key file made and loaded: True`), and only when serving began did it say `coordinator not started` (`CodeFilesError`). The docs said the check "stops before it reads keys"; for the coordinator that wasn't so. `key_rotation`, `release keygen`/`sign`, `rewards report --sign` and the tools that send the operator token (`challenge_pool`, `submit send`, `rehearsal --url`) never checked at all.
+
+**What shipped**
+- `app/signing.py`: `check_code_before_key()` runs the code check and turns a problem into the `SigningKeyError` every tool already prints. `ManifestSigner.load_or_create` (and so `load`) calls it before looking at the file.
+- `app/key_rotation.py`: `make-handover-key` makes its key without `load_or_create`, so it calls the check itself.
+- `app/main.py`: `create_app()` checks (with the coordinator's own message and log line) before loading or making the key. The start-of-serving check stays.
+- `app/operator_client.py`: `check_operator_url()`, which every token-sending tool calls before connecting, checks first.
+- `app/release.py`: `keygen` turns the error into a `ReleaseError` instead of a traceback.
+- `app/code_files.py`: `enforce()` takes `stopped_before=`, so messages say what was held back ("so it stopped before opening the signing key coord.key").
+- `tests/test_code_before_keys.py` (new, 21 tests); `tests/test_code_files.py`: the coordinator test now expects the stop in `create_app()`, plus one test that keeps the start-of-serving check covered.
+- Docs: prototype README section (older limit notes point to it), TASKS (and the audit list), ROADMAP, changelog; version 0.5.190.
+
+**Proof**
+- Same repro after the fix: `python -m app.signing` printed `error: other users on this machine can change code the program runs (code-files-v1), so it stopped before opening the signing key coord.key; ...` with the `chmod go-w` fix, and made no key. `create_app()` refused before the key (`key file made: False`). After the printed `chmod go-w`, the same command made the key.
+- **18 of the 21 new tests fail on 0.5.189's code**, for the right reason (key made or read, tokens' URL accepted); the 3 that pass are the "door shut, everything still works" ones.
+- **Broke it on purpose 7 ways, 7 caught**: key loader unwired; checked only for new keys (an existing one still read); handover key unwired; coordinator unwired; operator tools unwired; `release keygen` not catching it; the "stopped before" words dropped.
+- **Run as `nobody` too** (CI runs as an ordinary account): 52 passed, 2 root-only skipped.
+- No new lint findings in the changed files (ruff; the older import-order notes in `main.py`, `release.py`, `operator_client.py` and `key_rotation.py` were already there and are unchanged in count).
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 4,976 passed, 17 skipped, 1 failed (14 m 42 s).** The one failure, `test_pycache_prefix.py::test_a_cache_really_planted_by_nobody_runs_and_is_found`, fails the same way on 0.5.189's code: this session's venv was under `/root`, which `nobody` can't enter (`Permission denied: '/root/bnh-venv/bin/python'`). With a venv in `/opt` it passes (78 passed across that file, the new file and `test_code_files.py`). The 32 test files that read the docs, re-run after the doc edits: 902 passed, 3 skipped.
+
+**Honest limits.** Code that was already planted has run once before any check, and it runs as you, so it could have read the key file itself. This doesn't undo that; it stops our programs from *using* a key or the operator token while the door is open, and tells you, so you know to close it and make new keys. Operator tools that open neither a private key nor the token (`ledger_copy`, `release verify`, `backup`, the checkers) still don't check. Like every file rule, this protects you from other accounts, not root or programs running as you. No GPU ran here.
+
+**What you learned**
+1. **"Before" depends on where you put the check.** The coordinator did check, but in the step that starts serving, and the step before it had already opened the key. Putting a guard in the right *order* matters as much as having it.
+2. **Guard the door everyone walks through.** Instead of adding a check to eight tools one by one (and forgetting the ninth), it now sits in the one function every key goes through, plus the one URL check every token-sending tool already calls.
+3. **Look for the side door.** One tool (`make-handover-key`) made its key without going through that function, so it needed its own check; a test that breaks the wiring proved it.
+4. **A test that fails for the wrong reason isn't proof.** The full run had one failure; it failed the same way on the old code, because of where this session put Python, not because of the change. Running it again from a folder the second account can reach showed that.
+5. **Error messages should say what didn't happen.** "So it stopped before opening the signing key coord.key" tells you the key wasn't touched by *this* tool, which is what you need to decide whether to make new keys.
