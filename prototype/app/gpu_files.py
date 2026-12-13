@@ -141,6 +141,20 @@ the program on a GPU fault. Rule:
      llama-cli, and named in a note at worker start and by `python -m app.gpu_files`. They
      are debugging knobs a compute run doesn't need; use them with `gpu_run` instead.
 
+Which names a driver reads depends on the Mesa release on the rig, not the one on the machine
+that wrote this list (`mesa-names-v1`, 0.5.180). The list above was made from Mesa 25.2.8,
+but Ubuntu 22.04 shipped 22.0.1 (now 23.2.1), 24.04 shipped 24.0.5 and newer Ubuntu has
+26.x. Those spell the capture switch and its trigger file `RADV_THREAD_TRACE` /
+`RADV_THREAD_TRACE_TRIGGER` (21.2 to 24.0, "could not remove thread trace trigger file" right
+beside it), name a hang report file in `RADV_TRACE_FILE` (20.0, 21.2), use
+`/tmp/radv_server_<id>_<n>` names for `RADV_SECURE_COMPILE_THREADS` (20.0), and add
+`RADV_BVH_STATS_FILE`, `MESA_LOG_FILE_AUTO` (`/tmp/mesa_<name>_<pid>_XXXXXX.log`) and
+`MESA_GPU_TRACES` / `MESA_GPU_TRACEFILE` (RADV 26.2; other drivers since 23.2). On 0.5.179
+every one of them reached llama-cli. They are held back under rule 10 too, and
+`tests/mesa_survey/mesa_survey.json` records every `MESA_*` / `RADV_*` name in the Vulkan
+drivers of eight Ubuntu Mesa releases (20.0.4 to 26.2.8, package hashes included); a test
+fails until each name in it is held back, checked, or reviewed as harmless with a reason.
+
 Honest limits: this guards against *other accounts* on the rig, not against root or
 programs running as the rig's owner. A bare `library_path`, the default driver list and the
 system's own layer folders (`/etc/vulkan`, `/usr/share/vulkan`...) are root's files, which this
@@ -183,6 +197,15 @@ WRITES_FILES = frozenset({
     "MESA_SPIRV_DUMP_PATH", "MESA_SPIRV_FAIL_DUMP_PATH", "MESA_LOG_FILE",
     "MESA_VK_TRACE", "MESA_VK_TRACE_FRAME", "MESA_VK_TRACE_PER_SUBMIT", "MESA_VK_TRACE_TRIGGER",
     "RADV_TRAP_HANDLER", "RADV_TRAP_HANDLER_EXCP",
+    # mesa-names-v1 (0.5.180): the same jobs under the names of other Mesa releases Ubuntu
+    # ships (see tests/mesa_survey/mesa_survey.json). Older RADV (21.2-24.0) spells the capture
+    # settings RADV_THREAD_TRACE*, its trigger file deleted after use; RADV_TRACE_FILE (20.0,
+    # 21.2) names a hang report file; RADV_SECURE_COMPILE_THREADS (20.0) makes
+    # /tmp/radv_server_<id>_<n>; Mesa 26.2 adds RADV_BVH_STATS_FILE, MESA_LOG_FILE_AUTO
+    # (a log in /tmp) and, with 23.2+ RADV, MESA_GPU_TRACES / MESA_GPU_TRACEFILE (traces).
+    "RADV_THREAD_TRACE", "RADV_THREAD_TRACE_TRIGGER", "RADV_THREAD_TRACE_PIPELINE",
+    "RADV_TRACE_FILE", "RADV_SECURE_COMPILE_THREADS", "RADV_BVH_STATS_FILE",
+    "MESA_LOG_FILE_AUTO", "MESA_GPU_TRACES", "MESA_GPU_TRACEFILE",
 })
 HELD_BACK = READS_FILES | WRITES_FILES
 

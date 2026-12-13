@@ -1276,17 +1276,199 @@ def test_settings_that_write_files_never_reach_llama_cli() -> None:
         assert gpu_files.held_back_rule(name) == "gpu-files-v1"
 
 
-_RADV_LIB = Path("/usr/lib/x86_64-linux-gnu/libvulkan_radeon.so")
+# -- mesa-names-v1: every MESA_/RADV_ name in eight Ubuntu Mesa releases has been looked at ----
+
+_DATA = Path(__file__).parent / "mesa_survey"
+_SURVEY = json.loads((_DATA / "mesa_survey.json").read_text(encoding="utf-8"))
+_SYSTEM_LIBS = Path("/usr/lib/x86_64-linux-gnu")
 
 
-@pytest.mark.skipif(not _RADV_LIB.is_file(), reason="needs Mesa's RADV driver library")
-def test_every_write_setting_is_one_the_real_driver_reads() -> None:
-    """A misspelled name would hold back nothing; every one is in the driver's own strings.
-    (Three of the older read-side names aren't in Mesa 25.2.8's RADV: kept, as other Mesa
-    releases and drivers read them, and holding back an unused name costs nothing.)"""
-    names = set(_RADV_LIB.read_bytes().split(b"\0"))
-    missing = [n for n in sorted(gpu_files.WRITES_FILES) if n.encode() not in names]
-    assert missing == [], missing
+def _survey_tool():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("make_mesa_survey", _DATA / "make_mesa_survey.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+# Names in the drivers' text that are not settings at all: shader stage and primitive names.
+_NOT_SETTINGS_PREFIX = ("MESA_PRIM_",)
+_STAGES = {f"MESA_SHADER_{s}" for s in (
+    "ANY_HIT", "CALLABLE", "CLOSEST_HIT", "COMPUTE", "FRAGMENT", "GEOMETRY", "INTERSECTION",
+    "KERNEL", "MESH", "MISS", "RAYGEN", "TASK", "TESS_CTRL", "TESS_EVAL", "VERTEX")}
+_CACHE_TUNING = "tunes the shader cache, which lives in the folder rules 4 and 7 check"
+_CAPTURE_TUNING = "tunes a capture, which needs a capture switch (held back) to do anything"
+_NO_FILE = "changes how the driver works; names no file and writes none"
+# Passed to llama-cli on purpose, each looked at by hand (0.5.180). Reasons are short; a name
+# that turns out to read or write files moves to gpu_files.HELD_BACK.
+REVIEWED = {
+    "MESA_DB": "the cache database's file marker in the driver's text, not a setting",
+    "MESA_DEBUG": "debug flags; output goes to stderr",
+    "MESA_DISK_CACHE_COMBINE_RW_WITH_RO_FOZ": _CACHE_TUNING,
+    "MESA_DISK_CACHE_DATABASE": _CACHE_TUNING,
+    "MESA_DISK_CACHE_DATABASE_EVICTION_SCORE_2X_PERIOD": _CACHE_TUNING,
+    "MESA_DISK_CACHE_DATABASE_NUM_PARTS": _CACHE_TUNING,
+    "MESA_DISK_CACHE_MULTI_FILE": _CACHE_TUNING,
+    "MESA_DISK_CACHE_SINGLE_FILE": _CACHE_TUNING,
+    "MESA_GLSL_CACHE_DISABLE": "switches the shader cache off",
+    "MESA_GLSL_CACHE_MAX_SIZE": _CACHE_TUNING,
+    "MESA_SHADER_CACHE_MAX_SIZE": _CACHE_TUNING,
+    "MESA_SHADER_CACHE_SHOW_STATS": "prints cache counts to stderr",
+    "MESA_DRICONF_EXECUTABLE_OVERRIDE": "picks which program's part of the checked ~/.drirc applies",
+    "MESA_PROCESS_NAME": "the program name the checked ~/.drirc is matched against",
+    "MESA_LOADER_DRIVER_OVERRIDE": "a driver name, looked up in the system's own (root's) folder",
+    "MESA_LOG": "picks log outputs (stderr, syslog); a log file only through the held-back names",
+    "MESA_LOG_LEVEL": "how much Mesa logs",
+    "MESA_LOG_PREFIX": "how Mesa's log lines start",
+    "MESA_GLSL_DISABLE_IO_OPT": "a shader compiler switch",
+    "MESA_SPIRV_DEBUG": "shader compiler debug output to stderr",
+    "MESA_SPIRV_FORCE_UNSTRUCTURED": "a shader compiler switch",
+    "MESA_HW_ACCEL_SELECT": "which device (card or CPU) is picked; no file",
+    "MESA_VK_DEVICE_SELECT": "which card is listed first; no file",
+    "MESA_VK_DEVICE_SELECT_DEBUG": "lists the cards on stderr",
+    "MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE": "which card is listed first; no file",
+    "MESA_VK_ABORT_ON_DEVICE_LOSS": "stops llama-cli when the card is lost (the job fails)",
+    "MESA_VK_DYNAMIC_ATTACHMENT_FEEDBACK_LOOP_ENABLE": _NO_FILE,
+    "MESA_VK_ENABLE_SUBMIT_THREAD": _NO_FILE,
+    "MESA_VK_IGNORE_CONFORMANCE_WARNING": _NO_FILE,
+    "MESA_VK_MAX_TIMEOUT": _NO_FILE,
+    "MESA_VK_VALIDATE_SHADER_BINARIES": _NO_FILE,
+    "MESA_VK_VERSION_OVERRIDE": _NO_FILE,
+    "MESA_VK_WSI_DEBUG": "window/display output, which llama-cli doesn't use",
+    "MESA_VK_WSI_HEADLESS_SWAPCHAIN": "window/display output, which llama-cli doesn't use",
+    "MESA_VK_WSI_PRESENT_MODE": "window/display output, which llama-cli doesn't use",
+    "RADV_DEBUG": "flag list, mostly workarounds; `hang` dumps go under the checked HOME",
+    "RADV_PERFTEST": "flag list of optional features",
+    "RADV_EXPERIMENTAL": "flag list of optional features",
+    "RADV_FORCE_FAMILY": _NO_FILE,
+    "RADV_FORCE_VRS": _NO_FILE,
+    "RADV_TEX_ANISO": _NO_FILE,
+    "RADV_QUEUE_DISABLE": _NO_FILE,
+    "RADV_PROFILE_PSTATE": _NO_FILE,
+    "RADV_PRINTF_BUFFER_SIZE": _NO_FILE,
+    "RADV_CACHE_COUNTERS_BUFFER_SIZE": _CAPTURE_TUNING,
+    "RADV_GPU_TRACEPOINT": "picks trace points; output only through MESA_GPU_TRACES (held back)",
+    "RADV_THREAD_TRACE_BUFFER_SIZE": _CAPTURE_TUNING,
+    "RADV_THREAD_TRACE_CACHE_COUNTERS": _CAPTURE_TUNING,
+    "RADV_THREAD_TRACE_INSTRUCTION_TIMING": _CAPTURE_TUNING,
+    "RADV_THREAD_TRACE_INSTRUCTION_TIMING_SE_MASK": _CAPTURE_TUNING,
+    "RADV_THREAD_TRACE_QUEUE_EVENTS": _CAPTURE_TUNING,
+    "RADV_RRA_TRACE_COPY_AFTER_BUILD": _CAPTURE_TUNING,
+    "RADV_RRA_TRACE_HISTORY_SIZE": _CAPTURE_TUNING,
+    "RADV_RRA_TRACE_RESOLUTION_SCALE": _CAPTURE_TUNING,
+    "RADV_RRA_TRACE_VALIDATE": _CAPTURE_TUNING,
+}
+# Held back although no surveyed Vulkan driver has it: Mesa's OpenGL library reads it, and
+# holding back an unused name costs nothing.
+_HELD_BACK_NOT_IN_VULKAN = {"MESA_SHADER_READ_PATH"}
+
+
+def _unreviewed(names) -> list[str]:
+    checked = {*gpu_files.HELD_BACK, *gpu_files.CACHE_VARS, gpu_files.CACHE_OFF_VAR}
+    return sorted(n for n in names
+                  if n not in checked and n not in REVIEWED and n not in _STAGES
+                  and not n.startswith(_NOT_SETTINGS_PREFIX))
+
+
+def test_every_name_in_eight_mesa_releases_has_been_looked_at() -> None:
+    """Fails when a new survey finds a name nobody has looked at: hold it back or review it."""
+    assert _unreviewed(_SURVEY["names"]) == []
+
+
+def test_every_held_back_or_reviewed_name_is_a_real_one() -> None:
+    """A misspelled name would hold back (or excuse) nothing; each is in some release's driver."""
+    names = set(_SURVEY["names"])
+    assert sorted(gpu_files.HELD_BACK - names - _HELD_BACK_NOT_IN_VULKAN) == []
+    assert sorted(set(REVIEWED) - names) == []
+    assert not set(REVIEWED) & gpu_files.HELD_BACK
+    assert all(REVIEWED.values())
+    # "Not a setting" covers stage and primitive names only, never a name that is one.
+    looked_at = {*gpu_files.HELD_BACK, *REVIEWED, *gpu_files.CACHE_VARS, gpu_files.CACHE_OFF_VAR}
+    assert [n for n in looked_at if n in _STAGES or n.startswith(_NOT_SETTINGS_PREFIX)] == []
+
+
+def test_the_survey_says_where_each_name_came_from() -> None:
+    assert _SURVEY["format"] == "bnh-mesa-survey/1"
+    releases = list(_SURVEY["packages"])
+    assert releases == ["20.0.4", "21.2.6", "22.0.1", "23.2.1", "24.0.5", "25.0.3", "25.2.8",
+                        "26.2.8"]
+    for release, pkg in _SURVEY["packages"].items():
+        assert pkg["deb"].startswith(f"mesa-vulkan-drivers_{release}-")
+        assert len(pkg["sha256"]) == 64 and int(pkg["sha256"], 16) >= 0
+        assert "libvulkan_radeon.so" in pkg["libraries"]
+    for name, seen in _SURVEY["names"].items():
+        assert seen and set(seen) <= set(releases), name
+    # Why this pass exists: the older spelling is in what Ubuntu 22.04 and 24.04 shipped, and
+    # not in the 25.2.8 the earlier list was made from.
+    trigger = _SURVEY["names"]["RADV_THREAD_TRACE_TRIGGER"]
+    assert "23.2.1" in trigger and "24.0.5" in trigger and "25.2.8" not in trigger
+    assert _SURVEY["names"]["MESA_GPU_TRACEFILE"][-1] == "26.2.8"
+
+
+def _installed_mesa_libs() -> list[Path]:
+    return sorted(lib for g in _survey_tool().LIB_GLOBS for lib in _SYSTEM_LIBS.glob(g))
+
+
+@pytest.mark.skipif(not _installed_mesa_libs(), reason="needs Mesa's Vulkan drivers")
+def test_every_name_in_the_installed_drivers_has_been_looked_at() -> None:
+    """The same check against whatever Mesa this machine has (CI's runner, a rig)."""
+    tool = _survey_tool()
+    names = set().union(*(tool.names_in(lib) for lib in _installed_mesa_libs()))
+    assert names, "no setting names found: the reader is broken"
+    assert _unreviewed(names) == []
+
+
+def test_the_survey_reader_finds_names_after_binary_bytes(tmp_path: Path) -> None:
+    """A plain split on NUL missed RADV_THREAD_TRACE_PIPELINE in 21.2.6."""
+    lib = tmp_path / "libvulkan_test.so"
+    lib.write_bytes(b"\x01T$xE1\x8fRADV_AFTER_BYTES\0MESA_PLAIN\0xMESA_INSIDE_A_WORD\0"
+                    b"RADV_no_lower\0 MESA_AFTER_SPACE\0MESA_NOT_ENDED")
+    assert _survey_tool().names_in(lib) == {"RADV_AFTER_BYTES", "MESA_PLAIN", "MESA_AFTER_SPACE"}
+
+
+def test_the_survey_tool_records_packages_and_releases(tmp_path: Path) -> None:
+    debs = _folder(tmp_path / "debs")
+    for release, text in (("24.0.5", b"RADV_OLD\0MESA_BOTH\0"), ("25.2.8", b"MESA_BOTH\0")):
+        (debs / f"mesa-vulkan-drivers_{release}-1_amd64.deb").write_bytes(release.encode())
+        lib_dir = tmp_path / "x" / release / "usr/lib/x86_64-linux-gnu"
+        lib_dir.mkdir(parents=True)
+        (lib_dir / "libvulkan_radeon.so").write_bytes(text)
+        (lib_dir / "libunrelated.so").write_bytes(b"MESA_NOT_A_DRIVER\0")
+    # Mesa's own layers are loaded into llama-cli too (device select is an implicit layer).
+    layer = tmp_path / "x/25.2.8/usr/lib/x86_64-linux-gnu/libVkLayer_MESA_device_select.so"
+    layer.write_bytes(b"MESA_IN_LAYER\0")
+    out = _survey_tool().survey(debs, tmp_path / "x")
+    assert out["names"] == {"MESA_BOTH": ["24.0.5", "25.2.8"], "MESA_IN_LAYER": ["25.2.8"],
+                            "RADV_OLD": ["24.0.5"]}
+    assert out["packages"]["24.0.5"]["libraries"] == ["libvulkan_radeon.so"]
+    assert len(out["packages"]["25.2.8"]["sha256"]) == 64
+
+
+_OTHER_RELEASE_NAMES = ("RADV_THREAD_TRACE", "RADV_THREAD_TRACE_TRIGGER",
+                        "RADV_THREAD_TRACE_PIPELINE", "RADV_TRACE_FILE",
+                        "RADV_SECURE_COMPILE_THREADS", "RADV_BVH_STATS_FILE",
+                        "MESA_LOG_FILE_AUTO", "MESA_GPU_TRACES", "MESA_GPU_TRACEFILE")
+
+
+@pytest.mark.parametrize("name", _OTHER_RELEASE_NAMES)
+def test_other_releases_write_settings_never_reach_llama_cli(name: str) -> None:
+    """On 0.5.179 each of these reached llama-cli: Mesa 25.2.8 doesn't read them, the Mesa
+    releases Ubuntu 20.04-24.04 shipped (or 26.x) do."""
+    env = {name: "/tmp/shared/x", "PATH": "/bin", "RADV_PERFTEST": "x"}
+    child = llm_runner.child_env(llm_runner.config_from_env({}), env)
+    assert name not in child and child["RADV_PERFTEST"] == "x"
+    assert gpu_files.held_back(env) == [name]
+    assert gpu_files.held_back_rule(name) == "gpu-writes-v1"
+
+
+def test_an_older_release_trigger_file_is_noted_at_start_not_refused(
+        rig: dict[str, Path], monkeypatch: pytest.MonkeyPatch, base: Path) -> None:
+    monkeypatch.setenv("RADV_THREAD_TRACE_TRIGGER", str(base / "shared" / "trigger"))
+    assert demo_worker.run_file_notes() == [
+        "RADV_THREAD_TRACE_TRIGGER is set but is never passed to llama-cli (gpu-writes-v1)."]
+    assert _executor().available()[0]
+    assert _executor().execute(PAYLOAD) == "The Salty Hoe"
 
 
 def test_a_write_setting_is_noted_at_start_not_refused(

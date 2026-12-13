@@ -1,0 +1,894 @@
+{
+ "format": "bnh-mesa-survey/1",
+ "source": "http://archive.ubuntu.com/ubuntu/pool/main/m/mesa/",
+ "packages": {
+  "20.0.4": {
+   "deb": "mesa-vulkan-drivers_20.0.4-2ubuntu1_amd64.deb",
+   "sha256": "027ea2a16b9177a17fa8e4fab0140fdc27173cf2c77fabd7fc3739fc03ac77dd",
+   "libraries": [
+    "libVkLayer_MESA_overlay.so",
+    "libvulkan_intel.so",
+    "libvulkan_radeon.so"
+   ]
+  },
+  "21.2.6": {
+   "deb": "mesa-vulkan-drivers_21.2.6-0ubuntu0.1~20.04.2_amd64.deb",
+   "sha256": "0064c6eae52e66404ee72793de0ddc08e631d40430e23e739bb24e0a6c3c1a94",
+   "libraries": [
+    "libVkLayer_MESA_device_select.so",
+    "libVkLayer_MESA_overlay.so",
+    "libvulkan_intel.so",
+    "libvulkan_lvp.so",
+    "libvulkan_radeon.so"
+   ]
+  },
+  "22.0.1": {
+   "deb": "mesa-vulkan-drivers_22.0.1-1ubuntu2_amd64.deb",
+   "sha256": "c1bef11fcb446904872413dff85e605e7528da34a9eb8426133af76aad6c6a63",
+   "libraries": [
+    "libVkLayer_MESA_device_select.so",
+    "libVkLayer_MESA_overlay.so",
+    "libvulkan_intel.so",
+    "libvulkan_lvp.so",
+    "libvulkan_radeon.so"
+   ]
+  },
+  "23.2.1": {
+   "deb": "mesa-vulkan-drivers_23.2.1-1ubuntu3.1~22.04.4_amd64.deb",
+   "sha256": "f863c419ffafef9a83bfb8c67363f0798ea39e11da7c12766613e493dd643ca8",
+   "libraries": [
+    "libVkLayer_MESA_device_select.so",
+    "libVkLayer_MESA_overlay.so",
+    "libvulkan_intel.so",
+    "libvulkan_intel_hasvk.so",
+    "libvulkan_lvp.so",
+    "libvulkan_radeon.so",
+    "libvulkan_virtio.so"
+   ]
+  },
+  "24.0.5": {
+   "deb": "mesa-vulkan-drivers_24.0.5-1ubuntu1_amd64.deb",
+   "sha256": "46cb5118b2d767ce30e9bddba1602265317e097c9668e5cbfa4102c061d3f126",
+   "libraries": [
+    "libVkLayer_MESA_device_select.so",
+    "libVkLayer_MESA_overlay.so",
+    "libvulkan_intel.so",
+    "libvulkan_intel_hasvk.so",
+    "libvulkan_lvp.so",
+    "libvulkan_radeon.so",
+    "libvulkan_virtio.so"
+   ]
+  },
+  "25.0.3": {
+   "deb": "mesa-vulkan-drivers_25.0.3-1ubuntu2_amd64.deb",
+   "sha256": "59e9a5dd2ec7954e24d863776e0b6798f7a7259d43314cc8f781752a2b971257",
+   "libraries": [
+    "libVkLayer_MESA_device_select.so",
+    "libVkLayer_MESA_overlay.so",
+    "libvulkan_gfxstream.so",
+    "libvulkan_intel.so",
+    "libvulkan_intel_hasvk.so",
+    "libvulkan_lvp.so",
+    "libvulkan_nouveau.so",
+    "libvulkan_radeon.so",
+    "libvulkan_virtio.so"
+   ]
+  },
+  "25.2.8": {
+   "deb": "mesa-vulkan-drivers_25.2.8-0ubuntu0.24.04.5_amd64.deb",
+   "sha256": "899f3708357e1cec871de41f34ab62303ea003f1fff2a41999b792af5e09e065",
+   "libraries": [
+    "libVkLayer_MESA_device_select.so",
+    "libVkLayer_MESA_overlay.so",
+    "libvulkan_asahi.so",
+    "libvulkan_gfxstream.so",
+    "libvulkan_intel.so",
+    "libvulkan_intel_hasvk.so",
+    "libvulkan_lvp.so",
+    "libvulkan_nouveau.so",
+    "libvulkan_radeon.so",
+    "libvulkan_virtio.so"
+   ]
+  },
+  "26.2.8": {
+   "deb": "mesa-vulkan-drivers_26.2.8-2ubuntu1_amd64.deb",
+   "sha256": "cd6eefedb60f501b27849faa44b5d821af1ccc6b9e325d7dd8ac3e5a9697e153",
+   "libraries": [
+    "libVkLayer_MESA_anti_lag.so",
+    "libVkLayer_MESA_device_select.so",
+    "libVkLayer_MESA_overlay.so",
+    "libVkLayer_MESA_screenshot.so",
+    "libvulkan_asahi.so",
+    "libvulkan_freedreno.so",
+    "libvulkan_gfxstream.so",
+    "libvulkan_intel.so",
+    "libvulkan_intel_hasvk.so",
+    "libvulkan_lvp.so",
+    "libvulkan_nouveau.so",
+    "libvulkan_radeon.so",
+    "libvulkan_virtio.so"
+   ]
+  }
+ },
+ "names": {
+  "MESA_DB": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_DEBUG": [
+   "20.0.4",
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_DISK_CACHE_COMBINE_RW_WITH_RO_FOZ": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_DISK_CACHE_DATABASE": [
+   "23.2.1",
+   "24.0.5",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_DISK_CACHE_DATABASE_EVICTION_SCORE_2X_PERIOD": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_DISK_CACHE_DATABASE_NUM_PARTS": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_DISK_CACHE_MULTI_FILE": [
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_DISK_CACHE_READ_ONLY_FOZ_DBS": [
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_DISK_CACHE_READ_ONLY_FOZ_DBS_DYNAMIC_LIST": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_DISK_CACHE_SINGLE_FILE": [
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_DRICONF_EXECUTABLE_OVERRIDE": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_GLSL_CACHE_DIR": [
+   "20.0.4",
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_GLSL_CACHE_DISABLE": [
+   "20.0.4",
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_GLSL_CACHE_MAX_SIZE": [
+   "20.0.4",
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_GLSL_DISABLE_IO_OPT": [
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_GPU_TRACEFILE": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_GPU_TRACES": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_HW_ACCEL_SELECT": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_LOADER_DRIVER_OVERRIDE": [
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_LOG": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_LOG_FILE": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_LOG_FILE_AUTO": [
+   "26.2.8"
+  ],
+  "MESA_LOG_LEVEL": [
+   "26.2.8"
+  ],
+  "MESA_LOG_PREFIX": [
+   "26.2.8"
+  ],
+  "MESA_PRIM_LINES": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_PRIM_LINES_ADJACENCY": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_PRIM_LINE_LOOP": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_PRIM_LINE_STRIP": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_PRIM_LINE_STRIP_ADJACENCY": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_PRIM_PATCHES": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_PRIM_POINTS": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_PRIM_POLYGON": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_PRIM_QUADS": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_PRIM_QUAD_STRIP": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_PRIM_TRIANGLES": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_PRIM_TRIANGLES_ADJACENCY": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_PRIM_TRIANGLE_FAN": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_PRIM_TRIANGLE_STRIP": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_PRIM_TRIANGLE_STRIP_ADJACENCY": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_PROCESS_NAME": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SHADER_ANY_HIT": [
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SHADER_CACHE_DIR": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SHADER_CACHE_DISABLE": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SHADER_CACHE_MAX_SIZE": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SHADER_CACHE_SHOW_STATS": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SHADER_CALLABLE": [
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SHADER_CLOSEST_HIT": [
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SHADER_COMPUTE": [
+   "20.0.4",
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SHADER_FRAGMENT": [
+   "20.0.4",
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SHADER_GEOMETRY": [
+   "20.0.4",
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SHADER_INTERSECTION": [
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SHADER_KERNEL": [
+   "20.0.4",
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SHADER_MESH": [
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SHADER_MISS": [
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SHADER_RAYGEN": [
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SHADER_TASK": [
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SHADER_TESS_CTRL": [
+   "20.0.4",
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SHADER_TESS_EVAL": [
+   "20.0.4",
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SHADER_VERTEX": [
+   "20.0.4",
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SPIRV_DEBUG": [
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SPIRV_DUMP_PATH": [
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SPIRV_FAIL_DUMP_PATH": [
+   "20.0.4",
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SPIRV_FORCE_UNSTRUCTURED": [
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_SPIRV_READ_PATH": [
+   "26.2.8"
+  ],
+  "MESA_VK_ABORT_ON_DEVICE_LOSS": [
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_VK_DEVICE_SELECT": [
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_VK_DEVICE_SELECT_DEBUG": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_VK_DYNAMIC_ATTACHMENT_FEEDBACK_LOOP_ENABLE": [
+   "26.2.8"
+  ],
+  "MESA_VK_ENABLE_SUBMIT_THREAD": [
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_VK_IGNORE_CONFORMANCE_WARNING": [
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_VK_MAX_TIMEOUT": [
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_VK_TRACE": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_VK_TRACE_FRAME": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_VK_TRACE_PER_SUBMIT": [
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_VK_TRACE_TRIGGER": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_VK_VALIDATE_SHADER_BINARIES": [
+   "26.2.8"
+  ],
+  "MESA_VK_VERSION_OVERRIDE": [
+   "20.0.4",
+   "21.2.6",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_VK_WSI_DEBUG": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_VK_WSI_HEADLESS_SWAPCHAIN": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "MESA_VK_WSI_PRESENT_MODE": [
+   "20.0.4",
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "RADV_BVH_STATS_FILE": [
+   "26.2.8"
+  ],
+  "RADV_CACHE_COUNTERS_BUFFER_SIZE": [
+   "26.2.8"
+  ],
+  "RADV_DEBUG": [
+   "20.0.4",
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "RADV_EXPERIMENTAL": [
+   "26.2.8"
+  ],
+  "RADV_FORCE_FAMILY": [
+   "20.0.4",
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8"
+  ],
+  "RADV_FORCE_VRS": [
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "RADV_FORCE_VRS_CONFIG_FILE": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "RADV_GPU_TRACEPOINT": [
+   "26.2.8"
+  ],
+  "RADV_PERFTEST": [
+   "20.0.4",
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "RADV_PRINTF_BUFFER_SIZE": [
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "RADV_PROFILE_PSTATE": [
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "RADV_QUEUE_DISABLE": [
+   "26.2.8"
+  ],
+  "RADV_RRA_TRACE_COPY_AFTER_BUILD": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "RADV_RRA_TRACE_HISTORY_SIZE": [
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "RADV_RRA_TRACE_RESOLUTION_SCALE": [
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "RADV_RRA_TRACE_VALIDATE": [
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "RADV_SECURE_COMPILE_THREADS": [
+   "20.0.4"
+  ],
+  "RADV_SPM_COUNTERS_CONFIG": [
+   "26.2.8"
+  ],
+  "RADV_TEX_ANISO": [
+   "20.0.4",
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "RADV_THREAD_TRACE": [
+   "21.2.6",
+   "22.0.1"
+  ],
+  "RADV_THREAD_TRACE_BUFFER_SIZE": [
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8"
+  ],
+  "RADV_THREAD_TRACE_CACHE_COUNTERS": [
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "RADV_THREAD_TRACE_INSTRUCTION_TIMING": [
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "RADV_THREAD_TRACE_INSTRUCTION_TIMING_SE_MASK": [
+   "26.2.8"
+  ],
+  "RADV_THREAD_TRACE_PIPELINE": [
+   "21.2.6"
+  ],
+  "RADV_THREAD_TRACE_QUEUE_EVENTS": [
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "RADV_THREAD_TRACE_TRIGGER": [
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5"
+  ],
+  "RADV_TRACE_FILE": [
+   "20.0.4",
+   "21.2.6"
+  ],
+  "RADV_TRAP_HANDLER": [
+   "21.2.6",
+   "22.0.1",
+   "23.2.1",
+   "24.0.5",
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ],
+  "RADV_TRAP_HANDLER_EXCP": [
+   "25.0.3",
+   "25.2.8",
+   "26.2.8"
+  ]
+ }
+}

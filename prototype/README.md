@@ -1967,6 +1967,31 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## The held-back list covers the Mesa a rig really runs, not just this machine's (0.5.180, `mesa-names-v1`)
+
+Code audit, hundred-and-fourth pass. llama-cli gets every `MESA_*` and `RADV_*` setting except the ones `app/gpu_files.py` holds back, and that list was made by reading the names in **one** Mesa release (25.2.8, the one installed here). A rig runs whatever its Ubuntu ships: 22.04 shipped Mesa 22.0.1 (now 23.2.1), 24.04 shipped 24.0.5, newer Ubuntu has 26.x. Older and newer releases spell the same debugging jobs differently, and on 0.5.179 every one of these reached llama-cli:
+
+- `RADV_THREAD_TRACE`, `RADV_THREAD_TRACE_TRIGGER`, `RADV_THREAD_TRACE_PIPELINE`: the capture switch and its trigger file under their names in Mesa 21.2 to 24.0 (`RADV_THREAD_TRACE_TRIGGER` is in the 23.2.1 and 24.0.5 drivers, right beside "could not remove thread trace trigger file"); captures go to `/tmp/<program>_<date>_<time>.rgp`. 0.5.179 held back only the newer `MESA_VK_TRACE_TRIGGER`.
+- `RADV_TRACE_FILE` (20.0, 21.2): a GPU hang report written to the file it names.
+- `RADV_SECURE_COMPILE_THREADS` (20.0): files at `/tmp/radv_server_<id>_<n>`, names anyone can work out.
+- `RADV_BVH_STATS_FILE` (26.2): a statistics file it names.
+- `MESA_GPU_TRACES` / `MESA_GPU_TRACEFILE` (RADV 26.2; Intel and Freedreno since 23.2): GPU trace output, to the file the second one names.
+- `MESA_LOG_FILE_AUTO` (26.2): Mesa's log to `/tmp/mesa_<name>_<pid>_XXXXXX.log`.
+
+All nine are now held back like the others (`WRITES_FILES`, noted at start as `gpu-writes-v1`, never refused). More useful for later: **`tests/mesa_survey/mesa_survey.json`** lists every `MESA_*` / `RADV_*` name in the Vulkan drivers and Mesa layers of **eight Ubuntu Mesa releases** (20.0.4, 21.2.6, 22.0.1, 23.2.1, 24.0.5, 25.0.3, 25.2.8, 26.2.8; 111 names), with the package each came from and its sha256. `tests/test_gpu_files.py` keeps a short reason for each of the 55 names that still pass (30 more are shader-stage and primitive names, not settings) (cache tuning, capture tuning, card choice, stderr output...) and **fails when a name is neither held back, checked nor reviewed**, in the survey or in the Mesa drivers installed on the machine running the tests (CI, a rig). So the next Mesa release that adds a file setting fails the tests until someone looks at it, instead of slipping through.
+
+To redo the survey (reads files, never loads or runs them):
+
+```
+curl -sO http://archive.ubuntu.com/ubuntu/pool/main/m/mesa/mesa-vulkan-drivers_<version>_amd64.deb
+dpkg-deb -x mesa-vulkan-drivers_<version>_amd64.deb unpacked/<release>
+python -I tests/mesa_survey/make_mesa_survey.py <folder with the .deb files> unpacked > tests/mesa_survey/mesa_survey.json
+```
+
+**Proof:** **16 new tests** (one older name check replaced by them; 139 in `test_gpu_files.py`); **12 fail on 0.5.179** (all nine names reached llama-cli, the start-up note didn't name them, and the survey and installed-driver checks found unreviewed names: the installed 25.2.8 Intel driver already has `MESA_GPU_TRACES`). The survey file is rebuilt byte for byte from the eight packages. **Broke it on purpose 11 ways, 11 caught** (a name left out, a misspelled name, a name in both lists, a held name also "reviewed", a reviewed name dropped, the reader splitting on NUL (which missed `RADV_THREAD_TRACE_PIPELINE`), the reader skipping Mesa's layers, evidence removed from the survey, "not a setting" stretched over real names, the list unwired from `llm_runner`).
+
+**Limits:** found by reading the drivers' text, not by watching them: none of these was seen writing here (no AMD card; most only act on a real GPU). The reasons for the 55 passed names are a person's reading of names and nearby strings, not of Mesa's source. `RADV_DEBUG` still passes; one of its flags in 26.2 (`bo_history`) writes `/tmp/radv_bo_history.log`, a fixed name in a shared folder (Ubuntu's default `fs.protected_symlinks`/`protected_regular` settings block the usual link trick there; not checked yet). `MESA_VK_DEVICE_SELECT` can change which card is listed first, so it can disagree with `LLM_VK_DEVICE` and the card lock; that's a lead for a later pass, not a file problem. Only Ubuntu packages were surveyed.
+
 ## Mesa settings that write files are never passed to llama-cli (0.5.179, `gpu-writes-v1`)
 
 Code audit, hundred-and-third pass. Some Mesa and RADV debugging settings make the driver **write** files from inside llama-cli, as you, to a place the setting names. `MESA_SPIRV_DUMP_PATH` saves every GPU program llama-cli builds as `<folder>/spirv-<n>.spirv`, and strace shows Mesa opens it with `O_WRONLY|O_CREAT|O_TRUNC`: links are followed and the old contents are thrown away. So if that folder is one other accounts can write to, one of them can put a link there named like the next dump file, and Mesa overwrites whatever the link points at. Shown on 0.5.178 on this cloud machine with the real loader (libvulkan 1.3.275), real Mesa 25.2.8 drivers (lavapipe, on the CPU) and the real `nobody` account, with a stand-in llama-cli that builds one compute pipeline the way llama.cpp does:

@@ -5183,3 +5183,45 @@ worker_key.json now: 280 bytes, starts 03022307...   (a GPU program, the key is 
 3. **Predictable names make it easy.** The dump file is always `spirv-0.spirv` first, so the attacker knows exactly what name to plant. Random names or "create, never reuse" (`O_EXCL`) would have stopped it; Mesa uses neither.
 4. **Dropping can beat checking.** Debug settings aren't needed for paid work, so instead of checking every folder they name, llama-cli simply never gets them, and you're told so.
 5. **Test the list itself.** A held-back name with one typo would hold back nothing; one test now reads the real driver file and checks every name is really there.
+
+## 2026-12-13 — 0.5.180: The held-back list covers the Mesa a rig really runs (`mesa-names-v1`, code audit hundred-and-fourth pass)
+
+**Why this, this hour.** CI on 0.5.179 (`b3db6fe`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, so this is another audit pass. The last one held back nine Mesa settings that make the driver write files, picked by reading the names in **one** Mesa release, 25.2.8, the one installed on this cloud machine. Your RX 470 rig won't run that release unless it runs Ubuntu 24.04 with updates; it runs whatever its Ubuntu ships. So this hour checked the names in the releases a rig could really have.
+
+**How.** Downloaded eight `mesa-vulkan-drivers` packages straight from Ubuntu's archive (20.0.4, 21.2.6, 22.0.1, 23.2.1, 24.0.5, 25.0.3, 25.2.8, 26.2.8), unpacked them with `dpkg-deb -x` (nothing installed or run) and listed every `MESA_*` / `RADV_*` name in their Vulkan drivers and Mesa's own layers: 111 names.
+
+**The problem, in plain words.** The same debugging job has different names in different Mesa releases. On 0.5.179 these nine reached llama-cli:
+
+```
+RADV_THREAD_TRACE_TRIGGER   21.2.6 22.0.1 23.2.1 24.0.5   (capture trigger file; "could not remove thread trace trigger file")
+RADV_THREAD_TRACE           21.2.6 22.0.1                 (capture switch; captures to /tmp/<prog>_<date>_<time>.rgp)
+RADV_THREAD_TRACE_PIPELINE  21.2.6
+RADV_TRACE_FILE             20.0.4 21.2.6                 (GPU hang report written to the file it names)
+RADV_SECURE_COMPILE_THREADS 20.0.4                        (/tmp/radv_server_<id>_<n>, a name anyone can work out)
+RADV_BVH_STATS_FILE         26.2.8                        (a statistics file it names)
+MESA_GPU_TRACES / _TRACEFILE  RADV 26.2.8; Intel 25.2.8+   (GPU traces, to the file the second names)
+MESA_LOG_FILE_AUTO          26.2.8                        (/tmp/mesa_<name>_<pid>_XXXXXX.log)
+```
+
+0.5.179 held back `MESA_VK_TRACE_TRIGGER`, but Ubuntu 22.04's current Mesa (23.2.1) and 24.04's first one (24.0.5) also answer to the older `RADV_THREAD_TRACE_TRIGGER`.
+
+**What shipped**
+- `app/gpu_files.py`: the nine names join `WRITES_FILES` (now 18). Like the others they're **dropped, not refused**: AI jobs still run, and the start-up note says `NAME is set but is never passed to llama-cli (gpu-writes-v1)`.
+- `tests/mesa_survey/mesa_survey.json`: every name, which releases have it, and each package's file name and sha256. `tests/mesa_survey/make_mesa_survey.py` rebuilds it byte for byte (standard library only; it reads the files, never loads them). It had to read past binary bytes: a plain split on NUL (what the old name test did) missed `RADV_THREAD_TRACE_PIPELINE`.
+- `tests/test_gpu_files.py`: a written reason for each of the 55 names that still pass (cache tuning, capture tuning, which card is first, stderr output...). A test **fails when any name in the survey, or in the Mesa drivers installed where the tests run (CI, a rig), is neither held back, checked nor reviewed**. The next Mesa that adds a file setting can't slip through quietly.
+- Docs: prototype README (new section), TASKS, ROADMAP, changelog and status line; version 0.5.180. (First put the survey in `tests/data/`, then saw `.gitignore` ignores every `data/` folder, because that's where ledgers live; moved it.)
+
+**Proof**
+- **16 new tests** (one older name check folded into them; 139 in `test_gpu_files.py`, all pass with the real Mesa 25.2.8 installed). **12 of them fail on 0.5.179**: all nine names reach llama-cli, the start-up note misses them, and the survey and installed-driver checks find unreviewed names (the installed 25.2.8 Intel driver already has `MESA_GPU_TRACES`).
+- **Broke it on purpose 11 ways, 11 caught**: a name left out (twice), a misspelled name, a name in both lists, a held name also "reviewed", a reviewed name dropped, the reader splitting on NUL, the reader skipping Mesa's layers, evidence deleted from the survey, "not a setting" stretched over real names, the list unwired from `llm_runner`. Two of these passed the first version of the tests; added a layer to the tool test and a check on the "not a setting" rule, then both were caught.
+- Lint (ruff) clean on the changed files.
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 4,720 passed, 5 skipped, 0 failed (9 m 45 s).** The 29 test files that mention the docs, run again after the last doc edit: 817 passed, 2 skipped.
+
+**Honest limits.** Found by reading the drivers' text, not by watching them: none of the nine was seen writing here (no AMD card, and these act on a real GPU). The 55 reasons are a person's reading of names and the strings beside them, not of Mesa's source code (GitLab isn't reachable from here). `RADV_DEBUG` still passes; in 26.2 one of its flags (`bo_history`) writes `/tmp/radv_bo_history.log`, a fixed name in a shared folder; Ubuntu's default kernel settings (`fs.protected_symlinks`, `fs.protected_regular`) normally block the link trick there, not checked yet. `MESA_VK_DEVICE_SELECT` can change which card Vulkan lists first, so it could disagree with `LLM_VK_DEVICE` and the card lock: next pass's lead. Only Ubuntu's packages were surveyed. No GPU ran here; the RX 470s still need Phase 3.
+
+**What you learned**
+1. **"Works on my machine" applies to security lists too.** A list built from the software on the build machine protects that machine. The rig is the one that matters, and it may run a release two years older or newer.
+2. **Software renames things.** Mesa moved from `RADV_THREAD_TRACE_TRIGGER` to `MESA_VK_TRACE_TRIGGER`; both did the same job for a while. Blocking only the new name leaves the old door open on older systems.
+3. **You can inspect a program without running it.** A `.deb` is just an archive; unpacking it and listing the text inside the driver shows which settings it reads, safely.
+4. **Turn a one-time check into a standing one.** Instead of "I looked at these names today", the tests now fail whenever a name shows up that nobody has looked at, so the check keeps working after this hour.
+5. **Test your tests.** Two of the deliberate breaks slipped through the first draft of the tests; they were only caught because we tried breaking things on purpose.
