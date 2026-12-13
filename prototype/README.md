@@ -1967,6 +1967,36 @@ Code audit, eighty-third pass: `--help` is the first thing an operator or a volu
 
 **Limits:** the tests check the usage line and a few key phrases, not that every sentence of help is true; that still needs a person reading it. No command run without `--help` behaves differently.
 
+## The code check comes before the rig tools (0.5.195, `code-before-rig-v1`)
+
+Code audit, hundred-and-nineteenth pass: the limit 0.5.194 left. Phase 3 (RX 470 hardware validation) is ticked off from what four tools write and say: `hw_inventory` (OS, kernel, PCI slots, Vulkan devices), `gpu_sensors` (temperature, power, VRAM), `gpu_run` (runs a test command on one card and records its exit code, output hash and which card was busy) and `phase3_check` (reads those files and ticks the checklist). None ran the code check, so code planted where Python loads it could write whatever those reports or the checklist say.
+
+**Shown first (0.5.194)**, on a copy of the prototype with `app/__pycache__` left open to other accounts (mode 777). `python -m app.code_files` named the problem; the four tools went ahead (no GPU here, so the cards were missing, but the files were written):
+
+```
+$ python -m app.code_files
+1 problem(s) (code-files-v1):
+  - other users can add files to <repro>/prototype/app/__pycache__, ...
+$ python -m app.hw_inventory --out inv.json                          # exit 0, saved
+$ python -m app.gpu_sensors --out sens.json                          # exit 0, saved
+$ python -m app.gpu_run --card card0 --out run0.json -- /bin/echo hi # exit 0, command ran, saved
+$ python -m app.phase3_check --inventory inv.json run0.json --out p3.json
+[x] Record Ubuntu release: Ubuntu 24.04.5 LTS
+[x] Record kernel: kernel 6.18.44-fc-v1607                           # checklist ticked, saved
+```
+
+**Now:**
+- `code_files.before_rig(doing)` runs the check (`... so it stopped before running the test command on card0 and saving its report in run0.json; ...`, `... reading the rig's inventory`, `... reading the cards' sensors`, `... checking the inventory and 1 run report against the Phase 3 checklist`) and `code_files.rig_refusal()` turns it into one printable `Refusing: ...` line plus the problems.
+- All four tools check first, right after reading their options: exit 2, nothing on standard output, no traceback; no `--out` file made, no card locked, no command or program run, no sensor or report read. Card and file names in the message are made safe to print. `--help` still works.
+- Backstop: the library's `hw_inventory.collect_inventory()`, `gpu_sensors.collect()`, `gpu_run.run()` and `phase3_check.check()` call it too, so a script using them is refused (`CodeFilesError`) the same way.
+- Why `phase3_check` too, when it only reads files: its checklist is what you act on, the same reason `repeat_check compare` (0.5.194) and `model_registry verify` (0.5.193) are checked.
+
+The same repro after the fix: all four printed the problem with its `chmod go-w` fix and exit 2, and nothing was saved. After the printed `chmod go-w`, `gpu_run` recorded and saved its report again.
+
+**Proof:** `tests/test_code_before_rig.py`, 28 tests (fake problem lists, so they don't depend on this machine's folders; fake sysfs cards, no GPU): all 8 command forms exit 2 with one plain refusal, leave the folder unchanged (the fake cards' sensor files included, so a test command that ran would show) and lock no card, start no program, read no sensor or report; each message says what was not done (one run report or several); `--help` still works on all four; the four library calls refuse; with the door shut every tool works and the check runs once; a fixed door is noticed without a restart; a refusal is never remembered as a pass; a hostile card or file name is printed safely. 20 of the 26 first written fail on 0.5.194's code (the 6 that pass: the tool list, `--help` four times, and the hostile-name test, which the card-name check already refused); 16 of 16 deliberate breaks caught (one, "run reports" for a single report, was missed at first, so a one-report case was added).
+
+**Limits:** the same as `code-files-v1`: code already planted has run once before any check, as you. This stops our tools from making or judging Phase 3 evidence with that door open, and tells you; if others really had access, throw away reports made while it was open and record again. These reports are still unsigned records, not proof (`proves_inference` stays false). `gpu_probe_cli` (the volunteer probe on /contribute, which saves nothing and decides nothing) and `meme_gallery` (nothing secret) still don't check. Guards against *other accounts*, not root or anything running as you. Nothing ran on a GPU.
+
 ## The code check comes before the repeat check (0.5.194, `code-before-repeat-v1`)
 
 Code audit, hundred-and-eighteenth pass: the limit 0.5.193 left. The repeat check (`python -m app.repeat_check`, see "Repeat check for AI answers" above) is how the tolerance rule gets set: `collect` runs one AI job several times on a card through the worker's own code (re-hashing the pinned model, locking the card) and saves each answer, and `compare` re-hashes those answers ("edited or swapped?") and says whether the current rule holds. Neither ran the code check, so code planted where Python loads it could choose the answers `collect` saves or the verdict `compare` prints, and you would set the rule from that.
@@ -1995,7 +2025,7 @@ The same repro after the fix: both printed the problem with its `chmod go-w` fix
 
 **Proof:** `tests/test_code_before_repeat.py`, 19 tests (fake problem lists, so they don't depend on this machine's folders; a fake llama-cli, no GPU): all 5 command forms exit 2 with one plain refusal, leave the folder unchanged (the fake llama-cli's call counter included) and lock no card; each message says what was not done; no payload, record or answer file is read; `--help` still works; the library's `collect()`, `load_folder()` and `compare()` refuse; with the door shut both commands work and the check runs once; a fixed door is noticed without a restart; a refusal is never remembered as a pass; a hostile folder name is printed safely. 16 of the 19 fail on 0.5.193's code (the 3 that pass: the command list, `--help`, the message format); 14 of 14 deliberate breaks caught.
 
-**Limits:** the same as `code-files-v1`: code already planted has run once before any check, as you. This stops our tool from making or judging repeat-check evidence with that door open, and tells you; if others really had access, throw away folders made while it was open and collect again. Still unchecked: the Phase 3 rig tools (`gpu_run`, `phase3_check`, `hw_inventory`, `gpu_sensors`), whose reports are the evidence that a card did the work, which is the natural next pass; and `meme_gallery` (nothing secret). Guards against *other accounts*, not root or anything running as you. Nothing ran on a GPU.
+**Limits:** the same as `code-files-v1`: code already planted has run once before any check, as you. This stops our tool from making or judging repeat-check evidence with that door open, and tells you; if others really had access, throw away folders made while it was open and collect again. Still unchecked: the Phase 3 rig tools (`gpu_run`, `phase3_check`, `hw_inventory`, `gpu_sensors`), whose reports are the evidence that a card did the work, which is the natural next pass (done in 0.5.195, `code-before-rig-v1`, above); and `meme_gallery` (nothing secret). Guards against *other accounts*, not root or anything running as you. Nothing ran on a GPU.
 
 ## The code check comes before the model pin (0.5.193, `code-before-registry-v1`)
 
