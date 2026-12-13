@@ -77,7 +77,8 @@ def run_file_notes() -> list[str]:
         if not ok and why.startswith(tuple(f"{rule}:" for rule in FILE_RULES)):
             notes.append(f"{name} is not offered: {why}")
     for setting in gpu_files.held_back():
-        notes.append(f"{setting} is set but is never passed to llama-cli ({gpu_files.RULE}).")
+        notes.append(f"{setting} is set but is never passed to llama-cli "
+                     f"({gpu_files.held_back_rule(setting)}).")
     return notes
 
 

@@ -113,6 +113,34 @@ file when Vulkan starts, before it looks for one) and the real `nobody` account:
      there is no HOME, and `DRIRC_CONFIGDIR` (which moves `/usr/share/drirc.d`) is never
      passed to llama-cli. A problem with HOME itself is left to `gpu-home-v1`.
 
+**Settings that make Mesa write files** (`gpu-writes-v1`, 0.5.179, code audit
+hundred-and-third pass). Some Mesa and RADV debugging settings make the driver *write* files
+inside llama-cli, as the rig's owner, to a place the setting names: `MESA_SPIRV_DUMP_PATH`
+saves every GPU program it builds as `<folder>/spirv-<n>.spirv`, opened for writing with
+links followed and the old contents thrown away. Shown on 0.5.178 with the real loader
+(libvulkan 1.3.275), real Mesa 25.2.8 drivers (lavapipe, on the CPU) and the real `nobody`
+account, with a stand-in llama-cli that builds one compute pipeline, as llama.cpp does:
+
+    MESA_SPIRV_DUMP_PATH=/tmp/bnh-writes-repro/shared   (chmod 777, no sticky bit)
+    nobody: ln -s .../keys/worker_key.json shared/spirv-0.spirv   (keys/ is the owner's, 0700)
+    gpu_files.problems: []
+    llm_runner.run(...) -> answered normally; strace: openat(".../shared/spirv-0.spirv",
+      O_WRONLY|O_CREAT|O_TRUNC) and worker_key.json is now 280 bytes of SPIR-V (03022307...)
+
+Another account can't read the file this way, but it can wreck any file the owner can write
+(the worker's key, a ledger, a report). The same kind of setting: `MESA_SPIRV_FAIL_DUMP_PATH`
+(the same dump when a program fails to build), `MESA_LOG_FILE` (Mesa's log, opened with
+`fopen(..., "w")`) and the capture settings `MESA_VK_TRACE`, `MESA_VK_TRACE_FRAME`,
+`MESA_VK_TRACE_PER_SUBMIT` (captures written to `/tmp` under names made from the time, which
+also show the size and timing of every job to anyone who can read them) and
+`MESA_VK_TRACE_TRIGGER` (a file the driver watches and deletes). RADV's trap handler
+(`RADV_TRAP_HANDLER`, `RADV_TRAP_HANDLER_EXCP`, the RX 470's GFX8 only) writes a log and stops
+the program on a GPU fault. Rule:
+
+ 10. These settings (`WRITES_FILES`) are held back like the reading ones: never passed to
+     llama-cli, and named in a note at worker start and by `python -m app.gpu_files`. They
+     are debugging knobs a compute run doesn't need; use them with `gpu_run` instead.
+
 Honest limits: this guards against *other accounts* on the rig, not against root or
 programs running as the rig's owner. A bare `library_path`, the default driver list and the
 system's own layer folders (`/etc/vulkan`, `/usr/share/vulkan`...) are root's files, which this
@@ -136,6 +164,7 @@ RULE = "gpu-files-v1"
 HOME_RULE = "gpu-home-v1"
 SETTINGS_RULE = "gpu-settings-v1"
 DRIRC_RULE = "gpu-drirc-v1"
+WRITES_RULE = "gpu-writes-v1"
 
 # The settings llm_runner passes that name driver manifests (the loader reads the first that
 # is set; both are checked so switching between them can't skip a check).
@@ -143,11 +172,19 @@ DRIVER_VARS = ("VK_DRIVER_FILES", "VK_ICD_FILENAMES")
 # Shader cache folders (the second is the name older Mesa releases read).
 CACHE_VARS = ("MESA_SHADER_CACHE_DIR", "MESA_GLSL_CACHE_DIR")
 # Never passed to llama-cli: each makes the driver read files from a place named in it.
-HELD_BACK = frozenset({
+READS_FILES = frozenset({
     "MESA_SHADER_READ_PATH", "MESA_SPIRV_READ_PATH",
     "MESA_DISK_CACHE_READ_ONLY_FOZ_DBS", "MESA_DISK_CACHE_READ_ONLY_FOZ_DBS_DYNAMIC_LIST",
     "RADV_SPM_COUNTERS_CONFIG", "RADV_FORCE_VRS_CONFIG_FILE",
 })
+# gpu-writes-v1: never passed either: each makes the driver write (or delete) files, links
+# followed, in a place named in it or under a name anyone can work out.
+WRITES_FILES = frozenset({
+    "MESA_SPIRV_DUMP_PATH", "MESA_SPIRV_FAIL_DUMP_PATH", "MESA_LOG_FILE",
+    "MESA_VK_TRACE", "MESA_VK_TRACE_FRAME", "MESA_VK_TRACE_PER_SUBMIT", "MESA_VK_TRACE_TRIGGER",
+    "RADV_TRAP_HANDLER", "RADV_TRAP_HANDLER_EXCP",
+})
+HELD_BACK = READS_FILES | WRITES_FILES
 
 # gpu-home-v1: the loader's own folders under HOME (llama-cli gets no XDG_CONFIG_HOME or
 # XDG_DATA_HOME, so these defaults are what it searches), and the kinds of manifest in each.
@@ -177,6 +214,11 @@ def held_back(environ: Mapping[str, str] | None = None) -> list[str]:
     """The HELD_BACK settings that are set (non-empty) here, sorted."""
     env = os.environ if environ is None else environ
     return sorted(name for name in HELD_BACK if env.get(name, "").strip())
+
+
+def held_back_rule(name: str) -> str:
+    """The rule that holds this setting back: `gpu-writes-v1` for the ones that write files."""
+    return WRITES_RULE if name in WRITES_FILES else RULE
 
 
 def _strict_folder(folder: Path, what: str) -> list[str]:
@@ -568,11 +610,14 @@ def main(argv: list[str] | None = None) -> int:
                     f"files, Vulkan layers and shader cache llama-cli would load "
                     f"({', '.join(DRIVER_VARS)}, {', '.join(CACHE_VARS)} and the folders "
                     f"under HOME, the loader's settings file and Mesa's .drirc; {RULE}, "
-                    f"{HOME_RULE}, {SETTINGS_RULE}, {DRIRC_RULE}).")
+                    f"{HOME_RULE}, {SETTINGS_RULE}, {DRIRC_RULE}). Driver settings that "
+                    f"make the driver read or write files elsewhere are never passed to "
+                    f"llama-cli and are listed as notes ({RULE}, {WRITES_RULE}).")
     parser.parse_args(argv)
     found = problems()
     for name in held_back():
-        print(f"note ({RULE}): {name} is set but is never passed to llama-cli.")
+        print(f"note ({held_back_rule(name)}): {name} is set but is never passed to "
+              "llama-cli.")
     if found:
         print(f"{len(found)} problem(s) ({RULE}):\n{reason(found)}")
         return 1

@@ -1254,3 +1254,175 @@ def test_the_real_driver_drirc_attack_is_refused(drirc_rig: dict[str, Path]) -> 
                          max_tokens=1, seed=1, timeout_s=60,
                          config=llm_runner.config_from_env({}), env=_home_env(r))
     assert out.startswith("DRIRC READ; ANSWER to: the REAL hidden-test prompt"), out
+
+
+
+# -- gpu-writes-v1: settings that make Mesa write files ----------------------------------------
+
+def test_settings_that_write_files_never_reach_llama_cli() -> None:
+    assert gpu_files.WRITES_FILES <= gpu_files.HELD_BACK
+    assert not gpu_files.WRITES_FILES & gpu_files.READS_FILES
+    assert gpu_files.HELD_BACK == gpu_files.READS_FILES | gpu_files.WRITES_FILES
+    env = {name: "/tmp/shared" for name in gpu_files.WRITES_FILES}
+    env.update({"RADV_PERFTEST": "x", "RADV_THREAD_TRACE_BUFFER_SIZE": "1", "PATH": "/bin"})
+    child = llm_runner.child_env(llm_runner.config_from_env({}), env)
+    assert not set(child) & gpu_files.WRITES_FILES
+    # Harmless settings around them still pass (a trace size does nothing without a trace).
+    assert child["RADV_PERFTEST"] == "x" and child["RADV_THREAD_TRACE_BUFFER_SIZE"] == "1"
+    assert gpu_files.held_back(env) == sorted(gpu_files.WRITES_FILES)
+    for name in gpu_files.WRITES_FILES:
+        assert gpu_files.held_back_rule(name) == "gpu-writes-v1"
+    for name in gpu_files.READS_FILES:
+        assert gpu_files.held_back_rule(name) == "gpu-files-v1"
+
+
+_RADV_LIB = Path("/usr/lib/x86_64-linux-gnu/libvulkan_radeon.so")
+
+
+@pytest.mark.skipif(not _RADV_LIB.is_file(), reason="needs Mesa's RADV driver library")
+def test_every_write_setting_is_one_the_real_driver_reads() -> None:
+    """A misspelled name would hold back nothing; every one is in the driver's own strings.
+    (Three of the older read-side names aren't in Mesa 25.2.8's RADV: kept, as other Mesa
+    releases and drivers read them, and holding back an unused name costs nothing.)"""
+    names = set(_RADV_LIB.read_bytes().split(b"\0"))
+    missing = [n for n in sorted(gpu_files.WRITES_FILES) if n.encode() not in names]
+    assert missing == [], missing
+
+
+def test_a_write_setting_is_noted_at_start_not_refused(
+        rig: dict[str, Path], monkeypatch: pytest.MonkeyPatch, base: Path) -> None:
+    monkeypatch.setenv("MESA_SPIRV_DUMP_PATH", str(_folder(base / "shared", 0o777)))
+    assert demo_worker.run_file_notes() == [
+        "MESA_SPIRV_DUMP_PATH is set but is never passed to llama-cli (gpu-writes-v1)."]
+    assert _executor().available()[0]
+    assert _executor().execute(PAYLOAD) == "The Salty Hoe"
+
+
+def test_the_command_line_check_notes_write_settings(
+        base: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    for name in (*gpu_files.DRIVER_VARS, *gpu_files.CACHE_VARS, *gpu_files.HELD_BACK):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HOME", str(_folder(base / "home", 0o700)))
+    monkeypatch.setenv("MESA_LOG_FILE", "/tmp/mesa.log")
+    monkeypatch.setenv("MESA_SPIRV_READ_PATH", "/x")
+    assert gpu_files.main([]) == 0
+    out = capsys.readouterr().out
+    assert "note (gpu-writes-v1): MESA_LOG_FILE is set but is never passed" in out
+    assert "note (gpu-files-v1): MESA_SPIRV_READ_PATH is set but is never passed" in out
+
+
+# A tiny compute shader (glslangValidator -V of `layout(local_size_x=1) in; void main(){}`).
+SPIRV_HEX = (
+    "03022307000001000b0008000a0000000000000011000200010000000b00060001000000474c534c"
+    "2e7374642e343530000000000e00030000000000010000000f00050005000000040000006d61696e"
+    "000000001000060004000000110000000100000001000000010000000300030002000000c2010000"
+    "05000400040000006d61696e0000000047000400090000000b000000190000001300020002000000"
+    "21000300030000000200000015000400060000002000000000000000170004000700000006000000"
+    "030000002b0004000600000008000000010000002c00060007000000090000000800000008000000"
+    "080000003600050002000000040000000000000003000000f800020005000000fd00010038000100"
+)
+
+# Stand-in llama-cli that builds one compute pipeline, as llama.cpp does on every start, then
+# answers. With MESA_SPIRV_DUMP_PATH set, Mesa saves the program as <folder>/spirv-0.spirv.
+STAND_IN_PIPELINE = """#!{python}
+import ctypes as C, sys
+vk = C.CDLL("libvulkan.so.1")
+P, U32, U64 = C.c_void_p, C.c_uint32, C.c_uint64
+def S(*fields):
+    return type("S", (C.Structure,), {{"_fields_": [("s", C.c_int), ("n", P), ("f", U32)] +
+                                       [("x%d" % i, t) for i, t in enumerate(fields)]}})
+Inst = S(P, U32, P, U32, P)
+Queue = S(U32, U32, C.POINTER(C.c_float))
+Dev = S(U32, C.POINTER(Queue), U32, P, U32, P, P)
+Module = S(C.c_size_t, P)
+Layout = S(U32, P, U32, P)
+Stage = S(U32, U64, C.c_char_p, P)
+Pipe = S(Stage, U64, U64, C.c_int32)
+spv = bytes.fromhex("{spirv}")
+inst = P()
+assert vk.vkCreateInstance(C.byref(Inst(1, None, 0, None, 0, None, 0, None)), None,
+                           C.byref(inst)) == 0
+n = U32(8)
+devs = (P * 8)()
+vk.vkEnumeratePhysicalDevices(inst, C.byref(n), devs)
+prio = C.c_float(1.0)
+dev = P()
+assert vk.vkCreateDevice(P(devs[0]), C.byref(Dev(3, None, 0, 1, C.pointer(Queue(
+    2, None, 0, 0, 1, C.pointer(prio))), 0, None, 0, None, None)), None, C.byref(dev)) == 0
+code = C.create_string_buffer(spv, len(spv))
+mod, lay, pipe = U64(), U64(), U64()
+assert vk.vkCreateShaderModule(dev, C.byref(Module(16, None, 0, len(spv), C.cast(code, P))),
+                               None, C.byref(mod)) == 0
+assert vk.vkCreatePipelineLayout(dev, C.byref(Layout(30, None, 0, 0, None, 0, None)), None,
+                                 C.byref(lay)) == 0
+assert vk.vkCreateComputePipelines(dev, U64(0), 1, C.byref(Pipe(29, None, 0, Stage(
+    18, None, 0, 0x20, mod.value, b"main", None), lay.value, 0, -1)), None, C.byref(pipe)) == 0
+print("ANSWER to: " + open(sys.argv[sys.argv.index("-f") + 1]).read())
+"""
+
+_LVP = Path("/usr/share/vulkan/icd.d/lvp_icd.json")
+KEY_TEXT = '{"worker_id": "rig-1", "key": "the owner\'s worker key"}'
+
+
+@pytest.fixture
+def writes_rig() -> Iterator[dict[str, Path]]:
+    """A safe HOME, the owner's worker key in a 0700 folder, and a shared (777) dump folder
+    where another account has put a link named like Mesa's first dump file to that key."""
+    if not (_LOADER and _LVP.is_file()):
+        pytest.skip("needs the Vulkan loader and Mesa's lavapipe driver (mesa-vulkan-drivers)")
+    base = Path(tempfile.mkdtemp(prefix="bnh-gpuwrites-", dir="/tmp"))
+    try:
+        base.chmod(0o755)
+        shared = _folder(base / "shared", 0o777)
+        keys = _folder(base / "keys", 0o700)
+        key = keys / "worker_key.json"
+        key.write_text(KEY_TEXT)
+        key.chmod(0o600)
+        home = _folder(base / "home", 0o700)
+        tmp = _folder(base / "tmp", 0o700)
+        cli = base / "llama-cli"
+        cli.write_text(STAND_IN_PIPELINE.format(python=sys.executable, spirv="".join(SPIRV_HEX)))
+        cli.chmod(0o755)
+        model = base / "model.gguf"
+        model.write_bytes(b"x")
+        link = shared / "spirv-0.spirv"
+        if ROOT and _SU:  # the other account is the real `nobody`
+            subprocess.run([_SU, "-s", "/bin/sh", "nobody", "-c", f"ln -s {key} {link}"],
+                           check=True, timeout=30)
+        else:
+            link.symlink_to(key)
+        yield {"cli": cli, "model": model, "home": home, "tmp": tmp, "key": key,
+               "shared": shared, "link": link}
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
+def _writes_env(r: dict[str, Path]) -> dict[str, str]:
+    return {**_home_env(r), "MESA_SPIRV_DUMP_PATH": str(r["shared"])}
+
+
+def test_the_old_dump_hole_replayed_with_the_real_driver(writes_rig: dict[str, Path]) -> None:
+    """Passes on purpose (as before 0.5.179): llama-cli given MESA_SPIRV_DUMP_PATH, and Mesa
+    writes its GPU program through another account's link over the owner's worker key."""
+    r = writes_rig
+    assert gpu_files.problems(_writes_env(r)) == []  # nothing for the file rules to see
+    prompt = r["tmp"] / "prompt.txt"
+    prompt.write_text("the REAL hidden-test prompt")
+    out = subprocess.run([str(r["cli"]), "-f", str(prompt)], cwd=r["tmp"], env=_writes_env(r),
+                         capture_output=True, text=True, timeout=60, check=True).stdout
+    assert out.startswith("ANSWER to: the REAL hidden-test prompt"), out
+    data = r["key"].read_bytes()
+    assert data[:4] == bytes.fromhex("03022307") and KEY_TEXT.encode() not in data
+    if ROOT and _SU:
+        assert r["link"].lstat().st_uid == 65534
+
+
+def test_the_real_driver_dump_attack_finds_nothing_to_write(
+        writes_rig: dict[str, Path]) -> None:
+    r = writes_rig
+    out = llm_runner.run(str(r["cli"]), r["model"], "the REAL hidden-test prompt", max_tokens=1,
+                         seed=1, timeout_s=60, config=llm_runner.config_from_env({}),
+                         env=_writes_env(r))
+    assert out.startswith("ANSWER to: the REAL hidden-test prompt"), out
+    assert r["key"].read_text() == KEY_TEXT
+    assert [p.name for p in r["shared"].iterdir()] == ["spirv-0.spirv"]  # only the link

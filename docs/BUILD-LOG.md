@@ -5146,3 +5146,40 @@ I also checked Mesa's real rules with strace: it reads `/usr/share/drirc.d/*.con
 3. **You can catch a program reading a file.** `strace` lists every file a program opens; the tests use inotify, the kernel's "tell me when this file is opened", to prove the same thing without strace.
 4. **Changing the maths is an attack too.** Nothing was stolen here; the danger is a stranger making your rig give different answers, so it looks like a cheater and loses its points.
 5. **Absence matters.** With no `HOME`, Mesa reads no `.drirc`, so the check says nothing then. Checking the real behaviour first kept it from refusing a setup that is actually safe.
+
+## 2026-12-13 — 0.5.179: Mesa settings that write files are never passed to llama-cli (`gpu-writes-v1`, code audit hundred-and-third pass)
+
+**Why this, this hour.** CI on 0.5.178 (`9845ff2`) is green (both test runs, vulns, Netlify checks), PR #5 has no conflicts (it waits for your review) and `main` hasn't moved. Every unchecked task still needs the rig or a decision from you, so this is another audit pass: the one last hour's entry named as next. The last five hours covered files the GPU driver *reads*. This hour: files it *writes*. `strings` on Mesa's RADV driver lists `MESA_SPIRV_DUMP_PATH`, `MESA_LOG_FILE`, `MESA_VK_TRACE*` and paths like `%s/%s-%d.spirv` and `/tmp/%s_....rgp`.
+
+**The problem, in plain words.** Mesa has debugging settings that make the driver save files while llama-cli runs, as you, into a folder the setting names. `MESA_SPIRV_DUMP_PATH` saves every GPU program llama-cli builds as `spirv-0.spirv`, `spirv-1.spirv`... and opens each one "for writing, empty it first, follow links". If that folder is one others can write to, another account can leave a link there called `spirv-0.spirv` pointing at one of *your* files, and the driver overwrites it. Shown on 0.5.178 with the **real loader** (libvulkan 1.3.275), **real Mesa 25.2.8 drivers** (lavapipe, on the CPU; installed again this hour), the real `nobody` account and a stand-in llama-cli that builds one compute pipeline like llama.cpp does:
+
+```
+MESA_SPIRV_DUMP_PATH=/tmp/bnh-writes-repro/shared   (chmod 777)
+keys/worker_key.json                                (root's own, folder 0700, file 0600)
+nobody: ln -s .../keys/worker_key.json shared/spirv-0.spirv
+gpu_files.problems: []          child_env passes MESA_SPIRV_DUMP_PATH: True
+llm_runner.run(...) -> "ANSWER to: the REAL hidden-test prompt"   (looked normal)
+strace: openat(".../shared/spirv-0.spirv", O_WRONLY|O_CREAT|O_TRUNC, 0666)
+worker_key.json now: 280 bytes, starts 03022307...   (a GPU program, the key is gone)
+```
+
+**What shipped** (`app/gpu_files.py`, new `WRITES_FILES` and `held_back_rule`)
+- Nine settings that make Mesa or RADV write (or delete) files are held back like the six that make it read files: `MESA_SPIRV_DUMP_PATH`, `MESA_SPIRV_FAIL_DUMP_PATH`, `MESA_LOG_FILE`, `MESA_VK_TRACE`, `MESA_VK_TRACE_FRAME`, `MESA_VK_TRACE_PER_SUBMIT`, `MESA_VK_TRACE_TRIGGER`, `RADV_TRAP_HANDLER`, `RADV_TRAP_HANDLER_EXCP`. llama-cli never gets them.
+- They're **dropped, not refused**: AI jobs still run. The worker's start-up note and `python -m app.gpu_files` say `NAME is set but is never passed to llama-cli (gpu-writes-v1)`, so you know why a dump never appears. For a debugging run, `gpu_run` is the tool.
+- Docs: prototype README (new section), `gpu_files` and `llm_runner` notes, TASKS, ROADMAP, changelog and status line; version 0.5.179.
+
+**Proof**
+- After the fix, the same run: the job answers, the key is unchanged, and the shared folder holds only `nobody`'s link (the driver never got the setting).
+- **7 new tests** in `tests/test_gpu_files.py` (124 in the file). Two use the real loader and lavapipe with a stand-in llama-cli that builds a compute pipeline from a tiny real SPIR-V program: one replays the old hole with the real `nobody`'s link and passes on purpose (so the danger stays visible), the other shows nothing gets written. One checks every new name appears in the real RADV driver library, so a typo can't hold back nothing. (Its first version checked the six older *read* names too and failed in the full run: three of them aren't in Mesa 25.2.8's RADV at all. `MESA_SHADER_READ_PATH` is only in Mesa's OpenGL library. They stay held back, since other Mesa releases read them and holding back an unused name costs nothing.)
+- **Broke the fix on purpose 8 ways: 8 caught first time** (writes not held back, the dump setting left out, a misspelled name, the wrong rule on notes, the CLI note, the worker note, a harmless setting held back by mistake, a setting in both lists).
+- Lint (ruff): `gpu_files.py` and the test file clean (`demo_worker.py` has one old import-order note, unchanged by this).
+- **Full suite (one process, umask 022, `ulimit -n 1024`, no .pyc files, like CI): 4,704 passed, 1 failed, 5 skipped (11 m 48 s).** The one failure was the name check above; after narrowing it, the 124 tests in the file pass and the 8 breaks were re-run against the fixed tests (8 of 8 still caught). The 26 test files that read the docs (plus `test_gpu_files.py`), re-run after the doc edits: 785 passed, 2 skipped.
+
+**Honest limits.** `MESA_LOG_FILE` and the capture settings weren't seen writing here (no Mesa log line or capture happened on the CPU driver), so they're held back on the strength of the driver's own names and Mesa's docs. `RADV_DEBUG=hang` writes crash dumps into `HOME` (already kept safe by `gpu-home-v1`); `RADV_DEBUG` itself still passes, since most of its flags are workarounds a rig might need. Like the other file rules, this protects you from *other accounts*, not root or programs running as you. No GPU ran here; the RX 470s still need Phase 3.
+
+**What you learned**
+1. **Writing can be as dangerous as reading.** Last week's passes stopped strangers changing what the driver *reads*. Here nothing is read at all: a stranger just aims the driver's *writes* at your files.
+2. **A link is a redirect sign.** A link in a shared folder named exactly like the file a program is about to save sends that save somewhere else, and the program (running as you) has the right to write there.
+3. **Predictable names make it easy.** The dump file is always `spirv-0.spirv` first, so the attacker knows exactly what name to plant. Random names or "create, never reuse" (`O_EXCL`) would have stopped it; Mesa uses neither.
+4. **Dropping can beat checking.** Debug settings aren't needed for paid work, so instead of checking every folder they name, llama-cli simply never gets them, and you're told so.
+5. **Test the list itself.** A held-back name with one typo would hold back nothing; one test now reads the real driver file and checks every name is really there.
