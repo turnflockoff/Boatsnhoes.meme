@@ -5829,3 +5829,22 @@ $ python -m app.phase3_check --inventory inv.json run0.json --out p3.json
 2. **Check before you do anything you can't take back.** `gpu_run` starts a real program on a real card. Refusing *before* the card is locked and the program starts means a refusal leaves nothing behind.
 3. **Breaking your own fix finds weak tests.** One deliberate break (a wrong plural in the message) slipped past my first tests. That's what this step is for: it showed a case the tests never tried, and now they do.
 4. **A tool's own safety checks can trip you up in testing.** Running the tests as `nobody` with `HOME=/tmp` failed: `gpu_run` correctly refused a shared home folder. The fix was a private test home (mode 700), not weakening the check.
+
+## 2026-12-15 — 0.5.196: Task list sorted, ticker checked, CI actions updated
+
+**Why this, this hour.** CI was already green again (the Dec 13 fix, `d2d0275`, and 20 green runs since). You asked to work through the task list next, so I sorted all 47 open items to find what can be finished without you.
+
+**What shipped**
+- `docs/plan/TASKS.md`: a new section at the top that sorts every open item: done now, your decisions, your clicks, needs the rig, parked, blocked on legal and the chain path, ongoing.
+- Ticker check (`docs/plan/TICKER-CHECK.md`): `BNH` is already used by at least three other tokens (Build And Hold on BNB Smart Chain, Barbenheimer on Ethereum, one on Coinranking), plus `BNHP`. Keeping `$BNH` is now a decision on your list, with a suggested pick.
+- The nine items from the old hash-mining design (ASIC-resistant algorithm, difficulty, testnet, finality, hashrate dashboard, seed nodes, peer limits, chain status page, mining fairness) are marked parked. `docs/POW-ARCHITECTURE.md` already says that design was dropped for the GPU-compute direction.
+- CI: `actions/checkout` v4 to v6.1.0 and `actions/setup-python` v5 to v6.3.0 in all three workflows. Both older releases run on Node 20, which GitHub is retiring (the runs showed a deprecation warning). Still pinned to full commit hashes, read from each release tag on github.com.
+
+**Proof**
+- `python -m app.workflow_check`: 32 pass, 0 fail (pins, version comments, read-only tokens, one pin everywhere).
+- prototype-ci on the pushed commit (see the PR #5 checks).
+
+**What you learned**
+1. **Most of a mature task list is decisions, not code.** Of 47 open items, only 2 could be finished without you. The rest wait on a choice, a rig, or a lawyer. Sorting them shows where the real bottleneck is.
+2. **A ticker isn't a trademark.** Anyone can launch a token called BNH, and several already have. What protects your holders is one official contract address, published only in places you control.
+3. **Pinned actions need updating by hand.** Pinning to a commit hash stops surprise changes, but it also stops fixes and runtime updates arriving on their own. That's the trade the Dependabot question on your list is about.
