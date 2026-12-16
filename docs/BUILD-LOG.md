@@ -5861,3 +5861,15 @@ $ python -m app.phase3_check --inventory inv.json run0.json --out p3.json
 **What you learned**
 1. **The common-law test is the starting point, not the finish line.** It tells you what gambling is; state statutes decide what's allowed, and several states now ban models that pass the old test.
 2. **Where you are matters most.** The project is based in California, where supporting an online sweepstakes casino became a misdemeanor this year.
+
+## 2026-12-16 — 0.5.198: Scoring, update requests and signers decided
+
+**What you decided:** points of 1 for the demo task and 10 for an AI job; rigs caught cheating stop checking others (`AUDITOR_PICK=trusted-first`); the penalty rule stays off until the repeat check; monthly Dependabot pull requests for the GitHub Actions; two release signers, you plus one.
+
+**What shipped**
+- `.github/dependabot.yml`: monthly, GitHub Actions only, at most 2 open pull requests. It starts once it's on `main`.
+- TASKS and USER_TODO: five owner decisions ticked off, the exact `.env` lines for the real coordinator, and the signer steps. `.env.example` keeps its defaults on purpose, because CI runs the Quick start word for word from it.
+
+**What you learned**
+1. **A template isn't your settings.** `.env.example` is what a fresh copy starts with; your real choices live in your own `.env`, which never goes to GitHub.
+2. **Two signers means no single stolen key can ship code.** A rig runs a worker release only when both of you signed it.

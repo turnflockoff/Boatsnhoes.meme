@@ -1,0 +1,11 @@
+# Monthly pull requests that offer newer versions of the GitHub Actions our workflows use
+# (owner decision 2026-12-16). Dependabot keeps the commit-hash pins and updates the
+# "# vX.Y.Z" comment next to each. Nothing merges by itself: review each pull request.
+# Runs only once this file is on the default branch (main).
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 2
