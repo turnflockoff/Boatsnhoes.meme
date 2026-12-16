@@ -1,5 +1,5 @@
 # BOATS N HOES: Project Task List (Claude + dev work)
-**Version:** 0.5.201 | **Last updated:** 2026-12-16 | Personal to-dos live in USER_TODO.md.
+**Version:** 0.5.202 | **Last updated:** 2026-12-16 | Personal to-dos live in USER_TODO.md.
 
 ## Where the open items stand (sorted 2026-12-15)
 CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items below, almost none can be finished in code alone:
@@ -19,7 +19,7 @@ CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items bel
 - [x] Decide chain path (owner, 2026-12-16): **own chain, later.** Until then, practice points only; the parked chain items below come back when chain work starts
 - [x] Final ticker check on explorers/trackers (2026-12-15, `docs/plan/TICKER-CHECK.md`): `BNH` is already used by at least three other tokens (Build And Hold on BSC, Barbenheimer on Ethereum, one on Coinranking) and `BNHP` by a fourth. CoinGecko and CoinMarketCap not opened directly; re-check before any launch
 - [x] Pick the new ticker: owner picked **$BOATS** on 2026-12-16. Site pages, sail graphics and the root README switched in 0.5.199. One small Solana token already uses BOATS (`TICKER-CHECK.md`).
-- [ ] Re-render the two share-card PNGs (`assets/og-image.png`, `assets/og-home.png`) from their SVGs; they still show the old `$BNH` sail
+- [x] Re-render the two share-card PNGs (done 0.5.202: sail redrawn with $BOATS) (`assets/og-image.png`, `assets/og-home.png`) from their SVGs; they still show the old `$BNH` sail
 
 ## Phase 1: Legal and Compliance
 - [x] Casino stays in the plan (owner, 2026-12-16). The owner is a lawyer and handles legal review, following the common-law test (consideration, chance, prize). Research notes in `docs/plan/LEGAL-NOTES.md`: California's AB 831 bans online sweepstakes casinos from 2026-01-01, including those who support them

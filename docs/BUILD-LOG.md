@@ -5901,3 +5901,9 @@ $ python -m app.phase3_check --inventory inv.json run0.json --out p3.json
 **What you learned**
 1. **Same code, different engine.** llama.cpp has a CUDA engine for NVIDIA and a Vulkan engine for AMD; the project's worker code doesn't care which one it calls.
 2. **A repeat check proves repeatability, not correctness.** Ten identical answers mean the card is consistent, which is what re-checking other rigs depends on.
+
+## 0.5.202 (2026-12-16): share pictures say $BOATS
+- The two pictures that show when someone shares a link (`og-image.png`, `og-home.png`) had the old $BNH sail. With no SVG renderer here, the sail was repainted straight onto each PNG at the exact spot the SVG puts it (same colours, outline and gradient) with $BOATS in Inter Black. Same 1200×630 size, about the same file size.
+
+**What you learned**
+1. **Link previews are cached.** X, Discord and Facebook keep an old preview for a while; their card checkers (or adding `?v=2` to a shared link) make them fetch the new one.

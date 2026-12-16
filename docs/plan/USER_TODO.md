@@ -1,5 +1,5 @@
 # YOUR Personal To-Do List (things only you can do)
-**Version:** 0.5.201 | **Last updated:** 2026-12-16
+**Version:** 0.5.202 | **Last updated:** 2026-12-16
 Never share passwords, API keys, or recovery phrases with anyone, including Claude.
 
 ## This week
@@ -39,7 +39,7 @@ Never share passwords, API keys, or recovery phrases with anyone, including Clau
 - [ ] Later, only if you ever swap the model file (`model_registry pin <id> <file> --replace`: a fresh download or another quantization): pin the **same file on every rig the same day**. Since 0.5.97 the coordinator holds back jobs made for the old file instead of handing them out, and since 0.5.98 a rig still on the old file simply gets no AI jobs (nothing counts against it) until it pins the new one. Operator health lists those rigs (`rig_fit`, `on_other_model_file`) and how many old jobs are waiting (`open_jobs_other_model`); pinning the old file back releases them
 - [ ] Decide: final supply and fair launch (no premine). Chain path decided 2026-12-16: own chain, later
 - [x] Pick the new ticker: you picked $BOATS (2026-12-16); the site text and sail graphics now say $BOATS
-- [ ] Re-render the two share-card pictures (`assets/og-image.png`, `assets/og-home.png`) from their SVG files, for example by opening each SVG in a browser and saving a 1200×630 screenshot. They still show the old $BNH sail when a link is shared
+- [x] Share-card pictures now show the $BOATS sail (0.5.202)
 - [ ] When you set up the real coordinator's `prototype/.env`, add your scoring choices from 2026-12-16: `POINTS_TABLE=demo:sha256=1,llm:generate=10` and `AUDITOR_PICK=trusted-first`, and leave `REWARD_SCORING=sim-points-v1` (penalty rule off until the repeat check on the RX 470s)
 - [ ] When the RX 470 rig is ready: set your own `OPERATOR_TOKEN` in `prototype/.env` (never share it; you now also need it, or a `SUBMITTER_TOKEN`, to queue jobs), then make one enrollment code per card with `python -m app.workers enroll --owner owner-gpu0` (and `owner-gpu1`). Keep the codes and the saved `.key` files private
 - [ ] FYI, nothing to do (0.5.124): `python -m app.rewards report --sign` and `python -m app.key_rotation show` now stop with "a key rotation is running on this signing key ... Nothing was signed or recorded" if a rotation is in progress. Wait for the rotation to finish, then run them again; the report then carries the new key.
