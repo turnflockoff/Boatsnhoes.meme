@@ -5893,3 +5893,11 @@ $ python -m app.phase3_check --inventory inv.json run0.json --out p3.json
 **What you learned**
 1. **Image weight matters more than code.** One of your original PNGs weighed more than the whole rest of the home page.
 2. **Carousels without autoplay are kinder.** Moving slides make people miss the button they were about to tap.
+
+## 0.5.201 (2026-12-16): Kaggle notebook for a free GPU test
+- New `kaggle/boatsnhoes-gpu-test.ipynb`. On Kaggle's free T4 or P100 it runs the whole test suite, the hardware inventory, builds llama.cpp with CUDA, downloads and hash-checks the pinned Qwen2.5 0.5B model, runs the repeat check (the same AI job 10 times through the worker's own code) and times the model.
+- It's the first time `llm:generate` would actually run on a real GPU. It doesn't replace the RX 470 test: NVIDIA uses CUDA, the rig uses Vulkan.
+
+**What you learned**
+1. **Same code, different engine.** llama.cpp has a CUDA engine for NVIDIA and a Vulkan engine for AMD; the project's worker code doesn't care which one it calls.
+2. **A repeat check proves repeatability, not correctness.** Ten identical answers mean the card is consistent, which is what re-checking other rigs depends on.
