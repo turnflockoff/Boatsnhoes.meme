@@ -114,7 +114,7 @@ def test_claim_guard_allows_honest_text(sample):
 def test_stay_safe_states_the_honest_status():
     text = _text("stay-safe.html", meta=False).lower()  # on the page itself, not only in a share card
     for must in (
-        "there is no $bnh coin",
+        "there is no $boats coin",
         "recovery phrase",
         "nothing is for sale",
         "no social account has been confirmed as official",
