@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import os
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +21,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
+from . import code_files, secret_file
 from .security import canonical_json
 
 SIGNATURE_PREFIX = "ed25519:"
@@ -31,6 +31,18 @@ SIGNATURE_HEX_LEN = 128  # 64 raw bytes
 
 class SigningKeyError(Exception):
     """The coordinator's signing key file is missing, unreadable, unsafe or invalid."""
+
+
+def check_code_before_key(path: str | Path) -> None:
+    """`code-before-keys-v1`: SigningKeyError when other accounts on this machine can change
+    the code this program runs (app/code_files.py), so no program opens, makes or signs
+    with a private key while that door is open. Every way into a private key goes through
+    here: ManifestSigner.load_or_create (and so load) and the key tools that generate one
+    (`key_rotation make-handover-key`)."""
+    try:
+        code_files.enforce("program", f"opening the signing key {Path(path).name}")
+    except code_files.CodeFilesError as exc:
+        raise SigningKeyError(str(exc)) from None
 
 
 def fingerprint(public_key_hex: str) -> str:
@@ -79,25 +91,34 @@ class ManifestSigner:
     @classmethod
     def load_or_create(cls, path: Path) -> ManifestSigner:
         """Load the key at `path`, or create it (readable by this user only) if absent.
-        Refuses a key file that other users on the machine can read."""
+        Refuses a key file that other users on the machine can read.
+        `code-before-keys-v1`: first, refuses when other accounts on this machine can change
+        the code this program runs (app/code_files.py), so no program opens, makes or signs
+        with a key while that door is open. Before 0.5.190 only the worker and coordinator
+        checked, and the coordinator only after it had loaded (or made) its key."""
         path = Path(path)
+        check_code_before_key(path)
         if not path.exists():
             key = Ed25519PrivateKey.generate()
             pem = key.private_bytes(serialization.Encoding.PEM,
                                     serialization.PrivateFormat.PKCS8,
                                     serialization.NoEncryption())
-            path.parent.mkdir(parents=True, exist_ok=True)
             try:
-                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                # Owner-only file in an owner-only new folder, never through a planted
+                # link (`secret-file-v1`). The folder itself isn't required to be private:
+                # the handover key may sit on a USB stick.
+                secret_file.write_new(path, pem, "signing key", folder=False)
             except FileExistsError:
                 return cls.load_or_create(path)  # another process created it first
-            with os.fdopen(fd, "wb") as fh:
-                fh.write(pem)
             return cls(key)
-        if os.name == "posix" and path.stat().st_mode & 0o077:
-            raise SigningKeyError(f"{path} can be read by other users; run: chmod 600 {path}")
+        # `secret-file-v1`: checked on the open file (a pipe no longer hangs this, and the
+        # file can't be swapped between the permission check and the read).
         try:
-            key = serialization.load_pem_private_key(path.read_bytes(), password=None)
+            data = secret_file.read(path, "signing key", secret=True, folder=False)
+        except secret_file.UnsafeFileError as exc:
+            raise SigningKeyError(str(exc)) from None
+        try:
+            key = serialization.load_pem_private_key(data, password=None)
         except (ValueError, TypeError) as exc:
             raise SigningKeyError(f"{path} is not a readable PEM private key") from exc
         if not isinstance(key, Ed25519PrivateKey):
@@ -124,7 +145,8 @@ def verify_manifest(fields: dict[str, Any], signature: str, public_key_hex: str)
 def main(argv: list[str] | None = None) -> int:
     from .config import default_signing_key_path
 
-    parser = argparse.ArgumentParser(description="Show the coordinator's public signing key")
+    parser = argparse.ArgumentParser(prog="python -m app.signing",
+                                     description="Show the coordinator's public signing key")
     parser.add_argument("--key-file", type=Path, default=None,
                         help="private key file (default: COORDINATOR_SIGNING_KEY_FILE or "
                              "./data/coordinator-signing.key)")

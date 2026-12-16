@@ -18,6 +18,11 @@ changes), install anything, or read serial numbers / unique ids.
 
 Sensor readings are not proof that inference works. They tell you how hot, busy and
 full a card was while something else ran on it.
+
+The code check comes first (`code-before-rig-v1`, 0.5.195): when other accounts on this
+machine can change the Python code it runs (`python -m app.code_files` names how), it
+prints `Refusing: ...` and exits 2 before any sensor is read. Planted code could otherwise choose
+what the report says, and Phase 3 is ticked off from it.
 """
 from __future__ import annotations
 
@@ -31,6 +36,8 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
+from app import code_files, out_file
+
 SCHEMA_VERSION = "bnh-gpu-sensors/1"
 NOTE = ("These are sensor readings published by the kernel driver. They are not proof that a "
         "GPU can run AI inference; that needs a real, reproducible run on each card.")
@@ -43,8 +50,8 @@ TEMP_WARN_C = 85.0           # warn at or above this edge temperature
 CRIT_MARGIN_C = 5.0          # ...or within this many degrees of the driver's own critical limit
 VRAM_WARN_FRACTION = 0.90    # warn when VRAM use reaches 90% of the card's total
 
-_CARD_RE = re.compile(r"^card\d+$")
-_DPM_RE = re.compile(r"^\s*(\d+):\s*(\d+)\s*Mhz\s*(\*)?\s*$", re.IGNORECASE)
+_CARD_RE = re.compile(r"^card\d+\Z")
+_DPM_RE = re.compile(r"^\s*(\d+):\s*(\d+)\s*Mhz\s*(\*)?\s*\Z", re.IGNORECASE)
 
 # The numbers we summarise in watch mode, in the order they are printed.
 METRICS = ("temp_c", "power_w", "vram_used_mib", "busy_percent", "sclk_mhz", "mclk_mhz", "fan_rpm")
@@ -245,12 +252,16 @@ def _findings(cards: list[dict[str, Any]], wanted: list[str] | None,
 
 # --- collection ----------------------------------------------------------------------------
 
+SENSORS_DOING = "reading the cards' sensors"  # `code-before-rig-v1`
+
+
 def collect(*, sysfs_root: Path = DEFAULT_SYSFS, cards: list[str] | None = None,
             samples: int = 1, interval: float = 1.0,
             sleep: Callable[[float], None] = time.sleep,
             clock: Callable[[], float] = time.time,
             on_sample: Callable[[int, list[dict[str, Any]]], None] | None = None) -> dict[str, Any]:
     """Take `samples` readings `interval` seconds apart and return a JSON-ready report."""
+    code_files.before_rig(SENSORS_DOING)  # before any sensor file is read
     if not 1 <= samples <= MAX_SAMPLES:
         raise ValueError(f"samples must be between 1 and {MAX_SAMPLES}")
     if samples > 1 and not MIN_INTERVAL <= interval <= MAX_INTERVAL:
@@ -322,6 +333,11 @@ def main(argv: list[str] | None = None, *, sysfs_root: Path = DEFAULT_SYSFS,
                         help=f"seconds between readings ({MIN_INTERVAL:g}-{MAX_INTERVAL:g}, default 1)")
     parser.add_argument("--out", help="write the JSON report here (refuses to overwrite)")
     args = parser.parse_args(argv)
+    # `code-before-rig-v1`: checked first, before the --out name or any sensor.
+    refusal = code_files.rig_refusal(SENSORS_DOING)
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 2
     for name in args.card or []:
         if not _CARD_RE.match(name):
             parser.error(f"--card must look like card0, card1, ... (got {name!r})")
@@ -329,9 +345,12 @@ def main(argv: list[str] | None = None, *, sysfs_root: Path = DEFAULT_SYSFS,
         parser.error(f"--samples must be between 1 and {MAX_SAMPLES}")
     if args.samples > 1 and not MIN_INTERVAL <= args.interval <= MAX_INTERVAL:
         parser.error(f"--interval must be between {MIN_INTERVAL:g} and {MAX_INTERVAL:g}")
-    if args.out and os.path.exists(args.out):
-        print(f"refusing to overwrite {args.out}", file=sys.stderr)
-        return 2
+    if args.out:  # `rig-out-v1`: a used or impossible name is refused before the watch
+        try:
+            out_file.check_new(Path(args.out), out_file.RAN_NOTHING)
+        except out_file.OutFileError as exc:
+            print(f"refusing: {exc}", file=sys.stderr)
+            return 2
 
     progress = (lambda i, now: _progress(i, now, args.samples)) if args.samples > 1 else None
     report = collect(sysfs_root=sysfs_root, cards=args.card, samples=args.samples,
@@ -340,12 +359,8 @@ def main(argv: list[str] | None = None, *, sysfs_root: Path = DEFAULT_SYSFS,
     if not args.out:
         print(text)
         return 0
-    try:
-        with open(args.out, "x", encoding="utf-8") as fh:
-            fh.write(text + "\n")
-    except FileExistsError:
-        print(f"refusing to overwrite {args.out}", file=sys.stderr)
-        return 2
+    if not out_file.save_or_show(Path(args.out), (text + "\n").encode("utf-8")):
+        return 2  # printed above instead (`rig-out-v1`)
     for f in report["findings"]:
         print(f"[{f['level']}] {f['msg']}")
     print(f"saved {args.out}")

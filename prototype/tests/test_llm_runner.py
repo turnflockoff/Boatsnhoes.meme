@@ -127,16 +127,25 @@ def test_secrets_in_the_worker_environment_never_reach_llama_cli(
                "SOMETHING_ELSE": "x"}
     for name, value in secrets.items():
         monkeypatch.setenv(name, value)
-    monkeypatch.setenv("MESA_SHADER_CACHE_DIR", "/tmp/mesa")
+    # Real files, since `gpu-files-v1` (0.5.175) refuses driver settings naming missing ones
+    # or ones other accounts can change.
+    tmp_path.chmod(0o700)
+    cache, icd = tmp_path / "mesa", tmp_path / "icd.d"
+    cache.mkdir(mode=0o700)
+    icd.mkdir(mode=0o755)
+    manifest = icd / "radeon_icd.x86_64.json"
+    manifest.write_text('{"ICD": {"library_path": "libvulkan_radeon.so"}}')
+    manifest.chmod(0o644)
+    monkeypatch.setenv("MESA_SHADER_CACHE_DIR", str(cache))
     monkeypatch.setenv("RADV_PERFTEST", "sam")
-    monkeypatch.setenv("VK_ICD_FILENAMES", "/usr/share/vulkan/icd.d/radeon_icd.x86_64.json")
+    monkeypatch.setenv("VK_ICD_FILENAMES", str(manifest))
     monkeypatch.setenv("LANG", "C.UTF-8")
     tasks.LlmGenerateTask().execute(payload())
     env = json.loads(record.read_text())["env"]
     for name, value in secrets.items():
         assert name not in env
         assert value not in env.values()
-    assert env["MESA_SHADER_CACHE_DIR"] == "/tmp/mesa" and env["RADV_PERFTEST"] == "sam"
+    assert env["MESA_SHADER_CACHE_DIR"] == str(cache) and env["RADV_PERFTEST"] == "sam"
     assert env["VK_ICD_FILENAMES"].endswith("radeon_icd.x86_64.json")
     assert env["LANG"] == "C.UTF-8" and env["PATH"] == os.environ["PATH"]
     allowed = llm_runner._PASS_NAMES

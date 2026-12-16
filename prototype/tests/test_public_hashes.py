@@ -35,7 +35,8 @@ def test_public_entries_have_no_result_hash(pinned, tmp_path: Path) -> None:
     run_llm_job(client, "wk-a", "The Salty Hoe")
     body = public(client)
     assert body["entries"] and all("result_hash" not in e for e in body["entries"])
-    assert body["hidden_fields"] == ["result_hash"]
+    # `live-rule-v1` (0.5.115) also withholds per-row rule names; see test_live_rule.py.
+    assert body["hidden_fields"] == ["result_hash", "agree_rule"]
     assert "public-no-hashes-v1" in body["public_rules"]
 
 

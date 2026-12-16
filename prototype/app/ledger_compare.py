@@ -26,6 +26,13 @@ Two things are redacted differently in every copy and are compared by *shape* in
 One field may legitimately change: a rig revoked after the older copy's `until` shows as
 not revoked in the older copy (revocations after `until` are left out of a copy).
 
+Rule names (`report-rule-v1`, 0.5.114): copies made since then keep the tolerance rule's
+name on comparison events, and reward reports name it per entry. An older copy made before
+that keeps no event details at all. Only when the older copy names no rule anywhere, its
+empty comparison details and the missing `agree_rule` in its report are not counted as
+changes, and the result says `rule_names_checked: false`. Every other column and number is
+still compared exactly, and once the older copy names rules, they must match exactly too.
+
 What it proves, honestly: that the operator didn't rewrite already-shared history between
 two copies. It does not prove the first copy was true, and it only helps if someone kept the
 older copy. It reads both files and changes nothing.
@@ -37,9 +44,10 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-from .ledger import Ledger
+from . import copy_guard
+from .ledger import DECISION_EVENTS, Ledger, rule_in_detail, rule_note
 from .ledger_copy import COPY_FORMAT, _file_sha256, copy_info
-from .rewards import build_report
+from .rewards import build_report, report_hash
 
 COMPARE_FORMAT = "bnh-ledger-compare/1"
 MAX_LISTED = 50  # problems listed one by one; the total count is always exact
@@ -61,7 +69,7 @@ class CompareError(ValueError):
 
 
 def _open(path: Path) -> sqlite3.Connection:
-    db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    db = copy_guard.connect(path)  # vetted by copy_info first; immutable, hardened
     db.row_factory = sqlite3.Row
     return db
 
@@ -115,6 +123,39 @@ def _diff_rows(old: dict[Any, dict], new: dict[Any, dict], columns: tuple[str, .
     return problems
 
 
+def _bare_rule(detail: Any) -> bool:
+    """True when `detail` is exactly what a copy keeps on a comparison event: `[rule=name]`."""
+    return isinstance(detail, str) and rule_note(None, rule_in_detail(detail)) == detail
+
+
+def _names_rules(events: dict[Any, dict]) -> bool:
+    """Copies made since `report-rule-v1` (0.5.114) keep the rule name on comparison events;
+    copies made before keep no event detail at all."""
+    return any(e["detail"] is not None for e in events.values())
+
+
+def _fill_rule_names(old_events: dict[Any, dict], new_events: dict[Any, dict]) -> dict:
+    """For an older copy made before rule names were kept: take the newer copy's rule name
+    for a comparison event the older copy has with an empty detail. Only a bare rule name
+    is taken, and only on a comparison event; anything else is still compared as it is."""
+    filled = {}
+    for key, row in old_events.items():
+        new = new_events.get(key)
+        if (row["detail"] is None and row["event"] in DECISION_EVENTS and new is not None
+                and _bare_rule(new["detail"])):
+            row = {**row, "detail": new["detail"]}
+        filled[key] = row
+    return filled
+
+
+def _same_but_rule_names(old: dict[str, Any], new: dict[str, Any]) -> bool:
+    """True when `new` is `old` plus `agree_rule` on some entries. Only used when the older
+    copy names no rule, so `old` has no `agree_rule` anywhere."""
+    patched = {**new, "entries": [{k: v for k, v in e.items() if k != "agree_rule"}
+                                  for e in new["entries"]]}
+    return report_hash(patched) == old["report_sha256"]
+
+
 def compare_copies(older: Path, newer: Path) -> dict[str, Any]:
     """Return a result dict; `result["ok"]` is True when the older history is intact."""
     older, newer = Path(older), Path(newer)
@@ -139,7 +180,7 @@ def compare_copies(older: Path, newer: Path) -> dict[str, Any]:
     problems: list[str] = []
     # Each copy must also be sound on its own.
     for p in (older, newer):
-        for issue in Ledger(p, read_only=True).check_consistency():
+        for issue in Ledger(p, untrusted=True).check_consistency():
             problems.append(f"{p.name} fails its own consistency check: {issue}")
 
     a, b = _load(older), _load(newer)
@@ -148,7 +189,13 @@ def compare_copies(older: Path, newer: Path) -> dict[str, Any]:
     problems += _diff_rows(a["jobs"], b["jobs"], JOB_COLUMNS, "job")
     problems += _diff_rows(a["submissions"], b["submissions"], SUBMISSION_COLUMNS, "result for")
     problems += _diff_rows(a["workers"], b["workers"], WORKER_COLUMNS, "rig")
-    problems += _diff_rows(a["events"], b["events"], EVENT_COLUMNS, "event")
+    # `report-rule-v1`: an older copy made before copies kept rule names has none at all.
+    # Then (and only then) its empty comparison details are not counted as edited when the
+    # newer copy has a bare rule name there; the names can't be checked, and we say so.
+    rule_names_checked = _names_rules(a["events"])
+    old_events = a["events"] if rule_names_checked else _fill_rule_names(a["events"],
+                                                                        b["events"])
+    problems += _diff_rows(old_events, b["events"], EVENT_COLUMNS, "event")
     for job_id, worker_id in sorted(a["exclusions"] - b["exclusions"]):
         problems.append(f"exclusion of {worker_id} from job {job_id} was deleted")
     for job_id, worker_id in sorted(b["exclusions"] - a["exclusions"]):
@@ -199,9 +246,11 @@ def compare_copies(older: Path, newer: Path) -> dict[str, Any]:
     # 3. Same numbers: a report up to the older `until` must be identical from both copies.
     report_old = report_new = None
     if until > 0:
-        report_old = build_report(Ledger(older, read_only=True), 0, until)["report_sha256"]
-        report_new = build_report(Ledger(newer, read_only=True), 0, until)["report_sha256"]
-        if report_old != report_new:
+        full_old = build_report(Ledger(older, untrusted=True), 0, until)
+        full_new = build_report(Ledger(newer, untrusted=True), 0, until)
+        report_old, report_new = full_old["report_sha256"], full_new["report_sha256"]
+        if report_old != report_new and not (
+                not rule_names_checked and _same_but_rule_names(full_old, full_new)):
             problems.append(f"a reward report for everything before {until} differs between "
                             "the two copies")
 
@@ -213,6 +262,7 @@ def compare_copies(older: Path, newer: Path) -> dict[str, Any]:
         "compared": {"jobs": len(a["jobs"]), "results": len(a["submissions"]),
                      "rigs": len(a["workers"]), "events": len(a["events"])},
         "report_sha256_up_to_older_until": report_old if report_old == report_new else None,
+        "rule_names_checked": rule_names_checked,
         "problem_count": len(problems),
         "problems": problems[:MAX_LISTED],
         "ok": not problems,

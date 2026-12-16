@@ -32,7 +32,7 @@ def make(tmp_path: Path, table: tuple[tuple[str, int], ...] = TABLE,
                         max_attempts=2, audit_rate=0.0, audit_rate_new=0.0,
                         audit_rate_suspect=0.0, operator_token=OPERATOR,
                         submitter_token=submitter_token, points_table=table)
-    return TestClient(create_app(settings, clock=lambda: T0))
+    return TestClient(create_app(settings, clock=lambda: T0), base_url="http://127.0.0.1:8000")
 
 
 def job_count(client: TestClient) -> int:

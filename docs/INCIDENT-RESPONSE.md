@@ -36,9 +36,9 @@ stays stopped across restarts. Results for jobs already handed out are still acc
 revoking a rig still works.
 
 ```bash
-# From anywhere, with the operator token:
-curl -X POST https://<coordinator>/v1/operator/pause \
-     -H "X-Operator-Token: $OPERATOR_TOKEN" -H "Content-Type: application/json" \
+# From anywhere, with the operator token (piped in, so `ps` never shows it):
+printf 'X-Operator-Token: %s\n' "$OPERATOR_TOKEN" | curl -H @- \
+     -X POST https://<coordinator>/v1/operator/pause -H "Content-Type: application/json" \
      -d '{"reason": "short note, operator-only"}'
 
 # Or on the server itself (from prototype/):
@@ -46,6 +46,12 @@ python -m app.incident pause  --reason "short note"
 python -m app.incident status
 python -m app.incident resume --note "what you checked or fixed"   # server only
 ```
+
+Without `--db`, `pause` and `resume` change the same ledger the coordinator uses
+(`DATABASE_PATH` from the shell or `.env`, else `./data/prototype.sqlite3`) and print
+`ledger: <file> (...)` first: check that it is the file your coordinator serves.
+Before 0.5.161 they always used `./data/prototype.sqlite3`, so with the ledger kept
+elsewhere they could pause an old file while the real coordinator kept working.
 
 There is no "resume" over the network on purpose: a leaked operator token can stop the
 coordinator but never restart it. Workers see `503` with `Retry-After: 60`; the public
@@ -76,8 +82,16 @@ coordinator but never restart it. Workers see `503` with `Retry-After: 60`; the 
    With the offline handover key set up (TASKS.md owner step), a thief with only the old
    key file can't move workers to their own key.
 3. Without a handover key, tell rig owners privately to re-pin the new public key
-   fingerprint, which you read to them from `python -m app.key_rotation show`.
-4. Resume.
+   fingerprint, which you read to them from `python -m app.key_rotation show`. On the rig,
+   from `prototype/`: delete `data/coordinator.pub`, then start the worker once with
+   `--coordinator-key <new public key>`. (Since 0.5.109 a given key that differs from the
+   pinned one stops the worker, so the old pin has to go first; the new key is then pinned.)
+4. Publish the handover history to the public logbook (`python -m app.publish_report keys
+   ./data/coordinator-signing.key.history.json`, commit, pull request), so a report the old
+   key signs for any later period is refused and flagged (`reports-key-v1`). If it refuses
+   because a period already published was signed by the old key after the handover, that
+   period is fake: say so publicly where notices go.
+5. Resume.
 
 ### A bug is paying the wrong points
 1. Pause, so no more jobs are handed out under the bug.

@@ -11,6 +11,16 @@ worker into one of three tiers from its own record in the ledger:
                  (`confirmed` re-run or `passed-challenge`). Re-checked at `audit_rate_new`.
     established  everyone else. Re-checked at the base `audit_rate`.
 
+`audit-tier-v2` (0.5.117, setting `AUDIT_TRUST_DAYS`, default 30): only checks on results
+accepted in the last `AUDIT_TRUST_DAYS` days count towards leaving `new`
+(`checks_passed_recent`, counted by the ledger). Under v1 a rig that passed five checks once
+stayed `established` for life, so after months of silence, a new owner, a stolen key or a
+swapped model file it came back at the low base rate. Now trust has to be earned again
+after a long gap, and a rig that only does a little work stays `new` (checked more) until it
+has enough recent checks. Strikes still count for life: v2 is not forgiving either.
+`AUDIT_TRUST_DAYS=0` is v1 exactly (lifetime counts, and the policy is called
+`audit-tier-v1`), so a name never changes meaning.
+
 The rate actually used is never below the base rate, so `AUDIT_RATE=1` still checks
 everything. The tier is an operator-only fact: it is never put in an event, an envelope or a
 receipt, so a worker can't read its own tier (it can only guess from how many duplicate
@@ -47,7 +57,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Sequence
 
-AUDIT_POLICY_VERSION = "audit-tier-v1"
+AUDIT_POLICY_VERSION = "audit-tier-v1"  # lifetime counts (AUDIT_TRUST_DAYS=0)
+AUDIT_POLICY_VERSION_RECENT = "audit-tier-v2"  # only checks from the last AUDIT_TRUST_DAYS
 
 # Who gets picked to audit or break a tie (`auditor-pick-v1`, threat model #4 and #6).
 #   uniform        every eligible rig has the same chance (the default; today's behaviour).
@@ -90,15 +101,30 @@ def decide(checks_passed: int, strikes: int, base_rate: float, new_rate: float,
 
 
 def decide_for(history: dict[str, int], settings: Any) -> AuditDecision:
-    """`history` is Ledger.audit_history(worker_id); `settings` is a config.Settings."""
-    return decide(history["checks_passed"], history["strikes"], settings.audit_rate,
+    """`history` is Ledger.audit_history(worker_id); `settings` is a config.Settings.
+    When the ledger counted `checks_passed_recent` (`audit-tier-v2`: it was opened with a
+    trust window), only those decide whether a rig is still `new`; the decision's
+    `checks_passed` is then that recent count. Strikes are always lifetime."""
+    passed = history.get("checks_passed_recent", history["checks_passed"])
+    return decide(passed, history["strikes"], settings.audit_rate,
                   settings.audit_rate_new, settings.audit_rate_suspect,
                   settings.audit_new_until)
 
 
+def trust_days(settings: Any) -> int:
+    """`AUDIT_TRUST_DAYS`; 0 means lifetime counts (`audit-tier-v1`)."""
+    return int(getattr(settings, "audit_trust_days", 0) or 0)
+
+
+def policy_version(settings: Any) -> str:
+    """The audit policy's name: `audit-tier-v2` with a trust window, else `audit-tier-v1`."""
+    return AUDIT_POLICY_VERSION_RECENT if trust_days(settings) else AUDIT_POLICY_VERSION
+
+
 def describe(settings: Any) -> dict[str, Any]:
     """The policy in force, for the operator's /v1/audits view."""
-    return {"version": AUDIT_POLICY_VERSION,
+    return {"version": policy_version(settings),
+            "checks_counted_for_days": trust_days(settings) or None,
             "base_rate": settings.audit_rate,
             "new_rate": max(settings.audit_rate, settings.audit_rate_new),
             "suspect_rate": max(settings.audit_rate, settings.audit_rate_suspect),

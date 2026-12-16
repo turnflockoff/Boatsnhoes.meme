@@ -8,3 +8,7 @@ data/
 # Model weights are never committed; only their pinned hashes in models/registry.json
 models/*.gguf
 models/*.part
+
+# Lock file `python -m app.model_registry pin` holds while it changes the registry
+# (registry-lock-v1). Never commit it.
+models/*.lock

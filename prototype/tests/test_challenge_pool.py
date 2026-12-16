@@ -226,9 +226,19 @@ def test_coordinator_refusing_the_test_itself_puts_it_back(tmp_path: Path,
          "source_url": "https://example.invalid/t", "license": "Apache-2.0",
          "size_bytes": None, "min_vram_mb": 1}]}))
     monkeypatch.setenv("MODEL_REGISTRY", str(unpinned))
-    result = challenge_pool.issue_tests(path, client, OPERATOR, 1)
-    assert result["stopped"].startswith("422")
+    # Since 0.5.96 (`answer-model-v1`) the pool tool reads the same registry here and keeps
+    # the test back before sending it: its answer came from a file that isn't pinned any
+    # more. The coordinator's own refusal with a different registry is tested with a fake
+    # coordinator in test_answer_model.py.
+    with pytest.raises(PoolError, match="another model file"):
+        challenge_pool.issue_tests(path, client, OPERATOR, 1)
     assert len(challenge_pool.load_pool(path)["entries"]) == 1
+    # Without the pool's check (a script posting directly) the coordinator still says 422.
+    entry = challenge_pool.load_pool(path)["entries"][0]
+    r = client.post("/v1/challenges", headers=OP, json={
+        "task_type": entry["task_type"], "payload": entry["payload"],
+        "expected_result": entry["expected_result"]})
+    assert r.status_code == 422
 
 
 # -- the awkward answers (fake coordinator) -------------------------------------------------
@@ -315,7 +325,7 @@ def test_issue_sends_no_points_and_the_right_target(tmp_path: Path) -> None:
 @pytest.mark.parametrize("kwargs, why", [
     ({"count": 0}, "--count"), ({"count": 51}, "--count"),
     ({"count": 1, "target_tier": "vip"}, "--tier"),
-    ({"count": 1, "target_tier": "new", "target_worker": "wk-a"}, "not both"),
+    ({"count": 1, "target_tier": "new", "target_worker": "wk-a"}, "not more than one"),
     ({"count": 1, "task_type": "demo:sha256"}, "no unused tests in the pool for demo:sha256")])
 def test_issue_refuses_bad_requests_before_touching_the_pool(tmp_path: Path, kwargs,
                                                              why: str) -> None:

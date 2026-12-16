@@ -92,9 +92,11 @@ def test_reuse_is_allowed_before_any_copy_but_shows_a_warning(tmp_path: Path) ->
     client, _clock, _ledger = make(tmp_path)
     health = operator_health(client)
     assert health["hidden_test_reuse"] == {"rule": "test-reuse-v2",
-                                           "fingerprint": "input-fingerprint-v1",
+                                           "fingerprint": "input-fingerprint-v2",
                                            "revealed_until": None, "retired_inputs": 0,
-                                           "open_sharing_input": 0}
+                                           "open_sharing_input": 0,
+                                           "unseen_rule": "unseen-not-revealed-v1",
+                                           "unseen_not_retired": 0}
     assert hidden_test(client).status_code == 200
     assert not any("same input" in w for w in operator_health(client)["warnings"])
     assert hidden_test(client).status_code == 200

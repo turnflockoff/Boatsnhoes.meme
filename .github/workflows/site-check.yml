@@ -1,0 +1,40 @@
+name: site-check
+
+# Run by hand from GitHub: Actions > site-check > Run workflow.
+# Checks the live site's security headers, HTTPS and www redirects, hidden folders and
+# share image against _headers and netlify.toml (python -m app.site_check live).
+# Plain GET requests only; it changes nothing. No secrets needed.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Site address to check"
+        required: true
+        default: "https://boatsnhoes.meme"
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: prototype
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0, as of 2026-12-15
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0, as of 2026-12-15
+        with:
+          python-version: "3.11"
+      - name: Check the live site
+        env:
+          SITE_URL: ${{ inputs.url }}
+        run: python -m app.site_check live --url "$SITE_URL" --out site-check.json
+      - name: Show the report on the run's summary page
+        if: always()
+        run: |
+          if [ -f site-check.json ]; then
+            { echo '### site-check report'; echo '```json'; cat site-check.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
