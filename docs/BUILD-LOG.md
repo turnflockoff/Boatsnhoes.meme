@@ -5883,3 +5883,13 @@ $ python -m app.phase3_check --inventory inv.json run0.json --out p3.json
 **What you learned**
 1. **A display name and an internal name can differ.** Visitors see $BOATS; the code keeps `BNH_` names, the same way a company can rebrand without renaming its database.
 2. **Share cards are pictures.** Link previews on X or Discord use the PNG, not the page text, so a rename isn't finished until that picture is redone.
+
+## 0.5.200 (2026-12-16): front-page carousel
+- New "Latest" section on the home page with six slides. Each slide is one of your images plus one update and a button: the $BOATS ticker, the GPU tester list, the logbook, Stay Safe, the Meme Lab and GitHub.
+- Your 3 MB PNGs were shrunk to 1200-px WebP files of about 200 KB each, so the page stays fast on phones. Only the first slide loads right away; the rest load as you scroll to them.
+- It doesn't slide by itself, so nobody loses their place while reading, and it works with swipe, arrows, dots and the keyboard.
+- Two images with "Prestige Worldwide" and the two film-character lookalikes are not on the site yet; that's your call.
+
+**What you learned**
+1. **Image weight matters more than code.** One of your original PNGs weighed more than the whole rest of the home page.
+2. **Carousels without autoplay are kinder.** Moving slides make people miss the button they were about to tap.
