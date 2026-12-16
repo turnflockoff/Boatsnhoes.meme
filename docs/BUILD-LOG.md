@@ -5848,3 +5848,16 @@ $ python -m app.phase3_check --inventory inv.json run0.json --out p3.json
 1. **Most of a mature task list is decisions, not code.** Of 47 open items, only 2 could be finished without you. The rest wait on a choice, a rig, or a lawyer. Sorting them shows where the real bottleneck is.
 2. **A ticker isn't a trademark.** Anyone can launch a token called BNH, and several already have. What protects your holders is one official contract address, published only in places you control.
 3. **Pinned actions need updating by hand.** Pinning to a commit hash stops surprise changes, but it also stops fixes and runtime updates arriving on their own. That's the trade the Dependabot question on your list is about.
+
+## 2026-12-16 — 0.5.197: Your first decisions written in
+
+**What you decided:** build your own chain later; keep the casino in the plan with you handling legal; switch away from the `BNH` ticker (thinking HOES or BOATS).
+
+**What shipped**
+- `docs/plan/LEGAL-NOTES.md`: the common-law gambling test (consideration, chance, prize), why a casino played with $BNH meets all three once $BNH has value, *Kater v. Churchill Downs* (virtual chips as "something of value"), and California's AB 831 (online sweepstakes casinos banned from 2026-01-01, including those who support them). Sources listed.
+- `docs/plan/TICKER-CHECK.md` follow-up: HOES is used by at least three tokens, BOATS by one (plus many BOAT tokens).
+- TASKS and USER_TODO updated with your choices; the chain items stay parked until own-chain work starts.
+
+**What you learned**
+1. **The common-law test is the starting point, not the finish line.** It tells you what gambling is; state statutes decide what's allowed, and several states now ban models that pass the old test.
+2. **Where you are matters most.** The project is based in California, where supporting an online sweepstakes casino became a misdemeanor this year.

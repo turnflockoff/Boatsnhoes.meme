@@ -27,3 +27,13 @@ Not checked: CoinGecko and CoinMarketCap search pages directly (the search engin
 - **Pick a longer ticker** (for example `BOATS` or `BNHX`): fewer mix-ups on trackers, but it breaks the `$BNH` brand everywhere it's written.
 
 Suggested pick: keep `$BNH` and lean on the "official address only on our site" rule. Re-run this check right before any launch, since new tokens appear daily.
+
+## Follow-up (2026-12-16): the owner chose to switch away from `BNH`; are HOES or BOATS free?
+
+**Neither is free.**
+- **HOES:** at least three tokens: Club Hoes (HOES), Robin Hoes (HOES, on the Robinhood chain), and ApeChain Hoes, which has a CoinGecko page. Several more HOES pairs show on DEX Screener (PulseChain, BSC, Base).
+- **BOATS:** one BOATS token on Solana (a pump.fun launch), plus many `BOAT` tokens (Doubloon on CoinMarketCap, "Boat Guy" on Solana, "Were in the same boat" on Base).
+
+BOATS clashes with fewer tokens than HOES. HOES may also be refused or flagged by exchanges and app stores for its wording. Since the owner chose to build their own chain later, the ticker only has to stand apart on trackers, not on another chain. Final pick waits on the owner.
+
+Sources: https://www.coingecko.com/en/coins/apechainhoes, https://dexpaprika.com/robinhood/token/0x6f1e5acf1b3e06b2878b30725657be4ba96978e7, https://dexrabbit.bitquery.io/solana/token/z15Bn3d9zeneE35cPmfZ4Zx2SXnnkQGeoyyEFP4pump, https://coinmarketcap.com/currencies/doubloon/boat/btc/
