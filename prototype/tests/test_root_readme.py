@@ -9,7 +9,7 @@ tests keep the parts that can be checked by a program from drifting again:
 * every public page of the site is linked from the README, and every page it links exists;
 * every relative link and every `#anchor` into another Markdown file resolves;
 * the honest-status line stays, and no hype or money claim appears;
-* the ticker is $BNH and the deployment line names the domain and the branch it comes from.
+* the ticker is $BOATS (picked 2026-12-16; it was $BNH before) and the deployment line names the domain and the branch it comes from.
 """
 from __future__ import annotations
 
@@ -130,7 +130,7 @@ def test_readme_makes_no_hype_or_money_claims():
 
 def test_readme_uses_the_decided_ticker():
     text = _text()
-    assert "$BNH" in text
+    assert "$BOATS" in text
     assert not re.search(r"\(HOES\)|\$HOES\b|ticker[^.\n]*\bHOES\b", text)
 
 

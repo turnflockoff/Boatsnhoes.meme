@@ -1,6 +1,6 @@
 # Boatsnhoes.meme
 
-**Boats N Hoes ($BNH)**: an experimental meme project about useful GPU compute. Step one is proving the hardware in public, before any chain or token exists.
+**Boats N Hoes ($BOATS)**: an experimental meme project about useful GPU compute. Step one is proving the hardware in public, before any chain or token exists.
 
 > Status: early design and hardware-validation stage. No working miner, verified compute network, deployed token, audited contract, live rewards, or guaranteed payouts are claimed. Rewards in the prototype are simulated, off-chain points only.
 

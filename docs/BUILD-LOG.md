@@ -5873,3 +5873,13 @@ $ python -m app.phase3_check --inventory inv.json run0.json --out p3.json
 **What you learned**
 1. **A template isn't your settings.** `.env.example` is what a fresh copy starts with; your real choices live in your own `.env`, which never goes to GitHub.
 2. **Two signers means no single stolen key can ship code.** A rig runs a worker release only when both of you signed it.
+
+## 0.5.199 (2026-12-16): ticker is now $BOATS
+- You picked BOATS. Every site page now says $BOATS: titles, share descriptions, FAQs and the tokenomics table, which also says plainly that one small Solana token already uses the name.
+- The sail on all four boat graphics says $BOATS, set smaller so the longer word stays inside the sail.
+- Code names that start with BNH (settings like `BNH_...` and file formats) stay as they are, because changing them would break running setups for no visible gain.
+- Still to do: the two share-card PNGs show the old sail until someone re-renders them from the SVGs.
+
+**What you learned**
+1. **A display name and an internal name can differ.** Visitors see $BOATS; the code keeps `BNH_` names, the same way a company can rebrand without renaming its database.
+2. **Share cards are pictures.** Link previews on X or Discord use the PNG, not the page text, so a rename isn't finished until that picture is redone.
