@@ -1,5 +1,5 @@
 # BOATS N HOES: Project Task List (Claude + dev work)
-**Version:** 0.5.202 | **Last updated:** 2026-12-16 | Personal to-dos live in USER_TODO.md.
+**Version:** 0.5.203 | **Last updated:** 2026-12-16 | Personal to-dos live in USER_TODO.md.
 
 ## Where the open items stand (sorted 2026-12-15)
 CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items below, almost none can be finished in code alone:
@@ -25,9 +25,9 @@ CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items bel
 - [x] Casino stays in the plan (owner, 2026-12-16). The owner is a lawyer and handles legal review, following the common-law test (consideration, chance, prize). Research notes in `docs/plan/LEGAL-NOTES.md`: California's AB 831 bans online sweepstakes casinos from 2026-01-01, including those who support them
 - [ ] Choose gambling jurisdiction and license route (owner's legal review; see `LEGAL-NOTES.md` open questions)
 - [x] Hire crypto/gambling lawyer (owner is a lawyer, 2026-12-16)
-- [ ] KYC/AML and age verification plan
-- [ ] Securities-risk review and disclaimers
-- [ ] AgentWiki content liability and moderation policy
+- [ ] KYC/AML and age verification plan *(draft ready for your review in `COMPLIANCE-DRAFTS.md`, 0.5.203)*
+- [ ] Securities-risk review and disclaimers *(draft ready for your review in `COMPLIANCE-DRAFTS.md`, 0.5.203)*
+- [ ] AgentWiki content liability and moderation policy *(draft ready for your review in `COMPLIANCE-DRAFTS.md`, 0.5.203)*
 
 ## Phase 2: Tokenomics
 - [x] Draft model page (sketch pad)
@@ -182,7 +182,7 @@ CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items bel
 - [x] `_headers` security file built
 - [x] `_headers` added to repo; CSP verified locally against all pages
 - [x] Build a checker for the live headers, HTTPS and www redirects, hidden folders and share image *(`site-check-v1`, 0.5.45: `python -m app.site_check live`, or one click in GitHub: Actions > site-check > Run workflow. 37 tests against a local server and a fake site; not yet run against boatsnhoes.meme, which this sandbox can't reach)*
-- [ ] Verify `_headers` on the live Netlify URL (run the site-check workflow once after merging; owner click)
+- [x] Verify `_headers` on the live Netlify URL (run the site-check workflow once after merging; owner click) *(done 2026-12-17: live site-check run 18 of 18 pass, including the new share picture; it now also runs every Monday, 0.5.203)*
 - [x] Pin every prototype dependency to exact, sha256-checked files and review each license *(`deps-check-v1`, 0.5.46: `requirements.lock` with a 7-day cooldown, `licenses.json`, `python -m app.deps_check lock|installed`; CI installs with `--require-hashes` and fails on a new package or version until its license is re-read; 764 tests)*
 - [x] Scan locked packages for known vulnerabilities *(`vuln-check-v1`, 0.5.48: `python -m app.vuln_check` asks PyPI's OSV data about every exact locked version; `vuln-exceptions.json` for reviewed, expiring exceptions; "couldn't check" fails; separate `vuln-check` workflow on lock changes, weekly (Mondays) and by hand. First run caught pytest 8.4.2 / CVE-2025-71176, raised to 9.2.0. 45 tests, 870 total)*
 - [ ] Optional extra: Dependabot alerts (repo setting, owner click; see USER_TODO.md)
@@ -256,7 +256,7 @@ CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items bel
 - [ ] Wallet and explorer
 - [ ] Deposit/withdrawal flow
 - [ ] Provably fair games and casino MVP
-- [ ] Responsible-gambling tools and self-exclusion
+- [ ] Responsible-gambling tools and self-exclusion *(draft ready for your review in `COMPLIANCE-DRAFTS.md`, 0.5.203)*
 - [ ] AgentWiki design: storage proofs, spam fees, moderation
 
 ## Phase 6: Brand and Web
@@ -276,10 +276,16 @@ CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items bel
 - [x] Link Netlify to GitHub and confirm live deploy
 - [x] Point boatsnhoes.meme DNS at Netlify (Cloudflare CNAMEs, DNS only)
 - [x] Check every page's links, files, share cards and CSP fit offline, in CI *(`python -m app.site_check static`, 0.5.45: passes on all 5 pages; homepage has no canonical URL, noted only)*
-- [ ] Verify HTTPS, security headers and share card on the live URL (same site-check workflow as above)
+- [x] Verify HTTPS, security headers and share card on the live URL (same site-check workflow as above) *(done 2026-12-17: live site-check run 18 of 18 pass, including the new share picture; it now also runs every Monday, 0.5.203)*
 - [x] Root README (the GitHub front page) brought up to date and kept there *(`readme-pages-v1`, 0.5.110: it listed 4 of 13 pages, called the ticker "HOES", claimed no deployment URL and named a long-finished next step. Now: all pages with one line each, deployment status (Netlify from `main`; live check not yet run), tested software vs untested hardware, links to the plan, roadmap, build log and threat model. `tests/test_root_readme.py`: 16 tests, 4 fail on the old README; 9 of 9 deliberate breaks caught)*
 - [x] Accessibility check for every page, in CI *(`a11y-check-v1`, 0.5.50: `python -m app.a11y_check`; names for links, buttons, images and fields, headings, landmarks, skip link, zoom, focus rings, reduced motion, text contrast against the real background. All 4 subpages pass with nothing to fix; axe-core agrees (0 violations at 1440 and 390 px). Homepage findings are notes only; 70 tests, 994 total)*
 - [ ] Homepage accessibility notes (owner decision; your design, so not changed): white button text on the light end of the orange gradient (1.8:1), dim `↓` arrows (3.9:1), the CTA box's small text (4.1:1 and 2.5:1), no skip link, an h1→h3 jump, no reduced-motion rule, an `<aside>` inside `<main>`. See USER_TODO
+
+## Ideas (small, noted, not built)
+- Add `?v=2` style version tags to share-picture URLs whenever the pictures change, so X, Discord and Facebook drop their cached copy sooner.
+- Show "last live check: date, pass/fail" on the Reports page from the weekly site-check run.
+- Add a link-preview check (paste the URL into each network's card checker) to the release checklist.
+- Once the owner approves the disclaimer in `COMPLIANCE-DRAFTS.md`, add it to the site footer and the tokenomics page.
 
 ## Phase 7: Launch
 - [ ] Mainnet plan, miner onboarding, listings outreach
