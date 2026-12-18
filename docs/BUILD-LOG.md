@@ -5987,3 +5987,29 @@ Then the rest of the same run: model download, hash check and pin passed; the ll
 
 ### What you learned
 Pinning exact versions keeps a build repeatable, but the machine around it still changes: Kaggle moved to CUDA 13, and an older pinned llama.cpp can trip on that. The error line number pointed straight at the one link that failed.
+
+## 2026-12-18: Kaggle's CUDA build checked without a GPU (0.5.212)
+
+- Checked first: PR #11 (drafts into main) is green and `main` is already inside the drafts branch, so nothing to fix. Phases 2, 4, 5 and worker keys were done long ago; what's left on the list needs the RX 470 rig or your decision. The open question that blocks you is whether notebook v6 will build llama.cpp on Kaggle, so this session answered it before you spend another 25-minute run.
+- Read the pinned llama.cpp source: line 116 of `ggml-cuda/CMakeLists.txt` is the `CUDA::cuda_driver` link, and it sits inside `if (GGML_CUDA_NO_VMM) ... else()`, so v6's `GGML_CUDA_NO_VMM=ON` skips exactly that line.
+- Then built it for real, no GPU: NVIDIA publishes the CUDA 13.0 compiler on PyPI. New `prototype/tools/cuda_build_check.sh --yes` installs six hash-pinned wheels (nvcc 13.0.88, Kaggle's version), fetches llama.cpp b6000 by its exact commit, and builds twice for the T4 (compute 7.5):
+
+```
+===== cuda-build-check-v1 =====
+llama.cpp:  b6000 = 4762ad7316dcdec20016ab5985fb46a27902204d
+nvcc:       Cuda compilation tools, release 13.0, V13.0.88
+cmake:      cmake version 3.28.3
+CUDA arch:  75 (compile only, no GPU used)
+A, v5 flags: reproduced (ggml-cuda/CMakeLists.txt:116, CUDA::cuda_driver not found)
+B, v6 flags: built llama-cli and llama-bench in 681 s; llama-cli says: version: 1 (4762ad7)
+===============================
+```
+
+- Started with no GPU, the built `llama-cli` says `failed to initialize CUDA: CUDA driver version is insufficient` and still prints its version, which is the expected answer on a machine without an NVIDIA driver.
+- 8 new tests (`tests/test_cuda_build_check.py`): the script's commit and CMake flags must equal the notebook's, every wheel is one exact hash-checked file with nvcc's three parts from one release, and running it without `--yes` downloads nothing and creates no folder. 7 of 7 deliberate breaks caught (commit, dropped `NO_VMM`, missing hash, mixed nvvm version, dropped `--require-hashes`, removed `--yes` gate, changed shared flag).
+- Not shown: running the model, its speed, Kaggle's driver (a CUDA 13 build needs a driver new enough for CUDA 13; the results block already records `driver_version`), or anything about the RX 470s.
+
+### What you learned
+1. **Compiling doesn't need the card.** A GPU program is turned into machine code by a compiler that runs on the ordinary CPU; only running it needs the GPU. So a build error can be found on any cheap machine.
+2. **Reproduce the failure before trusting the fix.** Build A uses the old settings on purpose. It failing with Kaggle's exact line number proves this test machine behaves like Kaggle, which is what makes build B's success mean something.
+3. **Hashes pin downloads, not just code.** The script names each NVIDIA file by its SHA-256 fingerprint, so pip refuses a different file even if it has the same version number.
