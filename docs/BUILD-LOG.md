@@ -6054,3 +6054,18 @@ What this run shows:
 1. **A checklist only helps if the boxes are honest.** Each claim is ticked from specific evidence (e.g. GPU needs `device_check = gpu`), never from a number that merely looks good.
 2. **Two measurements, two environments.** llama-bench and the worker run the same program in different surroundings, so one can use the GPU while the other quietly doesn't. Trust the one that copies how the real thing runs.
 3. **Refuse half a picture.** Copying from a phone often cuts text short. Saying "copy the rest" beats judging the half you got, because the missing half is usually the end, where the GPU steps are.
+
+## 2026-12-18: Links to other sites checked (0.5.215)
+
+- Checked first: PR #11 (drafts into main) is green (tests, Netlify preview), no conflicts, and `main` is already inside the drafts branch. Phases 2, 4, 5 and worker keys are done; what's left on the list needs the RX 470 rig, your Kaggle v7 run, or your decision. So this pass took the one website item still half open that needs no decision: the roadmap's "verify ... outbound links" (the checker said "outbound links to other sites aren't fetched").
+- The site links out to 8 addresses: the GitHub repo (in every footer), 5 files or folders inside the repo (`docs/ROADMAP.md`, `docs/plan/README.md`, the threat model, the prototype doc, `reports/`), "open an issue", and ncpgambling.org on the casino page. The real risk: moving or renaming one of those docs makes a 404 on the live site, and nothing would notice.
+- `site_check static` (`outbound-links-v1`, runs in CI on every push) now fails: a plain `http://` link off the site; a new-tab link without `rel="noopener"`; a link into this repo at `blob/main/...`, `raw/main/...` or `tree/main/...` whose file or folder isn't in the repo (capitals ignored, `%20` decoded, `..` and symlinks out of the repo refused). A link to another branch is a note.
+- `site_check live --outbound` asks each address once, without following redirects: 2xx or a redirect passes (GitHub's "new issue" sends visitors to sign in), 404/410 fails, and 403/429/5xx/no answer are only notes, since many sites turn robots away. The weekly `site-check` workflow now passes `--outbound`.
+- Result on today's pages: `PASS outbound 8 other-site addresses (5 into this repo): all https, new tabs safe, repo files exist`.
+- Tests: 15 new in `tests/test_site_check.py` (52 in the file). 20 deliberate breaks: 19 caught alone; the `..` check is a second guard behind the "stays inside the repo" check, so removing it alone changes nothing, and removing both is caught. One test first reached for the real network (the CLI kept its own copy of the fetcher); it now gets a fake fetcher, so no test touches the internet.
+- Not shown: no outbound run against the real sites yet (this sandbox can't reach them); the next Monday workflow run is the first. Homepage and its copy unchanged. Still open on that roadmap line: the homepage canonical link (your page, your call).
+
+### What you learned
+1. **Your site can break without you changing it.** A link is a promise about someone else's page, including your own repo's files. Moving `docs/ROADMAP.md` would have left a dead link on the live homepage; now CI fails before that can merge.
+2. **Check what you own strictly, what you don't gently.** Files in your own repo can be checked offline, every push, with no false alarms. Other websites can be down or block robots for a day, so for them only "404, the page is gone" turns the check red; everything else is a note to look at.
+3. **A test that touches the internet is a flaky test.** The first version of one test quietly tried to reach a real address. Feeding the checker a fake web means the test gives the same answer every time, anywhere.

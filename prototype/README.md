@@ -1086,6 +1086,29 @@ something failed, 2 = usage error. On GitHub: **Actions > site-check > Run workf
 live check with one click; its JSON report appears on the run's summary page. Tested against a local server and a fake site; not yet run
 against boatsnhoes.meme from here (this sandbox can't reach it).
 
+### Links to other sites (0.5.215, `outbound-links-v1`)
+
+Tested in software only. `static` (so CI, on every push) now also looks at every `<a href>`
+that leaves the site, and fails when:
+
+- it is plain `http://` (visitors would leave over an unencrypted connection);
+- it opens a new tab (`target="_blank"`) without `rel="noopener"` or `"noreferrer"`;
+- it points into this project's GitHub repo (`github.com/turnflockoff/boatsnhoes.meme`, any
+  capitals) at `blob/main/<file>`, `raw/main/<file>` or `tree/main/<folder>` and that file or
+  folder is not in the repo, e.g. a doc was moved or renamed. A link naming another branch
+  is a note (it may break once that branch is deleted); other repos aren't checked.
+
+`live --outbound` asks each other-site address once (plain GET, redirects not followed):
+2xx or a redirect passes, 404/410 fails, anything else (403, 429, 5xx, no answer) is a note,
+because many sites turn robots away. At most 60 addresses per run. The weekly `site-check`
+workflow now runs with `--outbound`. Links a page's script builds while it runs aren't seen.
+
+    python -m app.site_check live --url https://boatsnhoes.meme --outbound
+
+Today's pages link to 8 other addresses, 5 of them into this repo; all pass `static`.
+Not run from here against the real sites (this sandbox can't reach them); the next Monday run
+of the workflow will be the first.
+
 ### Netlify form wiring (0.5.111, `netlify-forms-v1`)
 
 Tested in software only; part of `static`, so CI runs it. Netlify reads each form's fields

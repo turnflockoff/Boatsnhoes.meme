@@ -1,5 +1,5 @@
 # BOATS N HOES: Project Task List (Claude + dev work)
-**Version:** 0.5.214 | **Last updated:** 2026-12-18 | Personal to-dos live in USER_TODO.md.
+**Version:** 0.5.215 | **Last updated:** 2026-12-18 | Personal to-dos live in USER_TODO.md.
 
 ## Where the open items stand (sorted 2026-12-15)
 CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items below, almost none can be finished in code alone:
@@ -282,6 +282,7 @@ CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items bel
 - [x] Point boatsnhoes.meme DNS at Netlify (Cloudflare CNAMEs, DNS only)
 - [x] Check every page's links, files, share cards and CSP fit offline, in CI *(`python -m app.site_check static`, 0.5.45: passes on all 5 pages; homepage has no canonical URL, noted only)*
 - [x] Verify HTTPS, security headers and share card on the live URL (same site-check workflow as above) *(done 2026-12-17: live site-check run 18 of 18 pass, including the new share picture; it now also runs every Monday, 0.5.203)*
+- [x] Check links to other sites *(`outbound-links-v1`, 0.5.215: `site_check static` fails a plain `http://` link, a new-tab link without `rel="noopener"`, and a link into this repo's `blob/main`/`tree/main` naming a file or folder that isn't there (moved doc); today's 8 outbound addresses pass. The weekly workflow now runs `live --outbound`: 404/410 fails, robot blocks are notes. 15 tests; 19 of 20 deliberate breaks caught alone, the 20th is a second guard caught with the first. Not yet run against the real sites)*
 - [x] Root README (the GitHub front page) brought up to date and kept there *(`readme-pages-v1`, 0.5.110: it listed 4 of 13 pages, called the ticker "HOES", claimed no deployment URL and named a long-finished next step. Now: all pages with one line each, deployment status (Netlify from `main`; live check not yet run), tested software vs untested hardware, links to the plan, roadmap, build log and threat model. `tests/test_root_readme.py`: 16 tests, 4 fail on the old README; 9 of 9 deliberate breaks caught)*
 - [x] Accessibility check for every page, in CI *(`a11y-check-v1`, 0.5.50: `python -m app.a11y_check`; names for links, buttons, images and fields, headings, landmarks, skip link, zoom, focus rings, reduced motion, text contrast against the real background. All 4 subpages pass with nothing to fix; axe-core agrees (0 violations at 1440 and 390 px). Homepage findings are notes only; 70 tests, 994 total)*
 - [ ] Homepage accessibility notes (owner decision; your design, so not changed): white button text on the light end of the orange gradient (1.8:1), dim `↓` arrows (3.9:1), the CTA box's small text (4.1:1 and 2.5:1), no skip link, an h1→h3 jump, no reduced-motion rule, an `<aside>` inside `<main>`. See USER_TODO

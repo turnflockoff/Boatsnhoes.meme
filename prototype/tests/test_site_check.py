@@ -431,3 +431,193 @@ def test_resolve_local_never_leaves_the_site_folder(tmp_path):
     assert sc.resolve_local(site, "/%2e%2e/outside") is None
     assert sc.resolve_local(site, "/about") == (site / "about.html").resolve()
     assert sc.resolve_local(site, "about") is None  # must be a path from the site root
+
+
+# ---------------------------------------------------------------- outbound links (`outbound-links-v1`)
+
+REPO_URL = "https://github.com/" + sc.REPO_SLUG
+
+
+def outbound_problems(result: dict) -> list[str]:
+    return [c["detail"] for c in result["checks"] if c["name"] == "outbound" and c["status"] == "fail"]
+
+
+def outbound_notes(result: dict) -> list[str]:
+    return [c["detail"] for c in result["checks"] if c["name"] == "outbound" and c["status"] == "note"]
+
+
+def static_with(tmp_path, body: str) -> dict:
+    return sc.static_check(make_site(tmp_path, index_body=body), origin="https://example.test")
+
+
+def test_real_repo_outbound_links_all_check_out():
+    result = sc.static_check(REPO, origin="https://boatsnhoes.meme")
+    assert outbound_problems(result) == []
+    summary = [c["detail"] for c in result["checks"] if c["name"] == "outbound" and c["status"] == "pass"]
+    assert len(summary) == 1 and sc.OUTBOUND_RULE in summary[0], summary
+    links = sc.outbound_links(REPO, "https://boatsnhoes.meme")
+    # the repo link is in every page's footer; links back to this site are not "outbound"
+    assert "index.html" in links["https://github.com/turnflockoff/Boatsnhoes.meme"]
+    assert not any(u.startswith("https://boatsnhoes.meme") for u in links)
+    assert sum(1 for u in links if sc._repo_target(u, sc.REPO_SLUG)) >= 3
+
+
+def test_outbound_good_links_pass(tmp_path):
+    body = (f'<a href="{REPO_URL}">repo</a><a href="{REPO_URL}/blob/main/docs/secret.md">doc</a>'
+            f'<a href="{REPO_URL}/tree/main/assets">folder</a><a href="{REPO_URL}/tree/main">front</a>'
+            f'<a href="{REPO_URL}/issues/new">issue</a>'
+            '<a href="https://other.example/" target="_blank" rel="noopener">tab</a>'
+            '<a href="https://other.example/b" target="_blank" rel="external NoReferrer">tab</a>'
+            '<a href="mailto:x@example.test">mail</a><a href="/about">us</a><a href="#top">top</a>'
+            '<a href="https://example.test/about">us again</a>')
+    result = static_with(tmp_path, body)
+    assert problems(result) == [], problems(result)
+    assert any(c["name"] == "outbound" and c["status"] == "pass" and "7 other-site" in c["detail"]
+               for c in result["checks"]), result["checks"]
+
+
+def test_outbound_plain_http_fails(tmp_path):
+    found = outbound_problems(static_with(tmp_path, '<a href="http://other.example/page">x</a>'))
+    assert len(found) == 1 and "plain http://" in found[0] and "http://other.example/page" in found[0]
+    # this site's own address over http is a downgrade too
+    found = outbound_problems(static_with(tmp_path / "b", '<a href="http://example.test/about">x</a>'))
+    assert len(found) == 1 and "plain http://" in found[0], found
+
+
+def test_outbound_new_tab_needs_noopener(tmp_path):
+    for attrs in ('target="_blank"', 'target="_BLANK" rel="nofollow"', 'target=" _blank " rel=""'):
+        sub = tmp_path / str(abs(hash(attrs)))
+        found = outbound_problems(static_with(sub, f'<a href="https://other.example/" {attrs}>x</a>'))
+        assert len(found) == 1 and "noopener" in found[0], (attrs, found)
+    # a named target (not a new blank tab) is left alone
+    assert outbound_problems(static_with(tmp_path / "named", '<a href="https://o.example/" target="help">x</a>')) == []
+
+
+def test_outbound_repo_link_to_missing_file_fails(tmp_path):
+    for href, word in ((f"{REPO_URL}/blob/main/docs/moved.md", "file docs/moved.md"),
+                       (f"{REPO_URL}/tree/main/nope", "folder nope"),
+                       (f"{REPO_URL}/blob/main/docs", "file docs"),            # a folder, not a file
+                       (f"{REPO_URL}/tree/main/docs/secret.md", "folder docs/secret.md"),  # a file
+                       (f"{REPO_URL}/raw/main/assets/gone.png", "file assets/gone.png"),
+                       (f"{REPO_URL}/blob/main/%2e%2e/outside.md", "file ../outside.md"),
+                       (f"{REPO_URL}/blob/main/", "file /")):
+        sub = tmp_path / str(abs(hash(href)))
+        (sub).mkdir()
+        (sub / "outside.md").write_text("not in the repo")
+        found = outbound_problems(static_with(sub, f'<a href="{href}">x</a>'))
+        assert len(found) == 1 and word in found[0] and "not in the repo" in found[0], (href, found)
+
+
+def test_outbound_repo_link_matching_ignores_case_and_decodes(tmp_path):
+    site = make_site(tmp_path, extra={"docs/my plan.md": "x"})
+    upper = "https://github.com/TurnFlockOff/BoatsNHoes.meme"
+    (site / "index.html").write_text(
+        f'<!doctype html><html><head></head><body><a href="{upper}/blob/main/docs/gone.md">x</a>'
+        f'<a href="{upper}/blob/main/docs/my%20plan.md">y</a></body></html>')
+    found = outbound_problems(sc.static_check(site, origin="https://example.test"))
+    assert len(found) == 1 and "docs/gone.md" in found[0], found
+
+
+def test_outbound_other_branch_is_a_note_and_other_repos_are_not_checked(tmp_path):
+    body = (f'<a href="{REPO_URL}/blob/some-branch/docs/gone.md">x</a>'
+            '<a href="https://github.com/someone/else/blob/main/docs/gone.md">y</a>'
+            f'<a href="{REPO_URL}-fork/blob/main/gone.md">z</a>')
+    result = static_with(tmp_path, body)
+    assert outbound_problems(result) == []
+    notes = outbound_notes(result)
+    assert len(notes) == 1 and "'some-branch'" in notes[0], notes
+
+
+def test_outbound_links_lists_each_address_once_with_its_pages(tmp_path):
+    site = make_site(tmp_path, index_body='<a href="https://o.example/">a</a><a href="https://o.example/">b</a>',
+                     extra={"more.html": '<a href="https://o.example/">c</a><a href="//p.example/x">d</a>'})
+    links = sc.outbound_links(site, "https://example.test")
+    assert links == {"https://o.example/": ["index.html", "more.html"], "https://p.example/x": ["more.html"]}
+
+
+def outbound_web() -> FakeWeb:
+    fake = FakeWeb()
+    fake.routes["https://ok.example/"] = (200, {}, b"hi")
+    fake.routes["https://moved.example/"] = (302, {"Location": "https://moved.example/login"}, b"")
+    fake.routes["https://gone.example/"] = (404, {}, b"")
+    fake.routes["https://removed.example/"] = (410, {}, b"")
+    fake.routes["https://shy.example/"] = (403, {}, b"no robots")
+    fake.routes["https://busy.example/"] = (503, {}, b"")
+    return fake
+
+
+def outbound_site(tmp_path) -> Path:
+    body = "".join(f'<a href="https://{h}.example/">{h}</a>'
+                   for h in ("ok", "moved", "gone", "removed", "shy", "busy", "ok"))
+    return make_site(tmp_path, index_body=body, extra={"more.html": '<a href="https://gone.example/">g</a>'})
+
+
+def test_live_outbound_is_off_unless_asked(tmp_path):
+    fake = outbound_web()
+    result = live(fake, outbound_site(tmp_path))
+    assert result["ok"] is True
+    assert any(c["name"] == "outbound" and c["status"] == "skip" for c in result["checks"])
+    assert not any("example/" in u and "example.test" not in u for u in fake.seen), fake.seen
+
+
+def test_live_outbound_judges_each_address_once(tmp_path):
+    fake = outbound_web()
+    result = live(fake, outbound_site(tmp_path), outbound=True)
+    other = [u for u in fake.seen if "example.test" not in u]
+    assert sorted(other) == sorted(set(other)) and len(other) == 6, other  # each asked once
+    found = outbound_problems(result)
+    assert len(found) == 2 and result["ok"] is False, found
+    assert any("gone.example" in f and "404" in f and "index.html, more.html" in f for f in found), found
+    assert any("removed.example" in f and "410" in f for f in found), found
+    notes = outbound_notes(result)
+    assert any("shy.example" in n and "403" in n for n in notes) and any("503" in n for n in notes), notes
+    passes = [c["detail"] for c in result["checks"] if c["name"] == "outbound" and c["status"] == "pass"]
+    assert any("ok.example" in p and "200" in p for p in passes)
+    assert any("moved.example" in p and "302 -> https://moved.example/login" in p for p in passes), passes
+
+
+def test_live_outbound_no_answer_is_a_note_not_a_failure(tmp_path):
+    fake = outbound_web()
+
+    def flaky(url):
+        if "ok.example" in url:
+            raise sc.FetchError("timed out")
+        return fake(url)
+    site = make_site(tmp_path, index_body='<a href="https://ok.example/">x</a>')
+    result = sc.live_check("https://example.test", root=site, fetch=flaky,
+                           pages=["/", "/about", "/assets/site.css"], outbound=True)
+    assert result["ok"] is True, problems(result)
+    assert any("timed out" in n for n in outbound_notes(result))
+
+
+def test_live_outbound_asks_at_most_the_cap(tmp_path, monkeypatch):
+    monkeypatch.setattr(sc, "MAX_OUTBOUND", 3)
+    body = "".join(f'<a href="https://o{i}.example/">{i}</a>' for i in range(5))
+    fake = FakeWeb()
+    result = live(fake, make_site(tmp_path, index_body=body), outbound=True)
+    assert len([u for u in fake.seen if "example.test" not in u]) == 3
+    assert any("only the first 3" in n for n in outbound_notes(result))
+
+
+def test_live_cli_outbound_flag(tmp_path, monkeypatch, capsys):
+    fake = outbound_web()
+    real = sc.live_check
+    monkeypatch.setattr(sc, "live_check", lambda *a, **kw: real(*a, fetch=fake, **kw))  # never the network
+    site = outbound_site(tmp_path)
+    args = ["live", "--url", "https://example.test", "--root", str(site), "--page", "/"]
+    assert sc.main(args + ["--no-www", "--no-share-image"]) == 0
+    assert sc.main(args + ["--no-www", "--no-share-image", "--outbound"]) == 1
+    assert "gone.example" in capsys.readouterr().out
+
+
+def test_weekly_workflow_asks_outbound_links():
+    text = (REPO / ".github" / "workflows" / "site-check.yml").read_text()
+    assert "app.site_check live" in text and "--outbound" in text
+
+
+def test_outbound_repo_link_through_a_symlink_out_of_the_repo_fails(tmp_path):
+    (tmp_path / "outside.md").write_text("not in the repo")
+    site = make_site(tmp_path, index_body=f'<a href="{REPO_URL}/blob/main/docs/link.md">x</a>')
+    (site / "docs" / "link.md").symlink_to(tmp_path / "outside.md")
+    found = outbound_problems(sc.static_check(site, origin="https://example.test"))
+    assert len(found) == 1 and "docs/link.md" in found[0], found
