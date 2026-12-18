@@ -5975,3 +5975,10 @@ A notebook cell only sees what earlier cells left in memory. If a kernel restart
 1. **A tag is a sticky note; a commit hash is a fingerprint.** `b6000` is a name someone can peel off and stick on different code. The 40-character hash is computed from the code itself, so if the code changes, the hash changes. Pin builds to the hash.
 2. **"Trust, but check" in two lines.** Fetching by hash already asks for the right code; checking `rev-parse HEAD` afterwards proves you got it, and also catches an old folder from a previous session.
 3. **Tests find bugs in the fix too.** The first version of the fix showed a confusing message when the download failed; a test that ran the real cell caught it before it reached Kaggle.
+
+## 2026-12-18: first green test suite on a Kaggle GPU box (0.5.209)
+
+Owner's v4 run on Kaggle (2x Tesla T4, Python 3.13, main at f1188c0): pinned packages installed in a virtualenv and the full suite passed, 5098 passed, 21 skipped, in 21 min 34 s. The package step was marked failed only because the notebook called `app.deps_check` without its subcommand; v5 calls `app.deps_check installed`, as CI does. The `wrapt` sitecustomize messages come from Kaggle's own Python setup and are harmless.
+
+### What you learned
+A step can do its work and still report failure if the last command in it is wrong. Reading the full output, not just the pass or fail line, shows which part actually broke.
