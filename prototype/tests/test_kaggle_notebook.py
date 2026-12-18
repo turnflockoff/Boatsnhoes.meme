@@ -235,10 +235,139 @@ def test_clones_this_repository_from_main():
     assert "https://github.com/turnflockoff/Boatsnhoes.meme.git" in clone
 
 
+def _build_cell() -> str:
+    return next(s for s in _code_cells() if "ggml-org/llama.cpp" in s)
+
+
+def _llama_pin() -> tuple[str, str]:
+    m = re.search(r'^\s*LLAMA_TAG, LLAMA_COMMIT = "(b\d+)", "([0-9a-f]+)"$', _build_cell(), re.M)
+    assert m, "the build cell must name the llama.cpp release and its exact commit"
+    return m.group(1), m.group(2)
+
+
 def test_llama_cpp_release_matches_the_kaggle_readme():
-    build = next(s for s in _code_cells() if "ggml-org/llama.cpp" in s)
-    tag = re.search(r"git clone --depth 1 -b (b\d+) https://github\.com/ggml-org/llama\.cpp", build).group(1)
-    assert f"llama.cpp ({tag})" in KAGGLE_README.read_text(encoding="utf-8")
+    tag, commit = _llama_pin()
+    text = KAGGLE_README.read_text(encoding="utf-8")
+    assert f"llama.cpp ({tag}" in text and commit in text
+
+
+# --- llama.cpp is built from one exact commit (`llama-pin-v1`, 0.5.210) ------------------------
+# Before, the notebook ran `git clone --depth 1 -b b6000 ...` and built whatever the tag named on
+# the day. A tag is a movable label: whoever controls the repository can point `b6000` at other
+# code later, and the notebook would compile and run it with nobody noticing. A commit hash names
+# the code itself. Now the source is fetched by its commit, checked, and a folder left over from
+# another commit (an earlier session) is fetched again instead of reused.
+
+
+def test_llama_cpp_is_pinned_to_a_full_commit_hash():
+    tag, commit = _llama_pin()
+    assert re.fullmatch(r"[0-9a-f]{40}", commit), "a short or upper-case hash is not a pin"
+
+
+def test_llama_cpp_is_fetched_by_commit_not_by_tag():
+    build = _build_cell()
+    assert not re.search(r"git clone[^\n]* -b ", build), "cloning by tag builds whatever the tag names"
+    assert "fetch -q --depth 1 https://github.com/ggml-org/llama.cpp.git {LLAMA_COMMIT}" in build
+    # The check comes before the first cmake call.
+    assert build.index("!= LLAMA_COMMIT") < build.index("cmake -B build")
+
+
+FAKE_GIT = r"""#!/bin/sh
+# Stand-in git for the notebook test: logs every call, keeps "HEAD" in <dir>/.git/head.
+echo "git $*" >> "$FAKE_LOG"
+case "$1" in
+  init) [ "$2" = "-q" ] && shift; mkdir -p "$2/.git"; exit 0;;
+  -C) dir="$2"; shift 2;;
+  *) exit 1;;
+esac
+case "$1" in
+  fetch) [ -n "$FAKE_FETCH_FAILS" ] && { echo "fatal: remote error" >&2; exit 128; }
+         printf %s "$FAKE_FETCHED" > "$dir/.git/fetched"; exit 0;;
+  checkout) cp "$dir/.git/fetched" "$dir/.git/head"; exit 0;;
+  rev-parse) [ -f "$dir/.git/head" ] || { echo "fatal: not a git repository" >&2; exit 128; }
+             cat "$dir/.git/head"; echo; exit 0;;
+esac
+exit 1
+"""
+
+
+def _built(calls: list[str]) -> bool:
+    """A configure or build call (the `cmake --version` probe doesn't count)."""
+    return any(c.startswith(("cmake -B ", "cmake --build ")) for c in calls)
+
+
+def _run_build_cell(tmp_path: Path, fetched: str = "", fetch_fails: bool = False,
+                    existing_head: str | None = None, existing_binary: bool = False):
+    """Run the real build cell alone, with stand-in git, cmake and nvidia-smi on PATH."""
+    work = tmp_path / "working"
+    (work / "bnh" / "prototype").mkdir(parents=True)
+    if existing_head is not None:
+        (work / "llama.cpp" / ".git").mkdir(parents=True)
+        (work / "llama.cpp" / ".git" / "head").write_text(existing_head + "\n")
+        if existing_binary:
+            (work / "llama.cpp" / "build" / "bin").mkdir(parents=True)
+            (work / "llama.cpp" / "build" / "bin" / "llama-cli").write_text("old build")
+    fake = tmp_path / "fakebin"
+    fake.mkdir()
+    for name, body in (("git", FAKE_GIT),
+                       ("cmake", '#!/bin/sh\necho "cmake $*" >> "$FAKE_LOG"\nexit 0\n'),
+                       ("nvidia-smi", "#!/bin/sh\necho 7.5\n")):
+        (fake / name).write_text(body)
+        (fake / name).chmod(0o755)
+    log = tmp_path / "calls.log"
+    log.touch()
+    env = {"PATH": f"{fake}:/usr/bin:/bin", "FAKE_LOG": str(log), "FAKE_FETCHED": fetched,
+           "HOME": str(tmp_path)}
+    if fetch_fails:
+        env["FAKE_FETCH_FAILS"] = "1"
+    code = _build_cell().replace(WORKDIR, str(work))
+    p = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True,
+                       timeout=60, cwd=tmp_path, env=env)
+    assert p.returncode == 0, p.stderr
+    saved = json.loads((work / "results-summary.json").read_text(encoding="utf-8"))
+    return saved, log.read_text().splitlines(), work
+
+
+def test_build_runs_on_the_pinned_commit(tmp_path):
+    tag, commit = _llama_pin()
+    saved, calls, _ = _run_build_cell(tmp_path, fetched=commit)
+    fetch = [c for c in calls if " fetch " in c]
+    assert fetch and fetch[0].endswith(f"https://github.com/ggml-org/llama.cpp.git {commit}")
+    assert any(c.startswith("cmake -B build") for c in calls)
+    assert saved["llama_commit"] == commit[:12]
+
+
+def test_other_code_than_the_pin_is_never_built(tmp_path):
+    # What a moved tag, a swapped mirror or a man in the middle would hand over.
+    tag, commit = _llama_pin()
+    saved, calls, _ = _run_build_cell(tmp_path, fetched="f" * 40)
+    assert not _built(calls), "built code that is not the pinned commit"
+    assert saved["llama_build"].startswith("FAILED: RuntimeError")
+    assert commit[:12] in saved["llama_build"] and "not built" in saved["llama_build"]
+
+
+def test_a_failed_fetch_is_recorded_and_nothing_is_built(tmp_path):
+    saved, calls, _ = _run_build_cell(tmp_path, fetch_fails=True)
+    assert not _built(calls)
+    assert saved["llama_build"].startswith("FAILED: RuntimeError") and "nothing" in saved["llama_build"]
+
+
+def test_a_leftover_folder_from_another_commit_is_fetched_again(tmp_path):
+    # An earlier session's folder (and its llama-cli) must not be reused as if it were the pin.
+    tag, commit = _llama_pin()
+    saved, calls, work = _run_build_cell(tmp_path, fetched=commit, existing_head="a" * 40,
+                                         existing_binary=True)
+    assert any(c.startswith("git init") for c in calls), "old folder was reused"
+    assert any(c.startswith("cmake -B build") for c in calls), "old llama-cli was reused"
+    assert (work / "llama.cpp" / ".git" / "head").read_text().strip() == commit
+    assert saved["llama_commit"] == commit[:12]
+
+
+def test_a_folder_already_on_the_pin_is_reused(tmp_path):
+    tag, commit = _llama_pin()
+    saved, calls, _ = _run_build_cell(tmp_path, existing_head=commit, existing_binary=True)
+    assert not any(" fetch " in c for c in calls) and not _built(calls)
+    assert saved["llama_build"].startswith("ok") and saved["llama_commit"] == commit[:12]
 
 
 def test_one_version_name_throughout():

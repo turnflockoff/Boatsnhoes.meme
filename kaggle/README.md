@@ -2,8 +2,9 @@
 
 `boatsnhoes-gpu-test.ipynb` runs the project's own code on Kaggle's free NVIDIA GPU with one
 Run All: GPU and internet check, the test suite, the hardware inventory, a CUDA build of
-llama.cpp (b6000), the pinned Qwen2.5 0.5B model (hash-checked and pinned through
-`app.model_registry`), the repeat check (10 runs of one `llm:generate` job through the worker's
+llama.cpp (b6000, fetched by its exact commit `4762ad7316dcdec20016ab5985fb46a27902204d`
+and checked before building, so a moved tag can't change what gets built), the pinned
+Qwen2.5 0.5B model (hash-checked and pinned through `app.model_registry`), the repeat check (10 runs of one `llm:generate` job through the worker's
 code) and `llama-bench`. It ends by printing one results block to copy and send back
 (also saved as `results-summary.json` in the Output panel).
 

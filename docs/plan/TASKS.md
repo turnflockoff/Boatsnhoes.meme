@@ -1,5 +1,5 @@
 # BOATS N HOES: Project Task List (Claude + dev work)
-**Version:** 0.5.209 | **Last updated:** 2026-12-18 | Personal to-dos live in USER_TODO.md.
+**Version:** 0.5.210 | **Last updated:** 2026-12-18 | Personal to-dos live in USER_TODO.md.
 
 ## Where the open items stand (sorted 2026-12-15)
 CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items below, almost none can be finished in code alone:
@@ -170,6 +170,7 @@ CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items bel
 - [ ] Run the repeat check on both RX 470s and set the tolerance rule from what it shows (needs the rig and the pinned model; see USER_TODO.md)
 - [x] Emergency pause for incidents (`pause-v1`): `POST /v1/operator/pause` or `python -m app.incident pause`; resume only from the server CLI; no new leases, jobs, hidden tests or enrollments while paused, in-flight results still accepted, interrupted audit picks get a fresh window; survives restarts (455 tests)
 - [x] Kaggle GPU notebook checked in CI so a broken cell is caught before a 25-minute run (`kaggle-notebook-v1`, 0.5.209: same setup in every cell, no cell reads a name it does not define, results cell runs alone, failed steps recorded, pins match the registry; 18 tests, 8 fail on the 0.5.207 notebook). Running it on Kaggle is still an owner step
+- [x] Kaggle notebook builds one exact llama.cpp commit, not whatever the tag names (`llama-pin-v1`, 0.5.210: fetched by commit `4762ad7316dc...`, checked before any build, a leftover folder from another commit fetched again, commit recorded in the results; 7 new tests run the real build cell with stand-in git/cmake, 8 of 8 deliberate breaks caught)
 - [ ] GPU worker Phase 3: RX 470 hardware validation (needs the real rig; start by running the inventory tool there)
 - [ ] Memory-hard, ASIC-resistant algorithm (pseudocode, reference miner) *(parked: comes back when own-chain work starts; owner chose own chain later, 2026-12-16)*
 - [ ] Per-block difficulty adjustment *(parked: comes back when own-chain work starts; owner chose own chain later, 2026-12-16)*

@@ -5962,3 +5962,16 @@ A notebook cell only sees what earlier cells left in memory. If a kernel restart
 1. **A program can read code without running it.** Python's `ast` module turns a cell into a tree; walking it lists every name the cell reads and every name it creates. Anything read but never created would crash with `NameError` in a fresh kernel, and that check takes milliseconds instead of a 25-minute Kaggle run.
 2. **Test the fix against the old version.** Running the new tests on the broken notebook and watching them fail is what proves they test the right thing; tests that pass on both versions prove nothing.
 3. **"Merged" and "where people get it from" are different questions.** The fix existed, but the import link pointed at `main`, which still had the broken copy.
+
+## 2026-12-18: Kaggle notebook builds one exact llama.cpp commit (0.5.210)
+
+- Checked first: PR #11 (drafts into main) is green (tests, Netlify preview) and `main` is already inside the drafts branch, so nothing to fix there. Every item in the session's work list (Phases 2, 4, 5, worker keys) was already done; what's left needs the RX 470 rig or an owner decision. So this pass looked at the newest code without an audit: the Kaggle notebook.
+- Found: cell 6 ran `git clone --depth 1 -b b6000 ...` and compiled whatever the tag `b6000` pointed at that day. A tag is a label the upstream project can move; a commit hash is the code itself.
+- Fixed (`llama-pin-v1`, notebook v5): the cell now fetches commit `4762ad7316dcdec20016ab5985fb46a27902204d` (what `b6000` names today, read with `git ls-remote`, dated 2025-07-27), checks `git rev-parse HEAD` before any `cmake` call, refuses with a plain "not built" line otherwise, fetches again over a folder left from another commit (its old `llama-cli` is never reused), and writes `llama_commit` into the results block. The Kaggle README names the commit.
+- Tests: 7 new ones in `tests/test_kaggle_notebook.py` run the real build cell alone with stand-in `git`, `cmake` and `nvidia-smi`: pinned commit builds; other code, a failed fetch, and a leftover folder don't. 8 of the 25 fail on 0.5.209. 8 of 8 deliberate breaks caught (check removed, fetch by tag, short hash, wrong hash, README mismatch, leftover folder reused, git's exit code ignored, clone-by-tag put back). Writing the tests also caught a small bug in the first fix: a failed fetch showed git's error fragment ("fatal: not a") where it should say "nothing".
+- Real check: the build cell run here with the real `git` fetched from GitHub in 1.5 s and landed on exactly the pinned commit; only cmake and the GPU were faked. No GPU run; nothing here says the RX 470s work.
+
+### What you learned
+1. **A tag is a sticky note; a commit hash is a fingerprint.** `b6000` is a name someone can peel off and stick on different code. The 40-character hash is computed from the code itself, so if the code changes, the hash changes. Pin builds to the hash.
+2. **"Trust, but check" in two lines.** Fetching by hash already asks for the right code; checking `rev-parse HEAD` afterwards proves you got it, and also catches an old folder from a previous session.
+3. **Tests find bugs in the fix too.** The first version of the fix showed a confusing message when the download failed; a test that ran the real cell caught it before it reached Kaggle.
