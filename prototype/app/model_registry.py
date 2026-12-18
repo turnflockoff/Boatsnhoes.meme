@@ -64,6 +64,7 @@ opening it.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -78,7 +79,7 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urljoin, urlsplit
 
-from app import ca_file, code_files, durable, registry_lock, secret_file
+from app import ca_file, code_files, durable, http_deadline, registry_lock, secret_file
 from app.json_file import UnsafeJSONError
 from app.json_file import load as load_json
 from app.worker_guard import say
@@ -401,10 +402,12 @@ def download_cap(entry: ModelEntry, max_bytes: int | None = None) -> int:
     return max(MIN_UNPINNED_CAP_BYTES, min(2 * int(approx) * 1024 ** 2, MAX_MODEL_BYTES))
 
 
-def _client(timeout: float, verify: Any = True):  # pragma: no cover - real network
+def _client(timeout: float, verify: Any = True):
     import httpx
-    return httpx.Client(timeout=timeout, follow_redirects=False, trust_env=True,
-                        verify=verify)
+    # `reply-deadline-v1`: every connect, header wait and read stops at the download's
+    # deadline (httpx's own timeout is per read; see app/http_deadline.py).
+    return http_deadline.guard(httpx.Client(timeout=timeout, follow_redirects=False,
+                                            trust_env=True, verify=verify))
 
 
 def download(entry: ModelEntry, dest_dir: Path, *, expect_sha256: str | None = None,
@@ -460,10 +463,14 @@ def download(entry: ModelEntry, dest_dir: Path, *, expect_sha256: str | None = N
             verify = ca_file.tls_context(entry.source_url)
         except ca_file.CertFileError as exc:
             raise DownloadError(str(exc)) from None
-        client = _client(READ_TIMEOUT_SECONDS, verify)  # pragma: no cover - real network
+        client = _client(READ_TIMEOUT_SECONDS, verify)
     fd, tmp_name = tempfile.mkstemp(dir=dest_dir, prefix="." + entry.file_name + ".",
                                     suffix=".part")
     tmp = Path(tmp_name)
+    # `reply-deadline-v1`: the network layer itself stops at the deadline, so a server
+    # dripping headers, or a body slower than one 1 MiB block per check, can't outlast it.
+    deadline_scope = contextlib.ExitStack()
+    deadline_scope.enter_context(http_deadline.within(deadline_seconds))
     try:
         h, total, length = hashlib.sha256(), 0, None
         url = entry.source_url
@@ -542,10 +549,15 @@ def download(entry: ModelEntry, dest_dir: Path, *, expect_sha256: str | None = N
     except OSError as exc:
         raise DownloadError(f"download failed ({exc.strerror or type(exc).__name__})") from None
     except Exception as exc:  # httpx errors: timeouts, TLS, connection resets
+        if http_deadline.expired():  # `reply-deadline-v1` stopped it at the deadline
+            raise DownloadError(f"download took longer than {deadline_seconds:g} seconds; "
+                                "stopped (use --deadline-minutes for a slow connection)"
+                                ) from None
         raise DownloadError(f"download failed ({type(exc).__name__})") from None
     finally:
+        deadline_scope.close()
         tmp.unlink(missing_ok=True)
-        if own_client:  # pragma: no cover - real network
+        if own_client:
             client.close()
 
 

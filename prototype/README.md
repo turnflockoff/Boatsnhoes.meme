@@ -357,7 +357,7 @@ Tested in software only. Second pass of the "code audit" item, the other side of
 
 - **Size:** a reply over `MAX_RESPONSE_BYTES` (8 MiB; the biggest honest reply, a job at the coordinator's highest body setting, is about 4 MiB) is refused before reading if it says its size, otherwise the moment it passes the limit.
 - **No compressed replies:** the worker asks for `Accept-Encoding: identity` and refuses any `Content-Encoding`, because 50 KB of gzip can unpack to 50 MB (or 1 MB to 1 GB).
-- **Time:** the whole reply must arrive within 60 s. httpx's own timeout is per read, so a server sending one byte every few seconds could otherwise hold the worker for ever.
+- **Time:** the whole reply must arrive within 60 s. httpx's own timeout is per read, so a server sending one byte every few seconds could otherwise hold the worker for ever. *(Until 0.5.221 this only covered the body: connecting and waiting for the headers had no deadline. Fixed by `reply-deadline-v1`, see the next section.)*
 - **JSON:** nesting deeper than 32, `NaN`/`Infinity`, numbers over 4,300 digits, invalid UTF-8 or anything not a JSON object on a `2xx` is a plain refusal. An error reply with a junk body is just an error.
 - **Printing:** every piece of text from the coordinator goes through `say()`: control characters (`ESC` starts colour, cursor, screen-clear and window-title codes), invisible and right-to-left marks and line breaks become `?`, cut to 200 characters.
 - **Shapes:** the worker key must be exactly `bnhw_` + 32-128 URL-safe characters before it is saved (a bad one: nothing saved); a job id must be 1-80 of `A-Z a-z 0-9 _ -` before it goes into the submit URL, even on a correctly signed job; `expires_at` must be a whole number; `check_manifest` raises `ManifestError`, never a crash, for any malformed job.
@@ -365,6 +365,25 @@ Tested in software only. Second pass of the "code audit" item, the other side of
 - **Back-off:** after a refused job the worker waits 5, 10, 20, 40, then 60 s each time (reset after a job runs), so a broken or hostile coordinator can't make it spin.
 - **Tests** (`tests/test_worker_guard.py`, 103): 16 hostile replies (HTML, 200,000 `[`, `NaN`, 6,000 digits, bad bytes, lists, terminal codes in every field, wrong types, 12.5 MB without a size, gzip, `403`/`500`/`422`/`503` with terminal codes) against each worker step (pinning the coordinator key, enrolling, claiming); every field of a signed job replaced with 15 hostile values; must stop cleanly or carry on, never crash, never print a control character, never pin, save or run anything hostile. Also checked against a real hostile HTTP server on a socket: an endless body was cut at 8 MiB, a declared 5 GiB body refused before reading, a gzip bomb refused, a one-byte-every-0.5 s drip given up at the deadline.
 - 21 deliberate breakages of the guards; 20 caught. The one that slipped past is printing the submit reply without `say()`: Python already escapes control characters when it prints a whole dict, so it's a second layer there (see BUILD-LOG 0.5.53).
+
+## Implemented: the reply deadline covers connecting and the headers too (0.5.221, `reply-deadline-v1`)
+
+Tested in software only (real sockets on 127.0.0.1). Code audit, hundred-and-twenty-fifth pass: after `fetch-deadline-v1` (site checker, 0.5.218) and `pypi-fetch-v1` (vulnerability check, 0.5.220), every other place that waits for a web reply was checked for the same "timeout is per read, not per reply" mistake. Three had it:
+
+- **The worker** (`worker_guard.request_json`) promised a whole reply within 60 s but only looked at the clock while reading the *body*. Waiting for the *headers* had no deadline. **Shown on 0.5.220:** headers sent one byte every 0.2 s held a request with a 1 s deadline for 8 s, until the test server gave up. With the worker's real settings (10 s per read, 60 s deadline), one header byte every 9 s could hold a worker for about 40 hours (h11 accepts 16 KiB of unfinished headers): no jobs taken, nothing printed. A coordinator, a stalled proxy or anyone in the middle of the connection could do it.
+- **The operator tools** (`OperatorClient`: `challenge_pool`, `submit`, `rehearsal`) share that reader, so the same.
+- **The model download** (60 s per read, 3600 s deadline) had the header gap too, and only looked at the clock after each whole 1 MiB block, so a body dripping one byte every 59 s also slipped past its deadline.
+
+Now (`app/http_deadline.py`): `guard(client)` wraps httpx's network layer for every transport the client has (its own and any proxy one from the environment), and `within(seconds)` sets the deadline for the requests inside it. Every connect, TLS handshake, read and write then waits at most the time left, and kept-alive (reused) connections are covered too, because the limit sits on the connection itself. Outside `within`, nothing changes.
+
+- Worker: no headers in time is "no reply from the coordinator within 60 s", treated like any unreachable coordinator (it backs off and asks again). A body that is too slow is still "reply too slow (over 60 s)" and stops the worker, as before.
+- Operator tools: running out raises httpx's own timeout error, which the tools already treat as lost contact.
+- Model download: "download took longer than N seconds; stopped (use --deadline-minutes for a slow connection)", with nothing left behind.
+- If a future httpx or httpcore release no longer looks the way the wrapper expects, the worker stops with one line (`Stopped: ... reply-deadline-v1 ...`) rather than run without the deadline.
+
+**Tests:** `tests/test_reply_deadline.py` (26): dripping headers, dripping body, a server that never answers, a connect that never completes (full listen queue), a TLS handshake that never comes, dripping headers over TLS, a reused connection, an honest slow-ish reply, three replies on one connection each getting their own deadline, the operator client, the model download (headers and body over TLS, an honest download, nothing left behind), proxies from the environment, refusing an unexpected httpx layout. **10 fail (or hang) on 0.5.220.** Deliberate breaks of the fix: see BUILD-LOG 0.5.221.
+
+**Limits:** the DNS lookup before connecting follows the system's own limits, as in the site checker. A request body is sent in one write; the worker's are small (a result), so this can't be drip-read for long.
 
 **Limits:** it protects the worker from replies, not from a coordinator that signs bad jobs with the real key (the coordinator is trusted; signature, pin and hash checks are unchanged). A server that dribbles its *headers* slowly is only bounded by httpx's per-read timeout. Plain http to this machine is still allowed, so anything else on that machine can read the key. Only `demo_worker.py` uses these guards; other tools that talk to the coordinator (`rehearsal`, `challenge_pool`) are run by the operator against their own coordinator.
 
