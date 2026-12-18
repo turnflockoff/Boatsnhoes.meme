@@ -1,5 +1,5 @@
 # BOATS N HOES: Project Task List (Claude + dev work)
-**Version:** 0.5.204 | **Last updated:** 2026-12-16 | Personal to-dos live in USER_TODO.md.
+**Version:** 0.5.205 | **Last updated:** 2026-12-16 | Personal to-dos live in USER_TODO.md.
 
 ## Where the open items stand (sorted 2026-12-15)
 CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items below, almost none can be finished in code alone:
@@ -282,7 +282,7 @@ CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items bel
 - [ ] Homepage accessibility notes (owner decision; your design, so not changed): white button text on the light end of the orange gradient (1.8:1), dim `↓` arrows (3.9:1), the CTA box's small text (4.1:1 and 2.5:1), no skip link, an h1→h3 jump, no reduced-motion rule, an `<aside>` inside `<main>`. See USER_TODO
 
 ## Ideas (small, noted, not built)
-- Add `?v=2` style version tags to share-picture URLs whenever the pictures change, so X, Discord and Facebook drop their cached copy sooner.
+- ~~Add `?v=2` version tags to share-picture URLs~~ done 0.5.205; bump the number each time the pictures change.
 - Show "last live check: date, pass/fail" on the Reports page from the weekly site-check run.
 - Add a link-preview check (paste the URL into each network's card checker) to the release checklist.
 

@@ -5922,3 +5922,9 @@ $ python -m app.phase3_check --inventory inv.json run0.json --out p3.json
 
 **What you learned**
 1. **Approval of a plan is not the end of it.** Each draft still has open questions (which regions to block, the withdrawal amount that triggers a review), and those answers decide what gets built.
+
+## 0.5.205 (2026-12-18): make link previews fetch the new share picture
+- Every `og:image` and `twitter:image` address now ends in `?v=2`. Netlify serves the same file; the networks see a new address and fetch it again.
+
+**What you learned**
+1. **A query string is a cheap cache key.** The server ignores `?v=2`, but caches treat it as a different file. Bump the number whenever the picture changes.
