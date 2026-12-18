@@ -5928,3 +5928,9 @@ $ python -m app.phase3_check --inventory inv.json run0.json --out p3.json
 
 **What you learned**
 1. **A query string is a cheap cache key.** The server ignores `?v=2`, but caches treat it as a different file. Bump the number whenever the picture changes.
+
+## 0.5.206 (2026-12-18): one-tap Kaggle run
+- Rebuilt `kaggle/boatsnhoes-gpu-test.ipynb`: a GPU and internet check that stops with a plain message, each step recorded instead of stopping the run, and a final copy-paste results block.
+
+**What you learned**
+1. **Fail early, then keep going.** The notebook stops at once if the GPU is off (nothing else works without it), but after that a failed step is written into the results and the run carries on, so one Run All gives the whole picture.
