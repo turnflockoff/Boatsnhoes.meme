@@ -1344,6 +1344,20 @@ llama.cpp doesn't stop when its GPU backend can't start. If the driver is too ol
 - `hint`: the worker doesn't pass `LD_LIBRARY_PATH` to llama-cli (`llm-run-v1`, unchanged). On some cloud GPU containers the NVIDIA driver library is only found through it; when the verdict isn't `gpu` and `LD_LIBRARY_PATH` is set, the report says so. Running llama-cli by hand with your own shell would hide this, which is why the check uses the worker's environment.
 - **What it can't tell:** speed, whether answers are right, or anything about a card it wasn't run on. Tested with a stand-in llama-cli and log lines shaped like the pinned llama.cpp's (`tests/test_llm_device_check.py`, 22 tests, 10 of 10 deliberate breaks caught); never run with a real model or on a GPU.
 
+## Reading a Kaggle results block (0.5.214, `kaggle-results-v1`)
+
+The Kaggle notebook ends with one JSON block to copy and send back. Read by eye it is easy to over-read: a `FAILED` line sits among the `ok` ones, and `llama_bench` can show CUDA speeds even when `device_check` says the worker's own run fell back to the CPU (llama-bench runs with Kaggle's full environment; the worker doesn't).
+
+    python -m app.kaggle_results results.txt          # the copied text, saved to a file
+    python -m app.kaggle_results results-summary.json # or the file from Kaggle's Output panel
+    python -m app.kaggle_results results.txt --json   # the same verdict as JSON
+
+- Gives each of the notebook's 15 steps `ok`, `failed`, `missing` (the cell didn't run) or `problem` (the line contradicts what it should say: a llama.cpp commit other than the pinned `4762ad7316dc`, a CUDA toolkit newer than the driver tried first, `device_check` saying `cpu` or `partial`, a repeat check that ran anywhere but the GPU, an older notebook version).
+- Then four claims, each ticked only from the steps that back it: the test suite passes on Kaggle's Python; llama.cpp (pinned commit) builds with CUDA; the worker's own llama-cli used the GPU (`device_check` = `gpu`); the same AI job repeats on that GPU (repeat check ok **and** tagged `gpu` **and** the device check says `gpu`). A last line, never ticked: anything about the RX 470s, AMD drivers or Vulkan.
+- A block with the `copy from here` line but not `copy to here` was cut short while copying and is refused (exit 2) instead of being judged on half its steps. When the device check failed because the code from `main` doesn't have it yet, it says to merge the drafts pull request.
+- Read like other files from outside (`json-file-v1`): at most 1 MiB, strict UTF-8, no `NaN`, no key twice, depth 32; every field type-checked (a wrong shape is a `problem`, never a crash, and `false` is not `0`); every value printed through `say`. The code check comes first (`code-before-rig-v1`). Exit 0 = every step ok, 1 = not yet, 2 = can't read it.
+- **What it can't tell:** the block is pasted text; this finds failed steps, gaps and contradictions, not an edited block. 53 tests in `tests/test_kaggle_results.py` (two keep its constants and step list equal to the notebook's, so a new notebook step can't go unchecked); 12 of 14 deliberate breaks caught, the other 2 change nothing (a second guard behind the first).
+
 ## Tolerance rules have names (0.5.113, `agree-rule-v1`)
 
 The rule that decides whether two answers agree is expected to change once `app.repeat_check` has measured the real cards. Before 0.5.113 nothing recorded which rule judged a dispute, a tie-breaker or a hidden test, and the review queue re-ran *today's* rule over old answers. Shown on 0.5.112: a dispute between `The Salty Hoe` and `the salty hoe` (letter case counts today), then the rule loosened to ignore case: the review queue said "the audit disagreed" while listing both answers as agreeing with each other, with no warning and nothing on record to explain it.

@@ -21,6 +21,17 @@ It says nothing about the RX 470s or Vulkan; that still needs the real rig.
    (Kaggle asks you to verify a phone number first).
 3. **Run All**, wait about 25 minutes, then copy the block between the `=====` lines.
 
+## Read the results
+
+Save the copied block (both `=====` lines included) as `results.txt` and run, from `prototype/`:
+
+    python -m app.kaggle_results results.txt
+
+Each step gets `ok`, `failed`, `missing` or `problem`, then four claims are ticked only when
+the steps behind them hold, e.g. "the worker's own llama-cli run used the GPU" needs
+`device_check` to say `gpu`, whatever `llama_bench` shows. The last line, about the RX 470s,
+is never ticked from Kaggle. A block cut short while copying is refused rather than judged.
+
 If the GPU or the internet is off, the first cell stops with a plain message.
 
 ## Build check without a GPU

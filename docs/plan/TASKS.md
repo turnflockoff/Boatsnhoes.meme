@@ -1,5 +1,5 @@
 # BOATS N HOES: Project Task List (Claude + dev work)
-**Version:** 0.5.213 | **Last updated:** 2026-12-18 | Personal to-dos live in USER_TODO.md.
+**Version:** 0.5.214 | **Last updated:** 2026-12-18 | Personal to-dos live in USER_TODO.md.
 
 ## Where the open items stand (sorted 2026-12-15)
 CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items below, almost none can be finished in code alone:
@@ -173,6 +173,7 @@ CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items bel
 - [x] Kaggle notebook builds one exact llama.cpp commit, not whatever the tag names (`llama-pin-v1`, 0.5.210: fetched by commit `4762ad7316dc...`, checked before any build, a leftover folder from another commit fetched again, commit recorded in the results; 7 new tests run the real build cell with stand-in git/cmake, 8 of 8 deliberate breaks caught)
 - [x] Kaggle notebook's CUDA build checked without a GPU (`cuda-build-check-v1`, 0.5.212: `prototype/tools/cuda_build_check.sh --yes` builds the pinned llama.cpp with CUDA 13.0 from hash-pinned wheels; old v5 flags reproduce Kaggle's `CMakeLists.txt:116` error, v6 flags build llama-cli and llama-bench in 681 s on 2 cores; 8 tests keep it equal to the notebook, 7 of 7 deliberate breaks caught). Compile only, no model run
 - [x] Say whether llama-cli really ran on the GPU or quietly on the CPU (`llm-device-v1`, 0.5.213: `python -m app.llm_device_check` runs llama-cli once as the worker does and reads llama.cpp's own offload and buffer lines; Kaggle notebook v7 runs it before the repeat check and records the driver's CUDA version; 28 new tests, 16 of 16 deliberate breaks caught). Tested with a stand-in llama-cli; the next Kaggle run gives the real answer
+- [x] Read the pasted Kaggle results block step by step (`kaggle-results-v1`, 0.5.214: `python -m app.kaggle_results results.txt` marks each of the notebook's 15 steps ok/failed/missing/problem and ticks four claims only from the steps behind them; "the worker's run used the GPU" needs `device_check` = `gpu` whatever llama-bench shows; a block cut short while copying is refused; never says anything about the RX 470s. 53 tests, 12 of 14 deliberate breaks caught, the other 2 change nothing). Reads pasted text only; no Kaggle run yet
 - [ ] GPU worker Phase 3: RX 470 hardware validation (needs the real rig; start by running the inventory tool there)
 - [ ] Memory-hard, ASIC-resistant algorithm (pseudocode, reference miner) *(parked: comes back when own-chain work starts; owner chose own chain later, 2026-12-16)*
 - [ ] Per-block difficulty adjustment *(parked: comes back when own-chain work starts; owner chose own chain later, 2026-12-16)*

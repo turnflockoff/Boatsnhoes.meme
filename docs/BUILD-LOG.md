@@ -6027,3 +6027,30 @@ B, v6 flags: built llama-cli and llama-bench in 681 s; llama-cli says: version: 
 1. **"It worked" and "it worked on the GPU" are different claims.** Many programs fall back to a slower path instead of failing. That's friendly for users and dangerous for tests: the test passes, but it tested the wrong thing. The fix is to ask the program where it actually ran, in its own words.
 2. **Test the way it will really run.** Running llama-cli by hand from your own terminal gives it your whole environment; the worker gives it a short, safe list. A check that doesn't copy the worker's exact setup could say "GPU" while the worker gets the CPU.
 3. **Version numbers have a direction.** A newer driver can run programs built for older CUDA; an older driver can't run programs built for newer CUDA. So the notebook now compares the two numbers before building, instead of finding out 15 minutes later.
+
+## 2026-12-18: Reading the Kaggle results block (0.5.214)
+
+- Checked first: PR #11 (drafts into main) is green (tests, Netlify preview), no conflicts, and `main` is already inside the drafts branch. Phases 2, 4, 5 and worker keys are done; what's left on the list needs the RX 470 rig or your decision. Your next step is a Kaggle v7 run whose block you paste back, so this pass made that block hard to misread.
+- The risk: the block has 15 steps on separate lines. A `FAILED` line hides among the `ok` ones, and `llama_bench` can print CUDA speeds even when `device_check` says the worker's own llama-cli fell back to the CPU (llama-bench runs with Kaggle's full environment; the worker gives llama-cli a short, safe one). Read quickly, that run looks like "the GPU works" when it doesn't.
+- New `python -m app.kaggle_results results.txt` (`kaggle-results-v1`): each step gets `ok`, `failed`, `missing` or `problem`, then four claims are ticked only from the steps behind them (tests pass on Kaggle; pinned llama.cpp builds with CUDA; the worker's llama-cli used the GPU; the same AI job repeats on that GPU). The RX 470 line is never ticked from Kaggle. A block cut short while copying is refused instead of being judged on half its steps. Output for a made-up CPU-fallback block:
+
+```
+  problem  Worker's llama-cli used the GPU         cpu: llama.cpp found no GPU: failed to initialize CUDA: ...
+  problem  Same AI job repeats                     10 answers, 0 failed runs, ... but it ran on cpu, not the GPU (see device_check)
+  ok       Speed (llama-bench)                     pp512 10584.16 ± 49.89 t/s on CUDA, ... (doesn't speak for the worker; device_check does)
+
+What this run shows:
+  [x] The project's test suite passes on Kaggle's Python
+  [x] llama.cpp (pinned commit) builds with CUDA
+  [ ] The worker's own llama-cli run used the GPU
+  [ ] The same AI job repeats on that GPU under the current rule
+  [ ] Anything about the RX 470s, AMD drivers or Vulkan (never, from Kaggle)
+```
+
+- Tests: 53 in `tests/test_kaggle_results.py`. Two keep the checker tied to the notebook: its version, pinned commit and markers must match, and every key the notebook writes must be one the checker judges, so a new notebook step can't go unchecked. 14 deliberate breaks: 12 caught, 2 change nothing (a second guard behind the first). Writing the tests caught a bug in the first draft: the device check's "merge the drafts PR" advice was never shown, because the plain `FAILED` rule ran first.
+- Not shown: no real v7 block exists yet; the test blocks are made up in the notebook's shape. Nothing here says anything about the T4 or the RX 470s.
+
+### What you learned
+1. **A checklist only helps if the boxes are honest.** Each claim is ticked from specific evidence (e.g. GPU needs `device_check = gpu`), never from a number that merely looks good.
+2. **Two measurements, two environments.** llama-bench and the worker run the same program in different surroundings, so one can use the GPU while the other quietly doesn't. Trust the one that copies how the real thing runs.
+3. **Refuse half a picture.** Copying from a phone often cuts text short. Saying "copy the rest" beats judging the half you got, because the missing half is usually the end, where the GPU steps are.
