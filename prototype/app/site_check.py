@@ -38,16 +38,27 @@ and the rules in `netlify.toml`. This tool checks two things:
     5xx, no answer) is only a note, since other sites block robots and have bad days.
 It sends only plain GET requests, like a browser; it changes nothing anywhere.
 
+Every request has a whole-answer deadline (`fetch-deadline-v1`, `WHOLE_ANSWER_SECONDS`, 30 s):
+urllib's own timeout only limits each single read, so a site sending one byte every few
+seconds could keep the weekly run going for hours. An answer that isn't HTTP, has too many
+or too long headers, or stops before its stated length is one "no answer" line, never a
+crash. The outbound pass as a whole stops asking after `OUTBOUND_BUDGET_SECONDS` (600 s) and
+notes the rest. Name lookup (DNS) happens before the deadline's watch starts and follows the
+system's own limits.
+
 Both write a `bnh-site-check/1` JSON report with `--out` and exit 0 when nothing failed,
 1 when something did, 2 on a usage error.
 """
 from __future__ import annotations
 
 import argparse
+import http.client
 import ipaddress
 import json
 import re
+import socket
 import sys
+import threading
 import time
 import tomllib
 import urllib.error
@@ -74,6 +85,10 @@ REPO_SLUG = "turnflockoff/boatsnhoes.meme"  # this project's GitHub repo; GitHub
 REPO_BRANCH = "main"  # the branch the live site deploys from, and the one its links name
 GONE_CODES = {404, 410}
 MAX_OUTBOUND = 60  # addresses asked per live run; more is a sign something is wrong
+DEADLINE_RULE = "fetch-deadline-v1"
+WHOLE_ANSWER_SECONDS = 30.0  # one request, from connecting to the last byte
+OUTBOUND_BUDGET_SECONDS = 600.0  # the whole outbound pass; later addresses are noted, not asked
+_clock = time.monotonic  # tests swap it
 
 # Which CSP directive applies when one is missing (CSP Level 3). Directives not listed here
 # (form-action, frame-ancestors, base-uri) never fall back: if missing, anything is allowed.
@@ -643,19 +658,123 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def fetch_url(url: str, timeout: float = 15.0) -> Response:
-    """One GET, redirects NOT followed, HTTPS certificates verified, body capped at 2 MB."""
-    opener = urllib.request.build_opener(_NoRedirect())
+class _Watchdog:
+    """Shuts a request's connection once the whole answer has taken `seconds` (`fetch-deadline-v1`).
+
+    urllib's `timeout` limits each single read, not the answer: shown on 0.5.217, a server
+    sending its headers one byte every 0.5 s held a fetch with `timeout=2` for 18.5 s, and
+    at the real 15 s and 2 MB a dripping site could hold the weekly run for hours (GitHub
+    lets a job run 6). The timer shuts the socket down from outside, which ends whatever
+    read is waiting. It keeps a duplicate of the connected socket, because the TLS wrap
+    detaches the original object; shutting the duplicate shuts the one connection."""
+
+    def __init__(self, seconds: float):
+        self.fired = False
+        self._lock = threading.Lock()
+        self._socks: list[socket.socket] = []
+        self._timer = threading.Timer(seconds, self._fire)
+        self._timer.daemon = True
+
+    @staticmethod
+    def _shut(sock: socket.socket) -> None:
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+
+    def start(self) -> None:
+        self._timer.start()
+
+    def attach(self, sock: socket.socket) -> None:
+        dup = sock.dup()
+        with self._lock:
+            self._socks.append(dup)
+            fired = self.fired
+        if fired:  # the deadline passed while connecting
+            self._shut(dup)
+
+    def _fire(self) -> None:
+        with self._lock:
+            self.fired = True
+            socks = list(self._socks)
+        for sock in socks:
+            self._shut(sock)
+
+    def stop(self) -> None:
+        self._timer.cancel()
+        self._timer.join()  # no thread is left running after a fetch (`test-leftovers-v1`)
+        with self._lock:
+            socks, self._socks = self._socks, []
+        for sock in socks:
+            sock.close()
+
+
+def _watched(http_class, watch: _Watchdog):
+    class Watched(http_class):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            make = self._create_connection
+
+            def create(*cargs, **ckwargs):
+                sock = make(*cargs, **ckwargs)
+                watch.attach(sock)
+                return sock
+            self._create_connection = create
+    return Watched
+
+
+def _opener(watch: _Watchdog) -> urllib.request.OpenerDirector:
+    class HTTP(urllib.request.HTTPHandler):
+        def do_open(self, http_class, req, **kwargs):
+            return super().do_open(_watched(http_class, watch), req, **kwargs)
+
+    class HTTPS(urllib.request.HTTPSHandler):
+        def do_open(self, http_class, req, **kwargs):
+            return super().do_open(_watched(http_class, watch), req, **kwargs)
+    return urllib.request.build_opener(_NoRedirect(), HTTP(), HTTPS())
+
+
+def _stated_length(headers) -> int | None:
+    value = (headers.get("content-length") or "").strip()
+    return int(value) if value.isdigit() and len(value) <= 18 else None
+
+
+def fetch_url(url: str, timeout: float = 15.0, deadline: float | None = None) -> Response:
+    """One GET, redirects NOT followed, HTTPS certificates verified, body capped at 2 MB.
+
+    The whole answer must arrive within `deadline` seconds (default `WHOLE_ANSWER_SECONDS`),
+    and anything that isn't a whole HTTP answer is a `FetchError` (`fetch-deadline-v1`).
+    Non-2xx answers are judged by status and headers only, so their body is never read."""
+    limit = WHOLE_ANSWER_SECONDS if deadline is None else deadline
+    watch = _Watchdog(limit)
     req = urllib.request.Request(url, headers={"User-Agent": f"{FORMAT} (+{RULE})"})
+    watch.start()
     try:
-        with opener.open(req, timeout=timeout) as resp:
-            return Response(resp.status, {k.lower(): v for k, v in resp.headers.items()},
-                            resp.read(MAX_BODY))
-    except urllib.error.HTTPError as e:  # 3xx (not followed), 4xx, 5xx
-        body = e.read(MAX_BODY) if e.fp else b""
-        return Response(e.code, {k.lower(): v for k, v in (e.headers or {}).items()}, body)
-    except (urllib.error.URLError, OSError, ValueError) as e:
-        raise FetchError(str(getattr(e, "reason", e))) from None
+        try:
+            with _opener(watch).open(req, timeout=min(timeout, limit)) as resp:
+                headers = {k.lower(): v for k, v in resp.headers.items()}
+                body = resp.read(MAX_BODY)
+                status = resp.status
+        except urllib.error.HTTPError as e:  # 3xx (not followed), 4xx, 5xx
+            headers = {k.lower(): v for k, v in (e.headers or {}).items()}
+            e.close()
+            status, body = e.code, b""
+        except http.client.HTTPException as e:  # not HTTP, >100 headers, a 64 KiB line, cut short
+            if watch.fired:
+                raise FetchError(f"no whole answer within {limit:g} s") from None
+            raise FetchError(f"not a proper HTTP answer ({type(e).__name__}: {str(e)[:200]})") from None
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            if watch.fired:
+                raise FetchError(f"no whole answer within {limit:g} s") from None
+            raise FetchError(str(getattr(e, "reason", e))) from None
+    finally:
+        watch.stop()
+    if watch.fired:
+        raise FetchError(f"no whole answer within {limit:g} s")
+    stated = _stated_length(headers)
+    if stated is not None and len(body) < min(stated, MAX_BODY) and 200 <= status < 300:
+        raise FetchError(f"answer cut short: {len(body)} of {stated} bytes")
+    return Response(status, headers, body)
 
 
 def _norm(value: str) -> str:
@@ -798,8 +917,16 @@ def live_check(base_url: str, root: Path = DEFAULT_ROOT, fetch: Callable[[str], 
         if len(links) > MAX_OUTBOUND:
             report.add("note", "outbound", f"{len(links)} other-site addresses; only the first "
                        f"{MAX_OUTBOUND} were asked")
-        for url, on_pages in list(links.items())[:MAX_OUTBOUND]:
+        started = _clock()
+        asking = list(links.items())[:MAX_OUTBOUND]
+        for n, (url, on_pages) in enumerate(asking):
             where = ", ".join(on_pages)
+            if _clock() - started >= OUTBOUND_BUDGET_SECONDS:  # `fetch-deadline-v1`
+                left = [u for u, _ in asking[n:]]
+                report.add("note", "outbound", f"{len(left)} other-site addresses not asked: the "
+                           f"outbound check's {OUTBOUND_BUDGET_SECONDS:g} s were used up (slow sites?); "
+                           f"first not asked: {left[0]}", not_asked=left)
+                break
             try:
                 r = fetch(url)
             except FetchError as e:

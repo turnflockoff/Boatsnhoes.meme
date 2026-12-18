@@ -22,6 +22,9 @@ permissions:
 jobs:
   live:
     runs-on: ubuntu-latest
+    # Backstop (`fetch-deadline-v1`): each request has 30 s and the outbound pass 600 s, so a
+    # run never needs this long; without it GitHub would let a stuck run go for 6 hours.
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: prototype

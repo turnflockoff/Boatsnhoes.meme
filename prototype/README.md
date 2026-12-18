@@ -1109,6 +1109,35 @@ Today's pages link to 8 other addresses, 5 of them into this repo; all pass `sta
 Not run from here against the real sites (this sandbox can't reach them); the next Monday run
 of the workflow will be the first.
 
+### Whole-answer deadline (0.5.218, `fetch-deadline-v1`)
+
+Code audit, hundred-and-twenty-second pass. `live` talks to the live site and, with
+`--outbound`, to every site the pages link to, none of which this project controls. Shown on
+0.5.217 with a real server on this machine:
+
+- urllib's `timeout` limits **each single read**, not the answer. Headers sent one byte every
+  0.5 s held `fetch_url(..., timeout=2)` for 18.5 s, a dripping body for as long as it dripped.
+  At the real 15 s and 2 MB cap that is hours, and the workflow had no `timeout-minutes`, so
+  GitHub's 6-hour default applied.
+- An answer that isn't HTTP (`HELLO`), with 101 headers, or with a 70,000-byte header line
+  raised `http.client` errors that nothing caught: one odd linked site **crashed the whole run**
+  with a traceback and wrote no report.
+- A body that stopped before its `Content-Length` came back as a normal 200.
+
+Now each request has `WHOLE_ANSWER_SECONDS` (30 s) from connecting to the last byte, plain or
+TLS, handshake included: a timer shuts the socket from outside, which ends whatever read is
+waiting (it keeps a duplicate of the socket, since the TLS wrap detaches the first one). Bad
+answers are one `FetchError` line, a note for an outbound site and a failure for the site
+itself; a 2xx cut short is refused; non-2xx bodies are never read (status and headers decide).
+The outbound pass stops after `OUTBOUND_BUDGET_SECONDS` (600 s) and lists the addresses it
+didn't ask (`not_asked` in the JSON). The workflow job stops at 30 minutes. Still standard
+library only (a test checks), because the workflow installs nothing.
+
+Tests: `tests/test_fetch_deadline.py`, 19 tests with real sockets and a TLS certificate made in
+the test; 16 fail on 0.5.217 (the drip tests never return there). 15 of 15 deliberate breaks
+caught. **Limits:** the name lookup (DNS) happens before the watch starts and follows the
+system's own limits; nothing here was run against the real sites.
+
 ### Netlify form wiring (0.5.111, `netlify-forms-v1`)
 
 Tested in software only; part of `static`, so CI runs it. Netlify reads each form's fields
