@@ -297,8 +297,13 @@ def _built(calls: list[str]) -> bool:
 
 
 def _run_build_cell(tmp_path: Path, fetched: str = "", fetch_fails: bool = False,
-                    existing_head: str | None = None, existing_binary: bool = False):
-    """Run the real build cell alone, with stand-in git, cmake and nvidia-smi on PATH."""
+                    existing_head: str | None = None, existing_binary: bool = False,
+                    driver_cuda: str | None = None, toolkits: dict[str, str] | None = None):
+    """Run the real build cell alone, with stand-in git, cmake and nvidia-smi on PATH.
+
+    `driver_cuda` is what plain `nvidia-smi` names in its header ("CUDA Version: 12.4");
+    `toolkits` maps folder names (`cuda`, `cuda-12.4`) to the release their nvcc reports,
+    and stands in for /usr/local/cuda*."""
     work = tmp_path / "working"
     (work / "bnh" / "prototype").mkdir(parents=True)
     if existing_head is not None:
@@ -309,11 +314,21 @@ def _run_build_cell(tmp_path: Path, fetched: str = "", fetch_fails: bool = False
             (work / "llama.cpp" / "build" / "bin" / "llama-cli").write_text("old build")
     fake = tmp_path / "fakebin"
     fake.mkdir()
+    smi = "#!/bin/sh\necho 7.5\n"
+    if driver_cuda:
+        smi = ('#!/bin/sh\n[ -n "$1" ] && { echo 7.5; exit 0; }\n'
+               f'echo "| NVIDIA-SMI 570.00   Driver Version: 570.00   CUDA Version: {driver_cuda} |"\n')
     for name, body in (("git", FAKE_GIT),
                        ("cmake", '#!/bin/sh\necho "cmake $*" >> "$FAKE_LOG"\nexit 0\n'),
-                       ("nvidia-smi", "#!/bin/sh\necho 7.5\n")):
+                       ("nvidia-smi", smi)):
         (fake / name).write_text(body)
         (fake / name).chmod(0o755)
+    cuda_base = tmp_path / "usr-local"
+    for folder, release in (toolkits or {}).items():
+        nvcc = cuda_base / folder / "bin" / "nvcc"
+        nvcc.parent.mkdir(parents=True)
+        nvcc.write_text(f'#!/bin/sh\necho "Cuda compilation tools, release {release}, V{release}.0"\n')
+        nvcc.chmod(0o755)
     log = tmp_path / "calls.log"
     log.touch()
     env = {"PATH": f"{fake}:/usr/bin:/bin", "FAKE_LOG": str(log), "FAKE_FETCHED": fetched,
@@ -321,6 +336,8 @@ def _run_build_cell(tmp_path: Path, fetched: str = "", fetch_fails: bool = False
     if fetch_fails:
         env["FAKE_FETCH_FAILS"] = "1"
     code = _build_cell().replace(WORKDIR, str(work))
+    if toolkits is not None:
+        code = code.replace("/usr/local/cuda", str(cuda_base / "cuda"))
     p = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True,
                        timeout=60, cwd=tmp_path, env=env)
     assert p.returncode == 0, p.stderr
@@ -397,3 +414,65 @@ def test_cuda_build_skips_the_driver_link_and_tries_cuda_12_first():
     assert "-DGGML_CUDA_NO_VMM=ON" in build
     assert 'glob.glob("/usr/local/cuda-12*")' in build
     assert build.index('"/usr/local/cuda-12*"') < build.index('["/usr/local/cuda"]')
+
+
+# --- 0.5.213: the driver's CUDA version, and did llama-cli really use the GPU? ------------
+
+
+def _cmake_compilers(calls: list[str]) -> list[str]:
+    return [re.search(r"-DCMAKE_CUDA_COMPILER=(\S+)", c).group(1) for c in calls
+            if c.startswith("cmake -B ")]
+
+
+def test_driver_cuda_version_is_recorded(tmp_path):
+    tag, commit = _llama_pin()
+    saved, _, _ = _run_build_cell(tmp_path, fetched=commit, driver_cuda="12.4")
+    assert saved["driver_cuda"] == "12.4"
+    (tmp_path / "b").mkdir()
+    saved, _, _ = _run_build_cell(tmp_path / "b", fetched=commit)  # nvidia-smi without a header
+    assert saved["driver_cuda"] == "unknown"
+
+
+def test_a_toolkit_newer_than_the_driver_is_flagged_and_tried_last(tmp_path):
+    # A CUDA 13 build can't start on a CUDA 12 driver; llama.cpp would then run on the CPU.
+    tag, commit = _llama_pin()
+    saved, calls, _ = _run_build_cell(tmp_path, fetched=commit, driver_cuda="12.8",
+                                      toolkits={"cuda": "13.0", "cuda-12.4": "12.4"})
+    assert saved["cuda_toolkits"][0].endswith("cuda-12.4 (12.4)")
+    assert saved["cuda_toolkits"][1].endswith("cuda (13.0, newer than the driver)")
+    assert _cmake_compilers(calls)[0].endswith("cuda-12.4/bin/nvcc")
+
+
+def test_only_a_too_new_toolkit_is_still_tried_and_flagged(tmp_path):
+    # Nothing better to try; the device check after the build says where it really ran.
+    tag, commit = _llama_pin()
+    saved, calls, _ = _run_build_cell(tmp_path, fetched=commit, driver_cuda="12.4",
+                                      toolkits={"cuda": "13.0"})
+    assert saved["cuda_toolkits"] == [f"{tmp_path / 'usr-local' / 'cuda'} (13.0, newer than the driver)"]
+    assert _cmake_compilers(calls)[0].endswith("/cuda/bin/nvcc")
+
+
+def test_a_toolkit_the_driver_supports_is_not_flagged(tmp_path):
+    tag, commit = _llama_pin()
+    saved, _, _ = _run_build_cell(tmp_path, fetched=commit, driver_cuda="13.0",
+                                  toolkits={"cuda": "13.0"})
+    assert saved["cuda_toolkits"][0].endswith("cuda (13.0)")
+
+
+def test_device_check_runs_like_the_worker_before_the_repeat_check():
+    cell = next(s for s in _code_cells() if "with step('repeat_check')" in s)
+    assert cell.index("with step('device_check')") < cell.index("with step('repeat_check')")
+    assert "-m app.llm_device_check --llama-cli {LLAMA}/llama-cli --model {GGUF}" in cell
+    # The repeat check says which device the same program and settings used.
+    assert 'RESULTS["repeat_check_ran_on"]' in cell
+
+
+def test_an_older_driver_gets_the_toolkit_it_can_run_first(tmp_path):
+    # A CUDA 11 driver can't run a CUDA 12 build, so the 11.8 default goes ahead of the
+    # cuda-12.4 folder that would otherwise come first.
+    tag, commit = _llama_pin()
+    saved, calls, _ = _run_build_cell(tmp_path, fetched=commit, driver_cuda="11.8",
+                                      toolkits={"cuda": "11.8", "cuda-12.4": "12.4"})
+    assert saved["cuda_toolkits"][0].endswith("cuda (11.8)")
+    assert saved["cuda_toolkits"][1].endswith("cuda-12.4 (12.4, newer than the driver)")
+    assert _cmake_compilers(calls)[0].endswith("/cuda/bin/nvcc")

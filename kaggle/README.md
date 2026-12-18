@@ -4,8 +4,11 @@
 Run All: GPU and internet check, the test suite, the hardware inventory, a CUDA build of
 llama.cpp (b6000, fetched by its exact commit `4762ad7316dcdec20016ab5985fb46a27902204d`
 and checked before building, so a moved tag can't change what gets built), the pinned
-Qwen2.5 0.5B model (hash-checked and pinned through `app.model_registry`), the repeat check (10 runs of one `llm:generate` job through the worker's
-code) and `llama-bench`. It ends by printing one results block to copy and send back
+Qwen2.5 0.5B model (hash-checked and pinned through `app.model_registry`), a device check
+(`app.llm_device_check`: llama-cli run once exactly as the worker runs it, reading where
+llama.cpp itself says the model went, GPU or CPU), the repeat check (10 runs of one
+`llm:generate` job through the worker's code, tagged with the device check's answer) and
+`llama-bench`. It ends by printing one results block to copy and send back
 (also saved as `results-summary.json` in the Output panel).
 
 It says nothing about the RX 470s or Vulkan; that still needs the real rig.
@@ -30,3 +33,14 @@ with nvcc 13.0.88 and CMake 3.28: the old v5 flags stopped at `ggml-cuda/CMakeLi
 `llama-cli` and `llama-bench` for the T4 (compute 7.5) in 681 s. That says the build should get
 past the CMake step on Kaggle now. It says nothing about running the model, speed, or Kaggle's
 driver; only the next Kaggle run shows those.
+
+## GPU or CPU? (v7, 0.5.213)
+
+llama.cpp runs on the CPU without an error when CUDA can't start: a CUDA 13 build on a driver
+that only supports CUDA 12 does exactly that. So v7 records `driver_cuda` (the CUDA version the
+driver supports, from `nvidia-smi`), lists each toolkit with its version (marked
+`newer than the driver` when it is) and builds with one the driver can run first, then
+`device_check` says `gpu`, `partial` or `cpu` with the reason, and `repeat_check_ran_on`
+repeats that verdict. If it says `cpu`, the repeat check and its answers are CPU results.
+`llama-bench` runs llama.cpp directly with Kaggle's full environment, so its numbers can be on
+the GPU even when the worker's run isn't; `device_check` is the one that speaks for the worker.

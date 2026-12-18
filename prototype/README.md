@@ -1330,6 +1330,20 @@ Phase 4 asks for "nondeterministic-output tolerance rules". The coordinator alre
 - **What it can't tell:** whether the card did the work (that is what `gpu_run` records), or whether an answer is *right*. Agreement on one machine says nothing about another machine's runtime build. `proves_inference` is always false.
 - **Tested with a fake llama-cli only** (`tests/test_repeat_check.py`, 54 tests); never run with a real model or on a GPU.
 
+## Did llama-cli really use the GPU? (0.5.213, `llm-device-v1`)
+
+llama.cpp doesn't stop when its GPU backend can't start. If the driver is too old for the CUDA version llama-cli was built with, or its library isn't found, it prints one line (`ggml_cuda_init: failed to initialize CUDA: ...`), registers no GPU, runs the whole model on the CPU and exits 0. The worker throws llama-cli's log away (it can repeat a hidden test's prompt), so an AI job, the repeat check and the Kaggle notebook would all "pass" on the CPU with nothing saying so.
+
+    python -m app.llm_device_check --llama-cli ./llama.cpp/build/bin/llama-cli \
+        --model ./models/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf --out device-check.json
+
+- Runs llama-cli **once, exactly as the worker does**: the same short environment (`llm_runner.child_env`), the same flags (`llm_runner.build_command`: `-ngl` from `LLM_GPU_LAYERS`, card from `LLM_VK_DEVICE`, context 2048, temperature 0), with a fixed harmless prompt (`Name one part of a boat.`, 8 tokens). This one time it keeps the log, in a private folder that is deleted afterwards.
+- Reads what llama.cpp itself says: `found N CUDA devices` or `failed to initialize CUDA: ...`, `offloaded 25/25 layers to GPU` (printed only when a GPU was registered), and which buffers hold the weights (`CUDA0` / `Vulkan0` are on a card; `CPU_Mapped`, `CUDA_Host`, `Vulkan_Host` are not).
+- Verdict: `gpu` (every layer offloaded and weights in a GPU buffer), `partial`, or `cpu`, with a plain reason and at most 24 matching log lines as evidence (never the whole log). Exit 0 = `gpu`; 1 = anything else or llama-cli failed; 2 = refused before running.
+- Refuses (exit 2), before anything runs: code other accounts can change (`code-before-rig-v1`), a llama-cli or model file they can change (`run-files-v1`), GPU driver files they can change (`gpu-files-v1`), a bad `LLM_*` setting, a missing file, an `--out` that already exists.
+- `hint`: the worker doesn't pass `LD_LIBRARY_PATH` to llama-cli (`llm-run-v1`, unchanged). On some cloud GPU containers the NVIDIA driver library is only found through it; when the verdict isn't `gpu` and `LD_LIBRARY_PATH` is set, the report says so. Running llama-cli by hand with your own shell would hide this, which is why the check uses the worker's environment.
+- **What it can't tell:** speed, whether answers are right, or anything about a card it wasn't run on. Tested with a stand-in llama-cli and log lines shaped like the pinned llama.cpp's (`tests/test_llm_device_check.py`, 22 tests, 10 of 10 deliberate breaks caught); never run with a real model or on a GPU.
+
 ## Tolerance rules have names (0.5.113, `agree-rule-v1`)
 
 The rule that decides whether two answers agree is expected to change once `app.repeat_check` has measured the real cards. Before 0.5.113 nothing recorded which rule judged a dispute, a tie-breaker or a hidden test, and the review queue re-ran *today's* rule over old answers. Shown on 0.5.112: a dispute between `The Salty Hoe` and `the salty hoe` (letter case counts today), then the rule loosened to ignore case: the review queue said "the audit disagreed" while listing both answers as agreeing with each other, with no warning and nothing on record to explain it.
