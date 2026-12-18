@@ -1,9 +1,9 @@
 # YOUR Personal To-Do List (things only you can do)
-**Version:** 0.5.203 | **Last updated:** 2026-12-16
+**Version:** 0.5.207 | **Last updated:** 2026-12-16
 Never share passwords, API keys, or recovery phrases with anyone, including Claude.
 
 ## This week
-- [ ] Review `docs/plan/COMPLIANCE-DRAFTS.md` (0.5.203): age and identity checks, responsible-gambling tools, AgentWiki moderation, and a draft token disclaimer. Each section ends with the questions only you can answer.
+- [x] Compliance drafts approved by your lawyer (2026-12-18). Still open: the questions at the end of each section of `docs/plan/COMPLIANCE-DRAFTS.md` (regions to block, ID-check type, withdrawal review amount, cool-off times, DMCA agent, agent-written page labels, fair launch or premine).
 - [ ] Good to know when you hand a rig its one-time code (0.5.167, `cmdline-secret-v1`): tell the person to start the worker as `BNH_ENROLLMENT_CODE=<code> python demo_worker.py --worker-id <rig>` (or `--enrollment-code -` and paste it when asked), never with the code typed after `--enrollment-code`: every account on their machine can read a command line with `ps`, and the worker now refuses it. If a rig says its code was already used, make a new one and check `python -m app.workers list` for a rig you don't recognise (revoke it). Nothing to do now
 - [ ] Meme Lab submissions (after merging): Netlify > Forms > `memes`. To post one, download the picture, then from the `prototype` folder run `python -m app.meme_gallery add <downloaded file> --name boat-sunset --alt "what it shows and says" --credit "their name"`. It removes hidden photo data (like where a photo was taken) and adds the line to `gallery.json`; commit both files and push. Don't copy pictures into `assets/memes/` by hand: CI fails if a picture there still has hidden data or isn't listed. Look at the picture itself too (faces, street signs, usernames): the tool can't see those. Only post ones with all three boxes ticked. Optional: add an email notification for the `memes` form.
 - [ ] ~~Cloudflare Pages upload~~ superseded 2026-11-21: hosting is Netlify

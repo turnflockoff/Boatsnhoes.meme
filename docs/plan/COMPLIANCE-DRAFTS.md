@@ -1,6 +1,8 @@
-# Compliance drafts for the owner's review (2026-12-17)
+# Compliance drafts: approved (2026-12-17, approved 2026-12-18)
 
-These are working drafts for the owner, who is a lawyer and does the legal review.
+**Status: all four drafts approved by the owner's lawyer on 2026-12-18.** The open questions at the end of each section are still open; answering them is the next step before any of this is built.
+
+These started as working drafts for the owner, who is a lawyer and does the legal review.
 They are checklists and starting points, not legal conclusions. Nothing here is built,
 and nothing here goes on the public site until the owner signs off. Each section ends
 with the questions only the owner can answer.
@@ -73,7 +75,7 @@ The casino page already promises these on day one. This is the spec those promis
 - What keeps $BOATS further from that line: no promises of price or returns, no team-run buybacks, rewards paid for real work (compute), and no sale of tokens by the team to raise money.
 - The site's hype guard already blocks "moon", "guaranteed" and similar words on the public pages.
 
-**Draft disclaimer** (for the footer and the tokenomics page, after owner review):
+**Disclaimer** (approved 2026-12-18; in every page footer since 0.5.204):
 
 > $BOATS is a meme token used to pay for compute work on this network. It is not an investment, a share in any company, or a promise of profit. Its price can go to zero. Nothing on this site is financial, legal or tax advice. Check the law where you live before you use it.
 

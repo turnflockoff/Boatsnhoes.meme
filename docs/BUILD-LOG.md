@@ -5916,3 +5916,29 @@ $ python -m app.phase3_check --inventory inv.json run0.json --out p3.json
 **What you learned**
 1. **A scheduled workflow has no inputs.** `inputs.url` is empty on a cron run, so the workflow uses `inputs.url || 'https://boatsnhoes.meme'` to fall back to the live address.
 2. **Check the remote branch, not your memory of it.** A local `origin/main` can be stale; fetching `+main:refs/remotes/origin/main` showed the real tip before merging it into drafts.
+
+## 0.5.204 (2026-12-18): approved disclaimer on every page
+- The owner's lawyer approved the four drafts in `COMPLIANCE-DRAFTS.md`. The doc now says so at the top, and the approved disclaimer replaced the short "Not an investment" footer line on all eight inner pages and was added under the home page footer.
+
+**What you learned**
+1. **Approval of a plan is not the end of it.** Each draft still has open questions (which regions to block, the withdrawal amount that triggers a review), and those answers decide what gets built.
+
+## 0.5.205 (2026-12-18): make link previews fetch the new share picture
+- Every `og:image` and `twitter:image` address now ends in `?v=2`. Netlify serves the same file; the networks see a new address and fetch it again.
+
+**What you learned**
+1. **A query string is a cheap cache key.** The server ignores `?v=2`, but caches treat it as a different file. Bump the number whenever the picture changes.
+
+## 0.5.206 (2026-12-18): one-tap Kaggle run
+- Rebuilt `kaggle/boatsnhoes-gpu-test.ipynb`: a GPU and internet check that stops with a plain message, each step recorded instead of stopping the run, and a final copy-paste results block.
+
+**What you learned**
+1. **Fail early, then keep going.** The notebook stops at once if the GPU is off (nothing else works without it), but after that a failed step is written into the results and the run carries on, so one Run All gives the whole picture.
+
+## 0.5.207 (2026-12-18): Kaggle notebook, second try
+- First real run on Kaggle found 2x Tesla T4 (compute 7.5) but stopped early: `python3 -m venv` failed at `ensurepip`, so nothing installed, and the llama.cpp CMake step failed.
+- Fixes: make the package folder with `virtualenv` (it brings its own pip), point CMake at `/usr/local/cuda/bin/nvcc`, start each build attempt from a clean folder, retry once with `GGML_NATIVE=OFF`, and put the CMake error lines into the results block so the next failure explains itself.
+
+**What you learned**
+1. **A results block that says only "FAILED" teaches nothing.** The notebook now copies the actual error lines into what you paste back.
+2. **One failure can hide others.** The missing pip made pytest, httpx and the model step all fail; fixing the first error clears the rest.
