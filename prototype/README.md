@@ -1365,6 +1365,7 @@ llama.cpp doesn't stop when its GPU backend can't start. If the driver is too ol
 - Verdict: `gpu` (every layer offloaded and weights in a GPU buffer), `partial`, or `cpu`, with a plain reason and at most 24 matching log lines as evidence (never the whole log). Exit 0 = `gpu`; 1 = anything else or llama-cli failed; 2 = refused before running.
 - Refuses (exit 2), before anything runs: code other accounts can change (`code-before-rig-v1`), a llama-cli or model file they can change (`run-files-v1`), GPU driver files they can change (`gpu-files-v1`), a bad `LLM_*` setting, a missing file, an `--out` that already exists.
 - `hint`: the worker doesn't pass `LD_LIBRARY_PATH` to llama-cli (`llm-run-v1`, unchanged). On some cloud GPU containers the NVIDIA driver library is only found through it; when the verdict isn't `gpu` and `LD_LIBRARY_PATH` is set, the report says so. Running llama-cli by hand with your own shell would hide this, which is why the check uses the worker's environment.
+- Since 0.5.216 (`card-lock-v3`) it takes the **card lock** like a worker: `LLM_VK_DEVICE=N` locks card N, unset locks every card, `LLM_GPU_LAYERS=0` locks nothing. If a worker, a repeat check or a `gpu_run` recording is using the card, it stops with exit 2, naming the card and the process, and runs nothing. Stop the worker (or wait for its job) before checking that card. The report's `card_lock` says what was held.
 - **What it can't tell:** speed, whether answers are right, or anything about a card it wasn't run on. Tested with a stand-in llama-cli and log lines shaped like the pinned llama.cpp's (`tests/test_llm_device_check.py`, 22 tests, 10 of 10 deliberate breaks caught); never run with a real model or on a GPU.
 
 ## Reading a Kaggle results block (0.5.214, `kaggle-results-v1`)
@@ -1983,6 +1984,18 @@ Now:
 **Proof:** `tests/test_card_lock_tools.py`, 19 tests; **16 fail on 0.5.149** (the other 3 check things that were already true: another card still runs, a CPU-only check takes no card, a stopped check leaves no lock). The fakes take the lock from their own process while they run, so the tests see what another program on the machine would. 14 deliberate breaks of the new code (unset locks nothing, CPU-only still locks, lock dropped before running, always card 0, busy card as a traceback, unsafe folder ignored, repeat-check record missing the lock, `gpu_run` locking only its own sysfs number, no lock, lock dropped before the test, `gpu_run` report missing the lock, the two old wordings): **14 of 14 caught.**
 
 **Limits:** the same as the card lock above (advisory, same machine and Linux account, no Windows). Nothing ran on a GPU.
+
+## The device check takes the card lock too (0.5.216, `card-lock-v3`)
+
+`python -m app.llm_device_check` (0.5.213) runs llama-cli once exactly like a worker, on the same card, but took no card lock. Shown on 0.5.215 by the new tests: with another process holding card 0, the device check started llama-cli on card 0 anyway, and a stand-in llama-cli that tried both cards from its own process found **both free**. On a 4 GB RX 470 that is a second copy of the model on a card a worker is using: the worker's AI job (maybe a hidden test, where a failure is a strike against an honest rig) or the check itself fails to load or crawls, and the check can report `cpu` or `partial` for a card that works.
+
+Now it follows the **worker's rule**, like `repeat_check collect`: `LLM_VK_DEVICE=N` locks card N, unset locks every card, `LLM_GPU_LAYERS=0` (CPU only) locks nothing. Taken after the file checks and before the private folder is made or llama-cli starts; held until llama-cli has ended (also after a timeout or Ctrl-C); its report says `"card_lock": {"rule": "card-lock-v3", "cards": "card 0"}` (or `"every card"`, or `"none (CPU only)"`). A busy card means `Refusing: another worker or rig tool (gpu_run, repeat_check collect, llm_device_check) on this machine is already using card 0 (process N, started ...). ... Nothing was run.` and exit **2**. The rule name in every tool's busy message and record is now `card-lock-v3`; nothing else about the lock changed.
+
+**What to do on the rig:** stop the worker on a card (or wait for its job to end) before running the device check on that card. The Kaggle notebook runs the device check and the repeat check one after the other, never together, so it is unaffected.
+
+**Proof:** `tests/test_card_lock_device.py`, 17 tests; **15 fail on 0.5.215** (the other 2 check that a hanging or interrupted check leaves no lock, already true when nothing was locked). 11 deliberate breaks of the new code (no lock, CPU-only still locks, unset locks only card 0, always card 0, lock dropped before llama-cli starts, busy card as a traceback, unsafe lock folder ignored, report missing the lock, lock freed only on success, old busy wording; and the lock taken after the private folder is made): **10 of 11 caught**; the 11th changes nothing anyone can see, because the private folder is removed on refusal either way.
+
+**Limits:** the same as the card lock above (advisory, same machine and Linux account, no Windows). Stand-in llama-cli only; nothing ran on a GPU.
 
 ## Busy messages name the right process (0.5.151, `holder-note-v1`)
 

@@ -32,6 +32,15 @@ Before it runs anything it makes the same checks as the worker and the other rig
 program or the model), `gpu-files-v1` (nor the driver files llama-cli's settings name).
 The log is written into a private folder (`tmp-dir-v1`) and deleted with it.
 
+`card-lock-v3` (0.5.216): it takes the worker's card lock (`app.card_lock`), like
+`repeat_check collect`: `LLM_VK_DEVICE=N` locks card N, unset locks every card,
+`LLM_GPU_LAYERS=0` (CPU only) locks nothing. Until then it started llama-cli on a card a
+worker was using: on a 4 GB RX 470 that is a second copy of the model, so the worker's AI job
+(maybe a hidden test) or this check fails to load or crawls, and the verdict can say `cpu`
+for a card that works. A busy card is refused after the file checks and before the private
+folder is made or llama-cli starts (exit 2, naming the card and the process); the lock is
+held until llama-cli has ended, and the report's `card_lock` names what was held.
+
 Honest limits: it shows where llama.cpp *says* the weights went for one short run. It does
 not measure speed, check answers, or say anything about a card it wasn't run on. The worker
 does not pass `LD_LIBRARY_PATH` to llama-cli (`llm-run-v1`); where the driver library is only
@@ -52,8 +61,8 @@ from collections.abc import Mapping
 from contextlib import ExitStack
 from pathlib import Path
 
-from app import (child_guard, code_files, gpu_files, llm_runner, out_file, run_files,
-                 tmp_dir)
+from app import (card_lock, child_guard, code_files, gpu_files, llm_runner, out_file,
+                 run_files, secret_file, tmp_dir)
 
 RULE = "llm-device-v1"
 PROMPT = "Name one part of a boat."
@@ -165,6 +174,29 @@ def check(binary: str | os.PathLike[str], model: str | os.PathLike[str], *,
     found = gpu_files.problems(passed)
     if found:
         raise CheckError(f"{gpu_files.reason(found)} {NOTHING}")
+    # `card-lock-v3`: the worker's own card rule, taken before the private folder is made or
+    # llama-cli starts and held until it has ended, so this check never loads a second model
+    # copy onto a card a worker (or gpu_run, or a repeat check) is using.
+    on_gpu = config.gpu_layers != 0
+    try:
+        cards = card_lock.take(config.vk_device) if on_gpu else None
+    except card_lock.CardBusy as exc:  # its message names the card and the process
+        raise CheckError(f"{exc} {NOTHING}") from None
+    except (secret_file.UnsafeFileError, ValueError) as exc:
+        raise CheckError(f"{exc}. {NOTHING}") from None
+    try:
+        report = _run_once(binary, model_path, config, ambient, passed, timeout_s)
+    finally:
+        card_lock.release(cards)
+    report["card_lock"] = {"rule": card_lock.RULE,
+                           "cards": card_lock.card_name(config.vk_device) if on_gpu
+                           else "none (CPU only)"}
+    return report
+
+
+def _run_once(binary: str, model_path: Path, config: llm_runner.RunnerConfig,
+              ambient: Mapping[str, str], passed: Mapping[str, str], timeout_s: float) -> dict:
+    """Start llama-cli once in a private folder, keep its log, and build the report."""
     with ExitStack() as stack:  # the private folder (prompt and log) is removed afterwards
         try:
             tmp = stack.enter_context(tmp_dir.private_dir("bnh-dev-", ambient))
