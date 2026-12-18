@@ -44,6 +44,20 @@ v2 (0.5.217, `kaggle-results-v2`, notebook v8) reads three more things honestly:
     model        "already here, hash matched, pinned" (a file kept from an earlier Run All
                  in the same session, hash-checked again) is as good as a fresh download
 
+v3 (0.5.219, `kaggle-results-v3`, `paste-repair-v1`) reads a block damaged on its way back.
+The notebook prints plain ASCII (`json.dumps` escapes everything else), so a non-ASCII
+character in the block was put there by copying. Five kinds map back to exactly one ASCII
+character and are undone, counted, and named at the top of the report: non-breaking and other
+unusual spaces, invisible characters (zero-width, soft hyphen, byte-order mark), curly double
+and single quotes, and Unicode line breaks; also an email reply's `> ` on every line and a file
+saved as UTF-16 with its byte-order mark (Windows PowerShell's `>`). Anything else (an em dash
+for `--`, one-character `...`, French quotes with their added spaces, an accented letter) is
+refused with its line, column and character, and a value split over two lines (a chat app
+wrapping long lines) is refused as that. Both refusals point to `results-summary.json` in the
+Output panel, which never passes through a clipboard. Repairs happen before `judge` sees the
+data, so they can't change a verdict, only whether the block can be read. Text outside the
+two ===== lines is neither repaired nor refused.
+
 `about_rx470` is always false: Kaggle has NVIDIA cards and CUDA; the project's rig has AMD
 RX 470s and Vulkan. Nothing in this block says anything about them.
 
@@ -70,7 +84,7 @@ from typing import Any
 from app import code_files, json_file
 from app.screen import say
 
-VERSION = "kaggle-results-v2"
+VERSION = "kaggle-results-v3"
 SCHEMA = "bnh-kaggle-results/1"
 # What the current notebook writes. tests/test_kaggle_results.py keeps these equal to it.
 NOTEBOOK = "boatsnhoes-gpu-test v8"
@@ -116,25 +130,110 @@ class InputError(ValueError):
     """The block can't be read; one line for the user, exit 2."""
 
 
+# Copy damage the checker undoes (`paste-repair-v1`). The notebook prints its block with
+# `json.dumps` and the default `ensure_ascii=True`, so every character of a real block is
+# ASCII (tests/test_kaggle_paste.py checks the notebook still does). Each entry below is a
+# character copying puts in place of one ASCII character, or adds where there was none, so
+# undoing it gives back what the notebook printed. Anything else that isn't ASCII (a dash
+# for `--`, one-character `...`, French quotes with their added spaces, an accented letter)
+# can't be traced back to one character, and the block is refused naming where it is.
+REPAIRS: list[tuple[str, dict[int, str]]] = [
+    ("non-breaking or other unusual spaces",
+     dict.fromkeys([0x00A0, 0x1680, *range(0x2000, 0x200B), 0x202F, 0x205F, 0x3000], " ")),
+    ("invisible characters", dict.fromkeys([0x00AD, 0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF],
+                                           "")),
+    ("curly double quotes", dict.fromkeys([0x201C, 0x201D, 0x201E, 0x201F], '"')),
+    ("curly single quotes", dict.fromkeys([0x2018, 0x2019, 0x201A, 0x201B], "'")),
+]
+MARK_TABLE = {**REPAIRS[0][1], **REPAIRS[1][1]}  # to find the ===== lines through damage
+PLAIN_ENDINGS = ("\n", "\r\n", "\r", "")
+QUOTE_PREFIX = re.compile(r"^[ \t>]+")
+UTF16 = "saved as UTF-16 (as Windows PowerShell does)"
+QUOTED = "email quote marks (>) at line starts"
+WRAPPED = ("Unterminated string", "Invalid control character")
+OUTPUT_FILE = ("download results-summary.json from the notebook's Output panel and read "
+               "that file instead")
+
+
 def extract(text: str) -> str:
     """The JSON part of a pasted block: what lies between the `copy from here` and
     `copy to here` lines when they are there, otherwise the whole text."""
-    lines = text.splitlines()
-    start = next((i for i, line in enumerate(lines) if START_MARK in line), None)
+    return "\n".join(line.rstrip("\r\n") for line in _body(text)[0])
+
+
+def _body(text: str) -> tuple[list[str], bool]:
+    """The block's lines (with their endings) and whether the ===== lines were there."""
+    lines = text.splitlines(keepends=True)
+    marks = [line.translate(MARK_TABLE) for line in lines]
+    start = next((i for i, line in enumerate(marks) if START_MARK in line), None)
     if start is None:
-        if any(END_MARK in line for line in lines):
+        if any(END_MARK in line for line in marks):
             raise InputError("the block has its last ===== line but not its first; copy "
                              "from the line that says 'copy from here'")
-        return text
-    end = next((i for i in range(start + 1, len(lines)) if END_MARK in lines[i]), None)
+        return lines, False
+    end = next((i for i in range(start + 1, len(lines)) if END_MARK in marks[i]), None)
     if end is None:
         raise InputError("the block was cut short while copying (no 'copy to here' line); "
                          "copy everything down to that line and try again")
-    return "\n".join(lines[start + 1:end])
+    return lines[start + 1:end], True
 
 
-def read_input(source: str) -> dict[str, Any]:
-    """The results block from a file or `-` (standard input), read safely."""
+def repair(text: str) -> tuple[str, dict[str, int], bool]:
+    """The block's JSON with copy damage undone, what was undone (label: count), and
+    whether the ===== lines were found. Raises InputError for anything that can't be."""
+    lines, marked = _body(text)
+    repaired: dict[str, int] = {}
+    out: list[str] = []
+    for line in lines:
+        content = line.rstrip("\r\n\u2028\u2029\x85\x0b\x0c\x1c\x1d\x1e")
+        if line[len(content):] not in PLAIN_ENDINGS:
+            repaired["unusual line breaks"] = repaired.get("unusual line breaks", 0) + 1
+        for label, table in REPAIRS:
+            count = sum(1 for ch in content if ord(ch) in table)
+            if count:
+                repaired[label] = repaired.get(label, 0) + count
+                content = content.translate(table)
+        out.append(content)
+    # A JSON line from the notebook never starts with `>`, so when every line does, the
+    # marks came from an email reply and taking them (and the spaces) off changes nothing.
+    filled = [line for line in out if line.strip()]
+    if filled and all(line.lstrip().startswith(">") for line in filled):
+        out = [QUOTE_PREFIX.sub("", line) for line in out]
+        repaired[QUOTED] = len(filled)
+    where = "of the JSON (counting from the line after 'copy from here')" if marked else ""
+    for number, line in enumerate(out, 1):
+        for column, ch in enumerate(line, 1):
+            if not ch.isascii():
+                raise InputError(
+                    f"line {number}, column {column} {where} has U+{ord(ch):04X} "
+                    f"{_char_name(ch)}; the notebook prints plain ASCII, so it was changed "
+                    f"while copying and can't be undone safely. Copy the block again straight "
+                    f"from Kaggle, or {OUTPUT_FILE}".replace("  ", " "))
+    return "\n".join(out), repaired, marked
+
+
+def _char_name(ch: str) -> str:
+    import unicodedata
+    return say(unicodedata.name(ch, "(unnamed character)"), 60)
+
+
+def _decode(raw: bytes) -> tuple[str, bool]:
+    """Text from UTF-8 (a leading byte-order mark allowed) or from UTF-16 with its
+    byte-order mark; the flag says it was UTF-16."""
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        try:
+            return raw.decode("utf-16"), True
+        except UnicodeDecodeError:
+            raise InputError("the results block is not UTF-8 text") from None
+    try:
+        return raw.decode("utf-8").lstrip("\ufeff"), False
+    except UnicodeDecodeError:
+        raise InputError("the results block is not UTF-8 text") from None
+
+
+def read_block(source: str) -> tuple[dict[str, Any], dict[str, int]]:
+    """The results block from a file or `-` (standard input), read safely, and the copy
+    damage undone on the way (label: count; empty when there was none)."""
     try:
         if source == "-":
             raw = sys.stdin.buffer.read(MAX_BYTES + 1)
@@ -146,18 +245,45 @@ def read_input(source: str) -> dict[str, Any]:
         raise InputError(f"no such file: {say(source, 120)}") from None
     except json_file.UnsafeJSONError as exc:
         raise InputError(str(exc)) from None
+    text, utf16 = _decode(raw)
     try:
-        text = raw.decode("utf-8")
-    except UnicodeDecodeError:
-        raise InputError("the results block is not UTF-8 text") from None
-    body = extract(text.lstrip("\ufeff"))
+        body, repaired, marked = repair(text)
+    except InputError:
+        if utf16:  # UTF-16 that isn't the notebook's ASCII text: most likely not UTF-16 at all
+            raise InputError("the results block is not UTF-8 text (and read as UTF-16 it "
+                             "isn't the notebook's plain text either)") from None
+        raise
+    if utf16:
+        repaired = {UTF16: 1, **repaired}
     try:
         data = json_file.parse(body.encode("utf-8"), "results block")
     except json_file.UnsafeJSONError as exc:
-        raise InputError(str(exc)) from None
+        raise InputError(_where(str(exc), body, marked)) from None
     if not isinstance(data, dict):
         raise InputError("the results block is not a JSON object ({...})")
-    return data
+    return data, repaired
+
+
+def _where(message: str, body: str, marked: bool) -> str:
+    """Bad JSON's message with the line and column, and what to do about it."""
+    try:
+        json.loads(body)
+    except json.JSONDecodeError as exc:
+        where = (f"line {exc.lineno}, column {exc.colno}"
+                 + (" of the JSON (counting from the line after 'copy from here')"
+                    if marked else ""))
+        if exc.msg.startswith(WRAPPED):
+            return (f"a value is split in two at {where}, as email and chat apps do to long "
+                    f"lines; {OUTPUT_FILE}")
+        return f"{message} at {where}; {OUTPUT_FILE}"
+    except (ValueError, RecursionError):
+        pass
+    return message
+
+
+def read_input(source: str) -> dict[str, Any]:
+    """The results block from a file or `-` (standard input), read safely."""
+    return read_block(source)[0]
 
 
 def _failed(value: Any) -> bool:
@@ -373,6 +499,11 @@ def _judge_repeat(value: Any, data: dict[str, Any]) -> dict[str, str]:
 def render(result: dict[str, Any]) -> str:
     width = max(len(title) for _key, title in STEPS)
     lines = [f"Kaggle results check ({VERSION})", ""]
+    if result.get("repaired"):
+        lines += ["Fixed copy damage before reading (the notebook prints plain ASCII, so each "
+                  "maps back to one character): "
+                  + ", ".join(f"{count} {label}" for label, count in result["repaired"].items()),
+                  ""]
     for key, title in STEPS:
         step = result["steps"][key]
         lines.append(f"  {step['status']:<8} {title:<{width}}  {step['note']}")
@@ -400,10 +531,12 @@ def main(argv: list[str] | None = None) -> int:
         print(refusal, file=sys.stderr)
         return 2
     try:
-        result = judge(read_input(args.block))
+        data, repaired = read_block(args.block)
+        result = judge(data)
     except InputError as exc:
         print(f"Can't read it: {exc}", file=sys.stderr)
         return 2
+    result["repaired"] = repaired
     print(json.dumps(result, indent=1) if args.json else render(result), end="" if not
           args.json else "\n")
     return 0 if result["all_ok"] else 1

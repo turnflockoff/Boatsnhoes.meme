@@ -332,7 +332,7 @@ def test_the_code_check_comes_first(tmp_path, monkeypatch, capsys):
     path = tmp_path / "results.txt"
     path.write_text(block(GOOD))
     read: list[str] = []
-    monkeypatch.setattr(kr, "read_input", lambda *a: read.append("read") or GOOD)
+    monkeypatch.setattr(kr, "read_block", lambda *a: read.append("read") or (GOOD, {}))
     assert kr.main([str(path)]) == 2
     assert read == [] and capsys.readouterr().err.startswith("Refusing:")
     with pytest.raises(code_files.CodeFilesError):

@@ -6117,3 +6117,26 @@ What this run shows:
 1. **A "timeout" often means "time between bytes", not "total time".** Many network libraries work this way. A server that sends a little, often enough, never trips it. If you need a real limit, you set a clock for the whole thing yourself.
 2. **Code that reads other people's servers must expect nonsense.** Not just "no answer" but answers that aren't proper HTTP at all. The rule from earlier audits applies here too: anything from outside gets turned into one plain line, never a crash that hides everything else.
 3. **Put a ceiling on the whole job, too.** Even with every request limited, a backstop (`timeout-minutes: 30`) means that if something unexpected still hangs, you find out in half an hour, not after six hours of nothing.
+
+## 2026-12-18: A results block damaged while copying still gets read, or says exactly where (0.5.219)
+
+- Checked first: PR #11 (drafts into main) is green (tests, Netlify preview), no conflicts, and `main` is already inside the drafts branch. Phases 2, 4, 5 and worker keys are done; what's left on the list needs the RX 470 rig, your Kaggle run, or your decision. So this pass audited the step right after your Kaggle run: **you copying the results block back** (code audit hundred-and-twenty-third pass).
+- Found, by feeding 0.5.218's reader 11 realistic kinds of copy damage: Windows line endings, tabs and trailing spaces were fine, but **5 were refused with no way forward**: leading spaces turned into non-breaking spaces (common when copying out of a web page on a phone), curly quotes (notes and chat apps), a zero-width character, an email reply's `> ` on every line, and a file saved as UTF-16 (what Windows PowerShell's `>` writes). Each gave `Can't read it: results block is not plain JSON (Expecting value)`, with no line and no hint. You'd have been stuck after a 25-minute run.
+- The key fact: the notebook prints the block with `json.dumps`, which writes **plain ASCII only** (anything else becomes `\u...` text). So any other character in the block got there while copying. A test now checks the notebook keeps it that way.
+- Fixed (`paste-repair-v1`, reader `kaggle-results-v3`): damage that maps back to exactly one ASCII character is undone before the JSON is read and counted at the top of the report: unusual spaces, invisible characters, curly double and single quotes, Unicode line breaks, the `> ` quoting (only when every line has it; a real JSON line never starts with `>`), and UTF-16 with its byte-order mark. Anything else (an em dash where `--` was, `...` as one character, French quotes with the spaces they add, an accented letter) **can't be traced back to one character**, so it's refused with its line, column and character name. A value split over two lines (a chat app wrapping long lines) is refused as that. Both point you to `results-summary.json` in Kaggle's Output panel, which never goes through a clipboard. Text you add above or below the `=====` lines is still ignored.
+- What it looks like:
+
+```
+Fixed copy damage before reading (the notebook prints plain ASCII, so each maps back to one character): 342 non-breaking or other unusual spaces, 114 curly double quotes, 45 email quote marks (>) at line starts
+
+Can't read it: line 12, column 21 of the JSON (counting from the line after 'copy from here') has U+2014 EM DASH; the notebook prints plain ASCII, so it was changed while copying and can't be undone safely. Copy the block again straight from Kaggle, or download results-summary.json from the notebook's Output panel and read that file instead
+```
+
+- Repairs can't flatter a run: they happen while reading, before any step is judged. One test damages a CPU-fallback block every way at once and checks it's still judged exactly like the clean copy (`device_check` a problem, "used the GPU" unticked).
+- Tests: 37 in `tests/test_kaggle_paste.py`; **33 fail on 0.5.218**. 16 deliberate breaks of the fix (drop one repair, strip `>` from only some lines, accept French quotes, skip the ASCII check, report the wrong column, ...): **16 of 16 caught**. One test expectation of mine was wrong at first (I miscounted the indented lines in a nested JSON file); the code was right, the test now counts them from the file itself.
+- Not shown: no real v8 block exists yet; the damage is simulated in the shapes phones, chat apps, email and PowerShell produce. Nothing here touches the notebook, the T4 or the RX 470s. Homepage unchanged.
+
+### What you learned
+1. **Know what "clean" looks like, then anything else is evidence.** Because the notebook only ever prints plain ASCII, a curly quote in the block can't be the notebook's; it must be the copy. Having that one firm rule is what makes it safe to fix some damage automatically.
+2. **Only undo what can be undone exactly.** A curly quote always came from a straight one, so putting it back is exact. An em dash could have come from `--` or `---`, so guessing would be making data up. Fix the first kind, refuse the second, and say where.
+3. **An error message is a set of directions.** "Not plain JSON" leaves you stuck; "line 12, column 21 has an em dash; copy again or use the Output panel file" tells you what happened and what to do next. The safest path (a file that never touches a clipboard) is named every time.

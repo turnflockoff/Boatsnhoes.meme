@@ -32,6 +32,13 @@ the steps behind them hold, e.g. "the worker's own llama-cli run used the GPU" n
 `device_check` to say `gpu`, whatever `llama_bench` shows. The last line, about the RX 470s,
 is never ticked from Kaggle. A block cut short while copying is refused rather than judged.
 
+Copying through a phone, chat app, email reply or Windows shell often swaps characters
+(non-breaking spaces, curly quotes, a `> ` on every line, a UTF-16 file). The notebook prints
+plain ASCII, so the checker undoes those and says how many at the top (since 0.5.219). Any
+other change is refused with its line and column; then download `results-summary.json` from
+the notebook's **Output** panel and read that file instead, since it never goes through a
+clipboard.
+
 If the GPU or the internet is off, the first cell stops with a plain message.
 
 ## Build check without a GPU
