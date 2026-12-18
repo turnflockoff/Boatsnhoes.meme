@@ -5942,3 +5942,10 @@ $ python -m app.phase3_check --inventory inv.json run0.json --out p3.json
 **What you learned**
 1. **A results block that says only "FAILED" teaches nothing.** The notebook now copies the actual error lines into what you paste back.
 2. **One failure can hide others.** The missing pip made pytest, httpx and the model step all fail; fixing the first error clears the rest.
+
+## 2026-12-18: Kaggle notebook v4 (0.5.208)
+
+The second Kaggle run ended with `NameError: name 'time' is not defined` in the results cell: that cell relied on imports made in cell 1, which hadn't run in that kernel. Now every cell starts with the same short setup block (imports, paths, `sh()` helper, a `step()` guard) and reloads the results from `/kaggle/working/results-summary.json`, saving after every step. Any error inside a step becomes a `FAILED: ...` line in the results instead of stopping Run All. Checked locally: the results cell runs alone in a fresh interpreter, and step 6 with no GPU records `FAILED: IndexError` and carries on.
+
+### What you learned
+A notebook cell only sees what earlier cells left in memory. If a kernel restarts or a cell is skipped, that memory is gone, so a cell that has to work every time (like the results printout) must bring its own imports and read saved results from a file.
