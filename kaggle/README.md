@@ -55,3 +55,18 @@ driver supports, from `nvidia-smi`), lists each toolkit with its version (marked
 repeats that verdict. If it says `cpu`, the repeat check and its answers are CPU results.
 `llama-bench` runs llama.cpp directly with Kaggle's full environment, so its numbers can be on
 the GPU even when the worker's run isn't; `device_check` is the one that speaks for the worker.
+
+## Running it again in the same session (v8, 0.5.217)
+
+Kaggle keeps `/kaggle/working` between Run Alls in one session, and the project's tools never
+write over a file. v7 could therefore report an earlier run as this one: `repeat_check compare`
+refused to replace the old `repeat-check.json`, and the cell read the old report back, tagged
+with the new device check's verdict; the project code from the first run was kept, so a pull
+request merged in between never reached Kaggle; the old hardware report made the inventory step
+fail. v8 starts every Run All clean: cell 2 downloads `main` again (a failed download is
+`FAILED`, not a commit line), the inventory and repeat-check reports are deleted before their
+tools run, and the model file already downloaded is kept but hash-checked again when pinned
+(`model` then says `already here, hash matched, pinned`). The build cell writes which CUDA
+toolkit built llama-cli next to the build (`llama_built_with`); a build kept from an earlier run
+without that note, or for another card, is built again. `app.kaggle_results` (v2) judges that
+toolkit, not the first one tried, against the driver.

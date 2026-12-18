@@ -26,7 +26,7 @@ BENCH = [
     "| qwen2 1B Q4_K - Medium         | 373.71 MiB |   494.03 M | CUDA       |  99 |           tg128 |        201.12 ± 1.06 |",
 ]
 GOOD = {
-    "notebook": "boatsnhoes-gpu-test v7",
+    "notebook": "boatsnhoes-gpu-test v8",
     "started_utc": "2026-12-19 10:00:00",
     "gpu": ["Tesla T4, 15360 MiB, 560.35.03, 7.5", "Tesla T4, 15360 MiB, 560.35.03, 7.5"],
     "internet": "on",
@@ -40,6 +40,7 @@ GOOD = {
     "build_tools": "cmake version 3.31.6",
     "llama_commit": "4762ad7316dc",
     "llama_build": "ok (CUDA arch 75)",
+    "llama_built_with": "/usr/local/cuda-12.6",
     "model": "downloaded, hash matched, pinned",
     "device_check": {"verdict": "gpu", "reason": "llama.cpp offloaded 25/25 layers to CUDA0",
                      "offloaded": "25/25"},
@@ -87,7 +88,7 @@ def door_shut(monkeypatch):
 
 # --- a clean run ---
 
-def test_a_clean_v7_run_shows_all_four_claims_and_nothing_about_the_rx470(tmp_path):
+def test_a_clean_v8_run_shows_all_four_claims_and_nothing_about_the_rx470(tmp_path):
     code, out, err = run(tmp_path, block(GOOD, before="cell output...\n", after="\n[done]\n"))
     assert (code, err) == (0, "")
     assert out.count("[x]") == 4
@@ -177,8 +178,61 @@ def test_failed_build_and_off_switches():
 
 
 def test_a_toolkit_newer_than_the_driver_chosen_first_is_a_problem():
-    result = judged({"cuda_toolkits": ["/usr/local/cuda (13.0, newer than the driver)"]})
+    result = judged({"cuda_toolkits": ["/usr/local/cuda (13.0, newer than the driver)"],
+                     "llama_built_with": "/usr/local/cuda"})
     assert result["steps"]["driver_cuda"]["status"] == "problem"
+    # With no build, only the order can be judged, and it still says so.
+    result = judged({"cuda_toolkits": ["/usr/local/cuda (13.0, newer than the driver)"],
+                     "llama_build": {"FAILED": []}}, drop=("llama_built_with",))
+    assert result["steps"]["driver_cuda"]["status"] == "problem"
+
+
+# --- 0.5.217 (`kaggle-results-v2`): the toolkit that really built it, the commit line ---
+
+def test_the_toolkit_that_really_built_llama_cli_is_judged_not_the_first_tried():
+    # cuda-12.6 was tried first and failed; the CUDA 13 toolkit, newer than the driver,
+    # built llama-cli. v1 read only the first entry and said ok.
+    result = judged({"llama_built_with": "/usr/local/cuda"})
+    step = result["steps"]["driver_cuda"]
+    assert step["status"] == "problem" and "built with a newer toolkit" in step["note"]
+    assert not result["all_ok"]
+
+
+def test_the_toolkit_used_is_named_when_it_fits_the_driver():
+    step = kr.judge(copy.deepcopy(GOOD))["steps"]["driver_cuda"]
+    assert step["status"] == "ok" and "built with /usr/local/cuda-12.6 (12.6)" in step["note"]
+
+
+@pytest.mark.parametrize("used", [None, "", "unknown", "/opt/other-cuda"])
+def test_a_build_that_does_not_say_how_it_was_made_is_a_problem(used):
+    result = judged({} if used is None else {"llama_built_with": used},
+                    drop=("llama_built_with",) if used is None else ())
+    note = result["steps"]["driver_cuda"]["note"]
+    assert result["steps"]["driver_cuda"]["status"] == "problem", used
+    # Say what's wrong: no toolkit named at all, or one this machine doesn't list.
+    assert ("not in this machine's toolkit list" in note) is (used == "/opt/other-cuda"), note
+
+
+def test_a_failed_build_has_no_toolkit_to_name():
+    result = judged({"llama_build": {"FAILED": []}}, drop=("llama_built_with",))
+    assert result["steps"]["driver_cuda"]["status"] == "ok"
+    assert "nothing built" in result["steps"]["driver_cuda"]["note"]
+
+
+@pytest.mark.parametrize("line", [
+    "fatal: not a git repository (or any of the parent directories): .git",
+    "Cloning into 'bnh'...",
+    "18b4791",
+    "XYZ1234 subject",
+])
+def test_a_commit_line_that_is_not_a_commit_is_a_problem(line):
+    result = judged({"commit": line})
+    assert result["steps"]["commit"]["status"] == "problem", line
+
+
+def test_a_model_kept_from_an_earlier_run_and_hash_checked_again_is_ok():
+    result = judged({"model": kr.MODEL_KEPT})
+    assert result["steps"]["model"]["status"] == "ok" and result["all_ok"]
 
 
 @pytest.mark.parametrize("line, ok", [
@@ -198,7 +252,7 @@ def test_old_notebook_and_missing_steps():
     result = judged({"notebook": "boatsnhoes-gpu-test v4"}, drop=("device_check", "driver_cuda",
                                                                  "finished_utc"))
     assert result["steps"]["notebook"]["status"] == "problem"
-    assert "v7" in result["steps"]["notebook"]["note"]
+    assert "v8" in result["steps"]["notebook"]["note"]
     for key in ("device_check", "driver_cuda", "finished_utc"):
         assert result["steps"][key]["status"] == "missing"
     assert not result["claims"]["worker_run_on_gpu"]
@@ -221,10 +275,11 @@ def test_a_cell_run_on_its_own_is_flagged():
     ("repeat_check", {**GOOD["repeat_check"], "failed_runs": False}),  # false is not 0
     ("llama_bench", [1]), ("llama_bench", {"pp512": 1}), ("finished_utc", 0),
     ("cuda_toolkits", "cuda-12"), ("driver_cuda", 12.6), ("internet", True), ("commit", ""),
+    ("llama_built_with", 5), ("llama_built_with", ["/usr/local/cuda-12.6"]),
 ])
 def test_wrong_shapes_are_problems_not_crashes(key, value):
     result = judged({key: value})
-    step = "driver_cuda" if key == "cuda_toolkits" else key
+    step = "driver_cuda" if key in ("cuda_toolkits", "llama_built_with") else key
     assert result["steps"][step]["status"] in ("problem", "failed"), (key, value)
     assert not result["all_ok"]
 
@@ -295,7 +350,7 @@ def test_constants_match_the_notebook():
     code = _notebook_code()
     assert f'"notebook": "{kr.NOTEBOOK}"' in code
     assert f'"{kr.LLAMA_COMMIT}"' in code
-    assert f'"{kr.MODEL_OK}"' in code
+    assert f'"{kr.MODEL_OK}"' in code and f'"{kr.MODEL_KEPT}"' in code
     assert kr.START_MARK in code and kr.END_MARK in code
 
 
@@ -305,5 +360,5 @@ def test_every_key_the_notebook_writes_is_known_here():
     written = set(re.findall(r'RESULTS\["([a-z_]+)"\]', code)) | set(
         re.findall(r"step\('([a-z_]+)'\)", code))
     read_elsewhere = {"started_utc", "python", "cuda_toolkits", "build_tools",
-                      "repeat_check_ran_on", "note"}
+                      "repeat_check_ran_on", "llama_built_with", "note"}
     assert written - read_elsewhere == {k for k, _ in kr.STEPS} - {"notebook"}

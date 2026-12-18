@@ -1368,7 +1368,7 @@ llama.cpp doesn't stop when its GPU backend can't start. If the driver is too ol
 - Since 0.5.216 (`card-lock-v3`) it takes the **card lock** like a worker: `LLM_VK_DEVICE=N` locks card N, unset locks every card, `LLM_GPU_LAYERS=0` locks nothing. If a worker, a repeat check or a `gpu_run` recording is using the card, it stops with exit 2, naming the card and the process, and runs nothing. Stop the worker (or wait for its job) before checking that card. The report's `card_lock` says what was held.
 - **What it can't tell:** speed, whether answers are right, or anything about a card it wasn't run on. Tested with a stand-in llama-cli and log lines shaped like the pinned llama.cpp's (`tests/test_llm_device_check.py`, 22 tests, 10 of 10 deliberate breaks caught); never run with a real model or on a GPU.
 
-## Reading a Kaggle results block (0.5.214, `kaggle-results-v1`)
+## Reading a Kaggle results block (0.5.214, `kaggle-results-v1`; v2 0.5.217)
 
 The Kaggle notebook ends with one JSON block to copy and send back. Read by eye it is easy to over-read: a `FAILED` line sits among the `ok` ones, and `llama_bench` can show CUDA speeds even when `device_check` says the worker's own run fell back to the CPU (llama-bench runs with Kaggle's full environment; the worker doesn't).
 
@@ -1381,6 +1381,7 @@ The Kaggle notebook ends with one JSON block to copy and send back. Read by eye 
 - A block with the `copy from here` line but not `copy to here` was cut short while copying and is refused (exit 2) instead of being judged on half its steps. When the device check failed because the code from `main` doesn't have it yet, it says to merge the drafts pull request.
 - Read like other files from outside (`json-file-v1`): at most 1 MiB, strict UTF-8, no `NaN`, no key twice, depth 32; every field type-checked (a wrong shape is a `problem`, never a crash, and `false` is not `0`); every value printed through `say`. The code check comes first (`code-before-rig-v1`). Exit 0 = every step ok, 1 = not yet, 2 = can't read it.
 - **What it can't tell:** the block is pasted text; this finds failed steps, gaps and contradictions, not an edited block. 53 tests in `tests/test_kaggle_results.py` (two keep its constants and step list equal to the notebook's, so a new notebook step can't go unchecked); 12 of 14 deliberate breaks caught, the other 2 change nothing (a second guard behind the first).
+- **v2 (0.5.217, notebook v8):** `driver_cuda` is judged on the toolkit that really built llama-cli (`llama_built_with`), not the first one tried (when the first fails and one newer than the driver builds it, that's a `problem`; a build that doesn't name its toolkit, or names one not in the list, is too); `commit` must look like `git log --oneline` (an error from a failed clone is a `problem`); a model file kept from an earlier Run All and hash-checked again (`already here, hash matched, pinned`) is ok. The notebook side (`kaggle-rerun-v1`, `tests/test_kaggle_notebook.py`): a second Run All in the same Kaggle session no longer reads the previous run's repeat-check report, keeps an old copy of the project code, or fails on the old hardware report; see `kaggle/README.md`.
 
 ## Tolerance rules have names (0.5.113, `agree-rule-v1`)
 

@@ -33,6 +33,17 @@ Then four claims, each `shown` or not, and only from the steps that back it:
     repeats_on_gpu         the same AI job, run 10 times through the worker's code on that
                            GPU, gave answers that agree under the current tolerance rule
 
+v2 (0.5.217, `kaggle-results-v2`, notebook v8) reads three more things honestly:
+
+    commit       must look like `git log --oneline` (a hash, then the subject); an error
+                 message from a failed clone is a `problem`, not "main at fatal: ..."
+    driver_cuda  judged on the toolkit that really built llama-cli (`llama_built_with`), not
+                 the first one tried: when the first fails and a toolkit newer than the
+                 driver builds it, that is a `problem`; a build that doesn't say which
+                 toolkit made it is one too
+    model        "already here, hash matched, pinned" (a file kept from an earlier Run All
+                 in the same session, hash-checked again) is as good as a fresh download
+
 `about_rx470` is always false: Kaggle has NVIDIA cards and CUDA; the project's rig has AMD
 RX 470s and Vulkan. Nothing in this block says anything about them.
 
@@ -59,16 +70,18 @@ from typing import Any
 from app import code_files, json_file
 from app.screen import say
 
-VERSION = "kaggle-results-v1"
+VERSION = "kaggle-results-v2"
 SCHEMA = "bnh-kaggle-results/1"
 # What the current notebook writes. tests/test_kaggle_results.py keeps these equal to it.
-NOTEBOOK = "boatsnhoes-gpu-test v7"
+NOTEBOOK = "boatsnhoes-gpu-test v8"
 LLAMA_COMMIT = "4762ad7316dcdec20016ab5985fb46a27902204d"
 MODEL_OK = "downloaded, hash matched, pinned"
+MODEL_KEPT = "already here, hash matched, pinned"
 START_MARK = "copy from here"
 END_MARK = "copy to here"
 MAX_BYTES = 1024 * 1024
 DOING = "checking a Kaggle results block"
+COMMIT_LINE = re.compile(r"[0-9a-f]{7,40} \S")  # `git log --oneline -1`
 NOTE = ("This reads a pasted results block. It catches failed steps, gaps and contradictions, "
         "not an edited block, and it says nothing about the RX 470s (Kaggle is NVIDIA + CUDA, "
         "the rig is AMD + Vulkan).")
@@ -238,6 +251,9 @@ def _judge_step(key: str, value: Any, data: dict[str, Any]) -> dict[str, str]:
     if key == "commit":
         if not isinstance(value, str) or not value.strip():
             return _shape(key)
+        if not COMMIT_LINE.match(value.strip()):
+            return _step("problem", f"not a commit line: {say(value.strip(), 100)}; the "
+                                    "project code may not have downloaded")
         return _step("ok", f"main at {say(value.strip(), 100)}")
     if key == "packages":
         return _step("ok", "ok") if value == "ok" else _shape(key)
@@ -271,14 +287,9 @@ def _judge_step(key: str, value: Any, data: dict[str, Any]) -> dict[str, str]:
         if not isinstance(value, str) or not (tools is None or (
                 isinstance(tools, list) and all(isinstance(t, str) for t in tools))):
             return _shape(key)
-        if tools and "newer than the driver" in tools[0]:
-            return _step("problem", f"driver supports CUDA {say(value, 20)} but the first "
-                                    f"toolkit tried is newer ({say(tools[0], 80)}); llama.cpp "
-                                    "may run on the CPU")
-        first = f"; built with {say(tools[0], 80)}" if tools else ""
-        return _step("ok", f"driver supports CUDA {say(value, 20)}{first}")
+        return _judge_toolkit(value, tools or [], data)
     if key == "model":
-        return _step("ok", MODEL_OK) if value == MODEL_OK else _shape(key)
+        return _step("ok", value) if value in (MODEL_OK, MODEL_KEPT) else _shape(key)
     if key == "llama_bench":
         if not (isinstance(value, list) and all(isinstance(v, str) for v in value)):
             return _shape(key) if not isinstance(value, str) else _step(
@@ -293,6 +304,34 @@ def _judge_step(key: str, value: Any, data: dict[str, Any]) -> dict[str, str]:
     if key == "finished_utc":
         return _step("ok", say(value, 40)) if isinstance(value, str) else _shape(key)
     return _shape(key)  # pragma: no cover - every key in STEPS is handled above
+
+
+def _judge_toolkit(driver: str, tools: list[str], data: dict[str, Any]) -> dict[str, str]:
+    """The CUDA toolkit that really built llama-cli, against what the driver supports.
+
+    The notebook tries toolkits in order; when the first fails, a later one (maybe newer
+    than the driver) builds it. So the one to judge is `llama_built_with`, not `tools[0]`.
+    Before a build (or when it failed) only the order can be judged: the first one tried."""
+    built = isinstance(data.get("llama_build"), str) and data["llama_build"].startswith("ok")
+    used = data.get("llama_built_with")
+    if not built:
+        if tools and "newer than the driver" in tools[0]:
+            return _step("problem", f"driver supports CUDA {say(driver, 20)} but the first "
+                                    f"toolkit tried is newer ({say(tools[0], 80)}); llama.cpp "
+                                    "may run on the CPU")
+        return _step("ok", f"driver supports CUDA {say(driver, 20)}; nothing built to judge")
+    if not isinstance(used, str) or used in ("", "unknown"):
+        return _step("problem", "llama-cli was built but the block doesn't say which CUDA "
+                                "toolkit built it")
+    entry = next((t for t in tools if t.startswith(used + " (")), None)
+    if entry is None:
+        return _step("problem", f"llama-cli was built with {say(used, 80)}, which is not in "
+                                "this machine's toolkit list")
+    if "newer than the driver" in entry:
+        return _step("problem", f"driver supports CUDA {say(driver, 20)} but llama-cli was "
+                                f"built with a newer toolkit ({say(entry, 80)}); llama.cpp "
+                                "may run on the CPU")
+    return _step("ok", f"driver supports CUDA {say(driver, 20)}; built with {say(entry, 80)}")
 
 
 def _judge_device(value: Any) -> dict[str, str]:

@@ -291,6 +291,19 @@ exit 1
 """
 
 
+FAKE_CMAKE = r"""#!/bin/sh
+# Stand-in cmake that builds: configure makes build/ (or fails for $FAKE_FAIL_ROOT's
+# toolkit), and --build makes build/bin/llama-cli.
+echo "cmake $*" >> "$FAKE_LOG"
+case "$1" in
+  -B) case "$*" in *"$FAKE_FAIL_ROOT "*) [ -n "$FAKE_FAIL_ROOT" ] && { echo "CMake Error: no CUDA"; exit 1; };; esac
+      mkdir -p build; exit 0;;
+  --build) mkdir -p build/bin; echo built > build/bin/llama-cli; exit 0;;
+esac
+exit 0
+"""
+
+
 def _built(calls: list[str]) -> bool:
     """A configure or build call (the `cmake --version` probe doesn't count)."""
     return any(c.startswith(("cmake -B ", "cmake --build ")) for c in calls)
@@ -298,12 +311,16 @@ def _built(calls: list[str]) -> bool:
 
 def _run_build_cell(tmp_path: Path, fetched: str = "", fetch_fails: bool = False,
                     existing_head: str | None = None, existing_binary: bool = False,
-                    driver_cuda: str | None = None, toolkits: dict[str, str] | None = None):
+                    driver_cuda: str | None = None, toolkits: dict[str, str] | None = None,
+                    cmake_builds: bool = False, fail_root: str | None = None,
+                    stamp: str | None = None, saved: dict | None = None):
     """Run the real build cell alone, with stand-in git, cmake and nvidia-smi on PATH.
 
     `driver_cuda` is what plain `nvidia-smi` names in its header ("CUDA Version: 12.4");
     `toolkits` maps folder names (`cuda`, `cuda-12.4`) to the release their nvcc reports,
-    and stands in for /usr/local/cuda*."""
+    and stands in for /usr/local/cuda*. With `cmake_builds` the stand-in cmake makes a
+    llama-cli (except when configured with the toolkit folder `fail_root`); `stamp` is the
+    note a build kept from an earlier run carries."""
     work = tmp_path / "working"
     (work / "bnh" / "prototype").mkdir(parents=True)
     if existing_head is not None:
@@ -312,6 +329,10 @@ def _run_build_cell(tmp_path: Path, fetched: str = "", fetch_fails: bool = False
         if existing_binary:
             (work / "llama.cpp" / "build" / "bin").mkdir(parents=True)
             (work / "llama.cpp" / "build" / "bin" / "llama-cli").write_text("old build")
+            if stamp is not None:
+                (work / "llama.cpp" / "build" / "bnh-built-with.txt").write_text(stamp + "\n")
+    if saved is not None:  # what an earlier Run All saved
+        (work / "results-summary.json").write_text(json.dumps(saved))
     fake = tmp_path / "fakebin"
     fake.mkdir()
     smi = "#!/bin/sh\necho 7.5\n"
@@ -319,7 +340,8 @@ def _run_build_cell(tmp_path: Path, fetched: str = "", fetch_fails: bool = False
         smi = ('#!/bin/sh\n[ -n "$1" ] && { echo 7.5; exit 0; }\n'
                f'echo "| NVIDIA-SMI 570.00   Driver Version: 570.00   CUDA Version: {driver_cuda} |"\n')
     for name, body in (("git", FAKE_GIT),
-                       ("cmake", '#!/bin/sh\necho "cmake $*" >> "$FAKE_LOG"\nexit 0\n'),
+                       ("cmake", FAKE_CMAKE if cmake_builds else
+                        '#!/bin/sh\necho "cmake $*" >> "$FAKE_LOG"\nexit 0\n'),
                        ("nvidia-smi", smi)):
         (fake / name).write_text(body)
         (fake / name).chmod(0o755)
@@ -335,6 +357,8 @@ def _run_build_cell(tmp_path: Path, fetched: str = "", fetch_fails: bool = False
            "HOME": str(tmp_path)}
     if fetch_fails:
         env["FAKE_FETCH_FAILS"] = "1"
+    if fail_root:
+        env["FAKE_FAIL_ROOT"] = f"/{fail_root}/bin/nvcc"
     code = _build_cell().replace(WORKDIR, str(work))
     if toolkits is not None:
         code = code.replace("/usr/local/cuda", str(cuda_base / "cuda"))
@@ -382,7 +406,9 @@ def test_a_leftover_folder_from_another_commit_is_fetched_again(tmp_path):
 
 def test_a_folder_already_on_the_pin_is_reused(tmp_path):
     tag, commit = _llama_pin()
-    saved, calls, _ = _run_build_cell(tmp_path, existing_head=commit, existing_binary=True)
+    saved, calls, _ = _run_build_cell(
+        tmp_path, existing_head=commit, existing_binary=True,
+        stamp="-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=75 -DCUDAToolkit_ROOT=/usr/local/cuda")
     assert not any(" fetch " in c for c in calls) and not _built(calls)
     assert saved["llama_build"].startswith("ok") and saved["llama_commit"] == commit[:12]
 
@@ -476,3 +502,277 @@ def test_an_older_driver_gets_the_toolkit_it_can_run_first(tmp_path):
     assert saved["cuda_toolkits"][0].endswith("cuda (11.8)")
     assert saved["cuda_toolkits"][1].endswith("cuda-12.4 (12.4, newer than the driver)")
     assert _cmake_compilers(calls)[0].endswith("/cuda/bin/nvcc")
+
+
+# --- 0.5.217 (`kaggle-rerun-v1`): a second Run All in the same Kaggle session -------------
+#
+# Kaggle keeps /kaggle/working between Run Alls in one session. Every file a step leaves
+# behind is still there next time, and the project's tools never write over a file. Each
+# test below puts an earlier run's leftovers in place first, then runs the real cell alone.
+
+FAKE_PY = r'''#!{python} -I
+# Stand-in for the venv's python: logs each call and acts like the project's tools.
+import json, os, sys
+args = sys.argv[1:]
+with open(os.environ["FAKE_LOG"], "a") as f:
+    f.write(" ".join(args) + "\n")
+how = json.loads(os.environ.get("FAKE_PY", "{{}}"))
+def opt(name):
+    return args[args.index(name) + 1] if name in args else None
+def new_file(path, data):
+    if os.path.lexists(path):  # like app/out_file.py: never over an existing file
+        print(f"{{path}} already exists; pick another --out", file=sys.stderr)
+        sys.exit(2)
+    with open(path, "w") as f:
+        json.dump(data, f)
+if args[:1] == ["--version"]:
+    print("Python 3.13.5"); sys.exit(0)
+tool = args[1:3] if args[:1] == ["-m"] else []
+if tool[:1] == ["app.hw_inventory"]:
+    new_file(opt("--out"), {{}})
+elif tool[:1] == ["app.llm_device_check"]:
+    new_file(opt("--out"), {{"verdict": how.get("device", "gpu"), "reason": "stand-in"}})
+elif tool == ["app.repeat_check", "collect"]:
+    if not how.get("collect", True):
+        print("collect: llama-cli failed", file=sys.stderr); sys.exit(1)
+elif tool == ["app.repeat_check", "compare"]:
+    if how.get("compare") == "nothing":
+        print("compare: no answers to compare", file=sys.stderr); sys.exit(2)
+    new_file(opt("--out"), {{"answers": 10, "failed_runs": 0, "distinct_exact": 1,
+                            "distinct_under_rule": 1, "current_rule_holds": True,
+                            "findings": ["this run"]}})
+elif tool[:1] == ["app.model_registry"]:
+    sys.exit(int(how.get(args[2], 0)))
+'''
+
+OLD_REPORT = {"answers": 10, "failed_runs": 0, "distinct_exact": 1, "distinct_under_rule": 1,
+              "current_rule_holds": True, "findings": ["an earlier run"]}
+
+
+def _step_cell(key: str) -> str:
+    return next(s for s in _code_cells() if f"with step('{key}')" in s)
+
+
+def _run_cell(key: str, tmp_path: Path, how: dict | None = None, saved: dict | None = None,
+              prefix: str = "", extra_bin: dict[str, str] | None = None):
+    """Run the real cell that holds step `key` alone, with a stand-in venv python (and any
+    `extra_bin` programs) first on PATH. Returns the saved results and the logged calls."""
+    work = tmp_path / "working"
+    (work / "bnh" / "prototype").mkdir(parents=True, exist_ok=True)
+    (work / "venv" / "bin").mkdir(parents=True, exist_ok=True)
+    py = work / "venv" / "bin" / "python"
+    py.write_text(FAKE_PY.format(python=sys.executable))
+    py.chmod(0o755)
+    fake = tmp_path / "fakebin"
+    fake.mkdir(exist_ok=True)
+    for name, body in (extra_bin or {}).items():
+        (fake / name).write_text(body)
+        (fake / name).chmod(0o755)
+    if saved is not None:
+        (work / "results-summary.json").write_text(json.dumps(saved))
+    log = tmp_path / "calls.log"
+    log.write_text("")
+    env = {"PATH": f"{fake}:/usr/bin:/bin", "FAKE_LOG": str(log), "HOME": str(tmp_path),
+           "FAKE_PY": json.dumps(how or {})}
+    code = prefix + _step_cell(key).replace(WORKDIR, str(work))
+    p = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True,
+                       timeout=60, cwd=tmp_path, env=env)
+    assert p.returncode == 0, p.stderr
+    out = json.loads((work / "results-summary.json").read_text(encoding="utf-8"))
+    return out, log.read_text().splitlines(), work
+
+
+def _leave(work: Path, name: str, data) -> None:
+    work.mkdir(parents=True, exist_ok=True)
+    (work / name).write_text(json.dumps(data))
+
+
+def test_a_second_run_reads_its_own_repeat_report_not_the_last_one(tmp_path):
+    # v7 left repeat-check.json from the run before; `compare --out` refused to write over
+    # it, and the cell read the old report back as this run's answers.
+    _leave(tmp_path / "working", "repeat-check.json", OLD_REPORT)
+    out, calls, _ = _run_cell("repeat_check", tmp_path)
+    assert out["repeat_check"]["findings"] == ["this run"]
+    assert out["repeat_check_ran_on"] == "gpu"
+
+
+def test_a_second_run_whose_repeat_check_fails_says_failed(tmp_path):
+    _leave(tmp_path / "working", "repeat-check.json", OLD_REPORT)
+    out, _, _ = _run_cell("repeat_check", tmp_path, how={"collect": False, "compare": "nothing"},
+                          saved={"notebook": "x", "repeat_check_ran_on": "gpu"})
+    assert isinstance(out["repeat_check"], str) and out["repeat_check"].startswith("FAILED")
+    # ...and the earlier run's "ran on the GPU" tag doesn't stay behind either.
+    assert "repeat_check_ran_on" not in out
+
+
+def test_a_second_run_saves_its_own_hardware_report(tmp_path):
+    _leave(tmp_path / "working", "inventory-kaggle.json", {"from": "an earlier run"})
+    out, _, work = _run_cell("inventory", tmp_path)
+    assert out["inventory"] == "saved"
+    assert json.loads((work / "inventory-kaggle.json").read_text()) == {}
+
+
+FAKE_CLONE_GIT = r"""#!/bin/sh
+# Stand-in git for the code cell: `clone` makes a folder whose newest commit is $FAKE_NEW.
+echo "git $*" >> "$FAKE_LOG"
+case "$1" in
+  clone) [ -n "$FAKE_CLONE_FAILS" ] && { echo "fatal: unable to access" >&2; exit 128; }
+         for last; do :; done; mkdir -p "$last/.git"
+         [ -n "$FAKE_CLONE_EMPTY" ] || echo "$FAKE_NEW" > "$last/.git/newest"; exit 0;;
+  -C) [ -f "$2/.git/newest" ] || { echo "fatal: not a git repository" >&2; exit 128; }
+      cat "$2/.git/newest"; exit 0;;
+esac
+exit 1
+"""
+
+
+def _run_code_cell(tmp_path: Path, old: str | None, clone_fails: bool = False,
+                   clone_empty: bool = False):
+    work = tmp_path / "working"
+    work.mkdir(parents=True)  # always there on Kaggle
+    if old is not None:  # the copy an earlier Run All downloaded
+        (work / "bnh" / ".git").mkdir(parents=True)
+        (work / "bnh" / ".git" / "newest").write_text(old + "\n")
+    fake = tmp_path / "fakebin"
+    fake.mkdir()
+    (fake / "git").write_text(FAKE_CLONE_GIT)
+    (fake / "git").chmod(0o755)
+    log = tmp_path / "calls.log"
+    log.write_text("")
+    env = {"PATH": f"{fake}:/usr/bin:/bin", "FAKE_LOG": str(log), "HOME": str(tmp_path),
+           "FAKE_NEW": "abc1234 Drafts merged (0.5.217)"}
+    if clone_fails:
+        env["FAKE_CLONE_FAILS"] = "1"
+    if clone_empty:
+        env["FAKE_CLONE_EMPTY"] = "1"
+    code = _step_cell("commit").replace(WORKDIR, str(work))
+    p = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True,
+                       timeout=60, cwd=tmp_path, env=env)
+    assert p.returncode == 0, p.stderr
+    return json.loads((work / "results-summary.json").read_text(encoding="utf-8"))
+
+
+def test_a_second_run_downloads_main_again(tmp_path):
+    # v7 kept the folder from the first run, so a pull request merged in between (the
+    # device check, say) never reached Kaggle, however often Run All was pressed.
+    out = _run_code_cell(tmp_path, old="1111111 What main was an hour ago")
+    assert out["commit"] == "abc1234 Drafts merged (0.5.217)"
+
+
+def test_a_failed_download_is_failed_not_a_commit_line(tmp_path):
+    out = _run_code_cell(tmp_path, old=None, clone_fails=True)
+    assert out["commit"].startswith("FAILED") and "clone failed" in out["commit"]
+    # ...and the old copy is gone, so later cells can't test it by mistake.
+    (tmp_path / "b").mkdir()
+    out = _run_code_cell(tmp_path / "b", old="1111111 old", clone_fails=True)
+    assert out["commit"].startswith("FAILED")
+    assert not (tmp_path / "b" / "working" / "bnh").exists()
+
+
+def test_a_download_with_no_commit_in_it_is_failed(tmp_path):
+    # git said the clone worked but `git log` finds nothing: its error is not a commit line.
+    out = _run_code_cell(tmp_path, old=None, clone_empty=True)
+    assert out["commit"].startswith("FAILED") and "no commit" in out["commit"]
+
+
+HF_LISTING = ('import io, json as _j, urllib.request as _u\n'
+              '_u.urlopen = lambda *a, **k: io.BytesIO(_j.dumps([{"path": '
+              '"Qwen2.5-0.5B-Instruct-Q4_K_M.gguf", "lfs": {"oid": "' + "ab" * 32 + '"}}]).encode())\n')
+
+
+def test_a_model_file_kept_from_an_earlier_run_is_hash_checked_and_pinned(tmp_path):
+    models = tmp_path / "working" / "models"
+    models.mkdir(parents=True)
+    (models / "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf").write_bytes(b"GGUF")
+    out, calls, _ = _run_cell("model", tmp_path, prefix=HF_LISTING)
+    assert not any("model_registry download" in c for c in calls)
+    pin = [c for c in calls if "model_registry pin" in c]
+    assert len(pin) == 1 and pin[0].endswith("--expect-sha256 " + "ab" * 32)
+    assert out["model"] == "already here, hash matched, pinned"
+
+
+def test_a_kept_model_file_with_the_wrong_hash_fails(tmp_path):
+    models = tmp_path / "working" / "models"
+    models.mkdir(parents=True)
+    (models / "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf").write_bytes(b"not the model")
+    out, _, _ = _run_cell("model", tmp_path, how={"pin": 2}, prefix=HF_LISTING)
+    assert out["model"].startswith("FAILED")
+
+
+def test_a_fresh_model_is_downloaded_then_pinned(tmp_path):
+    out, calls, _ = _run_cell("model", tmp_path, prefix=HF_LISTING)
+    assert [c.split()[2] for c in calls if "model_registry" in c] == ["download", "pin"]
+    assert out["model"] == "downloaded, hash matched, pinned"
+
+
+# The build cell: which CUDA toolkit really built llama-cli.
+
+def _stamp(work: Path, flags: str) -> None:
+    (work / "llama.cpp" / "build" / "bnh-built-with.txt").write_text(flags + "\n")
+
+
+def test_the_toolkit_that_built_llama_cli_is_recorded(tmp_path):
+    tag, commit = _llama_pin()
+    saved, calls, work = _run_build_cell(tmp_path, fetched=commit, driver_cuda="12.8",
+                                         toolkits={"cuda": "13.0", "cuda-12.4": "12.4"},
+                                         cmake_builds=True)
+    assert saved["llama_build"] == "ok (CUDA arch 75)"
+    assert saved["llama_built_with"].endswith("/cuda-12.4")
+    assert "-DCUDAToolkit_ROOT=" in (work / "llama.cpp" / "build" / "bnh-built-with.txt").read_text()
+
+
+def test_when_the_first_toolkit_fails_the_one_that_built_it_is_recorded(tmp_path):
+    # cuda-12.4 fails to configure; the CUDA 13 toolkit, newer than the driver, builds it.
+    # The block must name CUDA 13, not the first one tried.
+    tag, commit = _llama_pin()
+    saved, calls, _ = _run_build_cell(tmp_path, fetched=commit, driver_cuda="12.8",
+                                      toolkits={"cuda": "13.0", "cuda-12.4": "12.4"},
+                                      cmake_builds=True, fail_root="cuda-12.4")
+    assert saved["llama_built_with"].endswith("/usr-local/cuda")
+    assert saved["cuda_toolkits"][0].endswith("cuda-12.4 (12.4)")
+
+
+def test_a_build_kept_from_an_earlier_run_without_a_note_is_made_again(tmp_path):
+    tag, commit = _llama_pin()
+    saved, calls, _ = _run_build_cell(tmp_path, existing_head=commit, existing_binary=True,
+                                      cmake_builds=True)
+    assert _built(calls) and saved["llama_build"] == "ok (CUDA arch 75)"
+    assert saved["llama_built_with"] == "/usr/local/cuda"
+
+
+def test_a_build_kept_for_another_card_is_made_again(tmp_path):
+    tag, commit = _llama_pin()
+    saved, calls, _ = _run_build_cell(
+        tmp_path, existing_head=commit, existing_binary=True, cmake_builds=True,
+        stamp="-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=60 -DCUDAToolkit_ROOT=/usr/local/cuda")
+    assert _built(calls) and "kept" not in saved["llama_build"]
+
+
+def test_a_build_kept_with_its_note_names_its_toolkit(tmp_path):
+    tag, commit = _llama_pin()
+    saved, calls, _ = _run_build_cell(
+        tmp_path, existing_head=commit, existing_binary=True,
+        stamp="-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=75 -DCUDAToolkit_ROOT=/usr/local/cuda-12.4")
+    assert not _built(calls)
+    assert saved["llama_build"] == "ok (CUDA arch 75, kept from an earlier run)"
+    assert saved["llama_built_with"] == "/usr/local/cuda-12.4"
+
+
+def test_a_failed_build_names_no_toolkit_even_after_a_good_one_before(tmp_path):
+    tag, commit = _llama_pin()
+    saved, _, _ = _run_build_cell(tmp_path, fetched=commit,  # stand-in cmake makes nothing
+                                  saved={"notebook": "x", "llama_built_with": "/usr/local/cuda-12.4"})
+    assert "FAILED" in saved["llama_build"] and "llama_built_with" not in saved
+
+
+def test_every_leftover_a_tool_refuses_to_write_over_is_cleared_first():
+    # The rule behind this section: a cell that hands a tool an --out name it used in an
+    # earlier run must delete that name first (the tools never write over a file).
+    for key, name in (("inventory", "inventory-kaggle.json"), ("device_check", "device-check.json"),
+                      ("repeat_check", "repeat-check.json")):
+        cell = _step_cell(key)
+        body = cell[cell.index(f"with step('{key}')"):]
+        nxt = body.find("with step(", 10)
+        body = body if nxt == -1 else body[:nxt]
+        rm = re.search(rf"rm -(r)?f [^\"]*/kaggle/working/{re.escape(name)}", body)
+        assert rm and rm.start() < body.index(f"--out /kaggle/working/{name}"), key
