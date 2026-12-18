@@ -1066,6 +1066,26 @@ A version that was fine when it was locked can later turn out to have a security
 
 On GitHub, the `vuln-check` workflow runs it when the lock or exceptions change, every Monday, and by hand (**Actions > vuln-check > Run workflow**); a failed scheduled run emails the repository owner. It is a separate workflow so a newly published problem doesn't block unrelated pull requests.
 
+### How it asks PyPI (`pypi-fetch-v1`, 0.5.220)
+
+Code audit, hundred-and-twenty-fourth pass. The workflow runs this every Monday with nobody watching, so a slow or strange answer must not hang it or hide a problem. Shown on 0.5.219 with real local servers standing in for PyPI:
+
+- an answer whose headers came one byte every 0.25 s was accepted after 86 s, though the timeout was 20 s (httpx's timeout limits each single read, not the whole answer), and the workflow had no time limit, so GitHub's 6 hours applied;
+- a 298 KB compressed answer was unpacked to 300 MB and parsed (memory 620 MB to 1.4 GB); there was no size limit;
+- an answer nested 100,000 brackets deep crashed the run with a RecursionError, and a record with `"aliases": 5` with a TypeError: a traceback, no report;
+- `"vulnerabilities"` written twice, a real problem first and an empty list second, passed as "no known problems" (Python keeps the last copy), and so did a record without an id (it was skipped);
+- a redirect to another site was followed, and only then refused.
+
+Now:
+
+- every answer must arrive whole within 30 s (connecting, TLS, headers and body), through the site checker's watchdog (`fetch-deadline-v1`); a slow, cut-short or not-HTTP answer is retried once, then that package **fails** as "couldn't check";
+- no compression is asked for, a compressed answer is refused, and at most 8 MiB is read (the biggest real answer seen is 1.2 MB, `tensorflow` 1.0.0 with 758 records; this lock's biggest is 145 KB);
+- redirects are followed only to https on `pypi.org`, at most 3 times; another site is never asked;
+- the answer must be plain JSON (no key written twice, no NaN, at most 32 levels deep), and every record must have PyPI's shape (an id; `aliases` and `fixed_in` lists of text, at most 100; text or null elsewhere; at most 5,000 records). Anything else **fails** as "couldn't check", never passes;
+- all lookups together get 600 s; packages not asked by then fail as not checked. The workflow stops at 20 minutes.
+
+Real run against PyPI on 2026-12-18: 32 of 32 packages checked in 2 s, no known problems. Tests: `tests/test_pypi_fetch.py` (real sockets on 127.0.0.1), plus the fetcher tests in `tests/test_vuln_check.py`. **Limits:** this guards against a broken or slow answer, not a PyPI that lies; DNS lookups follow the system's own limits; and it trusts the machine's normal certificate list (no secret is sent).
+
 First run (2026-11-24) found one: `pytest` 8.4.2, CVE-2025-71176 (a local user on a shared Linux machine could interfere with pytest's temporary folders; fixed in 9.0.3). `pytest` is test-only, but it was raised to 9.2.0 anyway (`requirements.txt` now `pytest>=9.0.3,<10`); all tests pass on it. **Limits:** it only knows problems that have been found and published, so a pass means "nothing known today", not "safe". It checks the Python packages only, not llama.cpp, the GPU driver or the OS.
 
 ## Website checker (`site-check-v1`, `bnh-site-check/1`)

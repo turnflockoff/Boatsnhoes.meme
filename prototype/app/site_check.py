@@ -739,21 +739,26 @@ def _stated_length(headers) -> int | None:
     return int(value) if value.isdigit() and len(value) <= 18 else None
 
 
-def fetch_url(url: str, timeout: float = 15.0, deadline: float | None = None) -> Response:
-    """One GET, redirects NOT followed, HTTPS certificates verified, body capped at 2 MB.
+def fetch_url(url: str, timeout: float = 15.0, deadline: float | None = None,
+              max_body: int | None = None, user_agent: str | None = None) -> Response:
+    """One GET, redirects NOT followed, HTTPS certificates verified, body capped at
+    `max_body` bytes (MAX_BODY, 2 MB, unless a caller asks otherwise; `app.vuln_check` asks for one byte
+    over its own cap, so it can tell "too big" from "exactly the cap").
 
     The whole answer must arrive within `deadline` seconds (default `WHOLE_ANSWER_SECONDS`),
     and anything that isn't a whole HTTP answer is a `FetchError` (`fetch-deadline-v1`).
     Non-2xx answers are judged by status and headers only, so their body is never read."""
     limit = WHOLE_ANSWER_SECONDS if deadline is None else deadline
+    if max_body is None:  # read MAX_BODY now, not when the module loaded
+        max_body = MAX_BODY
     watch = _Watchdog(limit)
-    req = urllib.request.Request(url, headers={"User-Agent": f"{FORMAT} (+{RULE})"})
+    req = urllib.request.Request(url, headers={"User-Agent": user_agent or f"{FORMAT} (+{RULE})"})
     watch.start()
     try:
         try:
             with _opener(watch).open(req, timeout=min(timeout, limit)) as resp:
                 headers = {k.lower(): v for k, v in resp.headers.items()}
-                body = resp.read(MAX_BODY)
+                body = resp.read(max_body)
                 status = resp.status
         except urllib.error.HTTPError as e:  # 3xx (not followed), 4xx, 5xx
             headers = {k.lower(): v for k, v in (e.headers or {}).items()}
@@ -772,7 +777,7 @@ def fetch_url(url: str, timeout: float = 15.0, deadline: float | None = None) ->
     if watch.fired:
         raise FetchError(f"no whole answer within {limit:g} s")
     stated = _stated_length(headers)
-    if stated is not None and len(body) < min(stated, MAX_BODY) and 200 <= status < 300:
+    if stated is not None and len(body) < min(stated, max_body) and 200 <= status < 300:
         raise FetchError(f"answer cut short: {len(body)} of {stated} bytes")
     return Response(status, headers, body)
 
