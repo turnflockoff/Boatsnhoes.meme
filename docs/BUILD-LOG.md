@@ -5907,3 +5907,12 @@ $ python -m app.phase3_check --inventory inv.json run0.json --out p3.json
 
 **What you learned**
 1. **Link previews are cached.** X, Discord and Facebook keep an old preview for a while; their card checkers (or adding `?v=2` to a shared link) make them fetch the new one.
+
+## 0.5.203 (2026-12-17): compliance drafts and a weekly live check
+- Ran the live site check on boatsnhoes.meme after the share-picture deploy: 18 of 18 pass (security headers on every page, HTTPS and www redirects, hidden folders return 404, and the share picture is the new 183,244-byte file).
+- The site-check workflow now also runs every Monday at 15:17 UTC, so a broken header or redirect shows up within a week without anyone clicking.
+- Wrote `docs/plan/COMPLIANCE-DRAFTS.md`: four drafts the owner reviews before anything is built. Each ends with the questions only the owner can answer.
+
+**What you learned**
+1. **A scheduled workflow has no inputs.** `inputs.url` is empty on a cron run, so the workflow uses `inputs.url || 'https://boatsnhoes.meme'` to fall back to the live address.
+2. **Check the remote branch, not your memory of it.** A local `origin/main` can be stale; fetching `+main:refs/remotes/origin/main` showed the real tip before merging it into drafts.

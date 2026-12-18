@@ -1,4 +1,4 @@
-# Gambling law notes for the $BNH casino (2026-12-15)
+# Gambling law notes for the $BOATS casino (2026-12-15)
 
 **Owner decision (2026-12-15):** the casino stays in the plan. The owner is a lawyer and handles legal review, and asked to follow the common-law approach to gambling. These are research notes from public sources to support that review, not a legal opinion.
 

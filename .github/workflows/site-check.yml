@@ -1,6 +1,6 @@
 name: site-check
 
-# Run by hand from GitHub: Actions > site-check > Run workflow.
+# Runs every Monday, and by hand from GitHub: Actions > site-check > Run workflow.
 # Checks the live site's security headers, HTTPS and www redirects, hidden folders and
 # share image against _headers and netlify.toml (python -m app.site_check live).
 # Plain GET requests only; it changes nothing. No secrets needed.
@@ -11,6 +11,8 @@ on:
         description: "Site address to check"
         required: true
         default: "https://boatsnhoes.meme"
+  schedule:
+    - cron: "17 15 * * 1"  # Mondays 15:17 UTC (7:17 AM Pacific)
 
 permissions:
   contents: read
@@ -30,7 +32,7 @@ jobs:
           python-version: "3.11"
       - name: Check the live site
         env:
-          SITE_URL: ${{ inputs.url }}
+          SITE_URL: ${{ inputs.url || 'https://boatsnhoes.meme' }}
         run: python -m app.site_check live --url "$SITE_URL" --out site-check.json
       - name: Show the report on the run's summary page
         if: always()
