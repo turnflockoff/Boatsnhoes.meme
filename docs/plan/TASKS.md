@@ -1,5 +1,5 @@
 # BOATS N HOES: Project Task List (Claude + dev work)
-**Version:** 0.5.206 | **Last updated:** 2026-12-16 | Personal to-dos live in USER_TODO.md.
+**Version:** 0.5.207 | **Last updated:** 2026-12-16 | Personal to-dos live in USER_TODO.md.
 
 ## Where the open items stand (sorted 2026-12-15)
 CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items below, almost none can be finished in code alone:

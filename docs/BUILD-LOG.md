@@ -5934,3 +5934,11 @@ $ python -m app.phase3_check --inventory inv.json run0.json --out p3.json
 
 **What you learned**
 1. **Fail early, then keep going.** The notebook stops at once if the GPU is off (nothing else works without it), but after that a failed step is written into the results and the run carries on, so one Run All gives the whole picture.
+
+## 0.5.207 (2026-12-18): Kaggle notebook, second try
+- First real run on Kaggle found 2x Tesla T4 (compute 7.5) but stopped early: `python3 -m venv` failed at `ensurepip`, so nothing installed, and the llama.cpp CMake step failed.
+- Fixes: make the package folder with `virtualenv` (it brings its own pip), point CMake at `/usr/local/cuda/bin/nvcc`, start each build attempt from a clean folder, retry once with `GGML_NATIVE=OFF`, and put the CMake error lines into the results block so the next failure explains itself.
+
+**What you learned**
+1. **A results block that says only "FAILED" teaches nothing.** The notebook now copies the actual error lines into what you paste back.
+2. **One failure can hide others.** The missing pip made pytest, httpx and the model step all fail; fixing the first error clears the rest.
