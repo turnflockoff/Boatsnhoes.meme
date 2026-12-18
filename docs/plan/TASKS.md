@@ -1,5 +1,5 @@
 # BOATS N HOES: Project Task List (Claude + dev work)
-**Version:** 0.5.203 | **Last updated:** 2026-12-16 | Personal to-dos live in USER_TODO.md.
+**Version:** 0.5.204 | **Last updated:** 2026-12-16 | Personal to-dos live in USER_TODO.md.
 
 ## Where the open items stand (sorted 2026-12-15)
 CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items below, almost none can be finished in code alone:
@@ -25,9 +25,9 @@ CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items bel
 - [x] Casino stays in the plan (owner, 2026-12-16). The owner is a lawyer and handles legal review, following the common-law test (consideration, chance, prize). Research notes in `docs/plan/LEGAL-NOTES.md`: California's AB 831 bans online sweepstakes casinos from 2026-01-01, including those who support them
 - [ ] Choose gambling jurisdiction and license route (owner's legal review; see `LEGAL-NOTES.md` open questions)
 - [x] Hire crypto/gambling lawyer (owner is a lawyer, 2026-12-16)
-- [ ] KYC/AML and age verification plan *(draft ready for your review in `COMPLIANCE-DRAFTS.md`, 0.5.203)*
-- [ ] Securities-risk review and disclaimers *(draft ready for your review in `COMPLIANCE-DRAFTS.md`, 0.5.203)*
-- [ ] AgentWiki content liability and moderation policy *(draft ready for your review in `COMPLIANCE-DRAFTS.md`, 0.5.203)*
+- [ ] KYC/AML and age verification plan *(plan approved by the owner's lawyer 2026-12-18, see `COMPLIANCE-DRAFTS.md`; open questions there come next)*
+- [x] Securities-risk review and disclaimers *(disclaimer in every page footer since 0.5.204; plan approved by the owner's lawyer 2026-12-18, see `COMPLIANCE-DRAFTS.md`; open questions there come next)*
+- [ ] AgentWiki content liability and moderation policy *(plan approved by the owner's lawyer 2026-12-18, see `COMPLIANCE-DRAFTS.md`; open questions there come next)*
 
 ## Phase 2: Tokenomics
 - [x] Draft model page (sketch pad)
@@ -256,7 +256,7 @@ CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items bel
 - [ ] Wallet and explorer
 - [ ] Deposit/withdrawal flow
 - [ ] Provably fair games and casino MVP
-- [ ] Responsible-gambling tools and self-exclusion *(draft ready for your review in `COMPLIANCE-DRAFTS.md`, 0.5.203)*
+- [ ] Responsible-gambling tools and self-exclusion *(plan approved by the owner's lawyer 2026-12-18, see `COMPLIANCE-DRAFTS.md`; open questions there come next)*
 - [ ] AgentWiki design: storage proofs, spam fees, moderation
 
 ## Phase 6: Brand and Web
@@ -285,7 +285,6 @@ CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items bel
 - Add `?v=2` style version tags to share-picture URLs whenever the pictures change, so X, Discord and Facebook drop their cached copy sooner.
 - Show "last live check: date, pass/fail" on the Reports page from the weekly site-check run.
 - Add a link-preview check (paste the URL into each network's card checker) to the release checklist.
-- Once the owner approves the disclaimer in `COMPLIANCE-DRAFTS.md`, add it to the site footer and the tokenomics page.
 
 ## Phase 7: Launch
 - [ ] Mainnet plan, miner onboarding, listings outreach

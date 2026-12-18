@@ -5916,3 +5916,9 @@ $ python -m app.phase3_check --inventory inv.json run0.json --out p3.json
 **What you learned**
 1. **A scheduled workflow has no inputs.** `inputs.url` is empty on a cron run, so the workflow uses `inputs.url || 'https://boatsnhoes.meme'` to fall back to the live address.
 2. **Check the remote branch, not your memory of it.** A local `origin/main` can be stale; fetching `+main:refs/remotes/origin/main` showed the real tip before merging it into drafts.
+
+## 0.5.204 (2026-12-18): approved disclaimer on every page
+- The owner's lawyer approved the four drafts in `COMPLIANCE-DRAFTS.md`. The doc now says so at the top, and the approved disclaimer replaced the short "Not an investment" footer line on all eight inner pages and was added under the home page footer.
+
+**What you learned**
+1. **Approval of a plan is not the end of it.** Each draft still has open questions (which regions to block, the withdrawal amount that triggers a review), and those answers decide what gets built.
