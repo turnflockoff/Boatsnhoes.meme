@@ -77,3 +77,21 @@ tools run, and the model file already downloaded is kept but hash-checked again 
 toolkit built llama-cli next to the build (`llama_built_with`); a build kept from an earlier run
 without that note, or for another card, is built again. `app.kaggle_results` (v2) judges that
 toolkit, not the first one tried, against the driver.
+
+## Time limits that really stop things (v9, 0.5.222)
+
+Every program the notebook starts now runs in its own process group with a time limit. When a
+step goes over its limit (or you press Stop), everything it started is stopped too: the other
+side of `pytest | tail`, make's compilers under `cmake --build`, git's download helper. On v8
+only the shell was stopped, so a hung build could keep compiling through the next cells and an
+orphaned llama-cli could hold the card while llama-bench measured it. The step is then written
+as `FAILED: TimeoutError: stopped after N s, its time limit, with everything it started: ...`,
+with what it printed so far shown above it, and Run All carries on. Output that isn't UTF-8 no
+longer fails a step.
+
+`nvidia-smi` and `nvcc` in the build cell get 60 seconds each (nvidia-smi can hang when a driver
+is stuck; v8 had no limit there, so Run All could sit until Kaggle's session limit, using GPU
+hours). No card now says how to turn the GPU on instead of `IndexError`. The internet check and
+the Hugging Face file list must arrive whole within 30 and 60 seconds (urllib's own timeout only
+limits each read); the file list is read up to 2 MB, and the model's sha256 is used only if it
+is exactly 64 lowercase hex characters, because it goes into a shell command.

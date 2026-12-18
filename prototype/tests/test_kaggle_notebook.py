@@ -313,14 +313,15 @@ def _run_build_cell(tmp_path: Path, fetched: str = "", fetch_fails: bool = False
                     existing_head: str | None = None, existing_binary: bool = False,
                     driver_cuda: str | None = None, toolkits: dict[str, str] | None = None,
                     cmake_builds: bool = False, fail_root: str | None = None,
-                    stamp: str | None = None, saved: dict | None = None):
+                    stamp: str | None = None, saved: dict | None = None,
+                    smi: str | None = None):
     """Run the real build cell alone, with stand-in git, cmake and nvidia-smi on PATH.
 
     `driver_cuda` is what plain `nvidia-smi` names in its header ("CUDA Version: 12.4");
     `toolkits` maps folder names (`cuda`, `cuda-12.4`) to the release their nvcc reports,
     and stands in for /usr/local/cuda*. With `cmake_builds` the stand-in cmake makes a
     llama-cli (except when configured with the toolkit folder `fail_root`); `stamp` is the
-    note a build kept from an earlier run carries."""
+    note a build kept from an earlier run carries; `smi` replaces the stand-in nvidia-smi."""
     work = tmp_path / "working"
     (work / "bnh" / "prototype").mkdir(parents=True)
     if existing_head is not None:
@@ -335,14 +336,16 @@ def _run_build_cell(tmp_path: Path, fetched: str = "", fetch_fails: bool = False
         (work / "results-summary.json").write_text(json.dumps(saved))
     fake = tmp_path / "fakebin"
     fake.mkdir()
-    smi = "#!/bin/sh\necho 7.5\n"
+    smi_script = "#!/bin/sh\necho 7.5\n"
     if driver_cuda:
-        smi = ('#!/bin/sh\n[ -n "$1" ] && { echo 7.5; exit 0; }\n'
-               f'echo "| NVIDIA-SMI 570.00   Driver Version: 570.00   CUDA Version: {driver_cuda} |"\n')
+        smi_script = ('#!/bin/sh\n[ -n "$1" ] && { echo 7.5; exit 0; }\n'
+                      f'echo "| NVIDIA-SMI 570.00   Driver Version: 570.00   CUDA Version: {driver_cuda} |"\n')
+    if smi is not None:
+        smi_script = smi
     for name, body in (("git", FAKE_GIT),
                        ("cmake", FAKE_CMAKE if cmake_builds else
                         '#!/bin/sh\necho "cmake $*" >> "$FAKE_LOG"\nexit 0\n'),
-                       ("nvidia-smi", smi)):
+                       ("nvidia-smi", smi_script)):
         (fake / name).write_text(body)
         (fake / name).chmod(0o755)
     cuda_base = tmp_path / "usr-local"

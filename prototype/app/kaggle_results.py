@@ -58,6 +58,10 @@ Output panel, which never passes through a clipboard. Repairs happen before `jud
 data, so they can't change a verdict, only whether the block can be read. Text outside the
 two ===== lines is neither repaired nor refused.
 
+v4 (0.5.222, `kaggle-results-v4`) expects notebook v9 (`kaggle-timeouts-v1`), whose time limits
+are real: a step stopped at its limit reads `FAILED: TimeoutError: stopped after N s, its time
+limit, with everything it started: ...` and is shown as failed like any other.
+
 `about_rx470` is always false: Kaggle has NVIDIA cards and CUDA; the project's rig has AMD
 RX 470s and Vulkan. Nothing in this block says anything about them.
 
@@ -84,10 +88,10 @@ from typing import Any
 from app import code_files, json_file
 from app.screen import say
 
-VERSION = "kaggle-results-v3"
+VERSION = "kaggle-results-v4"
 SCHEMA = "bnh-kaggle-results/1"
 # What the current notebook writes. tests/test_kaggle_results.py keeps these equal to it.
-NOTEBOOK = "boatsnhoes-gpu-test v8"
+NOTEBOOK = "boatsnhoes-gpu-test v9"
 LLAMA_COMMIT = "4762ad7316dcdec20016ab5985fb46a27902204d"
 MODEL_OK = "downloaded, hash matched, pinned"
 MODEL_KEPT = "already here, hash matched, pinned"

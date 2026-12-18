@@ -26,7 +26,7 @@ BENCH = [
     "| qwen2 1B Q4_K - Medium         | 373.71 MiB |   494.03 M | CUDA       |  99 |           tg128 |        201.12 ± 1.06 |",
 ]
 GOOD = {
-    "notebook": "boatsnhoes-gpu-test v8",
+    "notebook": "boatsnhoes-gpu-test v9",
     "started_utc": "2026-12-19 10:00:00",
     "gpu": ["Tesla T4, 15360 MiB, 560.35.03, 7.5", "Tesla T4, 15360 MiB, 560.35.03, 7.5"],
     "internet": "on",
@@ -252,7 +252,7 @@ def test_old_notebook_and_missing_steps():
     result = judged({"notebook": "boatsnhoes-gpu-test v4"}, drop=("device_check", "driver_cuda",
                                                                  "finished_utc"))
     assert result["steps"]["notebook"]["status"] == "problem"
-    assert "v8" in result["steps"]["notebook"]["note"]
+    assert "v9" in result["steps"]["notebook"]["note"]
     for key in ("device_check", "driver_cuda", "finished_utc"):
         assert result["steps"][key]["status"] == "missing"
     assert not result["claims"]["worker_run_on_gpu"]
