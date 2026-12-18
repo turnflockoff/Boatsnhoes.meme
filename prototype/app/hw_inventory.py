@@ -27,9 +27,12 @@ import getpass
 import json
 import os
 import re
+import signal
 import socket
 import subprocess
 import sys
+import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -116,13 +119,105 @@ def run_command(argv: list[str], timeout: float = 20.0) -> CommandResult:
         return CommandResult(argv, False, None, "", "", error, None, skipped)
     env = {"PATH": os.pathsep.join(_absolute_entries(path_value)) or DEFAULT_PATH,
            "LC_ALL": "C"}
+    returncode, out, err, error = _run_capped([exe, *argv[1:]], env, timeout)
+    # `rig-commands-v1`: decoded with replacement characters, never refused, and the whole
+    # stdout (up to MAX_READ) is kept so `lspci -nnk`'s first lines (the cards) are parsed;
+    # the saved report trims its copy (`collect_inventory`).
+    return CommandResult(argv, True, returncode, out.decode("utf-8", errors="replace"),
+                         err.decode("utf-8", errors="replace")[-4000:], error, exe, skipped)
+
+
+# `rig-commands-v1` (code audit hundred-and-twenty-seventh pass, 0.5.223). Before, the three
+# commands ran through `subprocess.run(capture_output=True, text=True, timeout=20)`. Shown on
+# 0.5.222 with stand-in programs: one byte that isn't UTF-8 crashed the inventory (no report);
+# at the time limit only the program itself was stopped, its children kept running and its
+# output was thrown away; a program that finished but left a child holding its output was
+# reported as timed out; all output was held in memory before being cut (400 MB printed took
+# the tool to 1.1 GB); the cut kept the *end* of `lspci -nnk`, where the cards aren't; stdin
+# was the terminal; and a program stuck in the kernel after SIGKILL would have held the tool
+# forever. Now: its own process group, stdin closed, each stream read up to MAX_READ bytes
+# (more stops the program), the whole group stopped when the program ends or at the limit,
+# and every wait after that has a limit too.
+RIG_COMMANDS_RULE = "rig-commands-v1"
+MAX_READ = 1 << 20  # bytes per stream; real `lspci -nnk` on a big board is well under 100 KB
+STOP_GRACE = 5.0  # seconds to wait for a killed program, and for its output to close
+
+
+def _kill_group(proc: subprocess.Popen) -> None:
     try:
-        proc = subprocess.run([exe, *argv[1:]], capture_output=True, text=True,
-                              timeout=timeout, check=False, env=env)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        return CommandResult(argv, True, None, "", "", type(exc).__name__, exe, skipped)
-    return CommandResult(argv, True, proc.returncode, proc.stdout[-MAX_OUTPUT:],
-                         proc.stderr[-4000:], None, exe, skipped)
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def _run_capped(cmd: list[str], env: dict[str, str],
+                timeout: float) -> tuple[int | None, bytes, bytes, str | None]:
+    """Run `cmd` in its own process group: (exit code or None, stdout, stderr, error line)."""
+    from app import child_guard  # standard library only
+
+    try:
+        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, env=env, start_new_session=True,
+                                preexec_fn=child_guard.die_with_parent())  # noqa: PLW1509 (see child_guard)
+    except OSError as exc:
+        return None, b"", b"", f"could not start it ({exc.strerror or type(exc).__name__})"
+    limit = MAX_READ
+    lock = threading.Lock()
+    bufs = (bytearray(), bytearray())
+    too_much = threading.Event()
+
+    def pump(fd: int, buf: bytearray) -> None:
+        try:
+            while chunk := os.read(fd, 65536):
+                with lock:
+                    room = limit - len(buf)
+                    buf += chunk[:room]
+                if len(chunk) > room:
+                    too_much.set()
+                    _kill_group(proc)
+                    return
+        except OSError:
+            return
+
+    assert proc.stdout is not None and proc.stderr is not None
+    readers = [threading.Thread(target=pump, args=(s.fileno(), b), daemon=True)
+               for s, b in ((proc.stdout, bufs[0]), (proc.stderr, bufs[1]))]
+    timed_out = stuck = False
+    try:
+        for r in readers:
+            r.start()
+        try:
+            proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+    finally:  # also on Ctrl-C: nothing it started outlives the tool
+        _kill_group(proc)  # anything it started and left behind goes too
+        try:
+            proc.wait(timeout=STOP_GRACE)
+        except subprocess.TimeoutExpired:
+            stuck = True
+        end = time.monotonic() + STOP_GRACE
+        for r in readers:
+            r.join(max(0.0, end - time.monotonic()))
+    still_open = any(r.is_alive() for r in readers)
+    if not still_open:  # a reader still blocked keeps its pipe; closing it under it is unsafe
+        proc.stdout.close()
+        proc.stderr.close()
+    with lock:
+        out, err = bytes(bufs[0]), bytes(bufs[1])
+    if stuck:
+        return None, out, err, ("did not stop when killed (stuck in the kernel or the GPU "
+                                "driver?), so it may still be running")
+    if timed_out:
+        return None, out, err, (f"stopped after {timeout:g} s, its time limit, with "
+                                "everything it started")
+    if too_much.is_set():
+        return None, out, err, f"printed more than {limit // 1024} KiB, so it was stopped"
+    if still_open:
+        return None, out, err, (f"its output was still open {STOP_GRACE:g} s after it ended "
+                                "(something it started left its process group), so what it "
+                                "printed may be cut short")
+    return proc.returncode, out, err, None
 
 
 # --- parsers -------------------------------------------------------------------------------
@@ -274,8 +369,13 @@ def _findings(results: dict[tuple[str, ...], CommandResult], pci: list[dict[str,
             pkg = INSTALL_HINTS.get(argv[0], "?")
             add("warn", f"`{argv[0]}` isn't installed (Ubuntu package: {pkg}). Installing it is "
                         "your call; this tool never installs anything.")
+        elif res.returncode is None:  # `rig-commands-v1`: stopped, or never started
+            add("warn", f"`{' '.join(argv)}` didn't finish: {res.error or 'no exit code'}.")
         elif res.returncode != 0:
             add("warn", f"`{' '.join(argv)}` failed (exit {res.returncode}, {res.error or 'see stderr'}).")
+        if len(res.stdout) > MAX_OUTPUT:
+            add("info", f"`{' '.join(argv)}` printed {len(res.stdout)} characters; all of it was "
+                        f"read, and the report keeps the first {MAX_OUTPUT} ({RIG_COMMANDS_RULE}).")
 
     lspci_ok = results[("lspci", "-nnk")].returncode == 0
     vk_ok = results[("vulkaninfo", "--summary")].returncode == 0
@@ -366,7 +466,8 @@ def collect_inventory(*, runner: Callable[[list[str]], CommandResult] = run_comm
         },
         "findings": _findings(results, pci, vk, dri),
         "commands": {" ".join(argv): {"available": r.available, "returncode": r.returncode,
-                                      "error": r.error, "stdout": r.stdout, "stderr": r.stderr,
+                                      "error": r.error, "stdout": r.stdout[:MAX_OUTPUT],
+                                      "stderr": r.stderr,
                                       "program": r.program, "skipped": list(r.skipped)}
                      for argv, r in results.items()},
     }
