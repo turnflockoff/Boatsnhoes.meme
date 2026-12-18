@@ -5976,9 +5976,14 @@ A notebook cell only sees what earlier cells left in memory. If a kernel restart
 2. **"Trust, but check" in two lines.** Fetching by hash already asks for the right code; checking `rev-parse HEAD` afterwards proves you got it, and also catches an old folder from a previous session.
 3. **Tests find bugs in the fix too.** The first version of the fix showed a confusing message when the download failed; a test that ran the real cell caught it before it reached Kaggle.
 
-## 2026-12-18: first green test suite on a Kaggle GPU box (0.5.209)
+## 2026-12-18: first green test suite on a Kaggle GPU box (0.5.211)
 
 Owner's v4 run on Kaggle (2x Tesla T4, Python 3.13, main at f1188c0): pinned packages installed in a virtualenv and the full suite passed, 5098 passed, 21 skipped, in 21 min 34 s. The package step was marked failed only because the notebook called `app.deps_check` without its subcommand; v5 calls `app.deps_check installed`, as CI does. The `wrapt` sitecustomize messages come from Kaggle's own Python setup and are harmless.
 
 ### What you learned
 A step can do its work and still report failure if the last command in it is wrong. Reading the full output, not just the pass or fail line, shows which part actually broke.
+
+Then the rest of the same run: model download, hash check and pin passed; the llama.cpp CUDA build failed twice at `ggml-cuda/CMakeLists.txt:116` (`target_link_libraries(ggml-cuda PRIVATE CUDA::cuda_driver)`), so no llama-cli or llama-bench. Kaggle's toolkit is CUDA 13.0 with CMake 3.31, newer than llama.cpp b6000 (July 2025) expects. v6 builds with `GGML_CUDA_NO_VMM=ON`, tries CUDA 12 first if Kaggle has it, and keeps fuller CMake errors.
+
+### What you learned
+Pinning exact versions keeps a build repeatable, but the machine around it still changes: Kaggle moved to CUDA 13, and an older pinned llama.cpp can trip on that. The error line number pointed straight at the one link that failed.

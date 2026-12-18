@@ -385,3 +385,15 @@ def test_notebook_makes_no_gpu_or_speed_claim_in_its_instructions():
     assert "says nothing about the amd rx 470s" in intro
     for word in ("guaranteed", "profit", "moon", "earn"):
         assert word not in intro
+
+
+def test_cuda_build_skips_the_driver_link_and_tries_cuda_12_first():
+    # Kaggle's first real build stopped at ggml-cuda/CMakeLists.txt:116, the link to
+    # CUDA::cuda_driver that CMake could not find with CUDA 13. Every attempt must skip that
+    # link, and a CUDA 12 toolkit (which llama.cpp b6000 was written for) comes first.
+    nb = json.loads(NOTEBOOK.read_text())
+    build = next("".join(c["source"]) for c in nb["cells"]
+                 if c["cell_type"] == "code" and "with step('llama_build')" in "".join(c["source"]))
+    assert "-DGGML_CUDA_NO_VMM=ON" in build
+    assert 'glob.glob("/usr/local/cuda-12*")' in build
+    assert build.index('"/usr/local/cuda-12*"') < build.index('["/usr/local/cuda"]')
