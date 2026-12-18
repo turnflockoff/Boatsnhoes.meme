@@ -1,5 +1,5 @@
 # BOATS N HOES: Project Task List (Claude + dev work)
-**Version:** 0.5.208 | **Last updated:** 2026-12-16 | Personal to-dos live in USER_TODO.md.
+**Version:** 0.5.209 | **Last updated:** 2026-12-18 | Personal to-dos live in USER_TODO.md.
 
 ## Where the open items stand (sorted 2026-12-15)
 CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items below, almost none can be finished in code alone:
@@ -169,6 +169,7 @@ CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items bel
 - [x] The public logbook names the tolerance rules per period (`reports-rules-v1`, 0.5.116, threat model #10, #13): `reports/index.json` entries carry `agree_rules` (rule, how many results it judged, plain-words meaning), written by `publish_report add` from the signed report and re-derived by `check` in CI; a rule this code can't describe is refused; the /reports/ page shows it per period plus an FAQ answer. 24 tests, 22 fail on the old code; 12 of 12 deliberate breaks caught; Chromium at 390/1440 px
 - [ ] Run the repeat check on both RX 470s and set the tolerance rule from what it shows (needs the rig and the pinned model; see USER_TODO.md)
 - [x] Emergency pause for incidents (`pause-v1`): `POST /v1/operator/pause` or `python -m app.incident pause`; resume only from the server CLI; no new leases, jobs, hidden tests or enrollments while paused, in-flight results still accepted, interrupted audit picks get a fresh window; survives restarts (455 tests)
+- [x] Kaggle GPU notebook checked in CI so a broken cell is caught before a 25-minute run (`kaggle-notebook-v1`, 0.5.209: same setup in every cell, no cell reads a name it does not define, results cell runs alone, failed steps recorded, pins match the registry; 18 tests, 8 fail on the 0.5.207 notebook). Running it on Kaggle is still an owner step
 - [ ] GPU worker Phase 3: RX 470 hardware validation (needs the real rig; start by running the inventory tool there)
 - [ ] Memory-hard, ASIC-resistant algorithm (pseudocode, reference miner) *(parked: comes back when own-chain work starts; owner chose own chain later, 2026-12-16)*
 - [ ] Per-block difficulty adjustment *(parked: comes back when own-chain work starts; owner chose own chain later, 2026-12-16)*

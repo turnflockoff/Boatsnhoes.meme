@@ -5949,3 +5949,16 @@ The second Kaggle run ended with `NameError: name 'time' is not defined` in the 
 
 ### What you learned
 A notebook cell only sees what earlier cells left in memory. If a kernel restarts or a cell is skipped, that memory is gone, so a cell that has to work every time (like the results printout) must bring its own imports and read saved results from a file.
+
+## 2026-12-18: Kaggle notebook checked in CI (0.5.209)
+
+- Merged `main` into the drafts branch first. `main` (#10) was exactly drafts' 0.5.207 commit, so every conflict was resolved by keeping the drafts side (0.5.208); no lines were lost.
+- New `prototype/tests/test_kaggle_notebook.py` (`kaggle-notebook-v1`, 18 tests). It checks, without a GPU: the notebook is clean (nbformat 4, Kaggle GPU and internet on, no saved outputs); every code cell compiles, is numbered in order, starts with the identical setup block, and reads no name it does not define itself; every step sits inside its `with step(...)` guard; the results cell runs alone in a fresh interpreter with and without saved results; a failing step is written into the results and the cell carries on, while a manual stop still stops; the model id, file name and Hugging Face repo match `models/registry.json`, download and pin both check the hash, the clone is this repo's `main`, and the llama.cpp release matches the Kaggle README.
+- Proof it catches the real bug: against the 0.5.207 notebook still on `main`, 8 of 18 fail, and the name check lists `time`, `json` and `RESULTS` for the results cell, the exact `NameError` from the second Kaggle run.
+- Found while doing it: the fixed notebook is only on the drafts branch, and the Kaggle import link reads `main`. Added a to-do with the drafts-branch link, so the next Kaggle run doesn't repeat the old crash.
+- Full suite: 5121 passed, 16 skipped.
+
+### What you learned
+1. **A program can read code without running it.** Python's `ast` module turns a cell into a tree; walking it lists every name the cell reads and every name it creates. Anything read but never created would crash with `NameError` in a fresh kernel, and that check takes milliseconds instead of a 25-minute Kaggle run.
+2. **Test the fix against the old version.** Running the new tests on the broken notebook and watching them fail is what proves they test the right thing; tests that pass on both versions prove nothing.
+3. **"Merged" and "where people get it from" are different questions.** The fix existed, but the import link pointed at `main`, which still had the broken copy.

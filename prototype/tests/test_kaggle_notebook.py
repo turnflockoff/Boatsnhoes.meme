@@ -1,0 +1,258 @@
+"""The one-tap Kaggle GPU notebook stays runnable cell by cell (`kaggle-notebook-v1`).
+
+`kaggle/boatsnhoes-gpu-test.ipynb` is run by the owner on Kaggle's free GPU, so nobody sees it
+break until a 25-minute run is wasted. The second real run (0.5.207) ended with
+`NameError: name 'time' is not defined` in the results cell: that cell used an import made in
+cell 1, which had not run in that kernel. 0.5.208 gave every cell the same setup block. These
+tests keep that true without a GPU:
+
+* the file is a clean notebook (nbformat 4, Kaggle GPU and internet asked for, no saved outputs
+  that could carry a past run's results or paths);
+* every code cell compiles, starts with the identical setup block, and uses no name it does not
+  define itself (the check that would have caught the 0.5.207 `NameError`);
+* the results cell runs alone in a fresh interpreter, with or without earlier results saved, and
+  a failing step is written into the results instead of stopping Run All;
+* the model, repository, branch and llama.cpp release it uses match the model registry and the
+  Kaggle README, so the notebook can't quietly test something other than what the project pins.
+"""
+from __future__ import annotations
+
+import ast
+import builtins
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+NOTEBOOK = REPO / "kaggle" / "boatsnhoes-gpu-test.ipynb"
+KAGGLE_README = REPO / "kaggle" / "README.md"
+REGISTRY = REPO / "prototype" / "models" / "registry.json"
+
+SETUP_START = "# --- same setup in every cell, so any cell can run on its own ---"
+SETUP_END = "# --- end of setup ---"
+WORKDIR = "/kaggle/working"
+
+
+def _cells(nb: dict | None = None) -> list[dict]:
+    nb = nb if nb is not None else json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+    return nb["cells"]
+
+
+def _src(cell: dict) -> str:
+    s = cell["source"]
+    return "".join(s) if isinstance(s, list) else s
+
+
+def _code_cells(nb: dict | None = None) -> list[str]:
+    return [_src(c) for c in _cells(nb) if c["cell_type"] == "code"]
+
+
+def _setup_block(src: str) -> str:
+    start, end = src.find(SETUP_START), src.find(SETUP_END)
+    assert start != -1 and end > start, "cell has no setup block"
+    return src[start:end + len(SETUP_END)]
+
+
+def undefined_names(src: str) -> set[str]:
+    """Names a cell reads but never defines itself (order-free, scope-light on purpose).
+
+    Run on a cell alone, any name left over would raise NameError in a fresh kernel.
+    """
+    tree = ast.parse(src)
+    defined: set[str] = set(dir(builtins))
+    loaded: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name):
+            (loaded if isinstance(node.ctx, ast.Load) else defined).add(node.id)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            for a in node.names:
+                defined.add((a.asname or a.name).split(".")[0])
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            defined.add(node.name)
+        elif isinstance(node, ast.arg):
+            defined.add(node.arg)
+        elif isinstance(node, ast.ExceptHandler) and node.name:
+            defined.add(node.name)
+    return loaded - defined
+
+
+def _run_alone(src: str, tmp_path: Path) -> subprocess.CompletedProcess:
+    """Run one cell's code in a fresh, isolated interpreter with /kaggle/working moved to tmp."""
+    work = tmp_path / "working"
+    code = src.replace(WORKDIR, str(work))
+    return subprocess.run(
+        [sys.executable, "-I", "-c", code], capture_output=True, text=True, timeout=60, cwd=tmp_path
+    )
+
+
+def _results_block(stdout: str) -> dict:
+    m = re.search(r"copy from here =+\n(.*)\n=+ copy to here", stdout, re.S)
+    assert m, f"no results block in output:\n{stdout[-2000:]}"
+    return json.loads(m.group(1))
+
+
+# --- the file itself -----------------------------------------------------------------------
+
+
+def test_notebook_is_clean_nbformat4_for_kaggle_gpu():
+    nb = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+    assert nb["nbformat"] == 4
+    assert nb["metadata"]["kernelspec"]["name"] == "python3"
+    kaggle = nb["metadata"]["kaggle"]
+    assert kaggle["accelerator"] == "gpu" and kaggle["isInternetEnabled"] is True
+    assert _cells(nb)[0]["cell_type"] == "markdown", "first cell should be the plain instructions"
+
+
+def test_no_saved_outputs_in_the_committed_notebook():
+    # A saved output could carry a past run's results, a hostname or a path into the repo.
+    for i, cell in enumerate(_cells()):
+        if cell["cell_type"] == "code":
+            assert cell.get("outputs") == [], f"cell {i} has saved outputs"
+            assert cell.get("execution_count") is None, f"cell {i} has an execution count"
+
+
+def test_every_code_cell_compiles():
+    for i, src in enumerate(_code_cells(), 1):
+        compile(src, f"<cell {i}>", "exec")
+
+
+def test_cells_are_numbered_in_order():
+    nums = [int(re.match(r"# (\d+)\. ", src).group(1)) for src in _code_cells()]
+    assert nums == list(range(1, len(nums) + 1))
+
+
+# --- every cell stands alone ----------------------------------------------------------------
+
+
+def test_every_code_cell_starts_with_the_same_setup_block():
+    blocks = [_setup_block(src) for src in _code_cells()]
+    assert len(blocks) >= 2
+    assert all(b == blocks[0] for b in blocks), "a cell's setup block differs from cell 1's"
+    for src in _code_cells():
+        first, rest = src.split("\n", 1)
+        assert first.startswith("# ") and rest.startswith(SETUP_START), "setup must come first"
+
+
+def test_no_cell_reads_a_name_it_does_not_define():
+    for i, src in enumerate(_code_cells(), 1):
+        assert undefined_names(src) == set(), f"cell {i} would raise NameError run alone"
+
+
+def test_name_check_catches_the_0_5_207_bug():
+    # The 0.5.207 results cell: no imports of its own, `time` came from cell 1.
+    old_results_cell = (
+        'RESULTS["finished_utc"] = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())\n'
+        "print(json.dumps(RESULTS, indent=1))\n"
+    )
+    assert undefined_names(old_results_cell) == {"time", "json", "RESULTS"}
+    # ...and a cell that only calls the shared helpers without the setup block.
+    assert undefined_names('with step("x"):\n    sh("true")\n') == {"step", "sh"}
+
+
+def test_every_results_key_is_written_through_a_step_guard():
+    # A step that isn't wrapped in `with step(...)` stops Run All on its first error.
+    for i, src in enumerate(_code_cells(), 1):
+        body = src.split(SETUP_END, 1)[1]
+        tree = ast.parse(body)
+        top = [n for n in tree.body if not isinstance(n, ast.Expr)]
+        withs = [n for n in tree.body if isinstance(n, ast.With)]
+        assert withs, f"cell {i} has no `with step(...)` block"
+        for n in top:
+            assert isinstance(n, ast.With), f"cell {i} has work outside its step guard (line {n.lineno})"
+
+
+def test_results_cell_runs_alone_with_nothing_saved(tmp_path):
+    p = _run_alone(_code_cells()[-1], tmp_path)
+    assert p.returncode == 0, p.stderr
+    res = _results_block(p.stdout)
+    assert res["note"] == "earlier cells did not run in this session"
+    assert re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", res["finished_utc"])
+    assert (tmp_path / "working" / "results-summary.json").is_file()
+
+
+def test_results_cell_runs_alone_and_reads_saved_results(tmp_path):
+    work = tmp_path / "working"
+    work.mkdir()
+    saved = {"notebook": "earlier run", "gpu": ["Tesla T4, 15360 MiB, 550.0, 7.5"], "tests": "5103 passed"}
+    (work / "results-summary.json").write_text(json.dumps(saved), encoding="utf-8")
+    p = _run_alone(_code_cells()[-1], tmp_path)
+    assert p.returncode == 0, p.stderr
+    res = _results_block(p.stdout)
+    assert res["gpu"] == saved["gpu"] and res["tests"] == "5103 passed"
+    assert "finished_utc" in res
+
+
+def test_a_failing_step_is_recorded_and_the_cell_carries_on(tmp_path):
+    setup = _code_cells()[0].split(SETUP_END, 1)[0] + SETUP_END + "\n"
+    code = setup + (
+        "with step('boom'):\n"
+        "    [][0]\n"
+        "print('carried on')\n"
+    )
+    p = _run_alone(code, tmp_path)
+    assert p.returncode == 0, p.stderr
+    assert "carried on" in p.stdout
+    saved = json.loads((tmp_path / "working" / "results-summary.json").read_text(encoding="utf-8"))
+    assert saved["boom"].startswith("FAILED: IndexError")
+
+
+def test_step_guard_still_lets_a_manual_stop_through(tmp_path):
+    setup = _code_cells()[0].split(SETUP_END, 1)[0] + SETUP_END + "\n"
+    p = _run_alone(setup + "with step('stop'):\n    raise KeyboardInterrupt\n", tmp_path)
+    assert p.returncode != 0 and "KeyboardInterrupt" in p.stderr
+
+
+# --- it tests what the project pins -----------------------------------------------------------
+
+
+def _setup_value(name: str) -> str:
+    m = re.search(rf'^{name} = "([^"]+)"', _setup_block(_code_cells()[0]), re.M)
+    assert m, f"{name} not set in the setup block"
+    return m.group(1)
+
+
+def test_model_matches_the_registry():
+    reg = json.loads(REGISTRY.read_text(encoding="utf-8"))
+    by_id = {m["model_id"]: m for m in reg["models"]}
+    model = _setup_value("MODEL")
+    assert model in by_id, f"notebook model {model!r} is not in models/registry.json"
+    entry = by_id[model]
+    assert Path(_setup_value("GGUF")).name == entry["file_name"]
+    hf_repo = re.search(r"huggingface\.co/([^/]+/[^/]+)/resolve/", entry["source_url"]).group(1)
+    model_cell = next(s for s in _code_cells() if "app.model_registry download" in s)
+    assert f"huggingface.co/api/models/{hf_repo}/tree/main" in model_cell
+    # Download and pin both go through the project's tool and both check the hash.
+    assert model_cell.count("--expect-sha256") == 2 and "--yes-download" in model_cell
+
+
+def test_clones_this_repository_from_main():
+    clone = next(s for s in _code_cells() if "git clone" in s and "Boatsnhoes" in s)
+    assert 'BRANCH = "main"' in clone
+    assert "https://github.com/turnflockoff/Boatsnhoes.meme.git" in clone
+
+
+def test_llama_cpp_release_matches_the_kaggle_readme():
+    build = next(s for s in _code_cells() if "ggml-org/llama.cpp" in s)
+    tag = re.search(r"git clone --depth 1 -b (b\d+) https://github\.com/ggml-org/llama\.cpp", build).group(1)
+    assert f"llama.cpp ({tag})" in KAGGLE_README.read_text(encoding="utf-8")
+
+
+def test_one_version_name_throughout():
+    names = set(re.findall(r"boatsnhoes-gpu-test v\d+", NOTEBOOK.read_text(encoding="utf-8")))
+    assert len(names) == 1, names
+
+
+def test_kaggle_readme_import_link_points_at_this_file_on_main():
+    text = KAGGLE_README.read_text(encoding="utf-8")
+    assert "https://github.com/turnflockoff/Boatsnhoes.meme/blob/main/kaggle/boatsnhoes-gpu-test.ipynb" in text
+
+
+def test_notebook_makes_no_gpu_or_speed_claim_in_its_instructions():
+    intro = _src(_cells()[0]).lower()
+    assert "says nothing about the amd rx 470s" in intro
+    for word in ("guaranteed", "profit", "moon", "earn"):
+        assert word not in intro

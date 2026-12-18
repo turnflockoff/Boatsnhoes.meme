@@ -20,6 +20,7 @@ This roadmap separates implemented repository assets from proposed work. A check
 
 ## Track B — Hardware validation (highest priority)
 - [x] Build a read-only inventory tool that records the items below in one redacted JSON file. *(`python -m app.hw_inventory`; allowlisted commands only, no sudo or installs; warns on wrong driver, CPU-only Vulkan, missing cards and blocked render nodes. 14 tests against format samples; never run on the real rig yet.)*
+- [x] Keep the Kaggle NVIDIA test notebook runnable cell by cell, checked in CI. *(`kaggle-notebook-v1`, 0.5.209: the 0.5.207 run on Kaggle crashed on `NameError: time` in the results cell; the new tests flag exactly that name in that cell. A practice run on NVIDIA/CUDA only: says nothing about the RX 470s or Vulkan.)*
 - [ ] Record Ubuntu release: `lsb_release -a`.
 - [ ] Record kernel: `uname -r`.
 - [ ] Capture PCI IDs and bound drivers: `lspci -nnk | grep -A3 -E 'VGA|Display'`.
