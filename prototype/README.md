@@ -1413,7 +1413,36 @@ only show on an older Python.
 **Limits:** no GPU, so the real runs record "no cards"; `vulkaninfo` was a stand-in script on
 this machine. The worker and coordinator still need the venv from the Quick start.
 
-## A tool started without the packages says how to get them (0.5.237, `missing-packages-v1`)
+## The approved disclaimer on every page (0.5.238, `disclaimer-v1`)
+
+The owner's lawyer approved one disclaimer on 2026-12-18, and the docs said it was "in every
+page footer since 0.5.204". On 0.5.237, 9 of the 12 public pages had it; `/thanks`,
+`/meme-thanks` and `404.html` (where people land after a form, or after a wrong address) had
+no footer at all, and nothing would have noticed a page losing the words or a reworded copy.
+
+**Now:** those three pages have the same footer as the other subpages, and
+`python -m app.site_check static` (CI runs it on every site change) reads the approved words
+from `docs/plan/COMPLIANCE-DRAFTS.md` (the quote under `**Disclaimer**`) and checks every
+public page (`app/disclaimer_check.py`):
+
+    FAIL  disclaimer      thanks.html: has no visible <footer>, so it doesn't carry the approved disclaimer (docs/plan/COMPLIANCE-DRAFTS.md, disclaimer-v1)
+    FAIL  disclaimer      casino.html: footer doesn't carry the approved disclaimer word for word (missing or reworded: "Its price can go to zero."; ...)
+    PASS  disclaimer      all 12 pages carry the approved disclaimer in their footer (disclaimer-v1)
+
+Spacing, line breaks, `&nbsp;`, character references and markup inside the words are fine, and
+so are words around them ("Draft project.", "No gambling is offered on this site."). Text a
+visitor can't see doesn't count: comments, `<script>`, `<style>`, `<template>`, `<noscript>`,
+and anything under `hidden`, `aria-hidden="true"` or inline `display:none` /
+`visibility:hidden`. Pages in folders `netlify.toml` hides (`docs/`) aren't public and aren't
+checked. To change the wording, change the quote in the compliance doc first; every page then
+fails until it matches. If the doc is missing from the folder being checked (a test site), it is
+a note; if the doc is there without the quote, it fails, so the check can't switch itself off.
+
+**Tested:** 46 tests in `tests/test_disclaimer.py`, 5 of them fail on 0.5.237. 12 deliberate
+breaks of the checker: 11 caught; the twelfth (collecting text outside footers) changes no
+result, since that text is thrown away when a footer starts. **Not checked:** CSS from a
+stylesheet that hides the footer (only inline styles are read), and text colour or size.
+
 
 Code audit, hundred-and-thirty-fourth pass: **every other tool, run the same way.** Last pass
 made five tools run on a bare `python3`. Running all 35 `python -m app.<tool>` commands and

@@ -75,7 +75,7 @@ The casino page already promises these on day one. This is the spec those promis
 - What keeps $BOATS further from that line: no promises of price or returns, no team-run buybacks, rewards paid for real work (compute), and no sale of tokens by the team to raise money.
 - The site's hype guard already blocks "moon", "guaranteed" and similar words on the public pages.
 
-**Disclaimer** (approved 2026-12-18; in every page footer since 0.5.204):
+**Disclaimer** (approved 2026-12-18; in every page footer since 0.5.204, and on the thanks, meme-thanks and 404 pages since 0.5.238; checked in CI since 0.5.238 by `site_check static`, `disclaimer-v1`, which reads the words below, so change them here first):
 
 > $BOATS is a meme token used to pay for compute work on this network. It is not an investment, a share in any company, or a promise of profit. Its price can go to zero. Nothing on this site is financial, legal or tax advice. Check the law where you live before you use it.
 

@@ -20,6 +20,8 @@ and the rules in `netlify.toml`. This tool checks two things:
     Pages without a card, or without a canonical URL, are only noted;
   * every form is wired the way Netlify Forms needs, and no page script adds a field
     Netlify never saw (`netlify-forms-v1`, app/netlify_forms.py);
+  * every page's footer carries the lawyer-approved disclaimer word for word, as written in
+    docs/plan/COMPLIANCE-DRAFTS.md (`disclaimer-v1`, app/disclaimer_check.py);
   * every link to another site (`outbound-links-v1`) uses https://, a link opening a new
     tab has rel="noopener" (or "noreferrer"), and a link into this project's GitHub repo
     (`.../blob/main/<file>`, `.../tree/main/<folder>`) names a file or folder that exists
@@ -69,7 +71,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
 
-from app import netlify_forms, out_file
+from app import disclaimer_check, netlify_forms, out_file
 from app.screen import say_lines
 
 RULE = "site-check-v1"
@@ -550,13 +552,28 @@ def static_check(root: Path = DEFAULT_ROOT, origin: str = DEFAULT_ORIGIN, repo: 
     scanned_assets: set[Path] = set()
     form_fields: dict[str, tuple[str, tuple[str, ...]]] = {}  # form name -> (first page, fields)
     outbound: dict[str, list[str]] = {}  # other-site address -> pages linking to it
-    for page in _list_pages(root, hidden):
+    try:
+        approved = disclaimer_check.approved_text(root)
+    except ValueError as exc:
+        approved = None
+        report.add("fail", "disclaimer", f"{exc}, so no page's disclaimer can be checked "
+                   f"({disclaimer_check.RULE})")
+    else:
+        if approved is None:
+            report.add("note", "disclaimer", f"{disclaimer_check.DOC.as_posix()} isn't here, so "
+                       f"footers weren't checked for the approved disclaimer ({disclaimer_check.RULE})")
+    pages = _list_pages(root, hidden)
+    for page in pages:
         base_url = origin + _page_url(page)
         parser = _PageParser()
         html = (root / page).read_text(encoding="utf-8", errors="replace")
         parser.feed(html)
         before = sum(1 for c in report.data["checks"] if c["status"] == "fail")
         _check_forms(report, root, origin, page, base_url, html, parser, form_fields)
+        if approved:
+            carries, why = disclaimer_check.check_page(page, html, approved)
+            if not carries:
+                report.add("fail", "disclaimer", why, page=page)
         if parser.inline_scripts and csp and not csp_allows_inline(csp, "script-src"):
             report.add("fail", "csp", f"{page}: inline script is blocked by script-src "
                        "(no 'unsafe-inline')", page=page)
@@ -577,6 +594,10 @@ def static_check(root: Path = DEFAULT_ROOT, origin: str = DEFAULT_ORIGIN, repo: 
         after = sum(1 for c in report.data["checks"] if c["status"] == "fail")
         if after == before:
             report.add("pass", "page", f"{page}: every resource and link checks out", page=page)
+    if approved and not any(c["name"] == "disclaimer" and c["status"] == "fail"
+                            for c in report.data["checks"]):
+        report.add("pass", "disclaimer", f"all {len(pages)} pages carry the approved disclaimer "
+                   f"in their footer ({disclaimer_check.RULE})")
     bad = any(c["name"] == "outbound" and c["status"] == "fail" for c in report.data["checks"])
     in_repo = sum(1 for url in outbound if _repo_target(url, repo))
     if outbound and not bad:

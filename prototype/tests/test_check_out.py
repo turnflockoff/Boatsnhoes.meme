@@ -263,8 +263,9 @@ def test_printing_without_out_is_unchanged(monkeypatch: pytest.MonkeyPatch,
 def test_out_file_imports_no_packages() -> None:
     # The live site check runs on GitHub with nothing installed (site-check.yml has no
     # `pip install`), and site_check writes --out through out_file: it may import only
-    # the standard library, app.screen and app.durable (`durable-v1`).
-    for name in ("out_file", "screen", "durable", "site_check", "netlify_forms"):
+    # the standard library, app.screen and app.durable (`durable-v1`). app.disclaimer_check
+    # (`disclaimer-v1`, 0.5.238) is standard library only too, and checked here.
+    for name in ("out_file", "screen", "durable", "site_check", "netlify_forms", "disclaimer_check"):
         tree = ast.parse((PROTOTYPE / "app" / f"{name}.py").read_text())
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.level:
@@ -273,9 +274,9 @@ def test_out_file_imports_no_packages() -> None:
                 top = (node.module or "").split(".")[0]
                 assert top in ("__future__", "app") or top in _stdlib(), (name, top)
                 if top == "app":
-                    assert all(a.name in ("netlify_forms", "out_file", "screen")
+                    assert all(a.name in ("netlify_forms", "out_file", "screen", "disclaimer_check")
                                or node.module in ("app.screen", "app.netlify_forms",
-                                                  "app.out_file")
+                                                  "app.out_file", "app.disclaimer_check")
                                for a in node.names), (name, node.module)
             elif isinstance(node, ast.Import):
                 for a in node.names:
