@@ -150,9 +150,10 @@ def _kill_group(proc: subprocess.Popen) -> None:
         pass
 
 
-def _run_capped(cmd: list[str], env: dict[str, str],
-                timeout: float) -> tuple[int | None, bytes, bytes, str | None]:
-    """Run `cmd` in its own process group: (exit code or None, stdout, stderr, error line)."""
+def _run_capped(cmd: list[str], env: dict[str, str], timeout: float,
+                max_read: int | None = None) -> tuple[int | None, bytes, bytes, str | None]:
+    """Run `cmd` in its own process group: (exit code or None, stdout, stderr, error line).
+    `max_read`: bytes kept per stream before the program is stopped (default MAX_READ)."""
     from app import child_guard  # standard library only
 
     try:
@@ -161,7 +162,7 @@ def _run_capped(cmd: list[str], env: dict[str, str],
                                 preexec_fn=child_guard.die_with_parent())  # noqa: PLW1509 (see child_guard)
     except OSError as exc:
         return None, b"", b"", f"could not start it ({exc.strerror or type(exc).__name__})"
-    limit = MAX_READ
+    limit = MAX_READ if max_read is None else max_read
     lock = threading.Lock()
     bufs = (bytearray(), bytearray())
     too_much = threading.Event()

@@ -2882,7 +2882,31 @@ Now each command runs in its own process group with stdin closed. Each output st
 
 **Proof:** `tests/test_rig_commands.py`, 18 tests with stand-in programs, checking through `/proc` that nothing they started is left running. **16 fail on 0.5.222** (6 of those because they lower the new limits, which don't exist there; the 400 MB flood was shown separately above). The 2 that pass guard what must stay the same: a normal command, and a failing one keeping its exit code and error text. Broke the fix on purpose 20 ways (strict decoding, no process group, killing only the program, no stop after a normal exit, unlimited waits, no cap, cap off by one, stdin left open, the tail kept again, Ctrl-C skipping the stop, ...): the first round caught 19; the miss (stdin left open) passed because pytest's own stdin is empty, so that test now puts typed text on stdin first. **20 of 20 caught.**
 
-**Limits:** a process that moves itself out of the group (`setsid`) and keeps the output open isn't stopped; the tool stops waiting for it after 5 s and marks the command as not finished. A program stuck in the kernel can't be stopped by anyone; the tool says so and moves on. `release make`'s `git` calls still use `subprocess.run` (it only asks git things that run no filters or hooks, so git starts nothing). Linux only, like the inventory. Nothing ran on a GPU.
+**Limits:** a process that moves itself out of the group (`setsid`) and keeps the output open isn't stopped; the tool stops waiting for it after 5 s and marks the command as not finished. A program stuck in the kernel can't be stopped by anyone; the tool says so and moves on. `release make`'s `git` calls now run the same way (0.5.224, `release-git-run-v1`, next section). Linux only, like the inventory. Nothing ran on a GPU.
+
+## How `release make` runs git, and what it says when git fails (0.5.224, `release-git-run-v1`)
+
+Code audit, hundred-and-twenty-eighth pass. 0.5.223 ended with one place left where the project's own code started a program with plain `subprocess.run`: the `git` calls in `python -m app.release make`, the step a release signer runs before signing. Shown on 0.5.223:
+
+- **A hung git ended `make` with a traceback,** `subprocess.TimeoutExpired`, after 60 s, and only git itself was stopped: a stand-in git that left a child in the background left it running.
+- **A committed file whose name isn't UTF-8** (for example `caf\xe9.txt`, made on a machine set to Latin-1) **crashed `make`** with `UnicodeDecodeError` and a traceback.
+- **Every git failure read "is not inside a git checkout".** Also for a checkout that has no commits yet (fresh `git init`), and for a damaged one (a broken object file), so the signer was sent looking in the wrong place.
+- Smaller: git's output was held in memory with no limit, and the commit id git printed was only checked for length (40 characters), not that it is hex.
+
+Now git runs the `rig-commands-v1` way (same code, `hw_inventory._run_capped`, which gained a per-call output limit): its own process group, stdin closed, at most 64 MiB per output stream (this repo's `ls-tree -r` prints about 0.1 MB), 60 s per call, and the whole group stopped at the end. Each failure is one line:
+
+```
+/path: this checkout has no commits yet; commit the files first, then make the release from that commit
+release-git-run-v1: `git ls-tree` failed in /path (exit 128): fatal: ... The checkout may be damaged or unfinished; `git fsck` checks it
+release-git-run-v1: `git rev-parse` didn't finish: stopped after 60 s, its time limit, with everything it started. Nothing was written; ...
+`caf\xe9.txt`: this committed file name isn't UTF-8 text (release-git-run-v1); release.json lists names as UTF-8, so rename it (`git mv`), commit, and make the release again
+```
+
+What git said is cut to 200 characters, prefers its `fatal:` line, and has control characters replaced by `?` (a file name in git's message could otherwise carry terminal escape codes). "Not inside a git checkout" and "another account owns this folder" read as before. The commit id must be 40 hex characters before it is handed back to git; a 64-character one still gets the "only SHA-1" message.
+
+**Proof:** `tests/test_release_git_run.py`, 16 tests with the real git and stand-ins, checking through `/proc` that nothing a hung stand-in started is left running. **11 fail on 0.5.223** (honest note: 3 of those fail because they set the new limits, which don't exist there; the hang itself was shown separately, 60 s then a traceback). The 5 that pass guard what must stay the same: outside a checkout, the SHA-1-only message, no terminal input, an honest release, UTF-8 names. Broke the fix on purpose 16 ways (each message branch removed, the stderr pick, the escape cleaning, the 200-character cut, no output limit, no time limit, length-only commit check, non-ASCII fields accepted, names decoded loosely, stdin left open, no group stop, a timeout read as empty output, ...): the first round caught 15; the miss was stdin left open, the same reason as 0.5.223 (pytest's own stdin is empty), so that test now puts typed text on stdin first. **16 of 16 caught.**
+
+**Limits:** git itself is trusted once `release-git-v1` has found a safe copy; this is about a git that hangs, floods or fails, not a hostile one. POSIX only (the tests skip elsewhere). Nothing ran on a GPU.
 
 ## Relative paths to llama-cli and the model (0.5.163, `run-paths-v1`)
 

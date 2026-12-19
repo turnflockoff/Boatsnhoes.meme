@@ -60,7 +60,6 @@ import marshal
 import os
 import re
 import stat
-import subprocess
 import sys
 import time
 from pathlib import Path, PurePosixPath
@@ -311,6 +310,19 @@ def git_environment(ambient: dict[str, str] | None = None) -> dict[str, str]:
 _GIT_FILE_MODES = {"100644", "100755"}
 _MAX_PROBLEMS_SHOWN = 5
 
+# `release-git-run-v1` (code audit hundred-and-twenty-eighth pass, 0.5.224). Before, git ran
+# through `subprocess.run(capture_output=True, timeout=60)`. Shown on 0.5.223: a git that hung
+# ended `make` with a TimeoutExpired traceback after 60 s and only git itself was stopped
+# (anything it started kept running); a committed file whose name isn't UTF-8 crashed it with
+# UnicodeDecodeError; and every git failure read "is not inside a git checkout", also for a
+# checkout with no commits yet and a damaged one. Now git runs the `rig-commands-v1` way (own
+# process group, stdin closed, output capped, every wait limited), and each failure says
+# what git said, in one line.
+GIT_RUN_RULE = "release-git-run-v1"
+GIT_TIMEOUT = 60.0  # seconds per git call; the real ones take well under a second
+GIT_MAX_READ = 64 << 20  # bytes per stream; `ls-tree -r` of this repo prints about 0.1 MB
+_GIT_SAID_MAX = 200
+
 
 def find_git() -> tuple[str | None, list[str]]:
     """The first safe `git` on PATH (`tool-path-v1` rules) and every copy passed over."""
@@ -329,20 +341,44 @@ def _git_runner(root: Path):
     env = git_environment()
 
     def git(*args: str) -> bytes:
-        try:
-            return subprocess.run([exe, "--no-replace-objects", "-c", "core.fsmonitor=false",
-                                   "-C", str(root), *args],
-                                  check=True, capture_output=True, stdin=subprocess.DEVNULL,
-                                  env=env, timeout=60).stdout
-        except FileNotFoundError as exc:
-            raise ReleaseError("git is not installed") from exc
-        except subprocess.CalledProcessError as exc:
-            if b"dubious ownership" in (exc.stderr or b""):
-                raise ReleaseError(f"{root}: git refuses a folder another account owns "
-                                   "(safe.directory); make the release from your own "
-                                   "checkout") from exc
-            raise ReleaseError(f"{root} is not inside a git checkout") from exc
+        from app.hw_inventory import _run_capped  # standard library only
+
+        code, out, err, error = _run_capped(
+            [exe, "--no-replace-objects", "-c", "core.fsmonitor=false", "-C", str(root),
+             *args], env, GIT_TIMEOUT, GIT_MAX_READ)
+        if error is not None:
+            if error.startswith("could not start it"):
+                raise ReleaseError(f"git is not installed or can't be started: {error}")
+            raise ReleaseError(f"{GIT_RUN_RULE}: `git {args[0]}` didn't finish: {error}. "
+                               "Nothing was written; try again, and if it happens again "
+                               "check the disk and the checkout (`git fsck`)")
+        if code == 0:
+            return out
+        if b"dubious ownership" in err:
+            raise ReleaseError(f"{root}: git refuses a folder another account owns "
+                               "(safe.directory); make the release from your own "
+                               "checkout")
+        if b"not a git repository" in err:
+            raise ReleaseError(f"{root} is not inside a git checkout")
+        if args[:1] == ("rev-parse",) and code == 1 and not err.strip():
+            # `--verify --quiet HEAD^{commit}` in a checkout whose branch has no commit yet
+            raise ReleaseError(f"{root}: this checkout has no commits yet; commit the files "
+                               "first, then make the release from that commit")
+        raise ReleaseError(f"{GIT_RUN_RULE}: `git {args[0]}` failed in {root} (exit {code}): "
+                           f"{_git_said(err)}. The checkout may be damaged or unfinished; "
+                           "`git fsck` checks it")
     return git
+
+
+def _git_said(err: bytes) -> str:
+    """git's most telling stderr line, shortened and with control characters (a file name
+    could hold terminal escapes) replaced by '?'."""
+    lines = [ln.strip() for ln in err.decode("utf-8", "replace").splitlines() if ln.strip()]
+    pick = next((ln for ln in lines if ln.startswith("fatal:")),
+                next((ln for ln in lines if ln.startswith("error:")),
+                     lines[0] if lines else "git said nothing"))
+    pick = "".join(ch if ch.isprintable() else "?" for ch in pick)
+    return pick if len(pick) <= _GIT_SAID_MAX else pick[:_GIT_SAID_MAX - 3] + "..."
 
 
 def replacements(root: Path) -> list[str]:
@@ -373,10 +409,19 @@ def _tree_entries(raw: bytes, fields: int) -> dict[str, list[str]]:
         if not record:
             continue
         head, _, path = record.partition(b"\t")
-        parts = head.decode("ascii").split(" ")
-        if len(parts) != fields or not path:
+        parts = head.decode("ascii", "replace").split(" ")
+        if len(parts) != fields or not path or not head.isascii():
             raise ReleaseError(f"git printed an entry this tool can't read: {record[:80]!r}")
-        out[path.decode("utf-8")] = parts
+        try:
+            name = path.decode("utf-8")
+        except UnicodeDecodeError:
+            shown = "".join(ch if ch.isprintable() else "?"
+                            for ch in path[:200].decode("utf-8", "backslashreplace"))
+            raise ReleaseError(
+                f"`{shown}`: this committed file name isn't UTF-8 text ({GIT_RUN_RULE}); "
+                "release.json lists names as UTF-8, so rename it (`git mv`), commit, and "
+                "make the release again") from None
+        out[name] = parts
     return out
 
 
@@ -384,10 +429,13 @@ def _committed(root: Path) -> tuple[str, dict[str, tuple[str, str]], list[str]]:
     """The commit, its files under `root` (`path -> (mode, blob id)`), and every path where
     git's index differs from that commit (staged but not committed)."""
     git = _git_runner(root)
-    commit = git("rev-parse", "--verify", "--quiet", "HEAD^{commit}").decode().strip()
-    if len(commit) != 40:
+    commit = git("rev-parse", "--verify", "--quiet", "HEAD^{commit}").decode(
+        "ascii", "replace").strip()
+    if re.fullmatch(r"[0-9a-f]{64}", commit):
         raise ReleaseError(f"{root}: only SHA-1 git repositories are supported (the release "
                            "format records a 40-character commit id)")
+    if not _HEX40.match(commit):
+        raise ReleaseError(f"git printed a commit id this tool can't read: {commit[:80]!r}")
     tree = {p: (e[0], e[2]) for p, e in
             _tree_entries(git("ls-tree", "-r", "-z", commit, "--", "."), 3).items()}
     # `ls-files -s`: mode, blob id, merge stage (not 0 while a merge conflict is open).
