@@ -6299,3 +6299,26 @@ Can't read it: line 12, column 21 of the JSON (counting from the line after 'cop
 1. **CSS and JavaScript can disagree about motion.** A stylesheet rule that says "no smooth scrolling for people who asked for less motion" only covers scrolling the browser does on its own. A script that asks for smooth scrolling gets it anyway, so the script has to check the setting too.
 2. **A checker only sees what it reads.** `a11y_check` was right about every stylesheet and still missed this, because the motion lived in a `.js` file it never opened. When a check passes, it's worth asking "what didn't it look at?"
 3. **Moving the page isn't the same as moving the person.** Scrolling shows the form, but someone using a keyboard or screen reader is still "standing" on the button until focus moves too. One extra line (`focus({ preventScroll: true })`) takes them along.
+
+## 2026-12-19: The phone menu closes on Escape, and Copy buttons tell the truth (0.5.229)
+
+- Checked first: PR #11 (drafts into main) is green (tests, vulnerability check, Netlify preview), no conflicts, and `main` is already inside the drafts branch. The Dependabot pull requests (#6, #7) still wait for you. Phases 2, 4, 5 and worker keys are done; what's left on the list needs the RX 470 rig, your Kaggle run, or your decision. Last session started reading the website's own scripts; this one carried on with the parts every subpage shares: the phone menu and the Copy buttons.
+- Found, shown on 0.5.228 in real Chromium at 390 px wide (a phone, or a desktop zoomed in far enough to get the phone layout):
+  1. **Escape didn't close the phone menu** on /mine, /contribute or /reports/ (the other subpages use the same script), and the menu **stayed open after a keyboard user tabbed past its last link**.
+  2. **A Copy button said "Copied ✓" even when nothing was copied.** If the browser refused the clipboard and the old-style copy failed too, the button still said "Copied ✓". On the GPU page those buttons hold terminal commands, so a volunteer would paste *whatever was already on their clipboard* into a terminal.
+  3. **Two quick clicks left the button stuck on "Copied ✓" for good**: the second click saved "Copied ✓" as the label to put back.
+  4. Smaller: after the old-style copy, keyboard focus fell off the button to the top of the page, and screen readers weren't told anything happened.
+- Fixed:
+  1. `/assets/nav.js` is now the **one shared script** for the menu and the Copy buttons. The GPU page and the logbook load it first and lost their own copies of the same code (three copies of the menu became one).
+  2. Menu (`menu-keys-v1`): Escape closes it and puts focus back on the Menu button; moving focus out of it by keyboard closes it. A tap on empty page leaves it alone.
+  3. Copy (`copy-buttons-v1`): "Copied ✓" only when the text really got there. Otherwise "Not copied", the command is selected on the page (press Ctrl+C, or Command+C on a Mac), and a hidden live region tells screen readers the same. The GPU page's "Copy report" points to "Add to the form" instead. Focus stays on the button, and the label is saved once, so quick clicks can't stick.
+  4. `a11y_check` now fails a subpage whose script opens an `aria-expanded` menu button when no script on the page handles the Escape key (a comment mentioning Escape doesn't count). The homepage's own inline menu shows up as a new **note only**; your homepage and its copy are unchanged.
+- Tests: 38 in `tests/test_page_controls.py`, 18 of them in real Chromium (skipped where Playwright isn't installed, which includes CI; the 20 checker tests run everywhere). **28 fail on 0.5.228** (honest note: a few fail only on new things, like the "Copied." announcement that didn't exist before). The 10 that pass guard what must stay the same (pages already loading nav.js first, a menu with Escape passing, a page with no menu script having no finding, the homepage untouched). 10 deliberate breaks of the fix: **10 of 10 caught**.
+- Site checks: `site_check static` OK (29 pass), `a11y_check` OK (12 pass, 8 notes, all homepage), no sideways scroll at 390 px and no script errors on any subpage.
+- Not shown: nothing here touches a GPU, the T4 or the RX 470s. Only Chromium was used; Safari and Firefox weren't run here.
+- Full suite: **5605 passed, 17 skipped** (5567 before, plus the 38 new); the 33 test files that read the docs re-run after the doc edits: 974 passed, 2 skipped.
+
+### What you learned
+1. **A success message has to be earned.** The old Copy button said "Copied ✓" after *trying*, not after *succeeding*. Any "done" message should come after checking the thing really happened, especially when someone acts on it next (here, pasting into a terminal).
+2. **Saving "the old value" twice is a classic bug.** The button remembered its label on every click, so a second click remembered "Copied ✓" as the label. Remember the original once, and cancel the old timer when a new one starts.
+3. **One copy of shared code beats three.** The menu lived in three files, so a fix would have had to land three times (and one would be forgotten). Moving it into the one shared `nav.js` means the next fix is one edit, and the checker can point every page at it.

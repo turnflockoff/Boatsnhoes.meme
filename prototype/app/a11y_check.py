@@ -32,6 +32,9 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
     and not the wrong way round (`.matches ? 'smooth' : 'auto'`).
     Read as text, one line at a time: a check kept in a variable, or a call split over
     lines, isn't seen and fails, on purpose (the simple one-line form always passes).
+  * menus (`menu-keys-v1`): a button with `aria-expanded` that a page script opens (the
+    script names its id, or the id its `aria-controls` points at) needs some script on the
+    page that handles the Escape key; comments don't count. `/assets/nav.js` does it.
 
 Pages listed with `--owner-page` (default: `index.html`, the owner-approved homepage) are
 checked the same way, but their findings are `note`s, not failures: they're for the owner
@@ -884,9 +887,47 @@ def check_script(text: str, where: str) -> list[Finding]:
     return out
 
 
+# `menu-keys-v1` (0.5.229): a menu button a script opens must let Escape close it. Before
+# 0.5.229 the phone menu on every subpage stayed open on Escape (shown in Chromium at 390 px
+# on /mine, /contribute and /reports/). Read as text, like `motion-js-v1`: comments are
+# dropped first, so a comment that only mentions Escape doesn't count.
+_BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+_ESCAPE_KEY = re.compile(r"""(['"`])Escape\1""")
+
+
+def _code_only(text: str) -> str:
+    text = _BLOCK_COMMENT.sub(" ", text)
+    return "\n".join("" if line.lstrip().startswith("//") else line for line in text.split("\n"))
+
+
+def check_menu_keys(doc: _TreeBuilder, scripts: list[tuple[str, str]]) -> list[Finding]:
+    """Menu buttons (`aria-expanded`, with or without `aria-controls`) that a page script
+    opens, on a page
+    where no script handles the Escape key (`menu-keys-v1`)."""
+    code = [(where, _code_only(text)) for where, text in scripts]
+    if any(_ESCAPE_KEY.search(text) for _, text in code):
+        return []
+    out = []
+    for n in list(doc.root.walk())[1:]:
+        bid, target = n.get("id") or "", (n.get("aria-controls") or "").strip()
+        if n.get("aria-expanded") is None or not (bid or target):
+            continue
+        names = [x for x in (bid, target) if x]
+        users = [where for where, text in code
+                 if any(re.search(r"""['"`#]""" + re.escape(x) + r"""['"`\]\s]""", text) for x in names)]
+        if users:
+            what = f"#{target}" if target else "a menu"
+            out.append(Finding("fail", "menu-keys", f"<{n.tag}{_ident(n)}> opens {what} "
+                               f"(from {users[0]}), but no script on the page lets Escape close "
+                               "it; load /assets/nav.js, which closes it on Escape and when "
+                               "focus leaves it"))
+    return out
+
+
 def _check_scripts(root: Path, page: str, doc: _TreeBuilder,
                    origin: str = "https://site.invalid") -> list[Finding]:
     out: list[Finding] = []
+    texts: list[tuple[str, str]] = []
     base = origin + "/" + page
     for src in doc.scripts:
         url = urllib.parse.urljoin(base, src)
@@ -895,9 +936,13 @@ def _check_scripts(root: Path, page: str, doc: _TreeBuilder,
         if path is None:
             out.append(Finding("note", "script", f"script {src!r} isn't a local file, not checked"))
             continue
-        out.extend(check_script(path.read_text(encoding="utf-8", errors="replace"), src))
+        text = path.read_text(encoding="utf-8", errors="replace")
+        texts.append((src, text))
+        out.extend(check_script(text, src))
     for i, text in enumerate(doc.inline_scripts, start=1):
+        texts.append((f"inline script {i}", text))
         out.extend(check_script(text, f"inline script {i}"))
+    out.extend(check_menu_keys(doc, texts))
     return out
 
 

@@ -1235,6 +1235,15 @@ isn't a local file is a note. Before 0.5.228 the GPU page's "Add to the form" bu
 down the page for visitors who had asked for less motion; `tests/test_motion_js.py` shows
 the fix in Chromium when Playwright is installed (skipped in CI, which has no browser).
 
+Menus (0.5.229, `menu-keys-v1`): a button with `aria-expanded` that a page script opens
+(the script names the button's id, or the id its `aria-controls` points at) fails unless
+some script on the page handles the `'Escape'` key; comments don't count. The subpages
+share `/assets/nav.js`, which closes the menu on Escape (focus back on Menu) and when
+keyboard focus leaves it, and runs the Copy buttons (`copy-buttons-v1`): "Copied ✓" only
+when the text really reached the clipboard, otherwise "Not copied", the text selected on
+the page and a screen-reader announcement. `tests/test_page_controls.py` (Chromium parts
+skipped in CI).
+
 The homepage is the owner's approved design, so its findings are **notes**, not failures
 (`--owner-page`, default `index.html`). Exit 0 = no failures, 1 = something failed, 2 =
 usage error. Limits: no real screen reader, no wording checks, and selectors beyond simple

@@ -1,20 +1,7 @@
 // Boats N Hoes — GPU contributor page. Everything here runs locally in the browser.
+// The phone menu and the command Copy buttons come from /assets/nav.js, loaded first.
 (() => {
   const $ = (s) => document.querySelector(s);
-
-  // Mobile menu
-  const menu = $('#menubtn'), nav = $('#navlinks');
-  menu.addEventListener('click', () => menu.setAttribute('aria-expanded', String(nav.classList.toggle('open'))));
-  nav.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => { nav.classList.remove('open'); menu.setAttribute('aria-expanded', 'false'); }));
-
-  async function copy(text, btn) {
-    try { await navigator.clipboard.writeText(text); } catch {
-      const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
-      document.execCommand('copy'); t.remove();
-    }
-    const old = btn.textContent; btn.textContent = 'Copied ✓'; setTimeout(() => { btn.textContent = old; }, 1400);
-  }
-  document.querySelectorAll('.cmd .copy').forEach((b) => b.addEventListener('click', () => copy(b.parentElement.querySelector('code').textContent, b)));
 
   // --- Device check ---------------------------------------------------------
   async function webgpuInfo() {
@@ -88,7 +75,8 @@
     $('#report').hidden = false; btn.disabled = false; btn.textContent = 'Check again';
   });
 
-  $('#copyreport').addEventListener('click', (e) => copy(reportText, e.currentTarget));
+  $('#copyreport').addEventListener('click', (e) => window.bnhCopy(reportText, e.currentTarget, null,
+    'Your browser didn\'t allow copying. Press "Add to the form" instead.'));
   $('#attachreport').addEventListener('click', () => {
     const f = $('#reportfield'); f.value = (f.value ? f.value + '\n\n' : '') + reportText;
     checkReport();
