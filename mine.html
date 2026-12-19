@@ -32,7 +32,7 @@
 <section class="c-hero wrap">
   <span class="badge">Mine · test network, no coin yet</span>
   <h1 style="margin-top:18px">Put your GPU <span>to work.</span></h1>
-  <p class="tag">The idea: ordinary graphics cards doing useful AI work that's checked before it counts. Today that's a test on two Radeon RX 470s. Mining a coin is a later, separate step that hasn't been decided.</p>
+  <p class="tag">The idea: ordinary graphics cards doing useful AI work that's checked before it counts. Today that's a test on two Radeon RX 470s. Mining a coin would come later, on the project's own chain, which isn't designed yet.</p>
   <div class="actions"><a class="btn" href="/contribute">Check your GPU</a><a class="btn ghost" href="/litepaper">Read the litepaper</a></div>
   <div class="callout" style="max-width:640px;margin:24px auto 0;text-align:left"><b>There's nothing to mine yet.</b> No chain, coin or miner download exists. The test network keeps simulated points only, and nobody is paid. A "$BOATS miner" offered anywhere today is not ours.</div>
 </section>
@@ -42,8 +42,8 @@
     <div class="kicker">Two kinds of GPU work</div>
     <h2>What's real today, what's later.</h2>
     <div class="split">
-      <div class="fact"><span class="tagline">Now · being built and tested</span><h3>Useful AI jobs</h3><p>A coordinator hands out small, signed AI jobs (for example: answer a prompt with a pinned open model). A worker program on your GPU runs them and sends the result back, and the coordinator checks the work. The software exists and has thousands of automated tests; it has <b>not yet run on a real GPU</b>.</p><p style="margin-top:12px"><span class="pill done">Software built</span> <span class="pill open">GPU run pending</span></p></div>
-      <div class="fact"><span class="tagline">Later · proposed, not decided</span><h3>Mining a coin</h3><p>If a $BOATS chain is ever launched, the proposal is proof-of-work mining with a memory-hungry algorithm that favours regular GPUs and CPUs over specialised machines. The chain, the algorithm, and how it would connect to useful work are all still open.</p><p style="margin-top:12px"><span class="pill open">Open</span> <a href="/tokenomics">Proposed supply →</a></p></div>
+      <div class="fact"><span class="tagline">Now · being built and tested</span><h3>Useful AI jobs</h3><p>A coordinator hands out small, signed AI jobs (for example: answer a prompt with a pinned open model). A worker program on your GPU runs them and sends the result back, and the coordinator checks the work. The software exists and has thousands of automated tests. Its test suite has passed on a free NVIDIA T4 machine on Kaggle, but <b>no AI job has run on a GPU yet</b>.</p><p style="margin-top:12px"><span class="pill done">Software built</span> <span class="pill open">GPU run pending</span></p></div>
+      <div class="fact"><span class="tagline">Later · chain picked, nothing designed</span><h3>Mining a coin</h3><p>The owner picked its own chain, to be built once the hardware is proven. The proposal is proof-of-work mining with a memory-hungry algorithm that favours regular GPUs and CPUs over specialised machines. The algorithm, and how mining would connect to useful work, aren't designed yet.</p><p style="margin-top:12px"><span class="pill">Picked, not designed</span> <a href="/tokenomics">Proposed supply →</a></p></div>
     </div>
   </div>
 </section>
@@ -87,7 +87,7 @@
     <p class="lead">Mining costs money, but cost alone doesn't make anything valuable. Electricity spent solving puzzles is gone either way. What mining does well is spread coins fairly and make attacking a chain expensive.</p>
     <div class="facts" style="margin-top:24px">
       <div class="fact"><span class="tagline">Useful</span><h3>Work someone wants</h3><p>An answered prompt or a sorted document is useful whether or not a coin ever exists. That's the bet: GPUs doing work people actually need.</p></div>
-      <div class="fact"><span class="tagline">Fair</span><h3>Anyone with a GPU</h3><p>No presale and no insiders. If coins are ever issued, the plan is that they come from work, starting at the first block.</p></div>
+      <div class="fact"><span class="tagline">Fair</span><h3>Anyone with a GPU</h3><p>No presale and no insiders. If coins are ever issued, the plan leans towards all of them coming from work, starting at the first block; that isn't final.</p></div>
       <div class="fact"><span class="tagline">Honest</span><h3>Nothing promised</h3><p>No price, profit or payout talk. If it doesn't work on real cards, the logbook will say so.</p></div>
     </div>
   </div>
@@ -100,7 +100,7 @@
       <details><summary>Can I mine $BOATS now?</summary><p>No. There's no chain to mine. You can help test the GPU side by signing up on the <a href="/contribute">contribute page</a>.</p></details>
       <details><summary>Will testers earn coins later?</summary><p>No promise of that. Test points are simulated and only exist to prove the checking and bookkeeping work.</p></details>
       <details><summary>Can I rent out my GPU through this?</summary><p>Not yet. Renting compute to outside customers would need payments, legal review and a safe way to run strangers' jobs on your machine. None of that exists. Today the network only runs job types the project defines.</p></details>
-      <details><summary>NVIDIA, Apple or Intel graphics?</summary><p>The first test is AMD on Linux with Vulkan. Other cards may work later; sign up and tell us what you have.</p></details>
+      <details><summary>NVIDIA, Apple or Intel graphics?</summary><p>The project's own test rig is two AMD RX 470s on Linux with Vulkan. While it waits, a free NVIDIA T4 on Kaggle is used as a stand-in, and no AI job has run there yet either. No compatibility is promised for any card; sign up and tell us what you have.</p></details>
       <details><summary>Where can I see the results?</summary><p>Signed reports will appear in the <a href="/reports/">public logbook</a> once rigs run real jobs. All code is on <a href="https://github.com/turnflockoff/Boatsnhoes.meme">GitHub</a>.</p></details>
     </div>
   </div>
