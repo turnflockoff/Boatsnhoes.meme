@@ -88,7 +88,7 @@ Never share passwords, API keys, or recovery phrases with anyone, including Clau
 - [ ] Find a blockchain developer or team to build the chain and miner
 - [ ] Set up a project email and a shared password manager
 - [ ] Back up recovery info offline (paper, in two places)
-- [ ] Release signers (you chose 2026-12-16: you plus the person you named, threshold 2). Each of you, on your own computer, runs `python -m app.release keygen --out ~/bnh-private/release-signer.key --name <their-name>` from `prototype/` and keeps the key file there. Send Claude only the one line it prints (the public key), and Claude adds `release-signers.json` with `"threshold": 2`. Their name goes in the public repo only then, so check they're happy with that. Details: `prototype/README.md`, section "Signed worker releases"
+- [ ] Release signers (you chose 2026-12-16: you plus the person you named, threshold 2). Each of you, on your own computer, runs `python -m app.release keygen --out ~/bnh-private/release-signer.key --name <their-name>` from `prototype/` and keeps the key file there. Send Claude only the one line it prints (the public key), and Claude adds `release-signers.json` with `"threshold": 2` at the repo's top level (outside `prototype/`, so a release never carries its own list; since 0.5.235 `verify` refuses one that does). Their name goes in the public repo only then, so check they're happy with that. Details: `prototype/README.md`, section "Signed worker releases"
 - [ ] Budget for an independent code audit and a bug bounty
 
 ## Before launch

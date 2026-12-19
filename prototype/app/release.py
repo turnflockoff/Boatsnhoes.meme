@@ -20,7 +20,15 @@ Commands (run from `prototype/`):
     python -m app.release keygen --out ~/bnh-private/release-signer.key --name alice
     python -m app.release make --root . --version 0.5.49 --out ../release/release.json
     python -m app.release sign --key ~/bnh-private/release-signer.key --name alice ../release/release.json
-    python -m app.release verify --signers release-signers.json ../release/release.json --root .
+    python -m app.release verify --signers ../release-signers.json ../release/release.json --root .
+
+`verify` (since `signers-place-v1`, 0.5.235) fails when the signer list sits inside the folder
+it checks or next to the manifest: a list that came with the release could name the release's
+own keys. The repo keeps `release-signers.json` at its top level, outside `prototype/`, so no
+release carries it. To check a download, run `verify` from your own copy of the repo with
+that list and `--root` pointing at the download, never the download's own checker (a fake copy
+can bring one that prints OK for anything); a note says so when the checker runs from inside
+the folder it checks.
 
 `verify` exits 0 only when the manifest is well formed, enough distinct pinned signers
 signed exactly this manifest, every signature present is valid, and (with `--root`) every
@@ -83,6 +91,10 @@ SUMS_NAME = "SHA256SUMS"
 # release-files-v1 (code audit seventieth pass): `make` checks every name first and writes
 # release.json + SHA256SUMS whole or not at all; `verify` checks SHA256SUMS is the signed list.
 FILES_RULE = "release-files-v1"
+# signers-place-v1 (code audit hundred-and-thirty-second pass): the signer list must not come
+# with the release it vouches for, and the checker should not be the release's own.
+PLACE_RULE = "signers-place-v1"
+SIGNERS_HOME = "release-signers.json"  # at the repo's top level, outside any release root
 MADE_NOTHING = "Nothing was hashed or written."
 MIN_THRESHOLD = 2
 MAX_FILES = 5000
@@ -1093,6 +1105,49 @@ def check_sums(manifest: dict[str, Any], sums_path: Path) -> tuple[str, list[str
     return "differs", [problem], []
 
 
+def _under(path: str, folder: str) -> bool:
+    """True when `path` is `folder` or inside it (folders compared, not text prefixes)."""
+    try:
+        return os.path.commonpath([path, folder]) == folder
+    except ValueError:  # different drives
+        return False
+
+
+def place_findings(manifest_path: Path, signers_path: Path, *,
+                   root: Path | None = None) -> tuple[list[str], list[str]]:
+    """(problems, notes) about *where* the signer list and the checker are (`signers-place-v1`).
+
+    A signer list inside `root` or in the manifest's folder came with the release: a fake
+    release can bring a list naming its own keys and pass with it. Both the path as given and
+    where its links lead count, so a link either way doesn't hide it. The checker running from
+    inside `root` is only a note: that's normal in your own checkout, and a fake checker
+    wouldn't print it anyway; it's there to nudge an honest reader to use their own copy."""
+    problems: list[str] = []
+    notes: list[str] = []
+    given = os.path.abspath(signers_path)
+    places = {given, os.path.realpath(signers_path)}
+    homes = {os.path.dirname(os.path.abspath(manifest_path)),
+             os.path.dirname(os.path.realpath(manifest_path))}
+    folders = set()
+    if root is not None:
+        folders = {os.path.abspath(root), os.path.realpath(root)}
+    came = any(_under(p, f) for p in places for f in folders) \
+        or any(os.path.dirname(p) in homes for p in places)
+    if came:
+        problems.append(
+            f"the signer list {say(str(signers_path), 200)} came with the release (it is "
+            "inside the folder being checked or next to release.json). A fake release brings "
+            f"its own list naming its own keys. Use {SIGNERS_HOME} from your own copy of the "
+            "GitHub repo (its top folder), never one from the download")
+    checker = os.path.realpath(__file__)
+    if any(_under(checker, f) for f in folders):
+        notes.append(
+            "this check is running from inside the folder it checks. That's fine for your own "
+            "checkout; for a download, run it from your own copy of the GitHub repo, because a "
+            "fake copy's checker can say OK to anything")
+    return problems, notes
+
+
 def verify_release(manifest_path: Path, signers_path: Path, *, sigs_path: Path | None = None,
                    root: Path | None = None, not_older_than: str | None = None,
                    sums_path: Path | None = None) -> dict[str, Any]:
@@ -1159,6 +1214,10 @@ def verify_release(manifest_path: Path, signers_path: Path, *, sigs_path: Path |
         if Version(manifest["version"]) < floor:
             problems.append(f"version {manifest['version']} is older than {not_older_than} "
                             "(an old signed release could bring back a fixed bug)")
+    place_problems, place_notes = place_findings(manifest_path, signers_path, root=root)
+    problems += place_problems
+    notes += place_notes
+    report["place_rule"] = PLACE_RULE
     sums_path = Path(sums_path) if sums_path else Path(manifest_path).with_name(SUMS_NAME)
     sums_status, sums_problems, sums_notes = check_sums(manifest, sums_path)
     problems += sums_problems

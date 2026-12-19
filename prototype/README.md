@@ -976,7 +976,7 @@ Tested in software only; no model has been downloaded for real. Seventh pass of 
 
 ## Implemented: checking a release folder for planted code (0.5.57, `release-folder-v1`)
 
-Tested in software only. Sixth pass of the "code audit" item. The Stay Safe page tells people to run `python -m app.release verify release.json --signers signers.json --root .` on a download before running it, so the folder it checks is something a stranger handed over. Python runs more than `.py` files, and `verify` only looked for extra `.py`/`.pth` files and skipped `__pycache__`. Three planted files passed `verify` (it printed OK) and then **ran their code** when the worker started (`python demo_worker.py`):
+Tested in software only. Sixth pass of the "code audit" item. The Stay Safe page told people (until 0.5.235, see `signers-place-v1`) to run `app.release verify` with `--root .` on a download before running it, so the folder it checks is something a stranger handed over. Python runs more than `.py` files, and `verify` only looked for extra `.py`/`.pth` files and skipped `__pycache__`. Three planted files passed `verify` (it printed OK) and then **ran their code** when the worker started (`python demo_worker.py`):
 
 - **A sourceless `json.pyc` next to the code.** `python -m` puts the folder first on Python's search path, so a compiled `json.pyc` (or `hashlib.so`, or a `json/` folder holding only `__init__.pyc`) is imported instead of the standard library's `json`. `.pyc` files were skipped and `.so` files counted as harmless "extra files".
 - **A `__pycache__/worker.cpython-313.pyc` with other code inside.** Python trusts a cache file whose header carries the source's modification time and size, and runs it *instead of* the source. A download can set any time it likes. The signed, unchanged `worker.py` checked out fine; the cache beside it ran.
@@ -1299,7 +1299,7 @@ signed it with their own Ed25519 key.
     python -m app.release keygen --out ~/bnh-private/release-signer.key --name alice   # each signer, once
     python -m app.release make --root . --version 0.5.49 --out ../release/release.json  # from a clean checkout
     python -m app.release sign ../release/release.json --key ~/bnh-private/release-signer.key --name alice
-    python -m app.release verify ../release/release.json --signers release-signers.json --root . [--not-older-than 0.5.48] [--json]
+    python -m app.release verify ../release/release.json --signers ../release-signers.json --root . [--not-older-than 0.5.48] [--json]
 
 - `make` lists every file **git tracks** under `--root` with its sha256 and size
   (`bnh-release/1`, sorted, with the source commit) and writes a plain `SHA256SUMS` next to
@@ -1340,6 +1340,36 @@ signed it with their own Ed25519 key.
 code is safe or that a signer's computer was clean. It checks Python files the worker runs,
 not llama.cpp, model files (those have `model_registry` pins) or the OS. No real signer keys
 exist yet and no release has been signed: choosing the signers is an owner step.
+
+## A download can't vouch for itself (0.5.235, `signers-place-v1`)
+
+Code audit, hundred-and-thirty-second pass: **the Stay Safe page's download check.** Until
+0.5.234 the page said to run `app.release verify release.json --signers signers.json --root .`
+inside the download. Two holes, both shown in `tests/test_signers_place.py`:
+
+1. That runs the **download's own checker**. A two-line fake `app/release.py` that prints
+   "OK: enough different signers signed exactly these files" passed, run the page's way.
+2. The page never said where `signers.json` comes from, so the one in the download was the
+   obvious pick. A fake copy can list its own two keys, sign itself with them, and pass even
+   the real checker.
+
+**Now:** the repo keeps the signer list as `release-signers.json` at its **top level**, outside
+`prototype/`, so `release make --root .` (run in `prototype/`) never puts it in a release.
+`verify` fails when the signer list is inside `--root` or in the manifest's folder ("came with
+the release ... Use release-signers.json from your own copy of the GitHub repo"), judging both
+the path as given and where its links lead, and comparing folders, not text (`prototype-keys/`
+is not inside `prototype/`). When the checker itself runs from inside `--root` it adds a note
+(normal in your own checkout; a nudge for anyone checking a download that way). The report
+gets `place_rule`. The page now says:
+
+    python -m app.release verify <download>/release.json --signers ../release-signers.json --root <download>/prototype
+
+run from `prototype/` in your own clone, never with a checker or signer list from the download.
+
+**Limits:** code can't make a fake checker refuse itself; only running your own copy does that,
+so the page's words carry this part. Your own clone is only as good as where you cloned it
+from (the page names the one GitHub address). No signer keys exist yet and no release has been
+signed. 16 tests (12 fail on 0.5.234); 14 of 14 deliberate breaks caught. Software only.
 
 ## Tests
 
