@@ -35,6 +35,10 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
   * menus (`menu-keys-v1`): a button with `aria-expanded` that a page script opens (the
     script names its id, or the id its `aria-controls` points at) needs some script on the
     page that handles the Escape key; comments don't count. `/assets/nav.js` does it.
+  * pastes (`paste-fit-v1`): a `<textarea>` or text, search, url or tel `<input>` with
+    `maxlength` keeps only what fits when someone pastes and drops the rest silently, so
+    some script on the page must listen for `paste` (comments don't count).
+    `/assets/nav.js` does it: it says under the field how much was left out.
 
 Pages listed with `--owner-page` (default: `index.html`, the owner-approved homepage) are
 checked the same way, but their findings are `note`s, not failures: they're for the owner
@@ -924,6 +928,33 @@ def check_menu_keys(doc: _TreeBuilder, scripts: list[tuple[str, str]]) -> list[F
     return out
 
 
+# `paste-fit-v1` (0.5.232): a text field with `maxlength` keeps only what fits when someone
+# pastes and drops the rest without a word. Shown on 0.5.231 in Chromium: 14,147 characters
+# pasted into the GPU page's report field kept 12,000, the project probe's JSON at the end was
+# gone, nothing was said and the form would send the rest. Such a field needs some script on
+# the page that listens for `paste` (comments don't count). `/assets/nav.js` does it.
+_PASTE_LISTENER = re.compile(r"""addEventListener\(\s*(['"`])paste\1""")
+_CUT_TYPES = ("text", "search", "url", "tel")
+
+
+def check_paste_fit(doc: _TreeBuilder, scripts: list[tuple[str, str]]) -> list[Finding]:
+    """Text fields with `maxlength` on a page where no script listens for `paste`
+    (`paste-fit-v1`)."""
+    if any(_PASTE_LISTENER.search(_code_only(text)) for _, text in scripts):
+        return []
+    out = []
+    for n in list(doc.root.walk())[1:]:
+        if n.get("maxlength") is None:
+            continue
+        if n.tag != "textarea" and not (
+                n.tag == "input" and (n.get("type") or "text").strip().lower() in _CUT_TYPES):
+            continue
+        out.append(Finding("fail", "paste-fit", f"<{n.tag}{_ident(n)}> has maxlength="
+                           f"{n.get('maxlength')!r}, so a longer paste is cut without a word; "
+                           "load /assets/nav.js, which says how much was left out"))
+    return out
+
+
 def _check_scripts(root: Path, page: str, doc: _TreeBuilder,
                    origin: str = "https://site.invalid") -> list[Finding]:
     out: list[Finding] = []
@@ -943,6 +974,7 @@ def _check_scripts(root: Path, page: str, doc: _TreeBuilder,
         texts.append((f"inline script {i}", text))
         out.extend(check_script(text, f"inline script {i}"))
     out.extend(check_menu_keys(doc, texts))
+    out.extend(check_paste_fit(doc, texts))
     return out
 
 

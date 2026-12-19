@@ -1,4 +1,5 @@
-// Boats N Hoes: what every subpage shares: the phone menu and the Copy buttons.
+// Boats N Hoes: what every subpage shares: the phone menu, the Copy buttons and the notice
+// for a paste that didn't fit a field.
 // Pages with more behaviour (the GPU page, the logbook) load this first, then their own script.
 (() => {
   // ---- Phone menu (menu-keys-v1) ------------------------------------------------------
@@ -76,4 +77,50 @@
     const code = b.parentElement.querySelector('code');
     copy(code.textContent, b, code);
   }));
+
+  // ---- Pastes that don't fit (paste-fit-v1) ---------------------------------------------
+  // A field with `maxlength` keeps only what fits when you paste and drops the rest without
+  // a word. Say how much was left out, under the field and to screen readers. The note
+  // goes when the field is next changed. A page that would rather keep the whole paste and
+  // explain the limit itself (the GPU page's report field) removes its `maxlength` first.
+  const fits = (f) => f && f.maxLength >= 0 && (f.tagName === 'TEXTAREA' ||
+    (f.tagName === 'INPUT' && /^(text|search|url|tel)$/.test(f.type)));
+  const notes = new WeakMap();
+  let pasting = null;
+  function noteFor(f) {
+    let n = notes.get(f);
+    if (!n) {
+      n = document.createElement('span');
+      n.className = 'fine'; n.id = 'paste-note-' + Math.random().toString(36).slice(2, 10);
+      n.setAttribute('aria-hidden', 'true'); // spoken through the live region, not as the name
+      n.hidden = true;
+      (f.closest('label') || f.parentElement).appendChild(n);
+      f.setAttribute('aria-describedby', ((f.getAttribute('aria-describedby') || '') + ' ' + n.id).trim());
+      notes.set(f, n);
+    }
+    return n;
+  }
+  function pasteCut(f, pasted) {
+    let text = pasted.replace(/\r\n?/g, '\n');
+    if (f.tagName === 'INPUT') text = text.replace(/\n/g, ''); // one-line fields drop line breaks
+    const start = f.selectionStart ?? f.value.length, end = f.selectionEnd ?? start;
+    const room = Math.max(0, f.maxLength - (f.value.length - (end - start)));
+    return Math.max(0, text.length - room);
+  }
+  document.addEventListener('paste', (e) => {
+    const f = e.target;
+    if (!fits(f) || !e.clipboardData) return;
+    const cut = pasteCut(f, e.clipboardData.getData('text/plain') || '');
+    if (!cut) return;
+    const n = noteFor(f), max = f.maxLength.toLocaleString('en-US');
+    n.textContent = `This field holds up to ${max} characters, so the last ${cut.toLocaleString('en-US')} `
+      + `you pasted ${cut === 1 ? 'was' : 'were'} left out.`;
+    n.hidden = false;
+    say(n.textContent);
+    pasting = f; setTimeout(() => { pasting = null; }, 0); // the paste's own input event keeps it
+  }, true);
+  document.addEventListener('input', (e) => {
+    const n = notes.get(e.target);
+    if (n && e.target !== pasting) { n.hidden = true; n.textContent = ''; }
+  }, true);
 })();

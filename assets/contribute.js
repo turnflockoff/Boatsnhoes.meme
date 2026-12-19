@@ -116,10 +116,20 @@
   function reportProblem(text) {
     const found = findPersonal(text);
     if (found.length) return `This output still shows ${found.join(', ')}. Press "Remove them" or delete them before sending.`;
-    if (text.length > REPORT_MAX) return `This output is ${text.length.toLocaleString('en-US')} characters; the limit is 12,000. Keep the GPU and Vulkan parts.`;
+    if (text.length > REPORT_MAX) {
+      const over = text.length - REPORT_MAX;
+      return `This output is ${text.length.toLocaleString('en-US')} characters; the limit is 12,000, `
+        + `so ${over.toLocaleString('en-US')} ${over === 1 ? 'has' : 'have'} to go. Keep the GPU and Vulkan parts.`;
+    }
     return '';
   }
   const field = $('#reportfield'), status = $('#report-status'), scrub = $('#report-scrub');
+  // paste-limit-v1: with `maxlength` in place the browser kept only the first 12,000
+  // characters of a longer paste and said nothing, so the end of the output (often the
+  // project probe's JSON) was lost and the form sent the rest. With this script running,
+  // the field keeps the whole paste and the check below names the size and blocks sending.
+  // Without the script, the page's own `maxlength` is still the limit.
+  field.removeAttribute('maxlength');
   function checkReport() {
     const problem = reportProblem(field.value);
     field.setCustomValidity(problem);

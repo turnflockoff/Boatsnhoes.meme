@@ -1244,6 +1244,16 @@ when the text really reached the clipboard, otherwise "Not copied", the text sel
 the page and a screen-reader announcement. `tests/test_page_controls.py` (Chromium parts
 skipped in CI).
 
+Pastes (0.5.232, `paste-fit-v1`): a `<textarea>` or text, search, url or tel `<input>`
+with `maxlength` fails unless some script on the page listens for `paste`
+(`addEventListener('paste'`; comments don't count). A browser keeps only what fits when
+someone pastes into such a field and drops the rest without a word. `/assets/nav.js`
+handles it: a note under the field says "This field holds up to N characters, so the last
+M you pasted were left out.", a screen reader hears it, and it goes on the next change.
+The GPU page's report field instead drops its `maxlength` once its script runs
+(`paste-limit-v1`), so the whole paste stays and the field's own check says how much has
+to go and blocks sending. `tests/test_paste_fit.py` (Chromium parts skipped in CI).
+
 Meme Lab captions (0.5.230, `text-fit-v1`, in `assets/meme-lab.js`, not a checker rule):
 every word typed is drawn. The Text size slider sets the largest size; a caption only gets
 smaller when it wouldn't fit in 90% of the width and its own 44% of the height (so top and
