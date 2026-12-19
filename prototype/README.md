@@ -1244,6 +1244,15 @@ when the text really reached the clipboard, otherwise "Not copied", the text sel
 the page and a screen-reader announcement. `tests/test_page_controls.py` (Chromium parts
 skipped in CI).
 
+Meme Lab captions (0.5.230, `text-fit-v1`, in `assets/meme-lab.js`, not a checker rule):
+every word typed is drawn. The Text size slider sets the largest size; a caption only gets
+smaller when it wouldn't fit in 90% of the width and its own 44% of the height (so top and
+bottom never meet); a word too wide for a line first shrinks to 60% of the chosen size and
+only then breaks. The preview's screen-reader label says what is drawn, and the status
+line says once when the text had to get smaller. A slower, older "Your picture" choice can
+no longer replace a newer one. `tests/test_meme_text.py` runs the page's real script under
+Node with a stand-in canvas (CI runs it) and the real page in Chromium (skipped in CI).
+
 The homepage is the owner's approved design, so its findings are **notes**, not failures
 (`--owner-page`, default `index.html`). Exit 0 = no failures, 1 = something failed, 2 =
 usage error. Limits: no real screen reader, no wording checks, and selectors beyond simple
