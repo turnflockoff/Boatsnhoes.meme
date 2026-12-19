@@ -2954,6 +2954,25 @@ A missing `vuln-exceptions.json` still means "no exceptions"; a folder or anythi
 
 **Limits:** this makes the two files read the same way by people and by the checker. Whether an exception or a license entry is *right* is still for the reviewer. POSIX for the pipe tests. Nothing ran on a GPU.
 
+## Vulkan manifests read the way the loader reads them (0.5.227, `loader-json-v1`)
+
+Code audit, hundred-and-thirty-first pass. `gpu-files-v1`, `gpu-home-v1` and `gpu-settings-v1` check every Vulkan driver manifest, layer manifest and loader settings file llama-cli's loader would open, and the library each one names. They read those files with Python's `json.loads`, but **the Vulkan loader reads them with its own JSON reader (cJSON), and the two disagree**:
+
+- **A key written twice.** Python keeps the last copy; the loader keeps the first. Shown on 0.5.226 on this machine with the real loader (libvulkan 1.3.275) and a stand-in llama-cli: a driver manifest of the owner's own, in a safe folder, with `"library_path": "/tmp/.../shared/libvk_fast.so"` above `"library_path": "libvulkan_radeon.so"` (a new line pasted above the old one instead of replacing it). `gpu_files.problems` said `[]`; `llm_runner.run` started llama-cli; the loader opened the first library, planted by another account in the shared folder, and its code wrote the hidden-test prompt to a file.
+- **Case.** Since 2024 the loader (from its source) matches keys without regard to ASCII case, so `"Path"` is `"path"` and `"Layers"` is `"layers"`. A settings file entry written `"Path": "/tmp/shared/layer.json"` was skipped by the check (it looked for `"path"`) and would be loaded by a newer loader. (1.3.275 still matched case exactly, so this part is from the source, not a run.)
+- **`\u0000`.** 1.3.275 drops it; newer loaders end the text there. Either way `"library_path\u0000old"` is not the key Python sees.
+- **Keys after a lone `"layer"`.** In a manifest with one `"layer"` (no `"layers"` list), the loader reads `"layer"` *and every key after it* as layers, whatever their names. The check looked only at `"layer"`.
+
+Now every one of those files goes through one reader: a key that appears twice in one object, with ASCII letters compared without regard to case, is refused; a `\u0000` or a lone `\ud800`-`\udfff` escape in any key or text is refused; keys are then looked up without regard to case; and in a single-`"layer"` manifest every object after `"layer"` that names a `library_path` is checked as a layer too. Letters outside A-Z are not folded (the loader's `tolower` doesn't either). The message names the file and the key, cleaned and cut to 40 characters:
+
+```
+gpu-files-v1: the Vulkan driver manifest (.../icd/radeon_icd.json): the key "library_path" appears twice in one object; the Vulkan loader uses the first copy and this check would read the last, so keep only the one you mean (loader-json-v1)
+```
+
+**Proof:** `tests/test_loader_json.py`, 24 tests through the real `gpu_files.problems`, `home_problems`, `settings_problems` and `llm_runner.run`, 2 of them with the real Vulkan loader and a compiled planted library (skipped without libvulkan and a C compiler): one shows the loader really opens the first copy, the other that the run is now refused before llama-cli starts and nothing is written. **18 fail on 0.5.226** (honest note: 2 of those fail on wording only, a `\u0000` inside a library path and a lower-case `"icd"` section, which 0.5.226 already refused with a vaguer reason). The 6 that pass guard what must stay the same. 15 deliberate breaks of the fix (no case folding, Python's full `lower()`, last copy kept, keys or values or `\u0000` or half characters let through, keys kept as written, no followers of `"layer"`, followers read even beside `"layers"`, followers without a library, names not cleaned or not cut, either file type back on plain `json.loads`): **15 of 15 caught** on the first round.
+
+**Limits:** this makes the check and the loader read the same file the same way; it doesn't re-check root's own system manifests (see `gpu-files-v1`). The case rule follows the loader's current source; only 1.3.275 ran here. Nothing ran on a GPU.
+
 ## Relative paths to llama-cli and the model (0.5.163, `run-paths-v1`)
 
 Code audit, eighty-ninth pass. llama-cli is started inside a private temporary folder (so the prompt file can be private, `llm-run-v1`), but the worker handed it `LLAMA_CLI` and `MODEL_DIR/<file>` exactly as they were set. A relative path is read from the folder a program runs in, so inside the temporary folder it pointed at nothing. Shown on 0.5.162 with a fake llama-cli that, like the real one, has to open the model it is given:
