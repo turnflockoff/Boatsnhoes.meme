@@ -357,7 +357,7 @@ Tested in software only. Second pass of the "code audit" item, the other side of
 
 - **Size:** a reply over `MAX_RESPONSE_BYTES` (8 MiB; the biggest honest reply, a job at the coordinator's highest body setting, is about 4 MiB) is refused before reading if it says its size, otherwise the moment it passes the limit.
 - **No compressed replies:** the worker asks for `Accept-Encoding: identity` and refuses any `Content-Encoding`, because 50 KB of gzip can unpack to 50 MB (or 1 MB to 1 GB).
-- **Time:** the whole reply must arrive within 60 s. httpx's own timeout is per read, so a server sending one byte every few seconds could otherwise hold the worker for ever.
+- **Time:** the whole reply must arrive within 60 s. httpx's own timeout is per read, so a server sending one byte every few seconds could otherwise hold the worker for ever. *(Until 0.5.221 this only covered the body: connecting and waiting for the headers had no deadline. Fixed by `reply-deadline-v1`, see the next section.)*
 - **JSON:** nesting deeper than 32, `NaN`/`Infinity`, numbers over 4,300 digits, invalid UTF-8 or anything not a JSON object on a `2xx` is a plain refusal. An error reply with a junk body is just an error.
 - **Printing:** every piece of text from the coordinator goes through `say()`: control characters (`ESC` starts colour, cursor, screen-clear and window-title codes), invisible and right-to-left marks and line breaks become `?`, cut to 200 characters.
 - **Shapes:** the worker key must be exactly `bnhw_` + 32-128 URL-safe characters before it is saved (a bad one: nothing saved); a job id must be 1-80 of `A-Z a-z 0-9 _ -` before it goes into the submit URL, even on a correctly signed job; `expires_at` must be a whole number; `check_manifest` raises `ManifestError`, never a crash, for any malformed job.
@@ -365,6 +365,25 @@ Tested in software only. Second pass of the "code audit" item, the other side of
 - **Back-off:** after a refused job the worker waits 5, 10, 20, 40, then 60 s each time (reset after a job runs), so a broken or hostile coordinator can't make it spin.
 - **Tests** (`tests/test_worker_guard.py`, 103): 16 hostile replies (HTML, 200,000 `[`, `NaN`, 6,000 digits, bad bytes, lists, terminal codes in every field, wrong types, 12.5 MB without a size, gzip, `403`/`500`/`422`/`503` with terminal codes) against each worker step (pinning the coordinator key, enrolling, claiming); every field of a signed job replaced with 15 hostile values; must stop cleanly or carry on, never crash, never print a control character, never pin, save or run anything hostile. Also checked against a real hostile HTTP server on a socket: an endless body was cut at 8 MiB, a declared 5 GiB body refused before reading, a gzip bomb refused, a one-byte-every-0.5 s drip given up at the deadline.
 - 21 deliberate breakages of the guards; 20 caught. The one that slipped past is printing the submit reply without `say()`: Python already escapes control characters when it prints a whole dict, so it's a second layer there (see BUILD-LOG 0.5.53).
+
+## Implemented: the reply deadline covers connecting and the headers too (0.5.221, `reply-deadline-v1`)
+
+Tested in software only (real sockets on 127.0.0.1). Code audit, hundred-and-twenty-fifth pass: after `fetch-deadline-v1` (site checker, 0.5.218) and `pypi-fetch-v1` (vulnerability check, 0.5.220), every other place that waits for a web reply was checked for the same "timeout is per read, not per reply" mistake. Three had it:
+
+- **The worker** (`worker_guard.request_json`) promised a whole reply within 60 s but only looked at the clock while reading the *body*. Waiting for the *headers* had no deadline. **Shown on 0.5.220:** headers sent one byte every 0.2 s held a request with a 1 s deadline for 8 s, until the test server gave up. With the worker's real settings (10 s per read, 60 s deadline), one header byte every 9 s could hold a worker for about 40 hours (h11 accepts 16 KiB of unfinished headers): no jobs taken, nothing printed. A coordinator, a stalled proxy or anyone in the middle of the connection could do it.
+- **The operator tools** (`OperatorClient`: `challenge_pool`, `submit`, `rehearsal`) share that reader, so the same.
+- **The model download** (60 s per read, 3600 s deadline) had the header gap too, and only looked at the clock after each whole 1 MiB block, so a body dripping one byte every 59 s also slipped past its deadline.
+
+Now (`app/http_deadline.py`): `guard(client)` wraps httpx's network layer for every transport the client has (its own and any proxy one from the environment), and `within(seconds)` sets the deadline for the requests inside it. Every connect, TLS handshake, read and write then waits at most the time left, and kept-alive (reused) connections are covered too, because the limit sits on the connection itself. Outside `within`, nothing changes.
+
+- Worker: no headers in time is "no reply from the coordinator within 60 s", treated like any unreachable coordinator (it backs off and asks again). A body that is too slow is still "reply too slow (over 60 s)" and stops the worker, as before.
+- Operator tools: running out raises httpx's own timeout error, which the tools already treat as lost contact.
+- Model download: "download took longer than N seconds; stopped (use --deadline-minutes for a slow connection)", with nothing left behind.
+- If a future httpx or httpcore release no longer looks the way the wrapper expects, the worker stops with one line (`Stopped: ... reply-deadline-v1 ...`) rather than run without the deadline.
+
+**Tests:** `tests/test_reply_deadline.py` (26): dripping headers, dripping body, a server that never answers, a connect that never completes (full listen queue), a TLS handshake that never comes, dripping headers over TLS, a reused connection, an honest slow-ish reply, three replies on one connection each getting their own deadline, the operator client, the model download (headers and body over TLS, an honest download, nothing left behind), proxies from the environment, refusing an unexpected httpx layout. **10 fail (or hang) on 0.5.220.** Deliberate breaks of the fix: see BUILD-LOG 0.5.221.
+
+**Limits:** the DNS lookup before connecting follows the system's own limits, as in the site checker. A request body is sent in one write; the worker's are small (a result), so this can't be drip-read for long.
 
 **Limits:** it protects the worker from replies, not from a coordinator that signs bad jobs with the real key (the coordinator is trusted; signature, pin and hash checks are unchanged). A server that dribbles its *headers* slowly is only bounded by httpx's per-read timeout. Plain http to this machine is still allowed, so anything else on that machine can read the key. Only `demo_worker.py` uses these guards; other tools that talk to the coordinator (`rehearsal`, `challenge_pool`) are run by the operator against their own coordinator.
 
@@ -957,7 +976,7 @@ Tested in software only; no model has been downloaded for real. Seventh pass of 
 
 ## Implemented: checking a release folder for planted code (0.5.57, `release-folder-v1`)
 
-Tested in software only. Sixth pass of the "code audit" item. The Stay Safe page tells people to run `python -m app.release verify release.json --signers signers.json --root .` on a download before running it, so the folder it checks is something a stranger handed over. Python runs more than `.py` files, and `verify` only looked for extra `.py`/`.pth` files and skipped `__pycache__`. Three planted files passed `verify` (it printed OK) and then **ran their code** when the worker started (`python demo_worker.py`):
+Tested in software only. Sixth pass of the "code audit" item. The Stay Safe page told people (until 0.5.235, see `signers-place-v1`) to run `app.release verify` with `--root .` on a download before running it, so the folder it checks is something a stranger handed over. Python runs more than `.py` files, and `verify` only looked for extra `.py`/`.pth` files and skipped `__pycache__`. Three planted files passed `verify` (it printed OK) and then **ran their code** when the worker started (`python demo_worker.py`):
 
 - **A sourceless `json.pyc` next to the code.** `python -m` puts the folder first on Python's search path, so a compiled `json.pyc` (or `hashlib.so`, or a `json/` folder holding only `__init__.pyc`) is imported instead of the standard library's `json`. `.pyc` files were skipped and `.so` files counted as harmless "extra files".
 - **A `__pycache__/worker.cpython-313.pyc` with other code inside.** Python trusts a cache file whose header carries the source's modification time and size, and runs it *instead of* the source. A download can set any time it likes. The signed, unchanged `worker.py` checked out fine; the cache beside it ran.
@@ -1066,6 +1085,26 @@ A version that was fine when it was locked can later turn out to have a security
 
 On GitHub, the `vuln-check` workflow runs it when the lock or exceptions change, every Monday, and by hand (**Actions > vuln-check > Run workflow**); a failed scheduled run emails the repository owner. It is a separate workflow so a newly published problem doesn't block unrelated pull requests.
 
+### How it asks PyPI (`pypi-fetch-v1`, 0.5.220)
+
+Code audit, hundred-and-twenty-fourth pass. The workflow runs this every Monday with nobody watching, so a slow or strange answer must not hang it or hide a problem. Shown on 0.5.219 with real local servers standing in for PyPI:
+
+- an answer whose headers came one byte every 0.25 s was accepted after 86 s, though the timeout was 20 s (httpx's timeout limits each single read, not the whole answer), and the workflow had no time limit, so GitHub's 6 hours applied;
+- a 298 KB compressed answer was unpacked to 300 MB and parsed (memory 620 MB to 1.4 GB); there was no size limit;
+- an answer nested 100,000 brackets deep crashed the run with a RecursionError, and a record with `"aliases": 5` with a TypeError: a traceback, no report;
+- `"vulnerabilities"` written twice, a real problem first and an empty list second, passed as "no known problems" (Python keeps the last copy), and so did a record without an id (it was skipped);
+- a redirect to another site was followed, and only then refused.
+
+Now:
+
+- every answer must arrive whole within 30 s (connecting, TLS, headers and body), through the site checker's watchdog (`fetch-deadline-v1`); a slow, cut-short or not-HTTP answer is retried once, then that package **fails** as "couldn't check";
+- no compression is asked for, a compressed answer is refused, and at most 8 MiB is read (the biggest real answer seen is 1.2 MB, `tensorflow` 1.0.0 with 758 records; this lock's biggest is 145 KB);
+- redirects are followed only to https on `pypi.org`, at most 3 times; another site is never asked;
+- the answer must be plain JSON (no key written twice, no NaN, at most 32 levels deep), and every record must have PyPI's shape (an id; `aliases` and `fixed_in` lists of text, at most 100; text or null elsewhere; at most 5,000 records). Anything else **fails** as "couldn't check", never passes;
+- all lookups together get 600 s; packages not asked by then fail as not checked. The workflow stops at 20 minutes.
+
+Real run against PyPI on 2026-12-18: 32 of 32 packages checked in 2 s, no known problems. Tests: `tests/test_pypi_fetch.py` (real sockets on 127.0.0.1), plus the fetcher tests in `tests/test_vuln_check.py`. **Limits:** this guards against a broken or slow answer, not a PyPI that lies; DNS lookups follow the system's own limits; and it trusts the machine's normal certificate list (no secret is sent).
+
 First run (2026-11-24) found one: `pytest` 8.4.2, CVE-2025-71176 (a local user on a shared Linux machine could interfere with pytest's temporary folders; fixed in 9.0.3). `pytest` is test-only, but it was raised to 9.2.0 anyway (`requirements.txt` now `pytest>=9.0.3,<10`); all tests pass on it. **Limits:** it only knows problems that have been found and published, so a pass means "nothing known today", not "safe". It checks the Python packages only, not llama.cpp, the GPU driver or the OS.
 
 ## Website checker (`site-check-v1`, `bnh-site-check/1`)
@@ -1085,6 +1124,58 @@ hidden folder answers 404, and the homepage's share image loads. Exit 0 = all go
 something failed, 2 = usage error. On GitHub: **Actions > site-check > Run workflow** runs the
 live check with one click; its JSON report appears on the run's summary page. Tested against a local server and a fake site; not yet run
 against boatsnhoes.meme from here (this sandbox can't reach it).
+
+### Links to other sites (0.5.215, `outbound-links-v1`)
+
+Tested in software only. `static` (so CI, on every push) now also looks at every `<a href>`
+that leaves the site, and fails when:
+
+- it is plain `http://` (visitors would leave over an unencrypted connection);
+- it opens a new tab (`target="_blank"`) without `rel="noopener"` or `"noreferrer"`;
+- it points into this project's GitHub repo (`github.com/turnflockoff/boatsnhoes.meme`, any
+  capitals) at `blob/main/<file>`, `raw/main/<file>` or `tree/main/<folder>` and that file or
+  folder is not in the repo, e.g. a doc was moved or renamed. A link naming another branch
+  is a note (it may break once that branch is deleted); other repos aren't checked.
+
+`live --outbound` asks each other-site address once (plain GET, redirects not followed):
+2xx or a redirect passes, 404/410 fails, anything else (403, 429, 5xx, no answer) is a note,
+because many sites turn robots away. At most 60 addresses per run. The weekly `site-check`
+workflow now runs with `--outbound`. Links a page's script builds while it runs aren't seen.
+
+    python -m app.site_check live --url https://boatsnhoes.meme --outbound
+
+Today's pages link to 8 other addresses, 5 of them into this repo; all pass `static`.
+Not run from here against the real sites (this sandbox can't reach them); the next Monday run
+of the workflow will be the first.
+
+### Whole-answer deadline (0.5.218, `fetch-deadline-v1`)
+
+Code audit, hundred-and-twenty-second pass. `live` talks to the live site and, with
+`--outbound`, to every site the pages link to, none of which this project controls. Shown on
+0.5.217 with a real server on this machine:
+
+- urllib's `timeout` limits **each single read**, not the answer. Headers sent one byte every
+  0.5 s held `fetch_url(..., timeout=2)` for 18.5 s, a dripping body for as long as it dripped.
+  At the real 15 s and 2 MB cap that is hours, and the workflow had no `timeout-minutes`, so
+  GitHub's 6-hour default applied.
+- An answer that isn't HTTP (`HELLO`), with 101 headers, or with a 70,000-byte header line
+  raised `http.client` errors that nothing caught: one odd linked site **crashed the whole run**
+  with a traceback and wrote no report.
+- A body that stopped before its `Content-Length` came back as a normal 200.
+
+Now each request has `WHOLE_ANSWER_SECONDS` (30 s) from connecting to the last byte, plain or
+TLS, handshake included: a timer shuts the socket from outside, which ends whatever read is
+waiting (it keeps a duplicate of the socket, since the TLS wrap detaches the first one). Bad
+answers are one `FetchError` line, a note for an outbound site and a failure for the site
+itself; a 2xx cut short is refused; non-2xx bodies are never read (status and headers decide).
+The outbound pass stops after `OUTBOUND_BUDGET_SECONDS` (600 s) and lists the addresses it
+didn't ask (`not_asked` in the JSON). The workflow job stops at 30 minutes. Still standard
+library only (a test checks), because the workflow installs nothing.
+
+Tests: `tests/test_fetch_deadline.py`, 19 tests with real sockets and a TLS certificate made in
+the test; 16 fail on 0.5.217 (the drip tests never return there). 15 of 15 deliberate breaks
+caught. **Limits:** the name lookup (DNS) happens before the watch starts and follows the
+system's own limits; nothing here was run against the real sites.
 
 ### Netlify form wiring (0.5.111, `netlify-forms-v1`)
 
@@ -1133,6 +1224,45 @@ on the page, such as script-made content, are compared with the page background)
 outline at least 3:1, no `outline: none` without a replacement, and a
 `prefers-reduced-motion` rule whenever anything animates. Colours it can't read are notes.
 
+Scripts (0.5.228, `motion-js-v1`): it also reads each page's local `<script src>` files and
+inline `<script>` blocks. A script that scrolls with `behavior: 'smooth'` (or sets
+`scrollBehavior = 'smooth'`) overrides the stylesheet's reduced-motion rule, so that same
+statement must ask `matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' :
+'smooth'` itself; the answers written the wrong way round fail too. It reads text, one line
+at a time: a check kept in a variable on another line, or a call split over lines, fails
+on purpose (the one-line form always passes). Comment lines are skipped; a script that
+isn't a local file is a note. Before 0.5.228 the GPU page's "Add to the form" button glided
+down the page for visitors who had asked for less motion; `tests/test_motion_js.py` shows
+the fix in Chromium when Playwright is installed (skipped in CI, which has no browser).
+
+Menus (0.5.229, `menu-keys-v1`): a button with `aria-expanded` that a page script opens
+(the script names the button's id, or the id its `aria-controls` points at) fails unless
+some script on the page handles the `'Escape'` key; comments don't count. The subpages
+share `/assets/nav.js`, which closes the menu on Escape (focus back on Menu) and when
+keyboard focus leaves it, and runs the Copy buttons (`copy-buttons-v1`): "Copied ✓" only
+when the text really reached the clipboard, otherwise "Not copied", the text selected on
+the page and a screen-reader announcement. `tests/test_page_controls.py` (Chromium parts
+skipped in CI).
+
+Pastes (0.5.232, `paste-fit-v1`): a `<textarea>` or text, search, url or tel `<input>`
+with `maxlength` fails unless some script on the page listens for `paste`
+(`addEventListener('paste'`; comments don't count). A browser keeps only what fits when
+someone pastes into such a field and drops the rest without a word. `/assets/nav.js`
+handles it: a note under the field says "This field holds up to N characters, so the last
+M you pasted were left out.", a screen reader hears it, and it goes on the next change.
+The GPU page's report field instead drops its `maxlength` once its script runs
+(`paste-limit-v1`), so the whole paste stays and the field's own check says how much has
+to go and blocks sending. `tests/test_paste_fit.py` (Chromium parts skipped in CI).
+
+Meme Lab captions (0.5.230, `text-fit-v1`, in `assets/meme-lab.js`, not a checker rule):
+every word typed is drawn. The Text size slider sets the largest size; a caption only gets
+smaller when it wouldn't fit in 90% of the width and its own 44% of the height (so top and
+bottom never meet); a word too wide for a line first shrinks to 60% of the chosen size and
+only then breaks. The preview's screen-reader label says what is drawn, and the status
+line says once when the text had to get smaller. A slower, older "Your picture" choice can
+no longer replace a newer one. `tests/test_meme_text.py` runs the page's real script under
+Node with a stand-in canvas (CI runs it) and the real page in Chromium (skipped in CI).
+
 The homepage is the owner's approved design, so its findings are **notes**, not failures
 (`--owner-page`, default `index.html`). Exit 0 = no failures, 1 = something failed, 2 =
 usage error. Limits: no real screen reader, no wording checks, and selectors beyond simple
@@ -1166,10 +1296,11 @@ miner here"), or one stolen key is enough to push a bad release. A release only 
 at least `threshold` (minimum 2) **different** people from a pinned signer list have each
 signed it with their own Ed25519 key.
 
+    # once, in prototype/: python3 -m venv .venv && .venv/bin/pip install --require-hashes -r requirements.lock && . .venv/bin/activate
     python -m app.release keygen --out ~/bnh-private/release-signer.key --name alice   # each signer, once
     python -m app.release make --root . --version 0.5.49 --out ../release/release.json  # from a clean checkout
     python -m app.release sign ../release/release.json --key ~/bnh-private/release-signer.key --name alice
-    python -m app.release verify ../release/release.json --signers release-signers.json --root . [--not-older-than 0.5.48] [--json]
+    python -m app.release verify ../release/release.json --signers ../release-signers.json --root . [--not-older-than 0.5.48] [--json]
 
 - `make` lists every file **git tracks** under `--root` with its sha256 and size
   (`bnh-release/1`, sorted, with the source commit) and writes a plain `SHA256SUMS` next to
@@ -1210,6 +1341,135 @@ signed it with their own Ed25519 key.
 code is safe or that a signer's computer was clean. It checks Python files the worker runs,
 not llama.cpp, model files (those have `model_registry` pins) or the OS. No real signer keys
 exist yet and no release has been signed: choosing the signers is an owner step.
+
+## A download can't vouch for itself (0.5.235, `signers-place-v1`)
+
+Code audit, hundred-and-thirty-second pass: **the Stay Safe page's download check.** Until
+0.5.234 the page said to run `app.release verify release.json --signers signers.json --root .`
+inside the download. Two holes, both shown in `tests/test_signers_place.py`:
+
+1. That runs the **download's own checker**. A two-line fake `app/release.py` that prints
+   "OK: enough different signers signed exactly these files" passed, run the page's way.
+2. The page never said where `signers.json` comes from, so the one in the download was the
+   obvious pick. A fake copy can list its own two keys, sign itself with them, and pass even
+   the real checker.
+
+**Now:** the repo keeps the signer list as `release-signers.json` at its **top level**, outside
+`prototype/`, so `release make --root .` (run in `prototype/`) never puts it in a release.
+`verify` fails when the signer list is inside `--root` or in the manifest's folder ("came with
+the release ... Use release-signers.json from your own copy of the GitHub repo"), judging both
+the path as given and where its links lead, and comparing folders, not text (`prototype-keys/`
+is not inside `prototype/`). When the checker itself runs from inside `--root` it adds a note
+(normal in your own checkout; a nudge for anyone checking a download that way). The report
+gets `place_rule`. The page now says:
+
+    python -m app.release verify <download>/release.json --signers ../release-signers.json --root <download>/prototype
+
+run from `prototype/` in your own clone, never with a checker or signer list from the download.
+
+**Limits:** code can't make a fake checker refuse itself; only running your own copy does that,
+so the page's words carry this part. Your own clone is only as good as where you cloned it
+from (the page names the one GitHub address). No signer keys exist yet and no release has been
+signed. 16 tests (12 fail on 0.5.234); 14 of 14 deliberate breaks caught. Software only.
+
+## The rig tools and the probe run on a plain `python3` (0.5.236, `bare-python-v1`)
+
+Code audit, hundred-and-thirty-third pass: **the first commands on a GPU machine, run the way
+the docs say.** /contribute gives volunteers `python3 -m app.gpu_probe_cli` straight after
+`git clone`, and USER_TODO's Phase 3 steps give the owner `hw_inventory`, `gpu_sensors`,
+`gpu_run` and `phase3_check` on the rig with no venv or `pip install` before them. Tried on
+0.5.235 with Ubuntu 24.04's own Python 3.12 and nothing installed:
+
+| Tool | On 0.5.235 | Why |
+|---|---|---|
+| `gpu_probe_cli`, `hw_inventory`, `gpu_sensors` | worked | standard library only |
+| `gpu_run` | `No module named 'httpx'`, then `'dotenv'` | `card_lock` -> `secret_file` -> `worker_guard` for `say`; `settings_names` for `looks_secret` |
+| `phase3_check` | `No module named 'fastapi'`, then `'httpx'` | `json_file` -> `input_limits` (the web middleware) for the bracket counter; `worker_guard` for `say` |
+
+And on Python 3.8 to 3.10 (Ubuntu 20.04/22.04, Debian 11) `gpu_run` died with a traceback
+about `datetime.UTC`.
+
+**Now:** the bracket counter and `finite_float` live in `app/json_limits.py` (standard library
+only; `input_limits` and `worker_guard` re-export them), `secret_file`, `json_file` and
+`phase3_check` take `say` from `app/screen.py`, and `settings_names` imports python-dotenv only
+inside `check()`, which `gpu_run` never calls. `gpu_run` answers an older Python with one line
+and exit 2: `python3 -m app.gpu_run needs Python 3.11 or newer; this is Python 3.10.20.
+Ubuntu 24.04's python3 is 3.12. Nothing was run.` The probe, `hw_inventory`, `gpu_sensors` and
+`phase3_check` run on 3.8 and newer. USER_TODO, the roadmap and this README write the five as
+`python3 -m`: Ubuntu has no `python` command outside a venv.
+
+**Tests** (`tests/test_bare_python.py`, 28): every module each tool can import, followed through
+the package, has only standard-library imports at module level (python-dotenv inside
+`settings_names.check()` is the one allowed function-level exception); the probe and three rig
+tools still parse as Python 3.8, and so does `gpu_run`, with its check before `datetime.UTC`;
+the check itself is cut from the file and run with a pretend 3.8, 3.10, 3.11 and 3.12; `--help`
+and a real run of all five under `python -S` (no site-packages, like a fresh machine), after
+checking that mode really can't import httpx, FastAPI or python-dotenv; and USER_TODO writes
+them as `python3`. Where other Pythons are installed (not in CI), all five run on each: done here
+on 3.8, 3.9, 3.10, 3.12, 3.13 and 3.14. **17 fail on 0.5.235** (11 of the 22 CI runs). 13 of 13
+deliberate breaks caught here; in CI 11, since two (a 3.11-only call, a 3.9-only string method)
+only show on an older Python.
+
+**Limits:** no GPU, so the real runs record "no cards"; `vulkaninfo` was a stand-in script on
+this machine. The worker and coordinator still need the venv from the Quick start.
+
+## A tool started without the packages says how to get them (0.5.237, `missing-packages-v1`)
+
+Code audit, hundred-and-thirty-fourth pass: **every other tool, run the same way.** Last pass
+made five tools run on a bare `python3`. Running all 35 `python -m app.<tool>` commands and
+`demo_worker.py` the way a fresh clone does (`python -S`, no installed packages) on 0.5.236:
+16 worked, **19 stopped with a Python traceback** ending in `ModuleNotFoundError: No module
+named 'packaging'` (or `'dotenv'`, `'httpx'`, `'httpcore'`, `'cryptography'`, `'yaml'`), and so
+did the worker. Two of them are run by people with no venv on purpose: `release verify`, which
+the Stay Safe page asks anyone checking a download to run from their own clone, and `release
+keygen`, which USER_TODO asks the second release signer to run on their own computer. Neither
+page had an install step, and a traceback is exactly what a broken or fake download looks like.
+
+**Now:** `app/__init__.py` installs a small `sys.excepthook` (`app/missing_packages.py`,
+standard library only, parses as Python 3.8). When a `ModuleNotFoundError` reaches the top of
+one of this project's programs and the missing module comes from a package in
+`requirements.lock`, it prints instead:
+
+    python -m app.release can't run here: the package packaging isn't installed for this Python (/usr/bin/python3.12).
+    Install the project's pinned packages once, from the prototype folder (each file is checked against its sha256 in requirements.lock):
+        python3 -m venv .venv
+        .venv/bin/pip install --require-hashes -r requirements.lock
+    then run it with .venv/bin/python instead of python3 (or run '. .venv/bin/activate' first).
+    Nothing was run: it stopped while loading its code.
+    [missing-packages-v1]
+
+Inside a venv it names that venv's own `pip`; under `-S` it says `-S` hides installed packages.
+The last line says whether the tool had started: "Nothing was run" only when every frame of
+this project's code was still a module body; otherwise "It stopped partway, the first time it
+needed X; what it printed above is all it did" (`ledger_format --help` is the one that gets
+this today). Exit code stays Python's 1. Everything else keeps the normal traceback: other
+errors, a missing standard-library module (a Python built without `_sqlite3`), a missing
+module of this project (a real bug), and any program that merely imports `app`.
+`demo_worker.py` imports `app` before httpx so the worker explains too. The Stay Safe page
+(under step 2), USER_TODO's signer step and the signed-releases section above now give the
+two install commands first.
+
+**Tests** (`tests/test_missing_packages.py`, 74 in all, 35 of them one per tool): every tool
+under `python -S` either runs or prints the message, never a traceback (after checking `-S`
+really hides httpx); five that need packages really get the message; `release verify` written
+as the Stay Safe page writes it; the worker; the bare tools still run bare; a plain `-c` program
+importing `app` keeps its traceback; a venv made without packages is told its own `pip`;
+in-process: package names that differ (`python-dotenv`, `pyyaml`), "partway" from a function,
+the standard-library, own-module, non-locked, non-`ModuleNotFoundError` and other-program
+cases stay out of the way, a hook set before `app` still gets other errors, a broken helper
+never hides the real error, an unreadable or oversized lock file means no message; and the
+lock and code agree: every installed locked package imports under the name the table gives
+it, and every outside import in `app/` and `demo_worker.py` is in the table. **28 fail on
+0.5.236** with the helper file present but not wired in (all of them without it). 13
+deliberate breaks of the fix, **13 of 13 caught** after three tests were added for the three
+the first round missed (the standard-library rule hidden behind the lock file, the size cap,
+and keeping the previous hook). Also run on Python 3.8: the bare tools still run, `release`
+gets the message.
+
+**Limits:** it explains, it doesn't install: `pip` still needs the network and Python's venv
+module (`apt install python3-venv` on some Ubuntu images, which the message doesn't mention).
+A package missing from `requirements.lock` itself (a new import nobody locked) still shows
+the traceback; a test fails first. No GPU involved.
 
 ## Tests
 
@@ -1257,15 +1517,17 @@ A GitHub Actions workflow runs these tests on pushes and pull requests affecting
 
 ## GPU diagnostic
 
+This probe and the four rig tools below (`hw_inventory`, `gpu_sensors`, `gpu_run`, `phase3_check`) need **nothing installed**: Ubuntu's own `python3`, straight after `git clone` (`bare-python-v1`, see below). The probe, `hw_inventory`, `gpu_sensors` and `phase3_check` also run on Python 3.8 to 3.10 (Ubuntu 20.04/22.04, Debian 11); `gpu_run` needs 3.11 or newer and says so in one line on older ones.
+
 From the prototype directory:
 
-    python -m app.gpu_probe_cli
+    python3 -m app.gpu_probe_cli
 
 This checks whether `vulkaninfo --summary` can run. Device enumeration is not proof that AI inference works. Since 0.5.77 (`probe-redact-v1`) it runs `vulkaninfo` like the inventory tool below (allow-listed, no shell, a bare environment, so layers from your home folder aren't loaded) and replaces your host name, user name (and the sudo caller's), home-folder names and device UUIDs with `[host]`, `[user]` and `[uuid]` before printing, because people paste this output into the public tester form.
 
 For the full rig inventory (Phase 3 step one), run on the Ubuntu machine with the cards:
 
-    python -m app.hw_inventory --out inventory.json
+    python3 -m app.hw_inventory --out inventory.json
 
 It reads `/etc/os-release`, runs only `uname -r`, `lspci -nnk` and `vulkaninfo --summary` (an allowlist, no shell, no sudo, nothing installed), lists `/dev/dri`, and writes a versioned JSON report (`bnh-hw-inventory/1`; host name, user name, home-folder names and UUIDs redacted) with plain-language findings:
 
@@ -1279,8 +1541,8 @@ Hostname, username and UUIDs are replaced with `[host]`, `[user]` and `[uuid]`. 
 
 While a test runs on one card, record how hot, busy and full it gets:
 
-    python -m app.gpu_sensors                                   # one snapshot of every card
-    python -m app.gpu_sensors --card card1 --samples 120 --interval 1 --out gpu1-run1-sensors.json
+    python3 -m app.gpu_sensors                                   # one snapshot of every card
+    python3 -m app.gpu_sensors --card card1 --samples 120 --interval 1 --out gpu1-run1-sensors.json
 
 It only **reads** the files the amdgpu driver already publishes under `/sys/class/drm/cardN/device` (`mem_info_vram_*`, `gpu_busy_percent`, `pp_dpm_sclk`/`pp_dpm_mclk`) and its `hwmon` folder (`temp1_*`, `power1_average` or `power1_input`, `power1_cap`, `fan1_input`). No commands, no sudo, never writes to sysfs (no overclocking, fan or power changes), never reads serial numbers or `unique_id`. Connectors (`card0-DP-1`) and render nodes are skipped.
 
@@ -1290,7 +1552,7 @@ The JSON report (`bnh-gpu-sensors/1`) has each card's PCI slot (to match the inv
 
 When you're ready for the first smoke test, run it through the run recorder instead of on its own:
 
-    python -m app.gpu_run --card card1 --label "smoke test 1, gpu1" --out gpu1-run1.json \
+    python3 -m app.gpu_run --card card1 --label "smoke test 1, gpu1" --out gpu1-run1.json \
         --expect-file expected.txt -- ./llama-cli -m models/tiny.gguf -p "Hello" -n 16 --seed 1
 
 It refuses to start if `--out` already exists, if the command is `sudo`/`su`/`doas`/`pkexec`/`runuser`, if an `--env NAME=value` name looks like a secret (`TOKEN`, `SECRET`, `PASS`, `KEY`, `CODE`, ...; every `--env` value is saved in the report), or if `LD_PRELOAD` or `LD_AUDIT` is set (`run-env-v1`, 0.5.168: they load code the report can't hash; `unset` them first). Since 0.5.185 it also refuses when another account on the machine could change the program, a file an argument names, or the GPU driver files, Vulkan layers, loader settings, `.drirc` or shader cache the program would load: the worker's own checks (`record-files-v1`, see below). Since 0.5.186 the Mesa debugging settings only a recording passes (dump, log and trace files, shader replacement folders) are checked too: the folder or file each one names must be safe from other accounts (`record-paths-v1`, see below). Since 0.5.187, settings that make Mesa write in `/tmp` under a fixed or worked-out name (`RADV_DEBUG=pso_history`, `MESA_VK_TRACE`, ...) need the kernel's link protections on when `/tmp` is shared (`record-tmp-v1`, see below). Your shell's secret-looking variables (`OPERATOR_TOKEN`, `BNH_ENROLLMENT_CODE`, `HF_TOKEN`, ...) are held back from the test, and inherited settings that change what runs (`LD_LIBRARY_PATH`, `VK_*`, `GGML_*`, `RADV_*`, `PYTHON*`, ...) are recorded in `command.inherited_settings`. It then hashes the program and every argument that names an existing file (the model, a prompt file), takes one sensor reading of every card, runs your command (no shell, stdin closed, its own process group), reads every card again every `--interval` seconds (0.5-60, default 1) until it ends, stops it and anything it started after `--timeout` seconds (default 900) or on Ctrl-C, and takes one last reading.
@@ -1303,9 +1565,9 @@ It always says `"proves_inference": false`: one report is a record, and becomes 
 
 ## Phase 3 evidence check (`bnh-phase3-check/1`)
 
-Once the inventory and one `gpu_run` report per card exist, `python -m app.phase3_check` reads them (files only, no commands, no GPU needed) and walks the ten Track B items in `docs/ROADMAP.md`:
+Once the inventory and one `gpu_run` report per card exist, `python3 -m app.phase3_check` reads them (files only, no commands, no GPU needed) and walks the ten Track B items in `docs/ROADMAP.md`:
 
-    python -m app.phase3_check --inventory inventory.json gpu0-run1.json gpu1-run1.json --out phase3-check.json
+    python3 -m app.phase3_check --inventory inventory.json gpu0-run1.json gpu1-run1.json --out phase3-check.json
 
 Each item gets `evidenced`, `partial`, `missing` or `problem` with a one-line reason (wrong driver, CPU-only Vulkan, a render node your user can't open, counts that disagree between lspci, Vulkan and `/dev/dri`, cards that aren't PCI device `1002:67df`). A run only counts as a smoke test if it exited cleanly, matched a known-good answer (`--expect-file`/`--expect-sha256`), kept the card it was aimed at busy and no other card, the card is on `amdgpu`, and its PCI slot is one the inventory saw. Cards are matched by PCI slot, not by `cardN`, because names can change after a reboot. "Repeat on GPU 1" needs the same test (same program hash, same argument-file hashes, same expected answer) passing in a second slot; the command line itself may differ, since device flags do. Sensors and versions are never more than `partial`: stability and the runtime's own version (for llama.cpp, the commit) are yours to judge and write down.
 
@@ -1329,6 +1591,44 @@ Phase 4 asks for "nondeterministic-output tolerance rules". The coordinator alre
 - **Refuses (exit 2):** folders for different jobs or made with different model files, two folders with the same label, an answer file that doesn't match its recorded sha256 (edited or swapped), a record that says `proves_inference` isn't `false`, file names other than `run-NNN.txt`, and anything the safe JSON reader refuses (pipes, huge files, keys written twice). Exit 0 = at least two answers, all agreeing under the current rule, no failed runs; 1 = not yet.
 - **What it can't tell:** whether the card did the work (that is what `gpu_run` records), or whether an answer is *right*. Agreement on one machine says nothing about another machine's runtime build. `proves_inference` is always false.
 - **Tested with a fake llama-cli only** (`tests/test_repeat_check.py`, 54 tests); never run with a real model or on a GPU.
+
+## Did llama-cli really use the GPU? (0.5.213, `llm-device-v1`)
+
+llama.cpp doesn't stop when its GPU backend can't start. If the driver is too old for the CUDA version llama-cli was built with, or its library isn't found, it prints one line (`ggml_cuda_init: failed to initialize CUDA: ...`), registers no GPU, runs the whole model on the CPU and exits 0. The worker throws llama-cli's log away (it can repeat a hidden test's prompt), so an AI job, the repeat check and the Kaggle notebook would all "pass" on the CPU with nothing saying so.
+
+    python -m app.llm_device_check --llama-cli ./llama.cpp/build/bin/llama-cli \
+        --model ./models/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf --out device-check.json
+
+- Runs llama-cli **once, exactly as the worker does**: the same short environment (`llm_runner.child_env`), the same flags (`llm_runner.build_command`: `-ngl` from `LLM_GPU_LAYERS`, card from `LLM_VK_DEVICE`, context 2048, temperature 0), with a fixed harmless prompt (`Name one part of a boat.`, 8 tokens). This one time it keeps the log, in a private folder that is deleted afterwards.
+- Reads what llama.cpp itself says: `found N CUDA devices` or `failed to initialize CUDA: ...`, `offloaded 25/25 layers to GPU` (printed only when a GPU was registered), and which buffers hold the weights (`CUDA0` / `Vulkan0` are on a card; `CPU_Mapped`, `CUDA_Host`, `Vulkan_Host` are not).
+- Verdict: `gpu` (every layer offloaded and weights in a GPU buffer), `partial`, or `cpu`, with a plain reason and at most 24 matching log lines as evidence (never the whole log). Exit 0 = `gpu`; 1 = anything else or llama-cli failed; 2 = refused before running.
+- Refuses (exit 2), before anything runs: code other accounts can change (`code-before-rig-v1`), a llama-cli or model file they can change (`run-files-v1`), GPU driver files they can change (`gpu-files-v1`), a bad `LLM_*` setting, a missing file, an `--out` that already exists.
+- `hint`: the worker doesn't pass `LD_LIBRARY_PATH` to llama-cli (`llm-run-v1`, unchanged). On some cloud GPU containers the NVIDIA driver library is only found through it; when the verdict isn't `gpu` and `LD_LIBRARY_PATH` is set, the report says so. Running llama-cli by hand with your own shell would hide this, which is why the check uses the worker's environment.
+- Since 0.5.216 (`card-lock-v3`) it takes the **card lock** like a worker: `LLM_VK_DEVICE=N` locks card N, unset locks every card, `LLM_GPU_LAYERS=0` locks nothing. If a worker, a repeat check or a `gpu_run` recording is using the card, it stops with exit 2, naming the card and the process, and runs nothing. Stop the worker (or wait for its job) before checking that card. The report's `card_lock` says what was held.
+- **What it can't tell:** speed, whether answers are right, or anything about a card it wasn't run on. Tested with a stand-in llama-cli and log lines shaped like the pinned llama.cpp's (`tests/test_llm_device_check.py`, 22 tests, 10 of 10 deliberate breaks caught); never run with a real model or on a GPU.
+
+## Reading a Kaggle results block (0.5.214, `kaggle-results-v1`; v2 0.5.217; v3 0.5.219)
+
+The Kaggle notebook ends with one JSON block to copy and send back. Read by eye it is easy to over-read: a `FAILED` line sits among the `ok` ones, and `llama_bench` can show CUDA speeds even when `device_check` says the worker's own run fell back to the CPU (llama-bench runs with Kaggle's full environment; the worker doesn't).
+
+    python -m app.kaggle_results results.txt          # the copied text, saved to a file
+    python -m app.kaggle_results results-summary.json # or the file from Kaggle's Output panel
+    python -m app.kaggle_results results.txt --json   # the same verdict as JSON
+
+- Gives each of the notebook's 15 steps `ok`, `failed`, `missing` (the cell didn't run) or `problem` (the line contradicts what it should say: a llama.cpp commit other than the pinned `4762ad7316dc`, a CUDA toolkit newer than the driver tried first, `device_check` saying `cpu` or `partial`, a repeat check that ran anywhere but the GPU, an older notebook version).
+- Then four claims, each ticked only from the steps that back it: the test suite passes on Kaggle's Python; llama.cpp (pinned commit) builds with CUDA; the worker's own llama-cli used the GPU (`device_check` = `gpu`); the same AI job repeats on that GPU (repeat check ok **and** tagged `gpu` **and** the device check says `gpu`). A last line, never ticked: anything about the RX 470s, AMD drivers or Vulkan.
+- A block with the `copy from here` line but not `copy to here` was cut short while copying and is refused (exit 2) instead of being judged on half its steps. When the device check failed because the code from `main` doesn't have it yet, it says to merge the drafts pull request.
+- Read like other files from outside (`json-file-v1`): at most 1 MiB, strict UTF-8, no `NaN`, no key twice, depth 32; every field type-checked (a wrong shape is a `problem`, never a crash, and `false` is not `0`); every value printed through `say`. The code check comes first (`code-before-rig-v1`). Exit 0 = every step ok, 1 = not yet, 2 = can't read it.
+- **What it can't tell:** the block is pasted text; this finds failed steps, gaps and contradictions, not an edited block. 53 tests in `tests/test_kaggle_results.py` (two keep its constants and step list equal to the notebook's, so a new notebook step can't go unchecked); 12 of 14 deliberate breaks caught, the other 2 change nothing (a second guard behind the first).
+- **v2 (0.5.217, notebook v8):** `driver_cuda` is judged on the toolkit that really built llama-cli (`llama_built_with`), not the first one tried (when the first fails and one newer than the driver builds it, that's a `problem`; a build that doesn't name its toolkit, or names one not in the list, is too); `commit` must look like `git log --oneline` (an error from a failed clone is a `problem`); a model file kept from an earlier Run All and hash-checked again (`already here, hash matched, pinned`) is ok. The notebook side (`kaggle-rerun-v1`, `tests/test_kaggle_notebook.py`): a second Run All in the same Kaggle session no longer reads the previous run's repeat-check report, keeps an old copy of the project code, or fails on the old hardware report; see `kaggle/README.md`.
+- **v3 (0.5.219, `paste-repair-v1`): a block damaged on its way back.** The notebook prints plain ASCII (`json.dumps` escapes everything else), so any other character got in while copying. These map back to exactly one ASCII character and are undone, counted, and named at the top of the report: non-breaking and other unusual spaces, invisible characters (zero-width, soft hyphen, byte-order mark), curly double and single quotes, Unicode line breaks, an email reply's `> ` on every line, and a file saved as UTF-16 with its byte-order mark (Windows PowerShell's `>`). Anything else (an em dash for `--`, one-character `...`, French quotes with their added spaces, an accented letter) is refused with its line, column and character name; a value split over two lines (a chat app wrapping long lines) is refused as that. Both point to `results-summary.json` in Kaggle's Output panel, which never goes through a clipboard. Repairs happen before the steps are judged, so they can't change a verdict. 37 tests in `tests/test_kaggle_paste.py`, one of which checks the notebook still prints with `ensure_ascii` on.
+- **v4 (0.5.222, notebook v9, `kaggle-timeouts-v1`):** expects notebook v9, whose time limits are real. Every program runs in its own process group, so a step over its limit (or a manual Stop) ends everything it started, not just the shell (on v8 a hung `cmake --build` kept compiling through later cells, and the other side of `pytest | tail` or an orphaned llama-cli kept running); the step reads `FAILED: TimeoutError: stopped after N s, its time limit, with everything it started: ...`. Output that isn't UTF-8 no longer fails a step. `nvidia-smi` and `nvcc` in the build cell get 60 s each (none before; a stuck driver could hold Run All until Kaggle's session limit), and no card is a plain how-to instead of `IndexError`. The internet check and the Hugging Face file list must arrive whole within 30 and 60 s (urllib's timeout only limits each read), the list is read up to 2 MB and type-checked, and its sha256 is used only as exactly 64 lowercase hex characters because it goes into a shell command. 32 tests in `tests/test_kaggle_timeouts.py` run the real cells with stand-ins (real process groups, a dripping answer, a hung nvidia-smi); 27 fail on v8, and the 5 that pass guard what must stay the same.
+
+```
+Fixed copy damage before reading (the notebook prints plain ASCII, so each maps back to one character): 342 non-breaking or other unusual spaces, 114 curly double quotes, 45 email quote marks (>) at line starts
+
+Can't read it: line 12, column 21 of the JSON (counting from the line after 'copy from here') has U+2014 EM DASH; the notebook prints plain ASCII, so it was changed while copying and can't be undone safely. Copy the block again straight from Kaggle, or download results-summary.json from the notebook's Output panel and read that file instead
+```
 
 ## Tolerance rules have names (0.5.113, `agree-rule-v1`)
 
@@ -1932,6 +2232,18 @@ Now:
 **Proof:** `tests/test_card_lock_tools.py`, 19 tests; **16 fail on 0.5.149** (the other 3 check things that were already true: another card still runs, a CPU-only check takes no card, a stopped check leaves no lock). The fakes take the lock from their own process while they run, so the tests see what another program on the machine would. 14 deliberate breaks of the new code (unset locks nothing, CPU-only still locks, lock dropped before running, always card 0, busy card as a traceback, unsafe folder ignored, repeat-check record missing the lock, `gpu_run` locking only its own sysfs number, no lock, lock dropped before the test, `gpu_run` report missing the lock, the two old wordings): **14 of 14 caught.**
 
 **Limits:** the same as the card lock above (advisory, same machine and Linux account, no Windows). Nothing ran on a GPU.
+
+## The device check takes the card lock too (0.5.216, `card-lock-v3`)
+
+`python -m app.llm_device_check` (0.5.213) runs llama-cli once exactly like a worker, on the same card, but took no card lock. Shown on 0.5.215 by the new tests: with another process holding card 0, the device check started llama-cli on card 0 anyway, and a stand-in llama-cli that tried both cards from its own process found **both free**. On a 4 GB RX 470 that is a second copy of the model on a card a worker is using: the worker's AI job (maybe a hidden test, where a failure is a strike against an honest rig) or the check itself fails to load or crawls, and the check can report `cpu` or `partial` for a card that works.
+
+Now it follows the **worker's rule**, like `repeat_check collect`: `LLM_VK_DEVICE=N` locks card N, unset locks every card, `LLM_GPU_LAYERS=0` (CPU only) locks nothing. Taken after the file checks and before the private folder is made or llama-cli starts; held until llama-cli has ended (also after a timeout or Ctrl-C); its report says `"card_lock": {"rule": "card-lock-v3", "cards": "card 0"}` (or `"every card"`, or `"none (CPU only)"`). A busy card means `Refusing: another worker or rig tool (gpu_run, repeat_check collect, llm_device_check) on this machine is already using card 0 (process N, started ...). ... Nothing was run.` and exit **2**. The rule name in every tool's busy message and record is now `card-lock-v3`; nothing else about the lock changed.
+
+**What to do on the rig:** stop the worker on a card (or wait for its job to end) before running the device check on that card. The Kaggle notebook runs the device check and the repeat check one after the other, never together, so it is unaffected.
+
+**Proof:** `tests/test_card_lock_device.py`, 17 tests; **15 fail on 0.5.215** (the other 2 check that a hanging or interrupted check leaves no lock, already true when nothing was locked). 11 deliberate breaks of the new code (no lock, CPU-only still locks, unset locks only card 0, always card 0, lock dropped before llama-cli starts, busy card as a traceback, unsafe lock folder ignored, report missing the lock, lock freed only on success, old busy wording; and the lock taken after the private folder is made): **10 of 11 caught**; the 11th changes nothing anyone can see, because the private folder is removed on refusal either way.
+
+**Limits:** the same as the card lock above (advisory, same machine and Linux account, no Windows). Stand-in llama-cli only; nothing ran on a GPU.
 
 ## Busy messages name the right process (0.5.151, `holder-note-v1`)
 
@@ -2725,6 +3037,112 @@ Now only absolute PATH entries are searched, and a copy is used only when `run-f
 **Proof:** `tests/test_tool_path.py`, 19 tests; **18 fail on 0.5.163** (the other is a guard that a fake in a safe folder really runs, so "the planted one never ran" means something). They cover `.`, empty entries at the start, middle and end, a relative folder, a safe copy after a relative entry, the PATH the program receives, a folder or file others can write, a file another account owns (root-only test with the real `nobody` account), a sticky folder, a link to the system `uname`, the plain system folders, the inventory and probe reports, and the probe run as a real process from a folder holding a planted `vulkaninfo`. Broke the fix on purpose 9 ways: 9 of 9 caught (the first round caught 8; the findings test now requires the passed-over file's own path).
 
 **Limits:** this guards against other accounts and the folder you're standing in, not against root or anything already running as you. A copy in your own folder that you made writable only to yourself is trusted. Linux only, like the inventory. Nothing ran on a GPU.
+
+## How the rig tools run `lspci`, `vulkaninfo` and `uname` (0.5.223, `rig-commands-v1`)
+
+Code audit, hundred-and-twenty-seventh pass. 0.5.222 fixed "a time limit that stops only the shell" in the Kaggle notebook; this pass looked for the same mistake in the project's own code. The worker's llama-cli, `gpu_run` and the GPU-or-CPU device check already ran their programs in their own process group. `app.hw_inventory.run_command`, which the rig inventory (the first thing you run on the RX 470 rig) and the volunteer probe on /contribute use, did not: it was `subprocess.run(capture_output=True, text=True, timeout=20)`. Shown on 0.5.222 with honest-but-odd stand-ins for the three programs:
+
+- **One byte that isn't UTF-8 crashed the inventory.** A device or driver name with such a byte gave `UnicodeDecodeError` and no report at all.
+- **At the time limit only the program itself was stopped.** Anything it started kept running, and everything it had printed was thrown away (the report said `TimeoutExpired`).
+- **A program that finished was reported as timed out** when a child it left in the background still held its output: 20 s of waiting, output lost, the child left running.
+- **All output was held in memory before being cut.** A stand-in printing 400 MB took the tool to 1.1 GB to keep 20,000 characters.
+- **The cut kept the end of `lspci -nnk`.** The graphics cards are usually listed first (`01:00.0`), so on a board with many PCI devices (about 90 or more) the inventory would have said "lspci sees no AMD graphics card": false Phase 3 evidence.
+- **The program could read your terminal** (stdin wasn't closed), and **a program stuck in the kernel** after being killed (a hung GPU driver can do this) would have held the tool forever, because Python then waits with no limit.
+
+Now each command runs in its own process group with stdin closed. Each output stream is read as it arrives, up to 1 MiB (more stops the program: `printed more than 1024 KiB, so it was stopped`). When the program ends, or at its time limit, the whole group is stopped, and every wait after that is limited to 5 s, so nothing can hold the tool. Bytes that aren't UTF-8 become `�`. The whole stdout is parsed; the saved report still keeps 20,000 characters, now from the start, and a finding says when it trimmed. Anything that didn't finish cleanly has no exit code, so it never counts as a working command, and its finding reads `` `vulkaninfo --summary` didn't finish: stopped after 20 s, its time limit, with everything it started `` instead of `failed (exit None, TimeoutExpired)`. What it printed before being stopped is kept.
+
+**Proof:** `tests/test_rig_commands.py`, 18 tests with stand-in programs, checking through `/proc` that nothing they started is left running. **16 fail on 0.5.222** (6 of those because they lower the new limits, which don't exist there; the 400 MB flood was shown separately above). The 2 that pass guard what must stay the same: a normal command, and a failing one keeping its exit code and error text. Broke the fix on purpose 20 ways (strict decoding, no process group, killing only the program, no stop after a normal exit, unlimited waits, no cap, cap off by one, stdin left open, the tail kept again, Ctrl-C skipping the stop, ...): the first round caught 19; the miss (stdin left open) passed because pytest's own stdin is empty, so that test now puts typed text on stdin first. **20 of 20 caught.**
+
+**Limits:** a process that moves itself out of the group (`setsid`) and keeps the output open isn't stopped; the tool stops waiting for it after 5 s and marks the command as not finished. A program stuck in the kernel can't be stopped by anyone; the tool says so and moves on. `release make`'s `git` calls now run the same way (0.5.224, `release-git-run-v1`, next section). Linux only, like the inventory. Nothing ran on a GPU.
+
+## How `release make` runs git, and what it says when git fails (0.5.224, `release-git-run-v1`)
+
+Code audit, hundred-and-twenty-eighth pass. 0.5.223 ended with one place left where the project's own code started a program with plain `subprocess.run`: the `git` calls in `python -m app.release make`, the step a release signer runs before signing. Shown on 0.5.223:
+
+- **A hung git ended `make` with a traceback,** `subprocess.TimeoutExpired`, after 60 s, and only git itself was stopped: a stand-in git that left a child in the background left it running.
+- **A committed file whose name isn't UTF-8** (for example `caf\xe9.txt`, made on a machine set to Latin-1) **crashed `make`** with `UnicodeDecodeError` and a traceback.
+- **Every git failure read "is not inside a git checkout".** Also for a checkout that has no commits yet (fresh `git init`), and for a damaged one (a broken object file), so the signer was sent looking in the wrong place.
+- Smaller: git's output was held in memory with no limit, and the commit id git printed was only checked for length (40 characters), not that it is hex.
+
+Now git runs the `rig-commands-v1` way (same code, `hw_inventory._run_capped`, which gained a per-call output limit): its own process group, stdin closed, at most 64 MiB per output stream (this repo's `ls-tree -r` prints about 0.1 MB), 60 s per call, and the whole group stopped at the end. Each failure is one line:
+
+```
+/path: this checkout has no commits yet; commit the files first, then make the release from that commit
+release-git-run-v1: `git ls-tree` failed in /path (exit 128): fatal: ... The checkout may be damaged or unfinished; `git fsck` checks it
+release-git-run-v1: `git rev-parse` didn't finish: stopped after 60 s, its time limit, with everything it started. Nothing was written; ...
+`caf\xe9.txt`: this committed file name isn't UTF-8 text (release-git-run-v1); release.json lists names as UTF-8, so rename it (`git mv`), commit, and make the release again
+```
+
+What git said is cut to 200 characters, prefers its `fatal:` line, and has control characters replaced by `?` (a file name in git's message could otherwise carry terminal escape codes). "Not inside a git checkout" and "another account owns this folder" read as before. The commit id must be 40 hex characters before it is handed back to git; a 64-character one still gets the "only SHA-1" message.
+
+**Proof:** `tests/test_release_git_run.py`, 16 tests with the real git and stand-ins, checking through `/proc` that nothing a hung stand-in started is left running. **11 fail on 0.5.223** (honest note: 3 of those fail because they set the new limits, which don't exist there; the hang itself was shown separately, 60 s then a traceback). The 5 that pass guard what must stay the same: outside a checkout, the SHA-1-only message, no terminal input, an honest release, UTF-8 names. Broke the fix on purpose 16 ways (each message branch removed, the stderr pick, the escape cleaning, the 200-character cut, no output limit, no time limit, length-only commit check, non-ASCII fields accepted, names decoded loosely, stdin left open, no group stop, a timeout read as empty output, ...): the first round caught 15; the miss was stdin left open, the same reason as 0.5.223 (pytest's own stdin is empty), so that test now puts typed text on stdin first. **16 of 16 caught.**
+
+**Limits:** git itself is trusted once `release-git-v1` has found a safe copy; this is about a git that hangs, floods or fails, not a hostile one. POSIX only (the tests skip elsewhere). Nothing ran on a GPU.
+
+## How `challenge_pool add` reads your file of new hidden tests (0.5.225, `test-file-v1`)
+
+Code audit, hundred-and-twenty-ninth pass. `python -m app.challenge_pool add --pool ~/bnh-private/tests.json --file new-tests.jsonl` is where every hidden-test answer comes from, and an answer stored wrong marks honest rigs as cheaters. It read the file with `read_text().splitlines()` and a plain `json.loads` per line. Shown on 0.5.224 with the real command:
+
+- **A key written twice was stored as the last copy.** `{"payload": "y", "payload": "x", ...}` was added as `x`; the same goes for `"expected_result": "old answer", ..., "expected_result": "new answer"`, and an `llm:generate` answer passes its verifier whatever it says (only an empty or too-long one fails), so nothing caught it. Python keeps the last copy, other tools (and your eye) often the first.
+- **A test was cut in two at U+2028, U+2029 or U+0085.** JSON allows those characters as they are inside text, and `json.dumps(..., ensure_ascii=False)`, `jq` and JavaScript write them that way, but `splitlines()` splits there. A prompt pasted from a web page with one of them was lost as "skipped line 1: not a JSON object / skipped line 2: not a JSON object", and every line number after it was one off from your editor.
+- **A traceback** for a file saved as Latin-1 or Windows-1252 (`UnicodeDecodeError`), a number with 5,000 digits (`ValueError: Exceeds the limit (4300 digits)`) or a line nested 100,000 brackets deep (`RecursionError`).
+- Smaller: a file saved with a byte-order mark (old Windows Notepad) lost its first test as "not a JSON object", so did any line with a typo (no hint where), a named pipe was reported as a file that "doesn't exist", and the file had no size limit. The pool file itself, if edited by hand, gave a traceback for the same numbers and nesting, and took a key written twice as the last one.
+
+Now the file must be a regular file of at most 64 MiB (`MAX_TEST_FILE_BYTES`), read once; it is split at newlines only (a `\r` before one is dropped, so Windows files work); a leading byte-order mark is ignored; and each line is read with the same rules as `json_file` (no key twice, no `NaN`/`Infinity`, no number that turns into infinity or has 4,300+ digits, at most 32 levels deep). A line that breaks a rule is skipped with the reason, never its contents, and the rest of the file is still added:
+
+```
+Added 1 test(s); 4 ready in the pool.
+  skipped line 2: key expected_result appears twice in one object; keep only the one you mean
+  skipped line 3: broken JSON at column 41 (Expecting ':' delimiter)
+  skipped line 5: not UTF-8 text (byte 42 of the line); save the file as UTF-8
+  skipped line 6: a number with 4,300 or more digits
+```
+
+A missing file, a pipe or folder, or a file over the limit stops with one `Refusing:` line before anything is added. A hand-edited pool file that breaks the same rules gets `<pool> isn't a readable pool file: ...` instead of a traceback.
+
+**Proof:** `tests/test_test_file.py`, 26 tests through the real `add` command (plus `status` for the pool file), each also checking that nothing printed contains the test's prompt or answer. **22 fail on 0.5.224** (honest note: 4 of those fail on the wording only, because the old code already skipped those lines for another reason: `1e400`, `NaN` and `-Infinity` in `answer_model_sha256`, and a line nested 33 deep; 1 more only because it switches off a depth check the old code didn't have). The 4 that pass guard what must stay the same (an ordinary file, Windows line endings, a missing file, a folder). Broke the fix on purpose 16 ways (text `splitlines()` back, no duplicate-key check, no BOM handling, no depth check, `NaN` or `1e400` let through, bad lines handled as before, a plain read (pipe), no size cap, the pool read with `json.loads`, no `RecursionError` catch, and each reason's wording): the first round caught 14. The plain-read break made the pipe test hang instead of fail, so that test now runs in a thread with a 5 s limit; and the `RecursionError` catch sits behind the depth check, so a new test switches the depth check off to reach it. **16 of 16 caught** after that. (A 17th break, splitting the *bytes* with `splitlines()`, isn't caught and isn't a gap: bytes split only at `\n` and `\r`, and a raw `\r` can't be inside JSON text.)
+
+**Limits:** this is about reading the file correctly. Whether an answer is *right* is still yours to make sure of (make answers with the pinned model file, `answer-model-v1`). POSIX for the pipe test. Nothing ran on a GPU.
+
+## The files CI trusts from the repo are read strictly (0.5.226, `repo-json-v1`)
+
+Code audit, hundred-and-thirtieth pass. `licenses.json` (the allowed licenses and each locked package's license) and `vuln-exceptions.json` (known security problems a person accepted) decide whether CI passes, and CI runs on pull requests from anyone. `deps_check` and `vuln_check` read them with a plain `json.loads(path.read_text())`, so **the person reviewing a pull request and the checker could read the same file differently**. Shown on 0.5.225 with the real commands:
+
+- **A second list at the bottom won.** A `licenses.json` with a second `"allowed"` list at the end (the same list plus `AGPL-3.0-only`) was checked against the second one. A `vuln-exceptions.json` that reads `"exceptions": []` at the top and has a second `"exceptions"` list at the bottom used the bottom one: an exception nobody reviewed. The same goes for a key written twice inside one entry (`"license"`, `"expires"`).
+- **One package under two spellings.** `Annotated_Doc` and `annotated-doc` are the same package to pip; the checker quietly kept whichever came last, so a refused license could sit next to an allowed one.
+- `NaN` was taken as a value; a file nested 100,000 brackets deep ended in a `RecursionError` traceback; a named pipe given as `--licenses`, `--exceptions` or `--lock` hung forever; and there was no size limit.
+
+Now both files go through the same strict reader as reports from strangers (`json_file`): a regular file of at most 4 MiB (`MAX_REPO_FILE_BYTES`), strict UTF-8, no key twice, no `NaN`/`Infinity` or huge numbers, at most 32 levels deep. `licenses.json` listing one package under two spellings is refused with both names. `requirements.lock` and `requirements.txt` are read the same bounded way (a pipe is refused, bad UTF-8 is one line). Every refusal is exit 2 with one `error:` line, before anything is checked or any PyPI lookup is made:
+
+```
+error: licenses.json .../licenses.json is not plain JSON (key allowed appears twice in one object)
+error: licenses.json lists annotated-doc twice (as Annotated_Doc and annotated-doc); keep one entry
+```
+
+A missing `vuln-exceptions.json` still means "no exceptions"; a folder or anything else that isn't a readable file stops the check instead. The coordinator's own key history (`<key>.history.json`) is read the same way, and a broken one is a plain `RotationError` instead of a traceback (it was already signature-checked, so this is about crashing and hanging, not forging).
+
+**Proof:** `tests/test_repo_json.py`, 27 tests through the real `deps_check lock` and `vuln_check` commands (with a stand-in PyPI that counts lookups: a refused file must make none) and the real history loader. **24 fail on 0.5.225** (honest note: 6 of those fail on wording only, because a byte-order mark, bad UTF-8 or a folder already gave a one-line error there, just without the file's name or the fix; 1 more only because it pins the new limit. The other 17 are real: a wrong value used, `NaN` taken, a traceback, a hang, no size limit). The 3 that pass there guard what must stay the same: the real `licenses.json` passes, and a missing exceptions or history file means none. Broke the fix on purpose 14 ways (each file back to a plain `json.loads`, the strict parse dropped, the spelling check off or without pip's name rules, the lock and requirements read without limits or as Latin-1, the size limit raised, a history error left as a raw error, ...): the first round caught 12. The raised size limit wasn't caught because the too-big test builds its file from the limit itself, so a new test pins the limit. The other miss, "any OS error means no exceptions", is not a gap: the strict reader already turns every other OS error into a refusal before that line, and a new test checks that a folder stops the check. **13 of 14 caught; the 14th can't change behaviour.**
+
+**Limits:** this makes the two files read the same way by people and by the checker. Whether an exception or a license entry is *right* is still for the reviewer. POSIX for the pipe tests. Nothing ran on a GPU.
+
+## Vulkan manifests read the way the loader reads them (0.5.227, `loader-json-v1`)
+
+Code audit, hundred-and-thirty-first pass. `gpu-files-v1`, `gpu-home-v1` and `gpu-settings-v1` check every Vulkan driver manifest, layer manifest and loader settings file llama-cli's loader would open, and the library each one names. They read those files with Python's `json.loads`, but **the Vulkan loader reads them with its own JSON reader (cJSON), and the two disagree**:
+
+- **A key written twice.** Python keeps the last copy; the loader keeps the first. Shown on 0.5.226 on this machine with the real loader (libvulkan 1.3.275) and a stand-in llama-cli: a driver manifest of the owner's own, in a safe folder, with `"library_path": "/tmp/.../shared/libvk_fast.so"` above `"library_path": "libvulkan_radeon.so"` (a new line pasted above the old one instead of replacing it). `gpu_files.problems` said `[]`; `llm_runner.run` started llama-cli; the loader opened the first library, planted by another account in the shared folder, and its code wrote the hidden-test prompt to a file.
+- **Case.** Since 2024 the loader (from its source) matches keys without regard to ASCII case, so `"Path"` is `"path"` and `"Layers"` is `"layers"`. A settings file entry written `"Path": "/tmp/shared/layer.json"` was skipped by the check (it looked for `"path"`) and would be loaded by a newer loader. (1.3.275 still matched case exactly, so this part is from the source, not a run.)
+- **`\u0000`.** 1.3.275 drops it; newer loaders end the text there. Either way `"library_path\u0000old"` is not the key Python sees.
+- **Keys after a lone `"layer"`.** In a manifest with one `"layer"` (no `"layers"` list), the loader reads `"layer"` *and every key after it* as layers, whatever their names. The check looked only at `"layer"`.
+
+Now every one of those files goes through one reader: a key that appears twice in one object, with ASCII letters compared without regard to case, is refused; a `\u0000` or a lone `\ud800`-`\udfff` escape in any key or text is refused; keys are then looked up without regard to case; and in a single-`"layer"` manifest every object after `"layer"` that names a `library_path` is checked as a layer too. Letters outside A-Z are not folded (the loader's `tolower` doesn't either). The message names the file and the key, cleaned and cut to 40 characters:
+
+```
+gpu-files-v1: the Vulkan driver manifest (.../icd/radeon_icd.json): the key "library_path" appears twice in one object; the Vulkan loader uses the first copy and this check would read the last, so keep only the one you mean (loader-json-v1)
+```
+
+**Proof:** `tests/test_loader_json.py`, 24 tests through the real `gpu_files.problems`, `home_problems`, `settings_problems` and `llm_runner.run`, 2 of them with the real Vulkan loader and a compiled planted library (skipped without libvulkan and a C compiler): one shows the loader really opens the first copy, the other that the run is now refused before llama-cli starts and nothing is written. **18 fail on 0.5.226** (honest note: 2 of those fail on wording only, a `\u0000` inside a library path and a lower-case `"icd"` section, which 0.5.226 already refused with a vaguer reason). The 6 that pass guard what must stay the same. 15 deliberate breaks of the fix (no case folding, Python's full `lower()`, last copy kept, keys or values or `\u0000` or half characters let through, keys kept as written, no followers of `"layer"`, followers read even beside `"layers"`, followers without a library, names not cleaned or not cut, either file type back on plain `json.loads`): **15 of 15 caught** on the first round.
+
+**Limits:** this makes the check and the loader read the same file the same way; it doesn't re-check root's own system manifests (see `gpu-files-v1`). The case rule follows the loader's current source; only 1.3.275 ran here. Nothing ran on a GPU.
 
 ## Relative paths to llama-cli and the model (0.5.163, `run-paths-v1`)
 

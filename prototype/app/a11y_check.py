@@ -25,6 +25,20 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
     allowed in a `:focus` rule that draws a replacement (box-shadow, border, background);
     any transition, animation or smooth scrolling comes with a `prefers-reduced-motion`
     rule. Colours it can't read (hsl(), images, `currentColor`) are noted, not passed.
+  * scripts (`motion-js-v1`, local `<script src>` files and inline `<script>` blocks): a
+    script that scrolls with `behavior: 'smooth'` (or sets `scrollBehavior = 'smooth'`)
+    overrides the stylesheet's reduced-motion rule, so the same statement must check
+    `prefers-reduced-motion` itself (`matchMedia('(prefers-reduced-motion: reduce)')`),
+    and not the wrong way round (`.matches ? 'smooth' : 'auto'`).
+    Read as text, one line at a time: a check kept in a variable, or a call split over
+    lines, isn't seen and fails, on purpose (the simple one-line form always passes).
+  * menus (`menu-keys-v1`): a button with `aria-expanded` that a page script opens (the
+    script names its id, or the id its `aria-controls` points at) needs some script on the
+    page that handles the Escape key; comments don't count. `/assets/nav.js` does it.
+  * pastes (`paste-fit-v1`): a `<textarea>` or text, search, url or tel `<input>` with
+    `maxlength` keeps only what fits when someone pastes and drops the rest silently, so
+    some script on the page must listen for `paste` (comments don't count).
+    `/assets/nav.js` does it: it says under the field how much was left out.
 
 Pages listed with `--owner-page` (default: `index.html`, the owner-approved homepage) are
 checked the same way, but their findings are `note`s, not failures: they're for the owner
@@ -96,7 +110,10 @@ class _TreeBuilder(HTMLParser):
         self.cur = self.root
         self.styles: list[str] = []
         self.stylesheets: list[str] = []
+        self.scripts: list[str] = []         # `src` of each <script src=...>
+        self.inline_scripts: list[str] = []  # text of each inline <script>
         self._in_style = False
+        self._in_script = False
 
     def handle_starttag(self, tag, attrs):
         a = {k.lower(): (v if v is not None else "") for k, v in attrs}
@@ -107,6 +124,12 @@ class _TreeBuilder(HTMLParser):
         if tag == "style":
             self._in_style = True
             self.styles.append("")
+        if tag == "script":
+            if a.get("src"):
+                self.scripts.append(a["src"])
+            else:
+                self._in_script = True
+                self.inline_scripts.append("")
         if tag not in VOID:
             self.cur = node
 
@@ -118,6 +141,8 @@ class _TreeBuilder(HTMLParser):
     def handle_endtag(self, tag):
         if tag == "style":
             self._in_style = False
+        if tag == "script":
+            self._in_script = False
         node = self.cur
         while node is not None and node.tag != tag:
             node = node.parent
@@ -127,6 +152,9 @@ class _TreeBuilder(HTMLParser):
     def handle_data(self, data):
         if self._in_style:
             self.styles[-1] += data
+        elif self._in_script:
+            self.inline_scripts[-1] += data
+            self.cur.children.append(data)
         else:
             self.cur.children.append(data)
 
@@ -811,6 +839,145 @@ def _field_named(n: Node, nodes: list[Node], ids: dict[str, Node]) -> bool:
     return False
 
 
+# ------------------------------------------------------------------ scripts
+
+# `motion-js-v1`: smooth scrolling started by a script. `scrollIntoView`, `scrollTo` and
+# `scrollBy` with `behavior: 'smooth'` animate whatever the stylesheet says, so the
+# stylesheet's `@media (prefers-reduced-motion: reduce)` rule can't stop them. Before 0.5.228
+# the GPU page's "Add to the form" button glided down the page for a visitor who had asked
+# their system for less motion (shown in Chromium with reduced motion switched on).
+_SMOOTH_JS = re.compile(r"""\bbehavior\s*:|\bscrollBehavior\s*=""")
+_SMOOTH_WORD = re.compile(r"""(['"`])smooth\1""")
+# `matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : ...`: the question
+# asked, and the answer used the wrong way round.
+_BACKWARDS = re.compile(r"""prefers-reduced-motion\s*:\s*reduce[^?]*\?\s*(['"`])smooth\1""")
+
+
+def _statement(text: str, at: int) -> str:
+    """The statement around offset `at`, read as text: on the same line, from the `;` before
+    it (or the line's start) to the `;` after it (or the line's end). The site's scripts keep
+    one scroll call on one line; a call split over lines fails the check, on purpose, and
+    asks for the simple form rather than a parser."""
+    line_start = text.rfind("\n", 0, at) + 1
+    line_end = text.find("\n", at)
+    if line_end == -1:
+        line_end = len(text)
+    seg_start = max(line_start, text.rfind(";", line_start, at) + 1)
+    seg_end = text.find(";", at, line_end)
+    return text[seg_start:seg_end if seg_end != -1 else line_end]
+
+
+def check_script(text: str, where: str) -> list[Finding]:
+    """Smooth scrolling in `text` that doesn't check `prefers-reduced-motion` in the same
+    statement (`motion-js-v1`)."""
+    out = []
+    for m in _SMOOTH_JS.finditer(text):
+        line_text = text[text.rfind("\n", 0, m.start()) + 1:m.start()].lstrip()
+        if line_text.startswith(("//", "/*", "*")):
+            continue  # a comment line, like the one explaining this rule
+        statement = _statement(text, m.start())
+        if not _SMOOTH_WORD.search(statement[statement.find(m.group(0)):]):
+            continue  # `behavior: 'auto'`, or a setting that isn't about scrolling
+        line = text.count("\n", 0, m.start()) + 1
+        if _BACKWARDS.search(statement):
+            out.append(Finding("fail", "motion", f"{where} line {line}: scrolls smoothly "
+                               "exactly when the visitor asked for reduced motion (the "
+                               "`? 'smooth' : 'auto'` answers are the wrong way round)"))
+        elif "prefers-reduced-motion" not in statement:
+            out.append(Finding("fail", "motion", f"{where} line {line}: scrolls smoothly "
+                               "(behavior: 'smooth') without checking prefers-reduced-motion; "
+                               "use matchMedia('(prefers-reduced-motion: reduce)').matches ? "
+                               "'auto' : 'smooth' in the same statement"))
+    return out
+
+
+# `menu-keys-v1` (0.5.229): a menu button a script opens must let Escape close it. Before
+# 0.5.229 the phone menu on every subpage stayed open on Escape (shown in Chromium at 390 px
+# on /mine, /contribute and /reports/). Read as text, like `motion-js-v1`: comments are
+# dropped first, so a comment that only mentions Escape doesn't count.
+_BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+_ESCAPE_KEY = re.compile(r"""(['"`])Escape\1""")
+
+
+def _code_only(text: str) -> str:
+    text = _BLOCK_COMMENT.sub(" ", text)
+    return "\n".join("" if line.lstrip().startswith("//") else line for line in text.split("\n"))
+
+
+def check_menu_keys(doc: _TreeBuilder, scripts: list[tuple[str, str]]) -> list[Finding]:
+    """Menu buttons (`aria-expanded`, with or without `aria-controls`) that a page script
+    opens, on a page
+    where no script handles the Escape key (`menu-keys-v1`)."""
+    code = [(where, _code_only(text)) for where, text in scripts]
+    if any(_ESCAPE_KEY.search(text) for _, text in code):
+        return []
+    out = []
+    for n in list(doc.root.walk())[1:]:
+        bid, target = n.get("id") or "", (n.get("aria-controls") or "").strip()
+        if n.get("aria-expanded") is None or not (bid or target):
+            continue
+        names = [x for x in (bid, target) if x]
+        users = [where for where, text in code
+                 if any(re.search(r"""['"`#]""" + re.escape(x) + r"""['"`\]\s]""", text) for x in names)]
+        if users:
+            what = f"#{target}" if target else "a menu"
+            out.append(Finding("fail", "menu-keys", f"<{n.tag}{_ident(n)}> opens {what} "
+                               f"(from {users[0]}), but no script on the page lets Escape close "
+                               "it; load /assets/nav.js, which closes it on Escape and when "
+                               "focus leaves it"))
+    return out
+
+
+# `paste-fit-v1` (0.5.232): a text field with `maxlength` keeps only what fits when someone
+# pastes and drops the rest without a word. Shown on 0.5.231 in Chromium: 14,147 characters
+# pasted into the GPU page's report field kept 12,000, the project probe's JSON at the end was
+# gone, nothing was said and the form would send the rest. Such a field needs some script on
+# the page that listens for `paste` (comments don't count). `/assets/nav.js` does it.
+_PASTE_LISTENER = re.compile(r"""addEventListener\(\s*(['"`])paste\1""")
+_CUT_TYPES = ("text", "search", "url", "tel")
+
+
+def check_paste_fit(doc: _TreeBuilder, scripts: list[tuple[str, str]]) -> list[Finding]:
+    """Text fields with `maxlength` on a page where no script listens for `paste`
+    (`paste-fit-v1`)."""
+    if any(_PASTE_LISTENER.search(_code_only(text)) for _, text in scripts):
+        return []
+    out = []
+    for n in list(doc.root.walk())[1:]:
+        if n.get("maxlength") is None:
+            continue
+        if n.tag != "textarea" and not (
+                n.tag == "input" and (n.get("type") or "text").strip().lower() in _CUT_TYPES):
+            continue
+        out.append(Finding("fail", "paste-fit", f"<{n.tag}{_ident(n)}> has maxlength="
+                           f"{n.get('maxlength')!r}, so a longer paste is cut without a word; "
+                           "load /assets/nav.js, which says how much was left out"))
+    return out
+
+
+def _check_scripts(root: Path, page: str, doc: _TreeBuilder,
+                   origin: str = "https://site.invalid") -> list[Finding]:
+    out: list[Finding] = []
+    texts: list[tuple[str, str]] = []
+    base = origin + "/" + page
+    for src in doc.scripts:
+        url = urllib.parse.urljoin(base, src)
+        path = resolve_local(root, urllib.parse.urlsplit(url).path) \
+            if url.startswith(origin + "/") else None
+        if path is None:
+            out.append(Finding("note", "script", f"script {src!r} isn't a local file, not checked"))
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        texts.append((src, text))
+        out.extend(check_script(text, src))
+    for i, text in enumerate(doc.inline_scripts, start=1):
+        texts.append((f"inline script {i}", text))
+        out.extend(check_script(text, f"inline script {i}"))
+    out.extend(check_menu_keys(doc, texts))
+    out.extend(check_paste_fit(doc, texts))
+    return out
+
+
 # ------------------------------------------------------------------ site
 
 def _load_css(root: Path, page: str, doc: _TreeBuilder, origin: str = "https://site.invalid") -> tuple[list[Rule], list[str]]:
@@ -847,6 +1014,7 @@ def check_site(root: Path = DEFAULT_ROOT, owner_pages=DEFAULT_OWNER_PAGES) -> di
         for href in missing:
             findings.append(Finding("note", "css", f"stylesheet {href!r} isn't a local file, not checked"))
         findings.extend(check_css(rules, "CSS", doc))
+        findings.extend(_check_scripts(root, page, doc))
         is_owner = page in owner
         failed = False
         for f in findings:

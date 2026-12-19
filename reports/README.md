@@ -39,13 +39,14 @@ python -m app.publish_report check --public-key <coordinator key>
 # Or one period by hand
 (cd ../reports/<period> && sha256sum -c SHA256SUMS)
 python -m app.rewards verify ../reports/<period>/report.json \
-    --db ../reports/<period>/ledger-copy.sqlite3 --public-key <coordinator key>
+    --db ../reports/<period>/ledger-copy.sqlite3 --public-key <key that signed it>
 python -m app.ledger_copy compare ../reports/<older>/ledger-copy.sqlite3 ../reports/<newer>/ledger-copy.sqlite3
 ```
 
 Get the coordinator's public key from more than one place (`index.json`, the website, a
 project post) and check they match. After a key rotation, the coordinator's handover history
-is published here as `key-history.json`: then pass only the **current** key. Older keys are
+is published here as `key-history.json`: then pass `check` only the **current** key (by hand,
+`rewards verify` takes the key that signed that period, which `index.json` and the page name). Older keys are
 trusted through the chain of handovers (each signed by the old and the new key), and a period
 signed by a key that was already handed over when the period ended is flagged as a problem
 (`reports-key-v1`). Without that file, trusting several keys lets any of them sign any period.

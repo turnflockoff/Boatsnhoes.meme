@@ -21,7 +21,8 @@ Guards here, used by demo_worker.py:
   check_url        https, or plain http only to this machine, unless the owner opts in.
   request_json     one request; refuses a reply bigger than MAX_RESPONSE_BYTES (before
                    reading if it says its size, otherwise while reading), any compressed
-                   reply, one that takes longer than RESPONSE_DEADLINE_SECONDS in total, JSON
+                   reply, one that takes longer than RESPONSE_DEADLINE_SECONDS in total
+                   (connecting and headers included since 0.5.221), JSON
                    nested deeper than MAX_JSON_DEPTH, NaN/Infinity and huge numbers.
   say              makes any text from the coordinator safe to print: control and invisible
                    characters become `?`, and it is cut to a short length.
@@ -35,7 +36,6 @@ from __future__ import annotations
 
 import ipaddress
 import json
-import math
 import re
 import time
 from dataclasses import dataclass
@@ -44,7 +44,9 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from app.input_limits import MAX_JSON_DEPTH, json_depth
+from app import http_deadline
+# bare-python-v1: these live in a standard-library-only module (finite_float re-exported).
+from app.json_limits import MAX_JSON_DEPTH, finite_float, json_depth  # noqa: F401
 # Terminal-safe printing lives in app/screen.py (no third-party imports, so the site and
 # dependency checkers can use it too); re-exported here for the many callers that import it.
 from app.screen import MAX_SAY_CHARS, MAX_SCREEN_LINE_CHARS, say, say_lines  # noqa: F401
@@ -130,14 +132,6 @@ def check_url(url: str, allow_plain_http: bool = False) -> str:
     return url
 
 
-def finite_float(text: str) -> float:
-    """`parse_float` hook: `1e400` would otherwise quietly become infinity."""
-    value = float(text)
-    if not math.isfinite(value):
-        raise ValueError("number too big")
-    return value
-
-
 def parse_json(raw: bytes) -> Any:
     """Parse a reply body, refusing what could crash or mislead the worker.
     Returns None for an empty body; raises CoordinatorError for anything else that isn't
@@ -168,19 +162,27 @@ def request_json(client: httpx.Client, method: str, url: str, *,
     headers = dict(kwargs.pop("headers", None) or {})
     headers["Accept-Encoding"] = "identity"  # ask for an uncompressed reply
     started = clock()
-    try:
-        request = client.build_request(method, url, headers=headers, **kwargs)
-        response = client.send(request, stream=True, follow_redirects=False)
-    except httpx.TransportError as exc:  # refused, reset, timed out: maybe just restarting
-        raise CoordinatorUnreachable(f"could not reach the coordinator ({type(exc).__name__})"
-                                     ) from exc
-    except httpx.HTTPError as exc:
-        raise CoordinatorError(f"could not reach the coordinator ({type(exc).__name__})") from exc
-    try:
-        body = read_limited(response, max_bytes=max_bytes, deadline=deadline,
-                            started=started, clock=clock)
-    finally:
-        response.close()
+    # `reply-deadline-v1`: the deadline also covers connecting and waiting for the headers,
+    # not only the body (see app/http_deadline.py).
+    http_deadline.guard(client)
+    with http_deadline.within(deadline):
+        try:
+            request = client.build_request(method, url, headers=headers, **kwargs)
+            response = client.send(request, stream=True, follow_redirects=False)
+        except httpx.TransportError as exc:  # refused, reset, timed out: maybe restarting
+            if http_deadline.expired():
+                raise CoordinatorUnreachable(
+                    f"no reply from the coordinator within {deadline:g} s") from exc
+            raise CoordinatorUnreachable(
+                f"could not reach the coordinator ({type(exc).__name__})") from exc
+        except httpx.HTTPError as exc:
+            raise CoordinatorError(
+                f"could not reach the coordinator ({type(exc).__name__})") from exc
+        try:
+            body = read_limited(response, max_bytes=max_bytes, deadline=deadline,
+                                started=started, clock=clock)
+        finally:
+            response.close()
     try:
         data = parse_json(body)
     except CoordinatorError:
@@ -219,6 +221,8 @@ def read_limited(response: httpx.Response, *, max_bytes: int, deadline: float, s
             if len(body) > max_bytes:
                 raise CoordinatorError(f"reply too big (over {max_bytes} bytes)") from None
     except httpx.TransportError as exc:
+        if http_deadline.expired():  # `reply-deadline-v1` stopped the read at the deadline
+            raise CoordinatorError(f"reply too slow (over {deadline:g} s)") from exc
         raise CoordinatorUnreachable(f"reply cut off ({type(exc).__name__})") from exc
     except httpx.HTTPError as exc:
         raise CoordinatorError(f"reply cut off ({type(exc).__name__})") from exc

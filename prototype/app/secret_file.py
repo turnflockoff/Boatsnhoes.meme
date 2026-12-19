@@ -52,7 +52,7 @@ import stat
 from pathlib import Path
 
 from app import durable
-from app.worker_guard import say
+from app.screen import say
 
 SECRET_FILE_VERSION = "secret-file-v1"
 

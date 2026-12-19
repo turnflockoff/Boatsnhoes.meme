@@ -1,0 +1,390 @@
+"""`missing-packages-v1`: a tool started without the project's packages says how to get them.
+
+Found on 0.5.236 by running every `python -m app.<tool>` and `demo_worker.py` the way a
+fresh clone runs them (Python's `-S`: no installed packages): 19 of 35 tools stopped with a
+traceback ending `ModuleNotFoundError: No module named 'packaging'` ('dotenv', 'httpx',
+'httpcore', 'cryptography', 'yaml'), among them `release verify`, which the Stay Safe page
+asks strangers to run on a download, and `release keygen`, which USER_TODO asks the second
+release signer to run on their own computer, neither with an install step before it.
+
+The rule: no tool shows a traceback for a missing locked package; it prints which package,
+which Python, the install commands (or the one for the active venv) and whether it had done
+anything; every other error keeps Python's normal traceback.
+"""
+from __future__ import annotations
+
+import ast
+import importlib.machinery
+import importlib.metadata
+import importlib.util
+import os
+import re
+import subprocess
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+from app import missing_packages as mp
+
+PROTO = Path(__file__).resolve().parents[1]
+REPO = PROTO.parent
+APP = PROTO / "app"
+
+
+def _tools() -> list[str]:
+    found = []
+    for path in sorted(APP.glob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        if re.search(r"""if __name__ == ["']__main__["']""", text):
+            found.append(path.stem)
+    return found
+
+
+TOOLS = _tools()
+
+
+def _bare(*args: str, cwd: Path = PROTO, python: str = sys.executable
+          ) -> subprocess.CompletedProcess[str]:
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith("PYTHON") and k != "VIRTUAL_ENV"}
+    return subprocess.run([python, *args], cwd=cwd, env=env, capture_output=True, text=True,
+                          timeout=60, stdin=subprocess.DEVNULL)
+
+
+def _s_mode_hides_packages() -> bool:
+    probe = _bare("-S", "-c", "import httpx")
+    return probe.returncode != 0 and "No module named 'httpx'" in probe.stderr
+
+
+needs_s_mode = pytest.mark.skipif(not _s_mode_hides_packages(),
+                                  reason="python -S still finds httpx on this machine")
+
+
+def _assert_explained(proc: subprocess.CompletedProcess[str], tool: str) -> None:
+    assert "Traceback" not in proc.stderr, proc.stderr
+    assert proc.returncode == 1, (proc.returncode, proc.stderr)
+    err = proc.stderr
+    assert f"{tool} can't run here: the package " in err
+    assert "isn't installed for this Python" in err
+    assert "pip install --require-hashes -r requirements.lock" in err
+    assert "python3 -m venv .venv" in err
+    assert "-S" in err  # it says -S hides installed packages
+    assert ("Nothing was run: it stopped while loading its code." in err
+            or "It stopped partway, the first time it needed " in err)
+    assert err.rstrip().endswith("[missing-packages-v1]")
+
+
+def test_there_are_tools_to_check():
+    assert len(TOOLS) >= 30
+    assert {"release", "gpu_run", "workers", "signing"} <= set(TOOLS)
+
+
+@needs_s_mode
+@pytest.mark.parametrize("tool", TOOLS)
+def test_no_tool_shows_a_traceback_without_packages(tool):
+    proc = _bare("-S", "-m", f"app.{tool}", "--help")
+    if proc.returncode == 0:
+        assert "Traceback" not in proc.stderr
+        return
+    _assert_explained(proc, f"python -m app.{tool}")
+
+
+@needs_s_mode
+def test_most_tools_really_need_packages():
+    """Guards the sweep above against passing because nothing needs a package."""
+    explained = [t for t in ("release", "signing", "workers", "workflow_check", "submit")
+                 if _bare("-S", "-m", f"app.{t}", "--help").returncode == 1]
+    assert len(explained) == 5
+
+
+@needs_s_mode
+def test_release_verify_as_the_stay_safe_page_writes_it(tmp_path):
+    proc = _bare("-S", "-m", "app.release", "verify", str(tmp_path / "release.json"),
+                 "--signers", "../release-signers.json", "--root", str(tmp_path))
+    _assert_explained(proc, "python -m app.release")
+    assert "Nothing was run" in proc.stderr
+
+
+@needs_s_mode
+def test_the_worker_script_explains_too():
+    proc = _bare("-S", "demo_worker.py", "--help")
+    _assert_explained(proc, "python demo_worker.py")
+    assert "httpx" in proc.stderr and "Nothing was run" in proc.stderr
+
+
+@needs_s_mode
+def test_bare_tools_still_run_bare():
+    for tool in ("kaggle_results", "gpu_probe_cli", "hw_inventory", "phase3_check"):
+        proc = _bare("-S", "-m", f"app.{tool}", "--help")
+        assert proc.returncode == 0, (tool, proc.stderr)
+
+
+@needs_s_mode
+def test_other_programs_importing_app_keep_the_normal_traceback():
+    proc = _bare("-S", "-c", "import app; import httpx")
+    assert "Traceback" in proc.stderr
+    assert "ModuleNotFoundError: No module named 'httpx'" in proc.stderr
+    assert "missing-packages-v1" not in proc.stderr
+
+
+def test_a_venv_without_packages_is_told_its_own_pip(tmp_path):
+    venv = tmp_path / "v"
+    made = subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(venv)],
+                          capture_output=True, text=True, timeout=120)
+    if made.returncode != 0:
+        pytest.skip("can't make a venv here: " + made.stderr[-200:])
+    python = venv / "bin" / "python"
+    proc = _bare("-m", "app.release", "--help", python=str(python))
+    assert "Traceback" not in proc.stderr, proc.stderr
+    assert proc.returncode == 1
+    assert f"This venv ({venv}) is missing it." in proc.stderr
+    assert f"{venv}/bin/pip install --require-hashes -r requirements.lock" in proc.stderr
+    assert "python3 -m venv .venv" not in proc.stderr
+    assert "started with -S" not in proc.stderr
+
+
+# --- the decision, in-process -------------------------------------------------------------
+
+def _error(name: str, raised_in: str = "<module>", filename: Path = APP / "release.py"):
+    """A ModuleNotFoundError raised by code that claims to be `filename`'s `raised_in`."""
+    if raised_in == "<module>":
+        src = f"raise ModuleNotFoundError(\"No module named {name!r}\", name={name!r})\n"
+    else:
+        src = (f"def {raised_in}():\n"
+               f"    raise ModuleNotFoundError(\"No module named {name!r}\", name={name!r})\n"
+               f"{raised_in}()\n")
+    try:
+        exec(compile(src, str(filename), "exec"), {})
+    except ModuleNotFoundError as exc:
+        return exc
+    raise AssertionError("not raised")
+
+
+@pytest.fixture
+def as_tool(monkeypatch):
+    def use(spec_name: str | None = "app.release", file: str | None = None):
+        main = types.ModuleType("__main__")
+        if spec_name is not None:
+            main.__spec__ = importlib.machinery.ModuleSpec(spec_name, None)
+        else:
+            main.__spec__ = None
+        if file is not None:
+            main.__file__ = file
+        monkeypatch.setitem(sys.modules, "__main__", main)
+    return use
+
+
+def test_explains_a_locked_package_missing_at_load(as_tool):
+    as_tool()
+    exc = _error("packaging")
+    text = mp.explain(exc, exc.__traceback__)
+    assert text is not None
+    assert text.startswith("python -m app.release can't run here: the package packaging ")
+    assert "Nothing was run" in text
+
+
+def test_names_the_pip_package_when_it_differs(as_tool):
+    as_tool()
+    exc = _error("dotenv.parser")
+    text = mp.explain(exc, exc.__traceback__)
+    assert "python-dotenv (imported as dotenv)" in text
+    exc = _error("yaml")
+    assert "pyyaml (imported as yaml)" in mp.explain(exc, exc.__traceback__)
+
+
+def test_says_when_it_stopped_partway(as_tool):
+    as_tool()
+    exc = _error("httpx", raised_in="main")
+    text = mp.explain(exc, exc.__traceback__)
+    assert "It stopped partway, the first time it needed httpx" in text
+    assert "Nothing was run" not in text
+
+
+@pytest.mark.parametrize("name", ["_sqlite3", "sqlite3", "ssl", "app", "app.nope",
+                                  "not_a_locked_package", ""])
+def test_stays_out_of_the_way_for_other_missing_modules(as_tool, name):
+    as_tool()
+    exc = _error(name or "x")
+    if not name:
+        exc.name = None
+    if name in ("_sqlite3", "sqlite3", "ssl") and not hasattr(sys, "stdlib_module_names"):
+        pytest.skip("Python older than 3.10 has no list of standard-library names")
+    assert mp.explain(exc, exc.__traceback__) is None
+
+
+def test_stays_out_of_the_way_for_other_errors(as_tool):
+    as_tool()
+    try:
+        raise ImportError("cannot import name 'x' from 'packaging'", name="packaging")
+    except ImportError as exc:
+        assert mp.explain(exc, exc.__traceback__) is None
+    try:
+        raise ValueError("packaging")
+    except ValueError as exc:
+        assert mp.explain(exc, exc.__traceback__) is None
+
+
+@pytest.mark.parametrize("spec,file,expected", [
+    ("app.release", None, "python -m app.release"),
+    ("app.gpu_run", None, "python -m app.gpu_run"),
+    (None, str(PROTO / "demo_worker.py"), "python demo_worker.py"),
+    (None, "/elsewhere/script.py", None),
+    ("pytest", None, None),
+    ("application.release", None, None),
+    (None, None, None),
+])
+def test_only_this_projects_programs_count(as_tool, spec, file, expected):
+    as_tool(spec, file)
+    assert mp.running_tool() == expected
+
+
+def test_a_program_elsewhere_gets_no_message(as_tool):
+    as_tool("somebody.else")
+    exc = _error("packaging")
+    assert mp.explain(exc, exc.__traceback__) is None
+
+
+def test_hook_hands_everything_else_to_the_previous_hook(monkeypatch, as_tool, capsys):
+    as_tool()
+    seen = []
+    monkeypatch.setattr(mp, "_previous", lambda *a: seen.append(a))
+    try:
+        raise ValueError("boom")
+    except ValueError as exc:
+        mp._hook(ValueError, exc, exc.__traceback__)
+    assert len(seen) == 1 and seen[0][0] is ValueError
+    exc = _error("packaging")
+    mp._hook(ModuleNotFoundError, exc, exc.__traceback__)
+    assert len(seen) == 1
+    assert "[missing-packages-v1]" in capsys.readouterr().err
+
+
+def test_a_broken_helper_never_hides_the_real_error(monkeypatch, as_tool):
+    as_tool()
+    seen = []
+    monkeypatch.setattr(mp, "_previous", lambda *a: seen.append(a))
+
+    def broken(*_a):
+        raise RuntimeError("helper bug")
+    monkeypatch.setattr(mp, "explain", broken)
+    exc = _error("packaging")
+    mp._hook(ModuleNotFoundError, exc, exc.__traceback__)
+    assert seen and seen[0][1] is exc
+
+
+def test_installed_once_and_chained():
+    assert sys.excepthook is mp._hook
+    assert mp._previous is not mp._hook
+    mp.install()
+    assert sys.excepthook is mp._hook and mp._previous is not mp._hook
+
+
+def test_an_unreadable_lock_file_means_no_message(tmp_path):
+    assert mp.locked_packages(tmp_path / "missing.lock") == {}
+    big = tmp_path / "big.lock"
+    big.write_bytes(b"x" * (mp._MAX_LOCK_BYTES + 1))
+    assert mp.locked_packages(big) == {}
+
+
+# --- the lock file and the code agree -----------------------------------------------------
+
+def test_every_installed_locked_package_imports_under_the_name_we_give_it():
+    modules = mp.locked_packages()
+    dists = set(modules.values())
+    assert {"httpx", "packaging", "cryptography", "python-dotenv", "pyyaml"} <= dists
+    checked = 0
+    for module, dist in modules.items():
+        try:
+            importlib.metadata.distribution(dist)
+        except importlib.metadata.PackageNotFoundError:
+            continue  # platform-only (colorama on Windows) or not in this environment
+        assert importlib.util.find_spec(module) is not None, (dist, module)
+        checked += 1
+    assert checked >= 25
+
+
+def _third_party_imports(path: Path) -> set[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.update(a.name.split(".")[0] for a in node.names)
+        elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
+            names.add(node.module.split(".")[0])
+    stdlib = set(getattr(sys, "stdlib_module_names", ()))
+    own = {p.stem for p in PROTO.glob("*.py")}  # demo_worker, imported by the rehearsal
+    return {n for n in names if n not in stdlib and n not in own | {"app", "__future__"}}
+
+
+@pytest.mark.skipif(not hasattr(sys, "stdlib_module_names"), reason="needs Python 3.10+")
+def test_every_package_the_tools_import_gets_the_message():
+    """A new import of a package missing from the table would bring the traceback back."""
+    modules = mp.locked_packages()
+    for path in [*APP.glob("*.py"), PROTO / "demo_worker.py"]:
+        for name in _third_party_imports(path):
+            assert name in modules, (path.name, name)
+
+
+def test_helper_is_standard_library_only_and_parses_as_python_3_8():
+    for path in (APP / "missing_packages.py", APP / "__init__.py"):
+        source = path.read_text(encoding="utf-8")
+        ast.parse(source, feature_version=(3, 8))
+        if hasattr(sys, "stdlib_module_names"):
+            assert _third_party_imports(path) == set(), path.name
+
+
+def test_the_worker_imports_app_before_any_package():
+    tree = ast.parse((PROTO / "demo_worker.py").read_text(encoding="utf-8"))
+    order = []
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            order.extend(a.name for a in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            order.append(node.module)
+    assert "app" in order
+    assert order.index("app") < order.index("httpx") < order.index("dotenv")
+
+
+# --- the docs give the install step before the release commands ---------------------------
+
+def test_stay_safe_page_gives_the_install_step_before_step_two():
+    page = (REPO / "stay-safe.html").read_text(encoding="utf-8")
+    assert "pip install --require-hashes -r requirements.lock" in page
+    assert "python3 -m venv .venv" in page
+
+
+def test_user_todo_signer_step_gives_the_install_step_first():
+    todo = (REPO / "docs/plan/USER_TODO.md").read_text(encoding="utf-8")
+    line = next(l for l in todo.splitlines() if "release keygen" in l)
+    assert line.index("requirements.lock") < line.index("release keygen")
+
+
+def test_standard_library_and_own_names_win_over_the_lock_file(as_tool, monkeypatch):
+    """Even a lock file that listed them never turns a real bug into an install hint."""
+    monkeypatch.setattr(mp, "locked_packages", lambda *a: {"ssl": "ssl", "app": "app"})
+    as_tool()
+    for name in ("ssl", "app", "app.ledger"):
+        if name == "ssl" and not hasattr(sys, "stdlib_module_names"):
+            continue
+        exc = _error(name)
+        assert mp.explain(exc, exc.__traceback__) is None, name
+
+
+def test_an_oversized_lock_file_is_not_read(tmp_path):
+    big = tmp_path / "big.lock"
+    big.write_text("httpx==1.0\n" * (mp._MAX_LOCK_BYTES // 10 + 1))
+    assert mp.locked_packages(big) == {}
+    small = tmp_path / "small.lock"
+    small.write_text("httpx==1.0\nPyYAML==6.0 ; python_version >= '3.8' \\\n")
+    assert mp.locked_packages(small) == {"httpx": "httpx", "yaml": "pyyaml"}
+
+
+def test_a_hook_set_before_app_is_imported_still_gets_other_errors():
+    code = ("import sys\n"
+            "sys.excepthook = lambda t, e, tb: print('MINE', t.__name__)\n"
+            "import app\n"
+            "raise ValueError('x')\n")
+    proc = _bare("-c", code)
+    assert proc.stdout.strip() == "MINE ValueError", (proc.stdout, proc.stderr)

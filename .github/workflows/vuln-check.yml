@@ -11,12 +11,16 @@ on:
       - "prototype/requirements.lock"
       - "prototype/vuln-exceptions.json"
       - "prototype/app/vuln_check.py"
+      - "prototype/app/site_check.py"
+      - "prototype/app/json_file.py"
       - ".github/workflows/vuln-check.yml"
   pull_request:
     paths:
       - "prototype/requirements.lock"
       - "prototype/vuln-exceptions.json"
       - "prototype/app/vuln_check.py"
+      - "prototype/app/site_check.py"
+      - "prototype/app/json_file.py"
       - ".github/workflows/vuln-check.yml"
   schedule:
     - cron: "17 6 * * 1"
@@ -28,6 +32,8 @@ permissions:
 jobs:
   vulns:
     runs-on: ubuntu-latest
+    # `pypi-fetch-v1`: each PyPI answer has 30 s and all lookups 600 s; this is the backstop.
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: prototype

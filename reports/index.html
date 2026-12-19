@@ -40,9 +40,9 @@
   <div class="wrap">
     <div class="kicker">Published periods</div>
     <h2>What's been posted.</h2>
-    <p class="lead" id="keyline">Coordinator signing key: not published yet.</p>
+    <p class="lead" id="keyline">Coordinator signing key: shown here when the list below loads.</p>
     <div class="ledgerlist" id="periodlist" aria-live="polite" style="margin-top:24px">
-      <div class="fact"><span class="tagline">Nothing yet</span><h3>No periods published.</h3><p>The first one appears after test rigs start running real jobs and the period has been closed for 7 days. Every file also lives in the <a href="https://github.com/turnflockoff/Boatsnhoes.meme/tree/main/reports">reports folder on GitHub</a>.</p></div>
+      <div class="fact"><span class="tagline">The list</span><h3>Loading the list of published periods…</h3><p>If it doesn't appear, every published file and the coordinator's key also live in the <a href="https://github.com/turnflockoff/Boatsnhoes.meme/tree/main/reports">reports folder on GitHub</a>.</p></div>
     </div>
   </div>
 </section>
@@ -66,10 +66,10 @@
       <div class="cmd"><div><b>1 · Get the files and tools</b><code>git clone https://github.com/turnflockoff/Boatsnhoes.meme &amp;&amp; cd Boatsnhoes.meme/prototype &amp;&amp; pip install -r requirements.txt</code></div><button class="copy" type="button">Copy</button></div>
       <div class="cmd"><div><b>2 · Check everything at once</b><code>python -m app.publish_report check --public-key &lt;coordinator key&gt;</code></div><button class="copy" type="button">Copy</button></div>
       <div class="cmd"><div><b>Or one period by hand: file hashes</b><code>(cd ../reports/&lt;period&gt; &amp;&amp; sha256sum -c SHA256SUMS)</code></div><button class="copy" type="button">Copy</button></div>
-      <div class="cmd"><div><b>Signature and numbers</b><code>python -m app.rewards verify ../reports/&lt;period&gt;/report.json --db ../reports/&lt;period&gt;/ledger-copy.sqlite3 --public-key &lt;coordinator key&gt;</code></div><button class="copy" type="button">Copy</button></div>
+      <div class="cmd"><div><b>Signature and numbers</b><code>python -m app.rewards verify ../reports/&lt;period&gt;/report.json --db ../reports/&lt;period&gt;/ledger-copy.sqlite3 --public-key &lt;key that signed it&gt;</code></div><button class="copy" type="button">Copy</button></div>
       <div class="cmd"><div><b>History unchanged between two periods</b><code>python -m app.ledger_copy compare ../reports/&lt;older&gt;/ledger-copy.sqlite3 ../reports/&lt;newer&gt;/ledger-copy.sqlite3</code></div><button class="copy" type="button">Copy</button></div>
     </div>
-    <p class="fine" style="margin-top:14px">These only read the files. Nothing connects to the network, and no wallet or account is involved.</p>
+    <p class="fine" style="margin-top:14px">These only read the files. Nothing connects to the network, and no wallet or account is involved. Each period above names the key that signed it. After a key rotation, older periods carry an earlier key: step 2 checks every one was handed over to the current key (<code>key-history.json</code>), so pass it only the current key; by hand, pass each period its own key.</p>
   </div>
 </section>
 
@@ -94,6 +94,7 @@
     <p>Draft project. $BOATS is a meme token used to pay for compute work on this network. It is not an investment, a share in any company, or a promise of profit. Its price can go to zero. Nothing on this site is financial, legal or tax advice. Check the law where you live before you use it.</p>
   </div>
 </footer>
+<script src="/assets/nav.js" defer></script>
 <script src="/assets/reports.js" defer></script>
 </body>
 </html>

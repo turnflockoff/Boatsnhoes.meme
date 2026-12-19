@@ -30,7 +30,7 @@
 
 <main id="main">
 <section class="c-hero wrap">
-  <span class="badge">Litepaper · draft 0.5.73 · November 2026</span>
+  <span class="badge">Litepaper · draft 0.5.233 · December 2026</span>
   <h1 style="margin-top:18px">Checked before <span>it counts.</span></h1>
   <p class="tag">A technical paper on putting ordinary GPUs to useful work, how a small network can check that work without trusting the people running it, and what a coin might later have to do with it.</p>
   <div class="callout" style="max-width:640px;margin:24px auto 0;text-align:left"><b>Draft, and honest about it.</b> Every claim here is labelled built, tested, planned or undecided. No coin, token, chain, casino or payout exists. Nothing here is an offer or financial advice.</div>
@@ -71,11 +71,11 @@
         <table class="data">
           <thead><tr><th scope="col">Part</th><th scope="col">Status</th><th scope="col">Evidence</th></tr></thead>
           <tbody>
-            <tr><td>Coordinator, worker, job signing, checks, simulated points</td><td><span class="pill done">Built · tested in software</span></td><td>Python prototype on GitHub; 2,496 automated tests, run on every change</td></tr>
-            <tr><td>Running a real AI model on a real GPU</td><td><span class="pill open">Not yet run</span></td><td>Tools to record the first run are built; the RX 470 test is next</td></tr>
-            <tr><td>Two rigs working together over a network</td><td><span class="pill open">Rehearsed in software</span></td><td>A 28-check rehearsal with simulated workers passes; not yet on the real cards</td></tr>
+            <tr><td>Coordinator, worker, job signing, checks, simulated points</td><td><span class="pill done">Built · tested in software</span></td><td>Python prototype on GitHub; more than 5,600 automated tests, run on every change</td></tr>
+            <tr><td>Running a real AI model on a real GPU</td><td><span class="pill open">Not yet run</span></td><td>The full test suite passed on a free Kaggle box with an NVIDIA T4 (2026-12-18), but the model itself hasn't run there yet; the RX 470 test comes after</td></tr>
+            <tr><td>Two rigs working together over a network</td><td><span class="pill open">Rehearsed in software</span></td><td>A 29-check rehearsal with simulated workers passes; not yet on the real cards</td></tr>
             <tr><td>Public logbook of signed reports</td><td><span class="pill done">Built</span></td><td><a href="/reports/">/reports/</a>; nothing published yet</td></tr>
-            <tr><td>Coin supply, chain, launch</td><td><span class="pill">Proposed</span></td><td><a href="/tokenomics">Tokenomics</a>; decisions open</td></tr>
+            <tr><td>Coin supply, chain, launch</td><td><span class="pill">Proposed</span></td><td><a href="/tokenomics">Tokenomics</a>; own chain chosen for later, the rest open</td></tr>
             <tr><td>Paying contributors, renting compute, casino</td><td><span class="pill no">Not built</span></td><td>Each needs legal review first</td></tr>
           </tbody>
         </table>
@@ -120,12 +120,12 @@
         <li><b>Enrollment:</b> the operator issues a one-time code per rig, tied to an owner label. The rig exchanges it for its own key; the coordinator stores only a hash of the key. Rigs can be revoked instantly.</li>
         <li><b>Same owner, no self-checks:</b> a rig never checks work by a rig with the same owner.</li>
         <li><b>Worker safety:</b> the worker treats the coordinator as possibly hostile too: size, time and format limits on every reply, no keys over plain http to another machine, prompts passed to the model in a private file, no secrets in the model's environment, and no admin rights needed.</li>
-        <li><b>Signed releases:</b> worker code will only count as official when at least two different people from a published list have signed it; a release checker refuses extra or changed files (signers not yet chosen).</li>
+        <li><b>Signed releases:</b> worker code will only count as official when at least two different people from a published list have signed it; a release checker refuses extra or changed files. The owner picked two signers (the owner plus one trusted person); their public keys aren't published yet.</li>
       </ul>
 
       <h2 id="verification">7. Verification</h2>
       <h3>7.1 Hidden re-runs (audits)</h3>
-      <p>After a result is accepted, the coordinator may quietly queue the same job again for a different, randomly chosen rig. How often depends on the rig's record: <b>50%</b> for new rigs (fewer than 5 independently checked results), <b>100%</b> for rigs with a strike, and a base <b>25%</b> for established rigs. The auditor is picked with secure randomness among active, eligible rigs; it can't race for audits, and the same owner never audits itself.</p>
+      <p>After a result is accepted, the coordinator may quietly queue the same job again for a different, randomly chosen rig. How often depends on the rig's record: <b>50%</b> for new rigs (fewer than 5 independently checked results in the last 30 days, so a rig back after a long gap earns trust again), <b>100%</b> for rigs with a strike, and a base <b>25%</b> for established rigs. The auditor is picked with secure randomness among active, eligible rigs; it can't race for audits, and the same owner never audits itself. On the real coordinator the owner chose to send audits and tie-breakers to established rigs first, then new ones, and to a rig with a strike only when nobody else can take them.</p>
       <h3>7.2 Hidden tests (known answers)</h3>
       <p>Some jobs are tests whose correct answer the operator already knows, produced by the pinned model on trusted hardware. They look like any other job. A wrong answer is a strike. Tests can be aimed at one rig or at a trust tier (for example, every new rig). They come from a private, owner-only stock; each is used once, and any test whose input has been revealed (including near copies with changed spacing, case or settings) is retired.</p>
       <h3>7.3 Agreement and tie-breakers</h3>
@@ -142,20 +142,22 @@
         <li>Public views don't show result hashes (a re-run that agrees has the same hash as its original) or internal event numbers (a re-check's number followed its original's).</li>
         <li>Public job counts are taken once per 15-minute window.</li>
         <li>A new re-check is held out of sight for a random 60–600 seconds and then released at its own second, with its deadline signed from then, so its timing doesn't point at the result it checks.</li>
+        <li>Hidden tests are made to look like normal work: the same payload layout, deadlines and points as recent normal jobs, settings and question lengths inside normal work's range (by default, a test that would stand out is refused before it is sent), and, where normal work comes in batches or on a schedule, released together with it rather than alone in between.</li>
       </ul>
 
       <h2 id="scoring">9. Points and reports</h2>
-      <p>Points are <b>simulated, off-chain bookkeeping</b>. They exist to prove the scoring is reproducible, not to pay anyone, and there is no promise they'll become coins. The current rule (<code>sim-points-v1</code>) counts confirmed and unverified results and nothing else; a candidate penalty rule (<code>sim-points-v2-forfeit</code>: a rig with a strike loses that period's unverified points) is built but off until the owner decides.</p>
+      <p>Points are <b>simulated, off-chain bookkeeping</b>. They exist to prove the scoring is reproducible, not to pay anyone, and there is no promise they'll become coins. Each task type pays a fixed number of points from a points table; the owner's choice is 1 for the demo task and 10 for an AI job. The current rule (<code>sim-points-v1</code>) counts confirmed and unverified results and nothing else; a candidate penalty rule (<code>sim-points-v2-forfeit</code>: a rig with a strike loses that period's unverified points) is built, and the owner chose to keep it off until two real cards have shown how often honest answers differ.</p>
       <p>At the end of a period the coordinator signs a report with its key. Anyone can verify the signature offline. The operator can also export a <b>redacted ledger copy</b> (no keys, prompts, answers or real names) that lets anyone re-run the report and every consistency check; a later copy can be compared with an earlier one to prove history wasn't edited, deleted or back-dated. Reports and copies go in the <a href="/reports/">public logbook</a> after a 7-day wait, never replaced.</p>
 
       <h2 id="ops">10. Running it safely</h2>
-      <p>The prototype has been through 22 rounds of an internal code audit, each one shown failing on the old code before the fix. Highlights:</p>
+      <p>The prototype has been through 131 rounds of an internal code audit, each one shown failing on the old code before the fix. Highlights:</p>
       <ul>
         <li><b>Hostile input:</b> request size, nesting and number limits; one-line refusals instead of crashes.</li>
         <li><b>Guessing and flooding:</b> per-client request limits and a lock-out after 10 wrong keys, tokens or codes, also when they arrive at the same moment; one IPv6 network counts as one client.</li>
         <li><b>Files from strangers:</b> ledger copies, reports and rig reports are opened read-only with strict checks.</li>
         <li><b>Its own machine:</b> owner-only files for the ledger and keys, a clock that never goes backwards, polite refusals on a full disk, safe backups and restores that can't undo a revocation, a ledger format number, and backups marked so no tool writes into one by mistake.</li>
         <li><b>Incidents:</b> an emergency pause and a written incident plan.</li>
+        <li><b>The rig's own machine:</b> the worker refuses a model, llama-cli program or GPU driver file other accounts can change, keeps its secrets out of llama-cli's environment, and holds one card per worker so two workers can't share a card.</li>
         <li><b>Supply chain:</b> every dependency pinned to exact, hash-checked files with reviewed licences, a weekly vulnerability check, and CI actions pinned to commits.</li>
       </ul>
       <p>An internal audit is not an outside one. An independent review and a bug bounty are still to come.</p>
@@ -170,7 +172,7 @@
             <tr><td>Colluding auditors</td><td>Random auditor, vouch check, aimed tests</td><td>A ring of k in n rigs audits a friend about k/n of the time</td></tr>
             <tr><td>Spotting a check</td><td>Same envelope, delayed public view, no hashes or ids, random release</td><td>Prompts repeat; two colluding rigs can compare them</td></tr>
             <tr><td>Model swapping</td><td>Pinned model hash in every job and receipt</td><td>A liar can skip the check; caught only if answers differ</td></tr>
-            <tr><td>Forged jobs</td><td>Ed25519 signatures, planned key rotation, offline handover key</td><td>First contact trusts the first key seen</td></tr>
+            <tr><td>Forged jobs</td><td>Ed25519 signatures, planned key rotation, offline handover key; a rig on another machine needs the key or its fingerprint from the operator before it sends anything</td><td>A stolen signing key signs jobs until the owner rotates it</td></tr>
             <tr><td>A dishonest operator</td><td>Signed reports, re-runnable ledger copies, history comparison</td><td>A copy proves the report matches the copy, not reality</td></tr>
             <tr><td>Honest GPUs disagreeing</td><td>Whitespace-only tolerance</td><td>Unknown until two real cards run the same job</td></tr>
           </tbody>
@@ -180,14 +182,14 @@
 
       <h2 id="hardware">12. Hardware plan</h2>
       <p>The first rig is a Ryzen 5 5600X with 32 GB RAM on Ubuntu and two Radeon RX 470s (4 GB and 8 GB). These Polaris-generation cards aren't on AMD's ROCm support list, so the plan is the standard Linux driver (amdgpu) with Mesa's RADV Vulkan driver and llama.cpp's Vulkan backend. Compatibility is <b>unverified</b> until it runs on the machine.</p>
-      <p>Read-only tools are ready for that day: a hardware inventory (kernel, PCI IDs, drivers, Vulkan devices), a sensor reader (temperature, power, VRAM, clocks), a one-run recorder that proves which card actually did the work, and an evidence check that only counts a test that passed on both cards in different slots. Throughput, stability and how often two honest cards disagree will be published in the logbook.</p>
+      <p>Read-only tools are ready for that day: a hardware inventory (kernel, PCI IDs, drivers, Vulkan devices), a sensor reader (temperature, power, VRAM, clocks), a one-run recorder that proves which card actually did the work, a check that reads llama.cpp's own log to tell whether the model really ran on the GPU or quietly fell back to the CPU, and an evidence check that only counts a test that passed on both cards in different slots. Throughput, stability and how often two honest cards disagree will be published in the logbook.</p>
       <p>What these cards can't realistically do: train large models, or heavy GPU rendering in tools that no longer support them. Newer cards would widen that later.</p>
 
       <h2 id="coin">13. The coin (proposal)</h2>
       <p>A $BOATS coin is a <b>proposal</b>, and it comes after the hardware is proven. The working numbers: 60-second blocks with difficulty adjusting every block, a halving every 1,840,860 blocks (3.5 years), a starting reward of 27, a strict cap of about 99,406,440, and a fair launch with no premine (leaning). See <a href="/tokenomics">Tokenomics</a> for the schedule.</p>
+      <p><b>Chain:</b> the owner chose (2026-12-16) to build its own chain, later, once the hardware is proven. None of it is designed yet, and the chain work stays parked until then. A small mined chain is cheap to attack with rented hash power, so checkpoints and many confirmations would be needed.</p>
       <p>Undecided, and openly so:</p>
       <ul>
-        <li><b>Chain:</b> a new proof-of-work chain, a fork of an Ethereum-compatible proof-of-work chain, or settling rewards on an existing chain. Ethereum itself can't be mined (proof of stake since 2022). A small mined chain is cheap to attack with rented hash power, so checkpoints and many confirmations would be needed.</li>
         <li><b>Algorithm:</b> a memory-hungry design favouring ordinary GPUs and CPUs over ASICs; not yet written.</li>
         <li><b>How useful work and mining connect:</b> mining could secure the chain while useful-work points are settled separately, or one could feed the other. No design is chosen.</li>
         <li><b>Strict cap or a small permanent reward</b> to keep paying for security.</li>
@@ -218,7 +220,7 @@
         <li>Pin the first model and run real AI jobs on each card.</li>
         <li>Two real workers, one coordinator: rehearse good and bad submissions on the cards; measure disagreement and tune the tolerance.</li>
         <li>Publish the first signed report and ledger copy in the logbook.</li>
-        <li>Owner decisions: penalty rule, points table, release signers, chain path.</li>
+        <li>Owner decisions still open: the penalty rule (after the cards' repeat check), what a reviewer's decision does to held points, and the supply numbers.</li>
         <li>Only then: chain and coin design, testnet, outside audit, legal review.</li>
       </ol>
       <p>The live task list is on <a href="https://github.com/turnflockoff/Boatsnhoes.meme/blob/main/docs/ROADMAP.md">GitHub</a>.</p>

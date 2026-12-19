@@ -33,7 +33,7 @@ They read those files with a plain `json.loads(path.read_text())`, so before thi
      fifth audit pass found that `NaN` and `Infinity` were refused but `1e400` slipped in as
      infinity), and no key twice in the same object.
 
-`say(text)` (from `worker_guard`) makes any text taken from such a file safe to print:
+`say(text)` (from `screen`) makes any text taken from such a file safe to print:
 terminal control codes and invisible characters become `?`.
 
 This makes *reading* the file safe. Whether its contents are true is still decided by the
@@ -47,8 +47,9 @@ import stat
 from pathlib import Path
 from typing import Any
 
-from app.input_limits import MAX_JSON_DEPTH, json_depth
-from app.worker_guard import finite_float, say
+# bare-python-v1: standard library only, so the file readers run on a plain `python3`.
+from app.json_limits import MAX_JSON_DEPTH, finite_float, json_depth
+from app.screen import say
 
 JSON_FILE_VERSION = "json-file-v1"
 

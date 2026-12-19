@@ -38,12 +38,13 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+import app  # noqa: F401  first, so a missing package below is explained (missing-packages-v1)
 import httpx
 from dotenv import find_dotenv, load_dotenv
 
-from app import (ca_file, card_lock, child_guard, code_files, gpu_files, llm_runner, model_registry,
-                 net_route, run_files, schemas, secret_file, settings_names, tasks, tmp_dir,
-                 worker_lock)
+from app import (ca_file, card_lock, child_guard, code_files, gpu_files, http_deadline,
+                 llm_runner, model_registry, net_route, run_files, schemas, secret_file,
+                 settings_names, tasks, tmp_dir, worker_lock)
 from app.key_rotation import RotationError, check_announcement, follow_chain
 from app.security import sha256_text
 from app.signing import fingerprint, parse_public_key, verify_manifest
@@ -793,6 +794,13 @@ def _run(args: argparse.Namespace, key_file: Path, expect: str | None,
     # environment (see app/net_route.py).
     with httpx.Client(base_url=args.url, timeout=10, verify=verify,
                       mounts=net_route.direct_mounts(args.url)) as client:
+        # `reply-deadline-v1`: each reply's deadline covers connecting and the headers too,
+        # so a coordinator (or anything on the way) sending headers a byte at a time can't
+        # hold the worker for hours (see app/http_deadline.py).
+        try:
+            http_deadline.guard(client)
+        except http_deadline.DeadlineUnavailable as exc:
+            raise SystemExit(f"Stopped: {exc}") from None
         coordinator_key = load_or_pin_coordinator_key(client, args.coordinator_key_file,
                                                       args.coordinator_key, args.handover_key,
                                                       expect, first_contact, args.url)
