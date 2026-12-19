@@ -36,7 +36,6 @@ from __future__ import annotations
 
 import ipaddress
 import json
-import math
 import re
 import time
 from dataclasses import dataclass
@@ -46,7 +45,8 @@ from urllib.parse import urlsplit
 import httpx
 
 from app import http_deadline
-from app.input_limits import MAX_JSON_DEPTH, json_depth
+# bare-python-v1: these live in a standard-library-only module (finite_float re-exported).
+from app.json_limits import MAX_JSON_DEPTH, finite_float, json_depth  # noqa: F401
 # Terminal-safe printing lives in app/screen.py (no third-party imports, so the site and
 # dependency checkers can use it too); re-exported here for the many callers that import it.
 from app.screen import MAX_SAY_CHARS, MAX_SCREEN_LINE_CHARS, say, say_lines  # noqa: F401
@@ -130,14 +130,6 @@ def check_url(url: str, allow_plain_http: bool = False) -> str:
             f"refusing plain http:// to {say(host)}: the worker key would travel unencrypted. "
             "Use https://, or pass --allow-plain-http for a test lab you control.")
     return url
-
-
-def finite_float(text: str) -> float:
-    """`parse_float` hook: `1e400` would otherwise quietly become infinity."""
-    value = float(text)
-    if not math.isfinite(value):
-        raise ValueError("number too big")
-    return value
 
 
 def parse_json(raw: bytes) -> Any:

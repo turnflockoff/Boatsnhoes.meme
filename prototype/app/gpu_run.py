@@ -77,6 +77,16 @@ import signal
 import socket
 import subprocess
 import sys
+
+if sys.version_info < (3, 11):  # pragma: no cover - bare-python-v1, checked by running it
+    # One clear line instead of a traceback from `datetime.UTC` below. The rest of the rig
+    # tools (hw_inventory, gpu_sensors, phase3_check) and the volunteer probe run on older
+    # Pythons; recording a run needs what the worker needs.
+    print(f"python3 -m app.gpu_run needs Python 3.11 or newer; this is Python "
+          f"{sys.version.split()[0]}. Ubuntu 24.04's python3 is 3.12. Nothing was run.",
+          file=sys.stderr)
+    raise SystemExit(2)
+
 import threading
 import time
 from collections.abc import Callable, Mapping

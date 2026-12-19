@@ -23,12 +23,15 @@ refused requests are still logged (path and status only, never the body) and cou
 """
 from __future__ import annotations
 
-import re
 from typing import Any, Awaitable, Callable
 
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.requests import Request
+
+# bare-python-v1: the bracket counter lives in a standard-library-only module so file
+# readers can use it on a plain `python3`; re-exported here for existing callers.
+from app.json_limits import MAX_JSON_DEPTH, json_depth  # noqa: F401
 
 INPUT_LIMITS_VERSION = "input-limits-v1"
 
@@ -37,29 +40,14 @@ DEFAULT_MAX_BODY_BYTES = 256 * 1024
 # maximum, every character an escaped emoji) is about 150 KB, so 16 KiB is only for tests.
 MIN_BODY_BYTES = 16 * 1024
 MAX_BODY_BYTES = 4 * 1024 * 1024
-# No coordinator request nests deeper than 2 (an object holding a list of names).
-MAX_JSON_DEPTH = 32
 # Biggest timestamp or period bound accepted from a client: 2^53, far past any real date,
 # and well inside what SQLite can store (2^63), so a huge number is a 422, not a crash.
 MAX_TIMESTAMP = 2 ** 53
 
-_STRING = re.compile(rb'"(?:[^"\\]|\\.)*"', re.DOTALL)
-_NOT_BRACKETS = bytes(b for b in range(256) if b not in b"[]{}")
 
 Scope = dict[str, Any]
 Receive = Callable[[], Awaitable[dict[str, Any]]]
 Send = Callable[[dict[str, Any]], Awaitable[None]]
-
-
-def json_depth(raw: bytes) -> int:
-    """The deepest bracket nesting in `raw`, ignoring brackets inside JSON strings.
-    Doesn't check the JSON is valid; the framework's parser does that afterwards."""
-    brackets = _STRING.sub(b"", raw).translate(None, _NOT_BRACKETS)
-    depth = deepest = 0
-    for b in brackets:
-        depth += 1 if b in (0x5B, 0x7B) else -1  # [ {  vs  ] }
-        deepest = max(deepest, depth)
-    return deepest
 
 
 def _refuse(status: int, detail: str) -> JSONResponse:

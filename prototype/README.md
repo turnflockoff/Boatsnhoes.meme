@@ -1371,6 +1371,47 @@ so the page's words carry this part. Your own clone is only as good as where you
 from (the page names the one GitHub address). No signer keys exist yet and no release has been
 signed. 16 tests (12 fail on 0.5.234); 14 of 14 deliberate breaks caught. Software only.
 
+## The rig tools and the probe run on a plain `python3` (0.5.236, `bare-python-v1`)
+
+Code audit, hundred-and-thirty-third pass: **the first commands on a GPU machine, run the way
+the docs say.** /contribute gives volunteers `python3 -m app.gpu_probe_cli` straight after
+`git clone`, and USER_TODO's Phase 3 steps give the owner `hw_inventory`, `gpu_sensors`,
+`gpu_run` and `phase3_check` on the rig with no venv or `pip install` before them. Tried on
+0.5.235 with Ubuntu 24.04's own Python 3.12 and nothing installed:
+
+| Tool | On 0.5.235 | Why |
+|---|---|---|
+| `gpu_probe_cli`, `hw_inventory`, `gpu_sensors` | worked | standard library only |
+| `gpu_run` | `No module named 'httpx'`, then `'dotenv'` | `card_lock` -> `secret_file` -> `worker_guard` for `say`; `settings_names` for `looks_secret` |
+| `phase3_check` | `No module named 'fastapi'`, then `'httpx'` | `json_file` -> `input_limits` (the web middleware) for the bracket counter; `worker_guard` for `say` |
+
+And on Python 3.8 to 3.10 (Ubuntu 20.04/22.04, Debian 11) `gpu_run` died with a traceback
+about `datetime.UTC`.
+
+**Now:** the bracket counter and `finite_float` live in `app/json_limits.py` (standard library
+only; `input_limits` and `worker_guard` re-export them), `secret_file`, `json_file` and
+`phase3_check` take `say` from `app/screen.py`, and `settings_names` imports python-dotenv only
+inside `check()`, which `gpu_run` never calls. `gpu_run` answers an older Python with one line
+and exit 2: `python3 -m app.gpu_run needs Python 3.11 or newer; this is Python 3.10.20.
+Ubuntu 24.04's python3 is 3.12. Nothing was run.` The probe, `hw_inventory`, `gpu_sensors` and
+`phase3_check` run on 3.8 and newer. USER_TODO, the roadmap and this README write the five as
+`python3 -m`: Ubuntu has no `python` command outside a venv.
+
+**Tests** (`tests/test_bare_python.py`, 28): every module each tool can import, followed through
+the package, has only standard-library imports at module level (python-dotenv inside
+`settings_names.check()` is the one allowed function-level exception); the probe and three rig
+tools still parse as Python 3.8, and so does `gpu_run`, with its check before `datetime.UTC`;
+the check itself is cut from the file and run with a pretend 3.8, 3.10, 3.11 and 3.12; `--help`
+and a real run of all five under `python -S` (no site-packages, like a fresh machine), after
+checking that mode really can't import httpx, FastAPI or python-dotenv; and USER_TODO writes
+them as `python3`. Where other Pythons are installed (not in CI), all five run on each: done here
+on 3.8, 3.9, 3.10, 3.12, 3.13 and 3.14. **17 fail on 0.5.235** (11 of the 22 CI runs). 13 of 13
+deliberate breaks caught here; in CI 11, since two (a 3.11-only call, a 3.9-only string method)
+only show on an older Python.
+
+**Limits:** no GPU, so the real runs record "no cards"; `vulkaninfo` was a stand-in script on
+this machine. The worker and coordinator still need the venv from the Quick start.
+
 ## Tests
 
     cd prototype
@@ -1417,15 +1458,17 @@ A GitHub Actions workflow runs these tests on pushes and pull requests affecting
 
 ## GPU diagnostic
 
+This probe and the four rig tools below (`hw_inventory`, `gpu_sensors`, `gpu_run`, `phase3_check`) need **nothing installed**: Ubuntu's own `python3`, straight after `git clone` (`bare-python-v1`, see below). The probe, `hw_inventory`, `gpu_sensors` and `phase3_check` also run on Python 3.8 to 3.10 (Ubuntu 20.04/22.04, Debian 11); `gpu_run` needs 3.11 or newer and says so in one line on older ones.
+
 From the prototype directory:
 
-    python -m app.gpu_probe_cli
+    python3 -m app.gpu_probe_cli
 
 This checks whether `vulkaninfo --summary` can run. Device enumeration is not proof that AI inference works. Since 0.5.77 (`probe-redact-v1`) it runs `vulkaninfo` like the inventory tool below (allow-listed, no shell, a bare environment, so layers from your home folder aren't loaded) and replaces your host name, user name (and the sudo caller's), home-folder names and device UUIDs with `[host]`, `[user]` and `[uuid]` before printing, because people paste this output into the public tester form.
 
 For the full rig inventory (Phase 3 step one), run on the Ubuntu machine with the cards:
 
-    python -m app.hw_inventory --out inventory.json
+    python3 -m app.hw_inventory --out inventory.json
 
 It reads `/etc/os-release`, runs only `uname -r`, `lspci -nnk` and `vulkaninfo --summary` (an allowlist, no shell, no sudo, nothing installed), lists `/dev/dri`, and writes a versioned JSON report (`bnh-hw-inventory/1`; host name, user name, home-folder names and UUIDs redacted) with plain-language findings:
 
@@ -1439,8 +1482,8 @@ Hostname, username and UUIDs are replaced with `[host]`, `[user]` and `[uuid]`. 
 
 While a test runs on one card, record how hot, busy and full it gets:
 
-    python -m app.gpu_sensors                                   # one snapshot of every card
-    python -m app.gpu_sensors --card card1 --samples 120 --interval 1 --out gpu1-run1-sensors.json
+    python3 -m app.gpu_sensors                                   # one snapshot of every card
+    python3 -m app.gpu_sensors --card card1 --samples 120 --interval 1 --out gpu1-run1-sensors.json
 
 It only **reads** the files the amdgpu driver already publishes under `/sys/class/drm/cardN/device` (`mem_info_vram_*`, `gpu_busy_percent`, `pp_dpm_sclk`/`pp_dpm_mclk`) and its `hwmon` folder (`temp1_*`, `power1_average` or `power1_input`, `power1_cap`, `fan1_input`). No commands, no sudo, never writes to sysfs (no overclocking, fan or power changes), never reads serial numbers or `unique_id`. Connectors (`card0-DP-1`) and render nodes are skipped.
 
@@ -1450,7 +1493,7 @@ The JSON report (`bnh-gpu-sensors/1`) has each card's PCI slot (to match the inv
 
 When you're ready for the first smoke test, run it through the run recorder instead of on its own:
 
-    python -m app.gpu_run --card card1 --label "smoke test 1, gpu1" --out gpu1-run1.json \
+    python3 -m app.gpu_run --card card1 --label "smoke test 1, gpu1" --out gpu1-run1.json \
         --expect-file expected.txt -- ./llama-cli -m models/tiny.gguf -p "Hello" -n 16 --seed 1
 
 It refuses to start if `--out` already exists, if the command is `sudo`/`su`/`doas`/`pkexec`/`runuser`, if an `--env NAME=value` name looks like a secret (`TOKEN`, `SECRET`, `PASS`, `KEY`, `CODE`, ...; every `--env` value is saved in the report), or if `LD_PRELOAD` or `LD_AUDIT` is set (`run-env-v1`, 0.5.168: they load code the report can't hash; `unset` them first). Since 0.5.185 it also refuses when another account on the machine could change the program, a file an argument names, or the GPU driver files, Vulkan layers, loader settings, `.drirc` or shader cache the program would load: the worker's own checks (`record-files-v1`, see below). Since 0.5.186 the Mesa debugging settings only a recording passes (dump, log and trace files, shader replacement folders) are checked too: the folder or file each one names must be safe from other accounts (`record-paths-v1`, see below). Since 0.5.187, settings that make Mesa write in `/tmp` under a fixed or worked-out name (`RADV_DEBUG=pso_history`, `MESA_VK_TRACE`, ...) need the kernel's link protections on when `/tmp` is shared (`record-tmp-v1`, see below). Your shell's secret-looking variables (`OPERATOR_TOKEN`, `BNH_ENROLLMENT_CODE`, `HF_TOKEN`, ...) are held back from the test, and inherited settings that change what runs (`LD_LIBRARY_PATH`, `VK_*`, `GGML_*`, `RADV_*`, `PYTHON*`, ...) are recorded in `command.inherited_settings`. It then hashes the program and every argument that names an existing file (the model, a prompt file), takes one sensor reading of every card, runs your command (no shell, stdin closed, its own process group), reads every card again every `--interval` seconds (0.5-60, default 1) until it ends, stops it and anything it started after `--timeout` seconds (default 900) or on Ctrl-C, and takes one last reading.
@@ -1463,9 +1506,9 @@ It always says `"proves_inference": false`: one report is a record, and becomes 
 
 ## Phase 3 evidence check (`bnh-phase3-check/1`)
 
-Once the inventory and one `gpu_run` report per card exist, `python -m app.phase3_check` reads them (files only, no commands, no GPU needed) and walks the ten Track B items in `docs/ROADMAP.md`:
+Once the inventory and one `gpu_run` report per card exist, `python3 -m app.phase3_check` reads them (files only, no commands, no GPU needed) and walks the ten Track B items in `docs/ROADMAP.md`:
 
-    python -m app.phase3_check --inventory inventory.json gpu0-run1.json gpu1-run1.json --out phase3-check.json
+    python3 -m app.phase3_check --inventory inventory.json gpu0-run1.json gpu1-run1.json --out phase3-check.json
 
 Each item gets `evidenced`, `partial`, `missing` or `problem` with a one-line reason (wrong driver, CPU-only Vulkan, a render node your user can't open, counts that disagree between lspci, Vulkan and `/dev/dri`, cards that aren't PCI device `1002:67df`). A run only counts as a smoke test if it exited cleanly, matched a known-good answer (`--expect-file`/`--expect-sha256`), kept the card it was aimed at busy and no other card, the card is on `amdgpu`, and its PCI slot is one the inventory saw. Cards are matched by PCI slot, not by `cardN`, because names can change after a reboot. "Repeat on GPU 1" needs the same test (same program hash, same argument-file hashes, same expected answer) passing in a second slot; the command line itself may differ, since device flags do. Sensors and versions are never more than `partial`: stability and the runtime's own version (for llama.cpp, the commit) are yours to judge and write down.
 
