@@ -2933,6 +2933,27 @@ A missing file, a pipe or folder, or a file over the limit stops with one `Refus
 
 **Limits:** this is about reading the file correctly. Whether an answer is *right* is still yours to make sure of (make answers with the pinned model file, `answer-model-v1`). POSIX for the pipe test. Nothing ran on a GPU.
 
+## The files CI trusts from the repo are read strictly (0.5.226, `repo-json-v1`)
+
+Code audit, hundred-and-thirtieth pass. `licenses.json` (the allowed licenses and each locked package's license) and `vuln-exceptions.json` (known security problems a person accepted) decide whether CI passes, and CI runs on pull requests from anyone. `deps_check` and `vuln_check` read them with a plain `json.loads(path.read_text())`, so **the person reviewing a pull request and the checker could read the same file differently**. Shown on 0.5.225 with the real commands:
+
+- **A second list at the bottom won.** A `licenses.json` with a second `"allowed"` list at the end (the same list plus `AGPL-3.0-only`) was checked against the second one. A `vuln-exceptions.json` that reads `"exceptions": []` at the top and has a second `"exceptions"` list at the bottom used the bottom one: an exception nobody reviewed. The same goes for a key written twice inside one entry (`"license"`, `"expires"`).
+- **One package under two spellings.** `Annotated_Doc` and `annotated-doc` are the same package to pip; the checker quietly kept whichever came last, so a refused license could sit next to an allowed one.
+- `NaN` was taken as a value; a file nested 100,000 brackets deep ended in a `RecursionError` traceback; a named pipe given as `--licenses`, `--exceptions` or `--lock` hung forever; and there was no size limit.
+
+Now both files go through the same strict reader as reports from strangers (`json_file`): a regular file of at most 4 MiB (`MAX_REPO_FILE_BYTES`), strict UTF-8, no key twice, no `NaN`/`Infinity` or huge numbers, at most 32 levels deep. `licenses.json` listing one package under two spellings is refused with both names. `requirements.lock` and `requirements.txt` are read the same bounded way (a pipe is refused, bad UTF-8 is one line). Every refusal is exit 2 with one `error:` line, before anything is checked or any PyPI lookup is made:
+
+```
+error: licenses.json .../licenses.json is not plain JSON (key allowed appears twice in one object)
+error: licenses.json lists annotated-doc twice (as Annotated_Doc and annotated-doc); keep one entry
+```
+
+A missing `vuln-exceptions.json` still means "no exceptions"; a folder or anything else that isn't a readable file stops the check instead. The coordinator's own key history (`<key>.history.json`) is read the same way, and a broken one is a plain `RotationError` instead of a traceback (it was already signature-checked, so this is about crashing and hanging, not forging).
+
+**Proof:** `tests/test_repo_json.py`, 27 tests through the real `deps_check lock` and `vuln_check` commands (with a stand-in PyPI that counts lookups: a refused file must make none) and the real history loader. **24 fail on 0.5.225** (honest note: 6 of those fail on wording only, because a byte-order mark, bad UTF-8 or a folder already gave a one-line error there, just without the file's name or the fix; 1 more only because it pins the new limit. The other 17 are real: a wrong value used, `NaN` taken, a traceback, a hang, no size limit). The 3 that pass there guard what must stay the same: the real `licenses.json` passes, and a missing exceptions or history file means none. Broke the fix on purpose 14 ways (each file back to a plain `json.loads`, the strict parse dropped, the spelling check off or without pip's name rules, the lock and requirements read without limits or as Latin-1, the size limit raised, a history error left as a raw error, ...): the first round caught 12. The raised size limit wasn't caught because the too-big test builds its file from the limit itself, so a new test pins the limit. The other miss, "any OS error means no exceptions", is not a gap: the strict reader already turns every other OS error into a refusal before that line, and a new test checks that a folder stops the check. **13 of 14 caught; the 14th can't change behaviour.**
+
+**Limits:** this makes the two files read the same way by people and by the checker. Whether an exception or a license entry is *right* is still for the reviewer. POSIX for the pipe tests. Nothing ran on a GPU.
+
 ## Relative paths to llama-cli and the model (0.5.163, `run-paths-v1`)
 
 Code audit, eighty-ninth pass. llama-cli is started inside a private temporary folder (so the prompt file can be private, `llm-run-v1`), but the worker handed it `LLAMA_CLI` and `MODEL_DIR/<file>` exactly as they were set. A relative path is read from the folder a program runs in, so inside the temporary folder it pointed at nothing. Shown on 0.5.162 with a fake llama-cli that, like the real one, has to open the model it is given:

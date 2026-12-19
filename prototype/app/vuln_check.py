@@ -195,9 +195,10 @@ def _date(value, field: str) -> dt.date:
 
 def load_exceptions(path: Path) -> dict:
     """Read the exceptions file. A missing file means "no exceptions"."""
-    if not path.exists():
+    try:  # strict JSON, a regular file only (`repo-json-v1`)
+        data = deps_check.load_repo_json(path, "exceptions file")
+    except FileNotFoundError:
         return {"schema": EXCEPTIONS_SCHEMA, "exceptions": []}
-    data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or data.get("schema") != EXCEPTIONS_SCHEMA:
         raise ValueError(f"{path.name}: expected schema {EXCEPTIONS_SCHEMA!r}")
     if not isinstance(data.get("exceptions"), list):
@@ -415,7 +416,7 @@ def main(argv: list[str] | None = None, fetch: Fetcher | None = None) -> int:
             print(f"not written: {e}", file=sys.stderr)
             return 2
     try:
-        lock_text = args.lock.read_text(encoding="utf-8")
+        lock_text = deps_check.read_repo_text(args.lock, "lock file")
         exceptions = load_exceptions(args.exceptions)
     except (ValueError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
