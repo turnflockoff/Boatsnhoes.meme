@@ -1224,6 +1224,17 @@ on the page, such as script-made content, are compared with the page background)
 outline at least 3:1, no `outline: none` without a replacement, and a
 `prefers-reduced-motion` rule whenever anything animates. Colours it can't read are notes.
 
+Scripts (0.5.228, `motion-js-v1`): it also reads each page's local `<script src>` files and
+inline `<script>` blocks. A script that scrolls with `behavior: 'smooth'` (or sets
+`scrollBehavior = 'smooth'`) overrides the stylesheet's reduced-motion rule, so that same
+statement must ask `matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' :
+'smooth'` itself; the answers written the wrong way round fail too. It reads text, one line
+at a time: a check kept in a variable on another line, or a call split over lines, fails
+on purpose (the one-line form always passes). Comment lines are skipped; a script that
+isn't a local file is a note. Before 0.5.228 the GPU page's "Add to the form" button glided
+down the page for visitors who had asked for less motion; `tests/test_motion_js.py` shows
+the fix in Chromium when Playwright is installed (skipped in CI, which has no browser).
+
 The homepage is the owner's approved design, so its findings are **notes**, not failures
 (`--owner-page`, default `index.html`). Exit 0 = no failures, 1 = something failed, 2 =
 usage error. Limits: no real screen reader, no wording checks, and selectors beyond simple

@@ -92,7 +92,11 @@
   $('#attachreport').addEventListener('click', () => {
     const f = $('#reportfield'); f.value = (f.value ? f.value + '\n\n' : '') + reportText;
     checkReport();
-    $('#join').scrollIntoView({ behavior: 'smooth' });
+    // motion-js-v1: a script's own `behavior: 'smooth'` overrides the stylesheet's
+    // reduced-motion rule, so the script asks the same question itself. Focus moves to the
+    // field the report went into, so a keyboard or screen-reader user lands where it is.
+    $('#join').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    f.focus({ preventScroll: true });
   });
 
   // --- What the pasted hardware output carries (0.5.77) ---------------------

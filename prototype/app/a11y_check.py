@@ -25,6 +25,13 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
     allowed in a `:focus` rule that draws a replacement (box-shadow, border, background);
     any transition, animation or smooth scrolling comes with a `prefers-reduced-motion`
     rule. Colours it can't read (hsl(), images, `currentColor`) are noted, not passed.
+  * scripts (`motion-js-v1`, local `<script src>` files and inline `<script>` blocks): a
+    script that scrolls with `behavior: 'smooth'` (or sets `scrollBehavior = 'smooth'`)
+    overrides the stylesheet's reduced-motion rule, so the same statement must check
+    `prefers-reduced-motion` itself (`matchMedia('(prefers-reduced-motion: reduce)')`),
+    and not the wrong way round (`.matches ? 'smooth' : 'auto'`).
+    Read as text, one line at a time: a check kept in a variable, or a call split over
+    lines, isn't seen and fails, on purpose (the simple one-line form always passes).
 
 Pages listed with `--owner-page` (default: `index.html`, the owner-approved homepage) are
 checked the same way, but their findings are `note`s, not failures: they're for the owner
@@ -96,7 +103,10 @@ class _TreeBuilder(HTMLParser):
         self.cur = self.root
         self.styles: list[str] = []
         self.stylesheets: list[str] = []
+        self.scripts: list[str] = []         # `src` of each <script src=...>
+        self.inline_scripts: list[str] = []  # text of each inline <script>
         self._in_style = False
+        self._in_script = False
 
     def handle_starttag(self, tag, attrs):
         a = {k.lower(): (v if v is not None else "") for k, v in attrs}
@@ -107,6 +117,12 @@ class _TreeBuilder(HTMLParser):
         if tag == "style":
             self._in_style = True
             self.styles.append("")
+        if tag == "script":
+            if a.get("src"):
+                self.scripts.append(a["src"])
+            else:
+                self._in_script = True
+                self.inline_scripts.append("")
         if tag not in VOID:
             self.cur = node
 
@@ -118,6 +134,8 @@ class _TreeBuilder(HTMLParser):
     def handle_endtag(self, tag):
         if tag == "style":
             self._in_style = False
+        if tag == "script":
+            self._in_script = False
         node = self.cur
         while node is not None and node.tag != tag:
             node = node.parent
@@ -127,6 +145,9 @@ class _TreeBuilder(HTMLParser):
     def handle_data(self, data):
         if self._in_style:
             self.styles[-1] += data
+        elif self._in_script:
+            self.inline_scripts[-1] += data
+            self.cur.children.append(data)
         else:
             self.cur.children.append(data)
 
@@ -811,6 +832,75 @@ def _field_named(n: Node, nodes: list[Node], ids: dict[str, Node]) -> bool:
     return False
 
 
+# ------------------------------------------------------------------ scripts
+
+# `motion-js-v1`: smooth scrolling started by a script. `scrollIntoView`, `scrollTo` and
+# `scrollBy` with `behavior: 'smooth'` animate whatever the stylesheet says, so the
+# stylesheet's `@media (prefers-reduced-motion: reduce)` rule can't stop them. Before 0.5.228
+# the GPU page's "Add to the form" button glided down the page for a visitor who had asked
+# their system for less motion (shown in Chromium with reduced motion switched on).
+_SMOOTH_JS = re.compile(r"""\bbehavior\s*:|\bscrollBehavior\s*=""")
+_SMOOTH_WORD = re.compile(r"""(['"`])smooth\1""")
+# `matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : ...`: the question
+# asked, and the answer used the wrong way round.
+_BACKWARDS = re.compile(r"""prefers-reduced-motion\s*:\s*reduce[^?]*\?\s*(['"`])smooth\1""")
+
+
+def _statement(text: str, at: int) -> str:
+    """The statement around offset `at`, read as text: on the same line, from the `;` before
+    it (or the line's start) to the `;` after it (or the line's end). The site's scripts keep
+    one scroll call on one line; a call split over lines fails the check, on purpose, and
+    asks for the simple form rather than a parser."""
+    line_start = text.rfind("\n", 0, at) + 1
+    line_end = text.find("\n", at)
+    if line_end == -1:
+        line_end = len(text)
+    seg_start = max(line_start, text.rfind(";", line_start, at) + 1)
+    seg_end = text.find(";", at, line_end)
+    return text[seg_start:seg_end if seg_end != -1 else line_end]
+
+
+def check_script(text: str, where: str) -> list[Finding]:
+    """Smooth scrolling in `text` that doesn't check `prefers-reduced-motion` in the same
+    statement (`motion-js-v1`)."""
+    out = []
+    for m in _SMOOTH_JS.finditer(text):
+        line_text = text[text.rfind("\n", 0, m.start()) + 1:m.start()].lstrip()
+        if line_text.startswith(("//", "/*", "*")):
+            continue  # a comment line, like the one explaining this rule
+        statement = _statement(text, m.start())
+        if not _SMOOTH_WORD.search(statement[statement.find(m.group(0)):]):
+            continue  # `behavior: 'auto'`, or a setting that isn't about scrolling
+        line = text.count("\n", 0, m.start()) + 1
+        if _BACKWARDS.search(statement):
+            out.append(Finding("fail", "motion", f"{where} line {line}: scrolls smoothly "
+                               "exactly when the visitor asked for reduced motion (the "
+                               "`? 'smooth' : 'auto'` answers are the wrong way round)"))
+        elif "prefers-reduced-motion" not in statement:
+            out.append(Finding("fail", "motion", f"{where} line {line}: scrolls smoothly "
+                               "(behavior: 'smooth') without checking prefers-reduced-motion; "
+                               "use matchMedia('(prefers-reduced-motion: reduce)').matches ? "
+                               "'auto' : 'smooth' in the same statement"))
+    return out
+
+
+def _check_scripts(root: Path, page: str, doc: _TreeBuilder,
+                   origin: str = "https://site.invalid") -> list[Finding]:
+    out: list[Finding] = []
+    base = origin + "/" + page
+    for src in doc.scripts:
+        url = urllib.parse.urljoin(base, src)
+        path = resolve_local(root, urllib.parse.urlsplit(url).path) \
+            if url.startswith(origin + "/") else None
+        if path is None:
+            out.append(Finding("note", "script", f"script {src!r} isn't a local file, not checked"))
+            continue
+        out.extend(check_script(path.read_text(encoding="utf-8", errors="replace"), src))
+    for i, text in enumerate(doc.inline_scripts, start=1):
+        out.extend(check_script(text, f"inline script {i}"))
+    return out
+
+
 # ------------------------------------------------------------------ site
 
 def _load_css(root: Path, page: str, doc: _TreeBuilder, origin: str = "https://site.invalid") -> tuple[list[Rule], list[str]]:
@@ -847,6 +937,7 @@ def check_site(root: Path = DEFAULT_ROOT, owner_pages=DEFAULT_OWNER_PAGES) -> di
         for href in missing:
             findings.append(Finding("note", "css", f"stylesheet {href!r} isn't a local file, not checked"))
         findings.extend(check_css(rules, "CSS", doc))
+        findings.extend(_check_scripts(root, page, doc))
         is_owner = page in owner
         failed = False
         for f in findings:
