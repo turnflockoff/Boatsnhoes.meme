@@ -38,6 +38,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+import app  # noqa: F401  first, so a missing package below is explained (missing-packages-v1)
 import httpx
 from dotenv import find_dotenv, load_dotenv
 

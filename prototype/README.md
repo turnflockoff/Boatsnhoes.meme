@@ -1296,6 +1296,7 @@ miner here"), or one stolen key is enough to push a bad release. A release only 
 at least `threshold` (minimum 2) **different** people from a pinned signer list have each
 signed it with their own Ed25519 key.
 
+    # once, in prototype/: python3 -m venv .venv && .venv/bin/pip install --require-hashes -r requirements.lock && . .venv/bin/activate
     python -m app.release keygen --out ~/bnh-private/release-signer.key --name alice   # each signer, once
     python -m app.release make --root . --version 0.5.49 --out ../release/release.json  # from a clean checkout
     python -m app.release sign ../release/release.json --key ~/bnh-private/release-signer.key --name alice
@@ -1411,6 +1412,64 @@ only show on an older Python.
 
 **Limits:** no GPU, so the real runs record "no cards"; `vulkaninfo` was a stand-in script on
 this machine. The worker and coordinator still need the venv from the Quick start.
+
+## A tool started without the packages says how to get them (0.5.237, `missing-packages-v1`)
+
+Code audit, hundred-and-thirty-fourth pass: **every other tool, run the same way.** Last pass
+made five tools run on a bare `python3`. Running all 35 `python -m app.<tool>` commands and
+`demo_worker.py` the way a fresh clone does (`python -S`, no installed packages) on 0.5.236:
+16 worked, **19 stopped with a Python traceback** ending in `ModuleNotFoundError: No module
+named 'packaging'` (or `'dotenv'`, `'httpx'`, `'httpcore'`, `'cryptography'`, `'yaml'`), and so
+did the worker. Two of them are run by people with no venv on purpose: `release verify`, which
+the Stay Safe page asks anyone checking a download to run from their own clone, and `release
+keygen`, which USER_TODO asks the second release signer to run on their own computer. Neither
+page had an install step, and a traceback is exactly what a broken or fake download looks like.
+
+**Now:** `app/__init__.py` installs a small `sys.excepthook` (`app/missing_packages.py`,
+standard library only, parses as Python 3.8). When a `ModuleNotFoundError` reaches the top of
+one of this project's programs and the missing module comes from a package in
+`requirements.lock`, it prints instead:
+
+    python -m app.release can't run here: the package packaging isn't installed for this Python (/usr/bin/python3.12).
+    Install the project's pinned packages once, from the prototype folder (each file is checked against its sha256 in requirements.lock):
+        python3 -m venv .venv
+        .venv/bin/pip install --require-hashes -r requirements.lock
+    then run it with .venv/bin/python instead of python3 (or run '. .venv/bin/activate' first).
+    Nothing was run: it stopped while loading its code.
+    [missing-packages-v1]
+
+Inside a venv it names that venv's own `pip`; under `-S` it says `-S` hides installed packages.
+The last line says whether the tool had started: "Nothing was run" only when every frame of
+this project's code was still a module body; otherwise "It stopped partway, the first time it
+needed X; what it printed above is all it did" (`ledger_format --help` is the one that gets
+this today). Exit code stays Python's 1. Everything else keeps the normal traceback: other
+errors, a missing standard-library module (a Python built without `_sqlite3`), a missing
+module of this project (a real bug), and any program that merely imports `app`.
+`demo_worker.py` imports `app` before httpx so the worker explains too. The Stay Safe page
+(under step 2), USER_TODO's signer step and the signed-releases section above now give the
+two install commands first.
+
+**Tests** (`tests/test_missing_packages.py`, 74 in all, 35 of them one per tool): every tool
+under `python -S` either runs or prints the message, never a traceback (after checking `-S`
+really hides httpx); five that need packages really get the message; `release verify` written
+as the Stay Safe page writes it; the worker; the bare tools still run bare; a plain `-c` program
+importing `app` keeps its traceback; a venv made without packages is told its own `pip`;
+in-process: package names that differ (`python-dotenv`, `pyyaml`), "partway" from a function,
+the standard-library, own-module, non-locked, non-`ModuleNotFoundError` and other-program
+cases stay out of the way, a hook set before `app` still gets other errors, a broken helper
+never hides the real error, an unreadable or oversized lock file means no message; and the
+lock and code agree: every installed locked package imports under the name the table gives
+it, and every outside import in `app/` and `demo_worker.py` is in the table. **28 fail on
+0.5.236** with the helper file present but not wired in (all of them without it). 13
+deliberate breaks of the fix, **13 of 13 caught** after three tests were added for the three
+the first round missed (the standard-library rule hidden behind the lock file, the size cap,
+and keeping the previous hook). Also run on Python 3.8: the bare tools still run, `release`
+gets the message.
+
+**Limits:** it explains, it doesn't install: `pip` still needs the network and Python's venv
+module (`apt install python3-venv` on some Ubuntu images, which the message doesn't mention).
+A package missing from `requirements.lock` itself (a new import nobody locked) still shows
+the traceback; a test fails first. No GPU involved.
 
 ## Tests
 
