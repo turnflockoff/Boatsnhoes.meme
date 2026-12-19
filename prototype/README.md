@@ -2908,6 +2908,31 @@ What git said is cut to 200 characters, prefers its `fatal:` line, and has contr
 
 **Limits:** git itself is trusted once `release-git-v1` has found a safe copy; this is about a git that hangs, floods or fails, not a hostile one. POSIX only (the tests skip elsewhere). Nothing ran on a GPU.
 
+## How `challenge_pool add` reads your file of new hidden tests (0.5.225, `test-file-v1`)
+
+Code audit, hundred-and-twenty-ninth pass. `python -m app.challenge_pool add --pool ~/bnh-private/tests.json --file new-tests.jsonl` is where every hidden-test answer comes from, and an answer stored wrong marks honest rigs as cheaters. It read the file with `read_text().splitlines()` and a plain `json.loads` per line. Shown on 0.5.224 with the real command:
+
+- **A key written twice was stored as the last copy.** `{"payload": "y", "payload": "x", ...}` was added as `x`; the same goes for `"expected_result": "old answer", ..., "expected_result": "new answer"`, and an `llm:generate` answer passes its verifier whatever it says (only an empty or too-long one fails), so nothing caught it. Python keeps the last copy, other tools (and your eye) often the first.
+- **A test was cut in two at U+2028, U+2029 or U+0085.** JSON allows those characters as they are inside text, and `json.dumps(..., ensure_ascii=False)`, `jq` and JavaScript write them that way, but `splitlines()` splits there. A prompt pasted from a web page with one of them was lost as "skipped line 1: not a JSON object / skipped line 2: not a JSON object", and every line number after it was one off from your editor.
+- **A traceback** for a file saved as Latin-1 or Windows-1252 (`UnicodeDecodeError`), a number with 5,000 digits (`ValueError: Exceeds the limit (4300 digits)`) or a line nested 100,000 brackets deep (`RecursionError`).
+- Smaller: a file saved with a byte-order mark (old Windows Notepad) lost its first test as "not a JSON object", so did any line with a typo (no hint where), a named pipe was reported as a file that "doesn't exist", and the file had no size limit. The pool file itself, if edited by hand, gave a traceback for the same numbers and nesting, and took a key written twice as the last one.
+
+Now the file must be a regular file of at most 64 MiB (`MAX_TEST_FILE_BYTES`), read once; it is split at newlines only (a `\r` before one is dropped, so Windows files work); a leading byte-order mark is ignored; and each line is read with the same rules as `json_file` (no key twice, no `NaN`/`Infinity`, no number that turns into infinity or has 4,300+ digits, at most 32 levels deep). A line that breaks a rule is skipped with the reason, never its contents, and the rest of the file is still added:
+
+```
+Added 1 test(s); 4 ready in the pool.
+  skipped line 2: key expected_result appears twice in one object; keep only the one you mean
+  skipped line 3: broken JSON at column 41 (Expecting ':' delimiter)
+  skipped line 5: not UTF-8 text (byte 42 of the line); save the file as UTF-8
+  skipped line 6: a number with 4,300 or more digits
+```
+
+A missing file, a pipe or folder, or a file over the limit stops with one `Refusing:` line before anything is added. A hand-edited pool file that breaks the same rules gets `<pool> isn't a readable pool file: ...` instead of a traceback.
+
+**Proof:** `tests/test_test_file.py`, 26 tests through the real `add` command (plus `status` for the pool file), each also checking that nothing printed contains the test's prompt or answer. **22 fail on 0.5.224** (honest note: 4 of those fail on the wording only, because the old code already skipped those lines for another reason: `1e400`, `NaN` and `-Infinity` in `answer_model_sha256`, and a line nested 33 deep; 1 more only because it switches off a depth check the old code didn't have). The 4 that pass guard what must stay the same (an ordinary file, Windows line endings, a missing file, a folder). Broke the fix on purpose 16 ways (text `splitlines()` back, no duplicate-key check, no BOM handling, no depth check, `NaN` or `1e400` let through, bad lines handled as before, a plain read (pipe), no size cap, the pool read with `json.loads`, no `RecursionError` catch, and each reason's wording): the first round caught 14. The plain-read break made the pipe test hang instead of fail, so that test now runs in a thread with a 5 s limit; and the `RecursionError` catch sits behind the depth check, so a new test switches the depth check off to reach it. **16 of 16 caught** after that. (A 17th break, splitting the *bytes* with `splitlines()`, isn't caught and isn't a gap: bytes split only at `\n` and `\r`, and a raw `\r` can't be inside JSON text.)
+
+**Limits:** this is about reading the file correctly. Whether an answer is *right* is still yours to make sure of (make answers with the pinned model file, `answer-model-v1`). POSIX for the pipe test. Nothing ran on a GPU.
+
 ## Relative paths to llama-cli and the model (0.5.163, `run-paths-v1`)
 
 Code audit, eighty-ninth pass. llama-cli is started inside a private temporary folder (so the prompt file can be private, `llm-run-v1`), but the worker handed it `LLAMA_CLI` and `MODEL_DIR/<file>` exactly as they were set. A relative path is read from the folder a program runs in, so inside the temporary folder it pointed at nothing. Shown on 0.5.162 with a fake llama-cli that, like the real one, has to open the model it is given:
