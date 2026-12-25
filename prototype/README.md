@@ -1512,6 +1512,50 @@ fix (relative not counted, sticky counted, offsets without position, `top:9999px
 `contain`/`translate`/`scale` ignored, stylesheet box rules not read, and more): **16 of 16
 caught**. Still standard library only; `python3.11 -S -m app.site_check static` passes.
 
+## Variables, sums and negative opacity don't get past it (0.5.241, `disclaimer-v4`)
+
+Code audit, hundred-and-thirty-seventh pass, the first gap 0.5.240 wrote down. `disclaimer-v3`
+only understood plain values, so all of these hid the disclaimer while `site_check static` still
+passed: `:root{--quiet:none}` then `display:var(--quiet)`; `display:var(--nope, none)` (a
+fallback); a variable that points at another one; `left:calc(50% - 99999px)` or
+`left:min(-9999px, 0px)` on a positioned paragraph; `opacity:calc(1 - 1)`; `opacity:-1` (the
+browser treats anything below 0 as 0); and `font-size:calc(0px)`. Measured in Chromium on the
+real `mine.html` with the real `site.css`, at 390 and 1440 px wide: each left 0 visible pixels,
+an opacity of 0 or a 0px font. The plain page, `left:calc(50% - 10px)`, a variable set nowhere,
+and `top:clamp(0px, 9999px, 99999px)` stayed visible.
+
+**Now:**
+* `var()` is filled in from the custom properties (`--name`) set on the element or its
+  ancestors, nearest first (like the browser), with the fallback when none is set or it is set
+  to `initial`, and variables inside variables (a loop makes the browser drop the line, so it
+  hides nothing). Every value a variable could take counts, because the check doesn't run the
+  cascade. A variable set nowhere with no fallback makes the browser drop the line, so it hides
+  nothing. More than 256 combinations counts as hidden, with a message saying so.
+* `calc()`, `min()`, `max()` and `clamp()` are worked out, also inside `translate()`,
+  `scale()` and `inset()`. With one unit the answer keeps it (`calc(-9999px)` is `-9999px`);
+  with mixed units it is worked out at 390 and 1440 px wide (`%` as the page width, `em` as
+  16px), and "far" is a whole page width, so `calc(50% - 10px)` still passes.
+* `opacity` at or below 0 hides.
+
+The message names the variable and where it was set:
+
+    FAIL  disclaimer      mine.html: footer has the approved disclaimer, but a visitor can't see it: display:none from `footer p:last-child` in /assets/site.css (written display:var(--quiet), with --quiet:none from `:root` in /assets/site.css) (docs/plan/COMPLIANCE-DRAFTS.md, disclaimer-v4)
+
+**Not checked:** text the same colour as its background (`a11y_check` checks contrast),
+`@property` starting values, the `all` shorthand, `clip: rect()` with `calc()`, other math
+functions (`round()`, `abs()`, `sin()`), an ancestor that clips a box moved only a little, and
+anything a script does.
+
+**Tested:** 95 tests in `tests/test_disclaimer_vars.py`, including the real site's own
+variables (the 12 real pages still pass with `var(--muted)` and friends) and the measured cases
+on the real page; **62 fail on 0.5.240**, the 33 that pass are the cases that must stay visible.
+21 deliberate breaks of the fix (custom properties dropped, fallback ignored, only the element's
+own settings read, a setting from an unreadable selector ending the search, `initial` ignored,
+nested variables or every candidate after the first ignored, too many combinations passing,
+mixed units skipped or measured in px, one page size only, `min`/`max` swapped, `clamp` wrong,
+negative opacity allowed, brackets inside `translateX()`, `/` or `-` worked out wrong, and
+more): **21 of 21 caught**. Still standard library only.
+
 
 Code audit, hundred-and-thirty-fourth pass: **every other tool, run the same way.** Last pass
 made five tools run on a bare `python3`. Running all 35 `python -m app.<tool>` commands and

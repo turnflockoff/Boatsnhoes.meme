@@ -54,10 +54,26 @@ everything in it) is also hidden when:
 `left:50%; transform:translateX(-50%)`, still passes). Moving it down or right of a small
 amount, `top:100%` (a dropdown under its parent), and a 2px box are not counted.
 
-Not checked: text pushed off-screen by a value worked out with `calc()`, `min()` or a CSS
-variable, text the same colour as its background or too faint (`a11y_check` checks contrast),
-font sizes from `calc()`, an ancestor that clips a box moved only a little, and anything a
-script does after the page loads.
+`disclaimer-v4` (0.5.241): v3 only understood plain values. A CSS variable
+(`:root{--d:none}` then `display:var(--d)`, or `var(--missing, none)`), a sum
+(`left:calc(50% - 99999px)`, `opacity:calc(1 - 1)`), `min()`/`max()`/`clamp()`, and a negative
+`opacity` (the browser treats `-1` as `0`) all hid the words while CI stayed green. Now:
+  * `var()` is filled in from the custom properties (`--name`) the element or its ancestors set,
+    nearest first, with the fallback when none is set (and nested variables inside those). Every
+    value a variable could take counts (it leans to "hidden"), and the failure names the
+    variable and where it was set. A variable that is set nowhere and has no fallback makes the
+    browser drop the declaration, so it hides nothing. More than 256 combinations counts as
+    hidden, with a message.
+  * `calc()`, `min()`, `max()` and `clamp()` are worked out. With one unit the result keeps it
+    (`calc(-9999px)` is `-9999px`); with mixed units (`50% - 99999px`) it is worked out at the
+    two widths the site is tested at, 390 and 1440 px wide (`%` taken as the page width, `em`
+    as 16px), and "far" means a whole page width. So `calc(50% - 10px)` still passes.
+  * `opacity` at or below 0 hides.
+
+Not checked: text the same colour as its background or too faint (`a11y_check` checks
+contrast), `@property` initial values, the `all` shorthand, `clip: rect()` with `calc()`, math
+functions other than these four (`round()`, `abs()`, `sin()`...), an ancestor that clips a box
+moved only a little, and anything a script does after the page loads.
 
 Changing the approved words means changing the doc first; the pages then fail until they
 match, which is the point. If the doc isn't in the folder being checked (a test site), the
@@ -68,12 +84,13 @@ Standard library only: `site_check` runs on GitHub with no packages installed.
 """
 from __future__ import annotations
 
+import itertools
 import re
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote
 
-RULE = "disclaimer-v3"
+RULE = "disclaimer-v4"
 DOC = Path("docs") / "plan" / "COMPLIANCE-DRAFTS.md"
 MAX_SHEET_BYTES = 2 * 1024 * 1024
 _SKIP_TAGS = {"script", "style", "template", "noscript"}
@@ -103,6 +120,11 @@ _SIZES = {"width", "height", "max-width", "max-height", "inline-size", "block-si
 _CLIPS = {"overflow", "overflow-x", "overflow-y", "overflow-inline", "overflow-block", "contain"}
 _BOX_PROPS = {"position"} | _OFFSETS | _MARGINS | _SIZES | _CLIPS
 _PROPS = _SUBTREE_PROPS | _INHERITED_PROPS | _BOX_PROPS
+
+
+def _kept(prop: str) -> bool:
+    """A declaration this check reads: a property that can hide, or a custom property (`--x`)."""
+    return prop in _PROPS or prop.startswith("--")
 
 # Pseudo-classes that are false for a visitor who has just opened the page.
 _STATE_FALSE = {"hover", "active", "focus", "focus-visible", "focus-within", "visited", "target",
@@ -334,7 +356,7 @@ def _rules(css: str, source: str, out: list, problems: list[str]) -> None:
             problems.append(f"{source} nests rules inside `{prelude[:60]}`, which this check "
                             "can't read (write each rule out in full)")
             continue
-        decls = [d for d in _declarations(body) if d[0] in _PROPS]
+        decls = [d for d in _declarations(body) if _kept(d[0])]
         if decls and prelude:
             out.append((prelude, decls, source))
 
@@ -358,9 +380,134 @@ def _number(value: str) -> tuple[float, str] | None:
     return (float(m.group(1)), m.group(2)) if m else None
 
 
+_MATH_FUNCS = {"calc", "min", "max", "clamp", "-webkit-calc", "-moz-calc"}
+# The two page sizes the site is checked at (a phone and a desktop), for mixed-unit sums.
+_VIEWPORTS = ((390, 844), (1440, 900))
+_PX = {"px": 1.0, "pt": 4 / 3, "pc": 16.0, "in": 96.0, "cm": 96 / 2.54, "mm": 96 / 25.4,
+       "q": 96 / 101.6, "em": 16.0, "rem": 16.0}
+_TOKEN = re.compile(rf"\s*(?:({_NUM})([a-z%]*)|([a-z-]+)\(|([-+*/(),]))")
+
+
+class _MathError(Exception):
+    pass
+
+
+def _factors(w: float, h: float) -> dict[str, float]:
+    f = dict(_PX)
+    for u in ("%", "vw", "svw", "lvw", "dvw", "vi"):
+        f[u] = w / 100
+    for u in ("vh", "svh", "lvh", "dvh", "vb"):
+        f[u] = h / 100
+    f.update({"vmin": min(w, h) / 100, "vmax": max(w, h) / 100, "": 1.0})
+    return f
+
+
+def _math_eval(text: str, factors: dict[str, float]) -> float:
+    """Work out a calc()/min()/max()/clamp() expression, each unit multiplied by its factor."""
+    toks: list[tuple[str, object]] = []
+    pos, text = 0, text.strip()
+    while pos < len(text):
+        m = _TOKEN.match(text, pos)
+        if not m:
+            raise _MathError(text[pos:pos + 20])
+        pos = m.end()
+        if m.group(1) is not None:
+            if m.group(2) not in factors:
+                raise _MathError(m.group(2))
+            toks.append(("n", float(m.group(1)) * factors[m.group(2)]))
+        elif m.group(3):
+            toks.append(("f", m.group(3)))
+        else:
+            toks.append(("o", m.group(4)))
+    i = 0
+
+    def peek():
+        return toks[i] if i < len(toks) else (None, None)
+
+    def take(kind, val=None):
+        nonlocal i
+        if peek()[0] != kind or (val is not None and peek()[1] != val):
+            raise _MathError(f"expected {val or kind}")
+        i += 1
+        return toks[i - 1][1]
+
+    def expr() -> float:
+        nonlocal i
+        v = term()
+        while peek() in (("o", "+"), ("o", "-")):
+            op = take("o")
+            w = term()
+            v = v + w if op == "+" else v - w
+        return v
+
+    def term() -> float:
+        nonlocal i
+        v = factor()
+        while peek() in (("o", "*"), ("o", "/")):
+            op = take("o")
+            w = factor()
+            if op == "/" and w == 0:
+                raise _MathError("division by zero")
+            v = v * w if op == "*" else v / w
+        return v
+
+    def factor() -> float:
+        kind, val = peek()
+        if kind == "n":
+            return take("n")
+        if (kind, val) == ("o", "("):
+            take("o", "(")
+            v = expr()
+            take("o", ")")
+            return v
+        if kind == "f" and val in _MATH_FUNCS:
+            take("f")
+            args = [expr()]
+            while peek() == ("o", ","):
+                take("o", ",")
+                args.append(expr())
+            take("o", ")")
+            if val in ("min", "max"):
+                return min(args) if val == "min" else max(args)
+            if val == "clamp" and len(args) == 3:
+                return max(args[0], min(args[1], args[2]))
+            if len(args) == 1 and val != "clamp":
+                return args[0]
+        raise _MathError(f"can't read {val}")
+
+    v = expr()
+    if i != len(toks):
+        raise _MathError("left over")
+    return v
+
+
+def _amounts(value: str, px: bool = False) -> list[tuple[float, str]]:
+    """The (number, unit) a value can come to: one for a plain value or a one-unit sum; for a
+    sum mixing units, one per page size in `_VIEWPORTS`, as a share of the page width ("vw"),
+    or in px with `px=True`. Empty when it isn't a number or can't be worked out."""
+    v = value.strip()
+    n = _number(v)
+    if n is not None:
+        return [n]
+    m = re.fullmatch(r"([a-z-]+)\(.*\)", v, re.S)
+    if not m or m.group(1) not in _MATH_FUNCS:
+        return []
+    units = {u for _n, u in re.findall(rf"({_NUM})([a-z%]*)", v)} - {""}
+    try:
+        if len(units) <= 1:
+            unit = next(iter(units), "")
+            return [(_math_eval(v, {unit: 1.0, "": 1.0}), unit)]
+        out = []
+        for w, h in _VIEWPORTS:
+            total = _math_eval(v, _factors(w, h))
+            out.append((total, "px") if px else (total * 100 / w, "vw"))
+        return out
+    except (_MathError, OverflowError, ValueError, RecursionError):
+        return []
+
+
 def _zero(value: str) -> bool:
-    n = _number(value)
-    return n is not None and n[0] == 0
+    return any(n[0] == 0 for n in _amounts(value))
 
 
 def _transparent(value: str) -> bool:
@@ -394,21 +541,32 @@ def _empty_clip(value: str) -> bool:
     return bottom <= top or right <= left
 
 
+def _functions(value: str, names: str) -> list[tuple[str, list[str]]]:
+    """(name, top-level arguments) for each call to a function matching `names` (a regex) in
+    value; arguments may hold brackets of their own, such as `calc(1 - 1)`."""
+    out = []
+    for m in re.finditer(rf"(?<![-\w])({names})\(", value):
+        depth, j = 1, m.end()
+        while j < len(value) and depth:
+            depth += {"(": 1, ")": -1}.get(value[j], 0)
+            j += 1
+        inner = value[m.end():j - 1 if depth == 0 else j]
+        args = [a for part in _split_top(inner, ",") for a in _split_top(part, " ")]
+        out.append((m.group(1), [a.strip() for a in args if a.strip()]))
+    return out
+
+
 def _empty_clip_path(value: str) -> bool:
     v = value.strip()
-    m = re.match(r"inset\(\s*([^\s,)]+)", v)
-    if m:
-        n = _number(m.group(1))
-        return n is not None and n[1] == "%" and n[0] >= 50
-    m = re.match(r"(?:circle|ellipse)\(\s*([^\s,)]+)", v)
-    if m:
-        return _zero(m.group(1))
+    for _name, args in _functions(v, "inset"):
+        return bool(args) and any(n[1] == "%" and n[0] >= 50 for n in _amounts(args[0]))
+    for _name, args in _functions(v, "circle|ellipse"):
+        return bool(args) and _zero(args[0])
     return False
 
 
 def _scaled_away(value: str) -> bool:
-    for name, args in re.findall(r"(scale[xy3d]*)\(([^)]*)\)", value):
-        nums = [p for p in re.split(r"[\s,]+", args.strip()) if p]
+    for name, nums in _functions(value, "scale[xy3d]*"):
         if name == "scale3d":
             nums = nums[:2]
         if any(_zero(p) for p in nums):
@@ -424,12 +582,14 @@ _FAR = {"px": 500, "em": 30, "rem": 30, "%": 100, "vw": 100, "vh": 100, "vmin": 
 
 def _far(value: str) -> int:
     """-1 if value moves something far back (left/up), +1 far forward, 0 otherwise."""
-    n = _number(value)
-    if n is None or n[1] not in _FAR:
-        return 0
-    if n[0] <= -_FAR[n[1]]:
-        return -1
-    return 1 if n[0] >= _FAR[n[1]] else 0
+    for n in _amounts(value):
+        if n[1] not in _FAR:
+            continue
+        if n[0] <= -_FAR[n[1]]:
+            return -1
+        if n[0] >= _FAR[n[1]]:
+            return 1
+    return 0
 
 
 def _values(value: str) -> list[str]:
@@ -456,8 +616,8 @@ def _start_end(value: str) -> tuple[str, str]:
 def _translated_away(prop: str, value: str) -> bool:
     if prop == "translate":
         return any(_far(v) for v in _values(value))
-    for _name, args in re.findall(r"(translate(?:x|y|z|3d)?)\(([^)]*)\)", value):
-        if any(_far(p) for p in re.split(r"[\s,]+", args.strip()) if p):
+    for _name, args in _functions(value, "translate(?:x|y|z|3d)?"):
+        if any(_far(p) for p in args):
             return True
     return False
 
@@ -472,7 +632,7 @@ def _subtree_hides(prop: str, value: str) -> bool:
     if prop == "content-visibility":
         return value == "hidden"
     if prop == "opacity":
-        return _zero(value)
+        return any(n[0] <= 0 for n in _amounts(value))  # the browser treats -1 as 0
     if prop == "clip":
         return _empty_clip(value)
     if prop == "clip-path":
@@ -517,8 +677,7 @@ def _margin_moves(prop: str, value: str) -> bool:
 
 
 def _tiny(value: str) -> bool:
-    n = _number(value)
-    return n is not None and (n[0] <= 0 or (n[1] == "px" and n[0] <= 1))
+    return any(n[0] <= 0 or (n[1] == "px" and n[0] <= 1) for n in _amounts(value, px=True))
 
 
 def _clips(prop: str, value: str) -> bool:
@@ -556,22 +715,25 @@ def _inherited_verdict(prop: str, value: str) -> str | None:
     if prop == "visibility":
         return "hide" if value in ("hidden", "collapse") else "show"
     if prop == "font-size":
-        n = _number(value)
-        if n is not None:
-            if n[0] <= 0:
+        amounts = _amounts(value, px=True)
+        if amounts:
+            if any(n[0] <= 0 for n in amounts):
                 return "hide"
-            return "show" if n[1] in _ABS_FONT_UNITS else None  # em, % follow the parent
-        return "show" if value in _FONT_KEYWORDS else None  # calc(), smaller, larger...
+            # em, % follow the parent (a mixed-unit sum comes back in px)
+            return "show" if all(n[1] in _ABS_FONT_UNITS for n in amounts) else None
+        return "show" if value in _FONT_KEYWORDS else None  # smaller, larger...
     if prop in ("color", "-webkit-text-fill-color"):
         if value == "currentcolor":
             return None
         return "hide" if _transparent(value) else "show"
     if prop == "text-indent":
-        n = _number(value.split()[0])
-        if n is None:
+        first = (_values(value) or [""])[0]
+        amounts = _amounts(first)
+        if not amounts:
             return None
-        far = {"px": -500, "em": -30, "rem": -30, "%": -50, "vw": -50}.get(n[1])
-        return "hide" if far is not None and n[0] <= far else "show"
+        limits = {"px": -500, "em": -30, "rem": -30, "%": -50, "vw": -50}
+        hides = any(n[1] in limits and n[0] <= limits[n[1]] for n in amounts)
+        return "hide" if hides else "show"
     return None
 
 
@@ -890,19 +1052,61 @@ def page_rules(tree: _El, page: str, root: Path | None) -> tuple[list, list[str]
     return compiled, problems
 
 
+# ------------------------------------------------------------------ CSS variables
+
+_UNSURE = "(a selector this check can't fully read, so it counts as matching)"
+MAX_VAR_COMBOS = 256
+MAX_VAR_DEPTH = 8
+_TOO_MANY = "*too-many-variables*"
+
+
+def _var_refs(value: str) -> list[tuple[int, int, str, str | None]]:
+    """(start, end, name, fallback or None) for each outermost `var(...)` in value."""
+    out = []
+    i = 0
+    while True:
+        k = value.find("var(", i)
+        if k < 0:
+            return out
+        if k > 0 and (value[k - 1].isalnum() or value[k - 1] in "-_\\"):
+            i = k + 4
+            continue
+        depth, j, comma, quote = 1, k + 4, None, None
+        while j < len(value) and depth:
+            ch = value[j]
+            if quote:
+                quote = None if ch == quote else quote
+            elif ch in "\"'":
+                quote = ch
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+            elif ch == "," and depth == 1 and comma is None:
+                comma = j
+            j += 1
+        inner_end = j - 1 if depth == 0 else j  # an unclosed var( runs to the end, as in CSS
+        name = value[k + 4:comma if comma is not None else inner_end].strip()
+        fallback = value[comma + 1:inner_end].strip() if comma is not None else None
+        out.append((k, j, name, fallback))
+        i = j
+
+
 # ------------------------------------------------------------------ what a visitor sees
 
 class _Visibility:
     def __init__(self, rules: list) -> None:
         self.rules = rules
+        self._raw: dict[int, list] = {}
         self._decls: dict[int, list] = {}
         self._hidden: dict[int, str | None] = {}
         self.reasons: list[str] = []  # why footer text was left out (style rules only)
 
-    def decls(self, el: _El) -> list[tuple[str, str, str]]:
-        """(property, value, where it came from) for every style that applies or may apply."""
+    def raw_decls(self, el: _El) -> list[tuple[str, str, str]]:
+        """(property, value as written, where it came from) for every style that applies or
+        may apply, custom properties (`--x`) included."""
         key = id(el)
-        if key not in self._decls:
+        if key not in self._raw:
             found = []
             for selectors, decls, source, text in self.rules:
                 verdict = _any(s.match(el) for s in selectors)
@@ -910,11 +1114,100 @@ class _Visibility:
                     continue
                 where = f"`{' '.join(text.split())[:80]}` in {source}"
                 if verdict is None:
-                    where += " (a selector this check can't fully read, so it counts as matching)"
+                    where += " " + _UNSURE
                 found.extend((prop, value, where) for prop, value in decls)
             for prop, value in _declarations(el.attrs.get("style", "")):
-                if prop in _PROPS:
+                if _kept(prop):
                     found.append((prop, value, f"the inline style on <{el.tag}>"))
+            self._raw[key] = found
+        return self._raw[key]
+
+    def custom(self, el: _El, name: str) -> tuple[list[tuple[str, str, _El]], bool]:
+        """(the values custom property `name` may have at el, whether it may also be unset).
+
+        Custom properties are inherited, so the nearest element that sets it decides; every
+        value set there counts (no cascade is run). A setting from a selector this check can't
+        fully read may not apply, so the search goes on up past it."""
+        found: list[tuple[str, str, _El]] = []
+        for e in [el, *el.ancestors()]:
+            definite = unset_here = False
+            for prop, value, where in self.raw_decls(e):
+                if prop != name or value in ("inherit", "unset"):
+                    continue
+                if value in ("initial", "revert", "revert-layer"):
+                    unset_here = True  # no value here: the fallback is used
+                else:
+                    found.append((value, where, e))
+                if _UNSURE not in where:
+                    definite = True
+            if definite:
+                return found, unset_here
+        return found, True
+
+    def resolve(self, el: _El, value: str, depth: int = 0) -> list[tuple[str | None, list[str]]]:
+        """Every value `value` may come to at el once its var()s are filled in, with notes on
+        where each variable was set. None means the browser drops the declaration (a variable
+        set nowhere, with no fallback). Raises OverflowError past MAX_VAR_COMBOS."""
+        refs = _var_refs(value)
+        if not refs:
+            return [(value, [])]
+        if depth > MAX_VAR_DEPTH:
+            return [(None, ["variables nested too deep"])]  # a loop: the browser drops it
+        choices = []
+        for _start, _end, name, fallback in refs:
+            options: list[tuple[str | None, list[str]]] = []
+            found, maybe_unset = self.custom(el, name) if name.startswith("--") else ([], True)
+            for cvalue, where, owner in found:
+                for v, notes in self.resolve(owner, cvalue, depth + 1):
+                    options.append((v, [f"{name}:{cvalue} from {where}", *notes]))
+            if maybe_unset:
+                if fallback is not None:
+                    for v, notes in self.resolve(el, fallback, depth + 1):
+                        options.append((v, [f"the fallback in var({name}, {fallback})", *notes]))
+                else:
+                    options.append((None, [f"{name} not set"]))
+            choices.append(options)
+        total = 1
+        for options in choices:
+            total *= max(len(options), 1)
+        if total > MAX_VAR_COMBOS:
+            raise OverflowError(total)
+        out = []
+        for combo in itertools.product(*choices):
+            if any(v is None for v, _ in combo):
+                out.append((None, [n for _, notes in combo for n in notes]))
+                continue
+            text, last = [], 0
+            for (start, end, _name, _fb), (v, _notes) in zip(refs, combo):
+                text.append(value[last:start])
+                text.append(v)
+                last = end
+            text.append(value[last:])
+            out.append(("".join(text).strip(), [n for _, notes in combo for n in notes]))
+        return out
+
+    def decls(self, el: _El) -> list[tuple[str, str, str]]:
+        """(property, value, where it came from) for every style that applies or may apply,
+        with CSS variables filled in (one entry for each value a variable may take)."""
+        key = id(el)
+        if key not in self._decls:
+            found = []
+            for prop, value, where in self.raw_decls(el):
+                if prop.startswith("--"):
+                    continue
+                if "var(" not in value:
+                    found.append((prop, value, where))
+                    continue
+                try:
+                    options = self.resolve(el, value)
+                except (OverflowError, RecursionError):
+                    found.append((_TOO_MANY, f"{prop}:{value}", where))
+                    continue
+                for v, notes in options:
+                    if v is None:
+                        continue  # dropped by the browser: hides nothing
+                    note = f"written {prop}:{value}" + (f", with {', '.join(notes)}" if notes else "")
+                    found.append((prop, v, f"{where} ({note})"))
             self._decls[key] = found
         return self._decls[key]
 
@@ -924,6 +1217,10 @@ class _Visibility:
         if key not in self._hidden:
             why = None
             for prop, value, where in self.decls(el):
+                if prop == _TOO_MANY:
+                    why = (f"{value} from {where} uses more than {MAX_VAR_COMBOS} combinations of "
+                           "CSS variables to check, so it counts as hidden")
+                    break
                 if prop in _SUBTREE_PROPS and _subtree_hides(prop, value):
                     why = f"{prop}:{value} from {where}"
                     break
