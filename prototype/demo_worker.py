@@ -46,6 +46,7 @@ from app import (ca_file, card_lock, child_guard, code_files, gpu_files, http_de
                  llm_runner, model_registry, net_route, run_files, schemas, secret_file,
                  settings_names, tasks, tmp_dir, worker_lock)
 from app.key_rotation import RotationError, check_announcement, follow_chain
+from app.screen import MAX_OWN_MESSAGE_CHARS
 from app.security import sha256_text
 from app.signing import fingerprint, parse_public_key, verify_manifest
 from app.worker_guard import (CoordinatorError, CoordinatorUnreachable, Reply, check_job_id,
@@ -776,8 +777,8 @@ def take_card_lock(capabilities: list[str]) -> list[int] | None:
     except card_lock.CardBusy as exc:
         print(f"Stopped: {exc}", file=sys.stderr, flush=True)
         raise SystemExit(card_lock.BUSY_EXIT) from None
-    except (secret_file.UnsafeFileError, ValueError) as exc:
-        raise SystemExit(f"Stopped: {say(str(exc))}") from None
+    except (secret_file.UnsafeFileError, ValueError) as exc:  # our own words: kept whole
+        raise SystemExit(f"Stopped: {say(str(exc), MAX_OWN_MESSAGE_CHARS)}") from None
 
 
 def _run(args: argparse.Namespace, key_file: Path, expect: str | None,

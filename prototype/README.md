@@ -1977,6 +1977,45 @@ the system 3.13. Two deliberate breaks (the helper back to the venv's Python; th
 the venv under `-S`): **2 of 2 caught**. Not checked: macOS or Windows builds of 3.14, Python
 3.15 (not released), and anything on a GPU.
 
+## Refusals of our own making printed whole (0.5.252, `own-message-v1`)
+
+Code audit, hundred-and-forty-fifth pass: **messages cut before their fix.** Running the test
+suite in parallel (`pytest -n 8`), one test failed that passes alone:
+`test_card_lock.py`'s planted-link case. The worker's message was there, but it ended
+`...it must be a plain file of yours, not a...`, without the words the test looks for.
+
+**The cause:** when the card lock folder (`~/.local/state/bnh/cards` by default) or a lock
+file in it is unsafe, the worker, `repeat_check collect` and `gpu_run` stop and say how to fix
+it: `run: chmod 600 <the file> and check it still holds the right key`, `run: chmod 700 <the
+folder>`, or `remove it and start the worker again`. Those messages passed through `say()`,
+whose 200-character limit is meant for text *from the coordinator*. A message that names the
+file twice is longer than that as soon as the home folder is about 30 characters
+(`/home/firstname.lastname` and domain accounts are). Shown with a home folder of 38
+characters, before the fix:
+
+    Stopped: the card lock file /tmp/.../home/volunteer/.local/state/bnh/cards/card-0.lock
+    can be changed by other users; run: chmod 600 /tmp/.../home/volunteer/.local/state/bnh/cards/card-0....
+
+Copied and run, that `chmod` names a file that doesn't exist. Pytest's temporary folders are
+longer under `-n` (`popen-gw6/...`), which is why the test only failed there.
+
+**Now:** these three messages keep up to `MAX_OWN_MESSAGE_CHARS` (1,000, in `app/screen.py`)
+instead of 200. They are still made safe to print: each path inside is cut at 160 characters
+and has ESC, line breaks and right-to-left marks replaced on its own, as before, so a longer
+limit keeps more of *our* words without letting anything act on the terminal. Text from the
+coordinator keeps the 200 limit.
+
+**Tests:** 14 in `tests/test_own_messages.py`: each of the three tools against each of three
+faults (folder others can change, lock file others can change, planted link) with the default
+folder in a realistic home folder, checking the message is longer than the old limit and ends
+with the whole fix; the printed `chmod` command copied and run, after which the lock works;
+a home folder name with ESC codes and a right-to-left mark (nothing gets through); a path over
+160 characters (cut on its own, fix kept); and the limit itself. The planted-link test in
+`test_card_lock.py` now passes under `pytest -n 8` as well. Five deliberate breaks (each of the
+three call sites back to the old limit, the limit set to 200, paths no longer cut on their own):
+**5 of 5 caught**. Also looked at: every other `say(str(exc))` in `app/` and the worker; those
+quote the coordinator's text or a short reason and keep the 200 limit. Nothing here touches a GPU.
+
 ## Tests
 
     cd prototype

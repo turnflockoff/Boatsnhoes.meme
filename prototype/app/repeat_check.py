@@ -79,7 +79,7 @@ from pathlib import Path
 from typing import Any
 
 from app import card_lock, code_files, json_file, llm_runner, out_file, secret_file, tasks
-from app.screen import say
+from app.screen import MAX_OWN_MESSAGE_CHARS, say
 
 RULE = "repeat-check-v1"
 RUNS_SCHEMA = "bnh-repeat-runs/1"
@@ -161,8 +161,9 @@ def collect(payload_text: str, runs: int, out_dir: Path, label: str,
         cards = card_lock.take(config.vk_device) if on_gpu else None
     except card_lock.CardBusy as exc:
         raise Refused(str(exc)) from None
-    except (secret_file.UnsafeFileError, ValueError) as exc:
-        raise Refused(f"{say(str(exc))}. Nothing was run or written.") from None
+    except (secret_file.UnsafeFileError, ValueError) as exc:  # own-message-v1: kept whole
+        raise Refused(f"{say(str(exc), MAX_OWN_MESSAGE_CHARS)}. Nothing was run or "
+                      "written.") from None
     try:
         return _collect_on_card(executor, standard, model_sha, config, runs, out_dir, label,
                                 card_lock.card_name(config.vk_device) if on_gpu
