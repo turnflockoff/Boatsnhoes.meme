@@ -21,6 +21,11 @@ This module adds three small guards:
                       with a key written twice in one object or a `NaN`/`Infinity`:
                       Python's reader kept the last copy, so the same bytes could mean
                       one job to the coordinator and another to anything reading the first.
+                      Since 0.5.255 (`one-value-v1`, app/one_value.py) it first refuses,
+                      with 400, a query parameter named twice or a credential or body
+                      header (`Authorization`, `X-Operator-Token`, `X-Submitter-Token`,
+                      `Content-Type`, `Content-Length`) sent twice: the framework kept the
+                      last query copy and the first header copy.
   json_depth          how deeply brackets nest outside strings, without parsing the JSON.
   validation_error    422 handler that sends back only type, location and message for each
                       problem, never the value that was sent.
@@ -38,6 +43,7 @@ from starlette.requests import Request
 
 # bare-python-v1: the bracket counter lives in a standard-library-only module so file
 # readers can use it on a plain `python3`; re-exported here for existing callers.
+from app import one_value
 from app.json_limits import (MAX_JSON_DEPTH, json_depth, parser_encoding,  # noqa: F401
                              strict_problem)
 
@@ -72,6 +78,13 @@ class BodyLimit:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
+            return
+        ambiguous = one_value.problem(scope)
+        if ambiguous is not None:
+            # `one-value-v1`: the framework keeps the last copy of a query parameter and the
+            # first copy of a header, so a proxy or log reading the other copy saw another
+            # rig, token, period or page than the coordinator acted on.
+            await _refuse(400, f"ambiguous request: {ambiguous}")(scope, receive, send)
             return
         too_large = _refuse(413, f"request body too large (limit {self.max_bytes} bytes)")
         length = dict(scope.get("headers") or []).get(b"content-length")

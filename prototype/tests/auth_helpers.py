@@ -51,12 +51,15 @@ class WorkerClient(TestClient):
         worker_id = params.get("worker_id") if isinstance(params, dict) else None
         worker_id = worker_id or body.get("worker_id")
         headers = dict(kwargs.pop("headers", None) or {})
-        if worker_id in self.worker_keys and "Authorization" not in headers \
+        # Header names in any case: adding "Authorization" beside a forwarded "authorization"
+        # would send two, which the coordinator refuses (`one-value-v1`).
+        sent = {str(name).lower() for name in headers}
+        if worker_id in self.worker_keys and "authorization" not in sent \
                 and "/v1/workers/register" not in str(url):
             headers["Authorization"] = f"Bearer {self.worker_keys[worker_id]}"
         settings = self.app.state.settings
         if (method.upper() == "POST" and str(url) == "/v1/jobs"
-                and "X-Operator-Token" not in headers and "X-Submitter-Token" not in headers):
+                and "x-operator-token" not in sent and "x-submitter-token" not in sent):
             if settings.operator_token:
                 headers["X-Operator-Token"] = settings.operator_token
             elif settings.submitter_token:

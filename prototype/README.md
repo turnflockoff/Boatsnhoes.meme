@@ -2094,6 +2094,52 @@ FastAPI, non-JSON refused as "not strict", the repeat raised as a plain error): 
 caught**. Real uvicorn server: a normal job 200, `payload` twice 400, `p\u0061yload` 400,
 `NaN` 400. Not checked: a reverse proxy in front of uvicorn (none set up yet).
 
+## A query parameter or credential header sent twice, refused (0.5.255, `one-value-v1`)
+
+Code audit, hundred-and-forty-eighth pass: the same question as last time, **do two readers
+of the same request see the same request?**, asked of the query string and the headers
+instead of the body. The web framework (Starlette, under FastAPI) keeps the **last** copy of a
+query parameter written twice and the **first** copy of a header sent twice. A proxy, log
+reader, limiter or firewall in front of the coordinator may keep the other one (Go's
+`Query().Get` keeps the first query copy; many proxies keep the last header).
+
+**Found (0.5.254), with the test client:**
+
+    POST /v1/jobs/next?worker_id=wk-a&worker_id=wk-b    (wk-b's key)  -> 200, leased to wk-b
+    GET  /v1/rewards/report?until=10&until=20&sign=true                -> 200, signed [0, 20)
+    GET  /v1/operator/health   X-Operator-Token: <right>, X-Operator-Token: <wrong>  -> 200
+
+Anything reading the first query copy saw a request from wk-a and a period ending at 10;
+anything reading the last header saw a wrong token let in. The same for `pins` (the model
+files a rig says it has), `sign=false&sign=true`, two rigs' keys in `Authorization`, two
+`X-Submitter-Token`s and two `Content-Type`s.
+
+**Fixed:** `app/one_value.py` (standard library only) names the first repeat, and the body
+middleware refuses the request with `400 ambiguous request: query parameter 'worker_id'
+appears twice; send each parameter once` (or `header 'x-operator-token' appears twice; send
+it once`) before it reads the body, so before any route, token check or ledger write; a
+refused request never counts as a failed login. Query names are read exactly as Starlette
+reads them (`p%69ns` is `pins`, `a+b` is `a b`, blank values count), and a strange name is
+cut at 40 characters with anything unprintable shown as `?`. Covered headers: `Authorization`,
+`X-Operator-Token`, `X-Submitter-Token`, `Content-Type`, `Content-Length` (`Host`, `Origin` and
+`Sec-Fetch-Site` already had this rule, `browser-guard-v1`). Left alone on purpose, because
+they may honestly come twice: `X-Forwarded-For` from a chain of proxies, `X-Request-ID` that a
+proxy adds beside the client's own (it only tags log lines), `Accept` and the like. The worker
+and the operator tools send each name once, so nothing changes for them.
+
+**Tests:** `tests/test_one_value.py`, 42 tests (the rule on each covered header, header names
+in any case, the same value twice, headers left alone, repeated, escaped, spaced and blank
+query names, what passes, strange names, and a check that the rule finds a repeat exactly when
+Starlette's own parser does; the coordinator refusing a rig named twice, `pins` twice, two
+rigs' keys, two operator tokens either way round, two submitter tokens, two content types,
+the report's `since`/`until`/`sign` twice and the ledger page size twice, with nothing leased
+or queued; a refusal not counted as a failed login; honest requests and proxy headers still
+working; a real uvicorn server with both its HTTP parsers, h11 and httptools, passing both
+copies on). 15 fail on 0.5.254. Nine deliberate breaks (guard off, header names not
+lower-cased, query names not decoded, blank values dropped, query or headers not checked,
+`X-Forwarded-For` treated as single, a strange name shown raw, 422 instead of 400): **9 of 9
+caught**. Not checked: a reverse proxy in front of uvicorn (none set up yet).
+
 ## Tests
 
     cd prototype
