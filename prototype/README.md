@@ -1916,6 +1916,34 @@ fails a transparent outline with nothing else drawn. 43 tests in `tests/test_foc
 17 of 17 deliberate breaks caught. The homepage keeps its outlines and passed the same browser
 check.
 
+## The worker explains a missing package on Python 3.13 too (0.5.250, `main-file-313-v1`)
+
+Code audit, hundred-and-forty-third pass: **the worker on a newer Python.** Since 0.5.237
+(`missing-packages-v1`, above) a tool started without the project's packages prints how to
+install them instead of a traceback. On Python 3.13, `python3 demo_worker.py` on a fresh clone
+still printed the bare `ModuleNotFoundError: No module named 'httpx'` traceback. CI runs 3.11,
+where it passed; Debian 13, Ubuntu 25.04 and Fedora 41 (and newer) ship 3.13 as `python3`.
+
+The cause is a Python change, shown with a five-line script on 3.11, 3.12 and 3.13 side by side:
+3.13 removes `__main__.__file__` when a script ends and only then calls `sys.excepthook`, so the
+hook couldn't tell the running script was `demo_worker.py` and stayed out of the way (its rule
+for any program that isn't ours). `python -m app.<tool>` was never affected: it is recognised by
+`__spec__`, which 3.13 keeps.
+
+**Now:** when the main module has no spec and no `__file__`, the hook reads the script's path
+off the error's own traceback: the frame running module code (`<module>`) in the main module's
+own namespace. A frame that only claims the file name from some other namespace (code run with
+`exec`, a module imported under that name) never counts, `python -m somebody.else` never reads
+the traceback, and a `__file__` that is still there (3.8 to 3.12) always wins.
+
+**Tests** (10 more in `tests/test_missing_packages.py`, 84 in all): in-process, so CI's 3.11
+checks the 3.13 case too: a script with no `__file__` is named from its frame, at load and
+partway; another namespace's frame, a script elsewhere, a function frame alone and a `-m`
+program are not; a `__file__` still present wins. And the real thing on every `python3.N` on the
+machine (3.11, 3.12 and 3.13 here): `-S demo_worker.py --help` from the prototype folder and
+from the repo root. Five deliberate breaks of the fix: **5 of 5 caught**. Not checked: Python
+3.14 (none here) and macOS or Windows builds of 3.13.
+
 ## Tests
 
     cd prototype

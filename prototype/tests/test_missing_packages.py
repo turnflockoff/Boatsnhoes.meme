@@ -19,6 +19,7 @@ import importlib.metadata
 import importlib.util
 import os
 import re
+import shutil
 import subprocess
 import sys
 import types
@@ -388,3 +389,125 @@ def test_a_hook_set_before_app_is_imported_still_gets_other_errors():
             "raise ValueError('x')\n")
     proc = _bare("-c", code)
     assert proc.stdout.strip() == "MINE ValueError", (proc.stdout, proc.stderr)
+
+
+# --- `main-file-313-v1`: Python 3.13 drops `__main__.__file__` before the hook runs ------
+#
+# Found on 0.5.249: `python3 -S demo_worker.py` printed the bare traceback on Python 3.13
+# (Debian 13, Ubuntu 25.04, Fedora 41 and newer ship it), while CI's 3.11 passed. 3.13
+# removes `__main__.__file__` when a script ends and only then calls `sys.excepthook`, so the
+# hook couldn't tell the worker was one of ours. The script's own top-level frame still
+# knows its file.
+
+def _raise_in(namespace: dict, name: str, filename: Path, raised_in: str = "<module>"):
+    """`_error`, but the code runs in `namespace` (a main module's own globals)."""
+    if raised_in == "<module>":
+        src = f"raise ModuleNotFoundError(\"No module named {name!r}\", name={name!r})\n"
+    else:
+        src = (f"def {raised_in}():\n"
+               f"    raise ModuleNotFoundError(\"No module named {name!r}\", name={name!r})\n"
+               f"{raised_in}()\n")
+    try:
+        exec(compile(src, str(filename), "exec"), namespace)
+    except ModuleNotFoundError as exc:
+        return exc
+    raise AssertionError("not raised")
+
+
+def _main_without_file(as_tool) -> dict:
+    as_tool(None, None)  # a script (no spec) whose __file__ is gone, as on 3.13
+    main = sys.modules["__main__"]
+    assert not hasattr(main, "__file__")
+    return main.__dict__
+
+
+def test_a_script_whose_file_python_313_removed_is_still_named(as_tool):
+    namespace = _main_without_file(as_tool)
+    exc = _raise_in(namespace, "httpx", PROTO / "demo_worker.py")
+    text = mp.explain(exc, exc.__traceback__)
+    assert text is not None
+    assert text.startswith("python demo_worker.py can't run here: the package httpx ")
+    assert "Nothing was run" in text
+    assert mp.running_tool(exc.__traceback__) == "python demo_worker.py"
+    assert mp.running_tool() is None  # without the traceback there is nothing to go on
+
+
+def test_a_script_python_313_forgot_that_stopped_partway(as_tool):
+    namespace = _main_without_file(as_tool)
+    exc = _raise_in(namespace, "httpx", PROTO / "demo_worker.py", raised_in="main")
+    text = mp.explain(exc, exc.__traceback__)
+    assert text is not None and text.startswith("python demo_worker.py can't run here")
+    assert "It stopped partway, the first time it needed httpx" in text
+
+
+def test_only_the_main_modules_own_frame_names_the_script(as_tool):
+    """A frame that merely claims to be demo_worker.py, in some other namespace (a module
+    imported under that file name, code run with exec), never counts."""
+    _main_without_file(as_tool)
+    exc = _raise_in({}, "httpx", PROTO / "demo_worker.py")
+    assert mp.explain(exc, exc.__traceback__) is None
+
+
+def test_a_script_elsewhere_python_313_forgot_gets_no_message(as_tool):
+    namespace = _main_without_file(as_tool)
+    exc = _raise_in(namespace, "httpx", Path("/elsewhere/demo_worker.py"))
+    assert mp.explain(exc, exc.__traceback__) is None
+
+
+def test_a_function_frame_alone_never_names_the_script(as_tool):
+    namespace = _main_without_file(as_tool)
+    exec(compile("def main():\n    raise ModuleNotFoundError('x', name='httpx')\n",
+                 str(PROTO / "demo_worker.py"), "exec"), namespace)
+    try:
+        namespace["main"]()
+    except ModuleNotFoundError as exc:
+        tb = exc.__traceback__
+        while tb is not None and tb.tb_frame.f_code.co_name != "main":
+            tb = tb.tb_next  # start at the function: no <module> frame of the script left
+        assert mp.running_tool(tb) is None
+
+
+def test_another_programs_module_run_never_reads_the_traceback(as_tool):
+    """`python -m somebody.else` has a spec, so a frame named demo_worker.py changes nothing."""
+    as_tool("somebody.else")
+    namespace = sys.modules["__main__"].__dict__
+    exc = _raise_in(namespace, "httpx", PROTO / "demo_worker.py")
+    assert mp.explain(exc, exc.__traceback__) is None
+
+
+def test_a_file_that_is_still_there_wins(as_tool):
+    """3.8 to 3.12 keep __file__; the traceback is only read when it is gone."""
+    as_tool(None, "/elsewhere/script.py")
+    namespace = sys.modules["__main__"].__dict__
+    exc = _raise_in(namespace, "httpx", PROTO / "demo_worker.py")
+    assert mp.explain(exc, exc.__traceback__) is None
+
+
+def _other_pythons() -> list[str]:
+    found: dict[str, str] = {}
+    for minor in range(8, 16):
+        path = shutil.which(f"python3.{minor}")
+        if path:
+            found.setdefault(os.path.realpath(path), path)
+    return sorted(found.values())
+
+
+@pytest.mark.parametrize("python", _other_pythons() or [None])
+def test_the_worker_script_explains_on_every_python_here(python):
+    """The real thing, on every python3.N this machine has (3.11 to 3.13 in the sandbox
+    this was found in; GitHub's runner has fewer, so the in-process tests above are the
+    guard there)."""
+    if python is None:
+        pytest.skip("no python3.N on PATH")
+    probe = _bare("-S", "-c", "import httpx", python=python)
+    if probe.returncode == 0 or "No module named 'httpx'" not in probe.stderr:
+        pytest.skip(f"{python} -S still finds httpx")
+    if _bare("-c", "import sys; assert sys.version_info >= (3, 8)",
+             python=python).returncode != 0:
+        pytest.skip(f"{python} is older than the oldest Python the tools support")
+    proc = _bare("-S", "demo_worker.py", "--help", python=python)
+    _assert_explained(proc, "python demo_worker.py")
+    assert "httpx" in proc.stderr and "Nothing was run" in proc.stderr
+    # and from another folder, the way a volunteer might start it
+    proc = _bare("-S", str(PROTO / "demo_worker.py"), "--help", cwd=REPO, python=python)
+    _assert_explained(proc, "python demo_worker.py")

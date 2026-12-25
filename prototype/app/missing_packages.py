@@ -94,8 +94,31 @@ def _stdlib_names() -> FrozenSet[str]:
     return frozenset(getattr(sys, "stdlib_module_names", ()))
 
 
-def running_tool() -> Optional[str]:
-    """How the running program was started, if it is one of this project's tools."""
+def _main_file_from(tb: Optional[TracebackType], main: object) -> Optional[str]:
+    """The file the main program's own code came from, read off the traceback.
+
+    `main-file-313-v1`: Python 3.13 removes `__main__.__file__` (and `__cached__`) when a
+    script ends, BEFORE it calls `sys.excepthook` for an error the script didn't catch;
+    3.8 to 3.12 still have it there. So on 3.13, `python3 demo_worker.py` on a fresh clone
+    showed the bare traceback this file exists to replace. The script's own top-level
+    frame still knows its file: it is the frame running module code (`<module>`) in the
+    main module's own namespace, and since 3.9 Python gives a script's code its absolute path."""
+    namespace = getattr(main, "__dict__", None)
+    if namespace is None:
+        return None
+    while tb is not None:
+        frame = tb.tb_frame
+        if frame.f_globals is namespace and frame.f_code.co_name == "<module>":
+            return frame.f_code.co_filename
+        tb = tb.tb_next
+    return None
+
+
+def running_tool(tb: Optional[TracebackType] = None) -> Optional[str]:
+    """How the running program was started, if it is one of this project's tools.
+
+    `tb` is the uncaught error's traceback, used when `__main__.__file__` is already gone
+    (Python 3.13, see `_main_file_from`)."""
     main = sys.modules.get("__main__")
     if main is None:
         return None
@@ -104,6 +127,8 @@ def running_tool() -> Optional[str]:
     if name == "app" or name.startswith("app."):
         return "python -m " + (name[:-len(".__main__")] if name.endswith(".__main__") else name)
     path = getattr(main, "__file__", None)
+    if not path and spec is None:
+        path = _main_file_from(tb, main)
     if path:
         try:
             here = Path(path).resolve()
@@ -143,7 +168,7 @@ def explain(exc: BaseException, tb: Optional[TracebackType]) -> Optional[str]:
     missing = (getattr(exc, "name", None) or "").split(".")[0]
     if not missing or missing == "app" or missing in _stdlib_names():
         return None
-    tool = running_tool()
+    tool = running_tool(tb)
     if tool is None:
         return None
     dist = locked_packages().get(missing)
