@@ -46,7 +46,26 @@ def _tools() -> list[str]:
 TOOLS = _tools()
 
 
-def _bare(*args: str, cwd: Path = PROTO, python: str = sys.executable
+def _fresh_python() -> str:
+    """The Python a fresh clone runs `python3` with: the one this venv was made from, if any.
+
+    `-S` stands in for "no packages installed". Up to Python 3.13 a venv's Python started
+    with `-S` also forgot it was in a venv (that was `site`'s job), so the tests could run
+    from a venv and still see what a fresh clone sees. Python 3.14 finds the venv while it
+    starts, `-S` or not, so from a 3.14 venv every bare run was told "this venv is missing
+    it" (true there) instead of the fresh-clone steps the tests check (found at 0.5.251).
+    """
+    if sys.prefix != getattr(sys, "base_prefix", sys.prefix):
+        base = getattr(sys, "_base_executable", None)
+        if base and base != sys.executable and os.path.isfile(base):
+            return base
+    return sys.executable
+
+
+FRESH_PYTHON = _fresh_python()
+
+
+def _bare(*args: str, cwd: Path = PROTO, python: str = FRESH_PYTHON
           ) -> subprocess.CompletedProcess[str]:
     env = {k: v for k, v in os.environ.items()
            if not k.startswith("PYTHON") and k != "VIRTUAL_ENV"}
@@ -146,6 +165,32 @@ def test_a_venv_without_packages_is_told_its_own_pip(tmp_path):
     assert "started with -S" not in proc.stderr
 
 
+def test_a_venv_started_with_s_gets_steps_that_fit_its_python(tmp_path):
+    """Python 3.14 knows it is in a venv even with -S, so it is told to fix that venv; 3.13
+    and older forget the venv under -S and get the fresh-clone steps. Both say -S hides
+    installed packages, and neither shows a traceback."""
+    venv = tmp_path / "v"
+    made = subprocess.run([FRESH_PYTHON, "-m", "venv", "--without-pip", str(venv)],
+                          capture_output=True, text=True, timeout=120)
+    if made.returncode != 0:
+        pytest.skip("can't make a venv here: " + made.stderr[-200:])
+    proc = _bare("-S", "-m", "app.release", "--help", python=str(venv / "bin" / "python"))
+    assert "Traceback" not in proc.stderr, proc.stderr
+    assert proc.returncode == 1
+    assert "started with -S, which hides installed packages" in proc.stderr
+    if sys.version_info >= (3, 14):
+        assert f"This venv ({venv}) is missing it." in proc.stderr
+        assert "python3 -m venv .venv" not in proc.stderr
+    else:
+        assert "python3 -m venv .venv" in proc.stderr
+        assert "This venv (" not in proc.stderr
+
+
+def test_the_fresh_clone_runs_use_a_python_outside_any_venv():
+    probe = _bare("-c", "import sys; print(sys.prefix == sys.base_prefix)")
+    assert probe.stdout.strip() == "True", probe.stderr
+
+
 # --- the decision, in-process -------------------------------------------------------------
 
 def _error(name: str, raised_in: str = "<module>", filename: Path = APP / "release.py"):
@@ -193,6 +238,24 @@ def test_names_the_pip_package_when_it_differs(as_tool):
     assert "python-dotenv (imported as dotenv)" in text
     exc = _error("yaml")
     assert "pyyaml (imported as yaml)" in mp.explain(exc, exc.__traceback__)
+
+
+def test_a_venv_python_started_with_s_is_told_both_things(as_tool, monkeypatch):
+    """What Python 3.14 sees in a venv started with -S, faked so CI's 3.11 checks it too."""
+    as_tool()
+    exc = _error("httpx")
+    monkeypatch.setattr(sys, "prefix", "/home/v/.venv")
+    monkeypatch.setattr(sys, "base_prefix", "/usr")
+    monkeypatch.setattr(sys, "flags", types.SimpleNamespace(no_site=1))
+    text = mp.explain(exc, exc.__traceback__)
+    monkeypatch.undo()
+    assert text is not None
+    lines = text.splitlines()
+    s_line = next(i for i, line in enumerate(lines) if "started with -S" in line)
+    venv_line = next(i for i, line in enumerate(lines) if "This venv (/home/v/.venv)" in line)
+    assert s_line < venv_line  # "if they are installed, drop -S. If not:" then the fix
+    assert "    /home/v/.venv/bin/pip install --require-hashes -r requirements.lock" in lines
+    assert "python3 -m venv .venv" not in text
 
 
 def test_says_when_it_stopped_partway(as_tool):
@@ -494,7 +557,7 @@ def _other_pythons() -> list[str]:
 
 @pytest.mark.parametrize("python", _other_pythons() or [None])
 def test_the_worker_script_explains_on_every_python_here(python):
-    """The real thing, on every python3.N this machine has (3.11 to 3.13 in the sandbox
+    """The real thing, on every python3.N this machine has (3.11 to 3.14 in the sandbox
     this was found in; GitHub's runner has fewer, so the in-process tests above are the
     guard there)."""
     if python is None:

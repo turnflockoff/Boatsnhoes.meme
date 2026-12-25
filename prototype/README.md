@@ -1942,7 +1942,40 @@ partway; another namespace's frame, a script elsewhere, a function frame alone a
 program are not; a `__file__` still present wins. And the real thing on every `python3.N` on the
 machine (3.11, 3.12 and 3.13 here): `-S demo_worker.py --help` from the prototype folder and
 from the repo root. Five deliberate breaks of the fix: **5 of 5 caught**. Not checked: Python
-3.14 (none here) and macOS or Windows builds of 3.13.
+3.14 (none here) and macOS or Windows builds of 3.13. *(3.14 checked at 0.5.251, below.)*
+
+## The whole test suite on Python 3.14 (0.5.251, `fresh-python-v1`)
+
+Code audit, hundred-and-forty-fourth pass: **the newest Python.** 0.5.250 named Python 3.14 as
+not checked. Fedora 43 already ships 3.14 as `python3`, and other distributions follow, so this
+session got CPython 3.14.6 (with `uv`), installed `requirements.lock` into it (it installs
+cleanly on 3.14 with every hash checked; nothing changed in the lock) and ran all ~6,800 tests.
+
+**What it found:** no fault in the tools or the worker. 25 tests failed, for two reasons that
+were both about the test setup, not the code:
+
+- **23 in `tests/test_missing_packages.py`.** These start each tool with `-S` to act out a fresh
+  clone with no packages. Up to 3.13, a venv's Python started with `-S` also forgets it is in a
+  venv, so running the tests from a venv was fine. **Python 3.14 recognises the venv while it
+  starts, `-S` or not** (shown side by side: `sys.prefix` under `-S` is `/usr` on 3.13 and the
+  venv on 3.14). So every tool correctly said "this venv is missing it, install into it", while
+  the tests expected the fresh-clone steps (`python3 -m venv .venv`). The message was right for
+  where it ran; the test's stand-in for "fresh clone" was wrong on 3.14.
+- **2 that drop to the `nobody` account** (`test_secret_files.py`, `test_pycache_prefix.py`) and
+  couldn't open a Python kept in a private folder (mode 700). Run from a Python everyone can
+  read (`/opt`), both pass on 3.14. Nothing to change.
+
+**Now:** the fresh-clone runs use the Python the venv was made from (`sys._base_executable`),
+which is what a volunteer's `python3` really is, so they mean the same thing on every version.
+Three new tests: a real venv started with `-S` gets the venv's own `pip` line on 3.14 and the
+fresh-clone steps on 3.13 and older, both with the `-S` note and no traceback; the same 3.14
+situation faked in-process, so CI's 3.11 guards it; and a check that the fresh-clone runs really
+are outside any venv. The per-Python worker test now also covers 3.14 when it is on `PATH`.
+
+**Tests:** `tests/test_missing_packages.py` 88 (was 84), passing on 3.14, 3.13 and 3.11 venvs and
+the system 3.13. Two deliberate breaks (the helper back to the venv's Python; the tool ignoring
+the venv under `-S`): **2 of 2 caught**. Not checked: macOS or Windows builds of 3.14, Python
+3.15 (not released), and anything on a GPU.
 
 ## Tests
 
