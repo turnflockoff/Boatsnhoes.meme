@@ -53,7 +53,7 @@ def test_piled_or_pulled_apart_disclaimer_fails_the_real_page(tmp_path, extra, w
     ok, why = _real_check(tmp_path, extra)
     assert not ok, why
     assert "a visitor can't see it" in why and words in why, why
-    assert "disclaimer-v7" in why
+    assert dc.RULE in why
 
 
 @pytest.mark.parametrize("extra", [
@@ -175,12 +175,12 @@ def test_spacing_px_dropped_or_unknown(value, want):
 
 def test_the_bars_and_the_docs():
     assert dc.MIN_SPACING_EM == -0.1 and dc.MAX_LETTER_SPACING_EM == 1.0
-    assert dc.RULE == "disclaimer-v7"
+    assert dc.RULE in ("disclaimer-v7", "disclaimer-v8")  # v8 (0.5.245): 3D transforms
     doc = " ".join(dc.__doc__.split())
     assert "`disclaimer-v7`" in doc and "MIN_SPACING_EM" in doc and "MAX_LETTER_SPACING_EM" in doc
     not_checked = doc.split("Not checked:")[-1]
     assert "letter-spacing" not in not_checked
-    assert "perspective" in not_checked and "font-stretch" in not_checked  # next gaps, honestly
+    assert "font-stretch" in not_checked  # next gaps, honestly (v8 took perspective)
     site = (REPO / "prototype" / "app" / "site_check.py").read_text(encoding="utf-8")
     assert "disclaimer-v7" in site
     text = (REPO / "docs" / "plan" / "COMPLIANCE-DRAFTS.md").read_text(encoding="utf-8")

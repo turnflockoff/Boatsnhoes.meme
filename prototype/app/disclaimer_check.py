@@ -135,10 +135,47 @@ both screens. An amount it can't work out (`round()`) counts as hidden. Still pa
 readable: `-.1em`, `-10%`, `1em`, `normal`, `word-spacing:50em` (one word a line), and an
 invalid value such as `letter-spacing:5` (dropped by the browser).
 
+`disclaimer-v8` (0.5.245): v7 read only the scale functions of a `transform`, so the third
+dimension got past it. Measured in Chromium on the real page at 390 and 1440 px:
+`perspective(100px) translateZ(-900px)` (or `perspective:100px` on the parent with
+`translateZ(-900px)` or `translate:0 0 -900px`) left 1.5px lines, `perspective(100px)
+translateZ(150px)` put the words behind the viewer's eye (nothing drawn), `rotateX(90deg)`,
+`rotate:x 90deg` and `rotate3d(1,0,0,90deg)` turned them edge-on (0px), `rotateX(80deg)` left
+2.6px lines, `rotateY(89deg)` a box 6px wide, `rotateY(180deg)` with
+`backface-visibility:hidden` drew nothing, and `skewX(80deg)` smeared every line into a streak,
+all while CI stayed green. Now:
+  * every transform function (`perspective()`, `translate3d()`/`translateZ()`,
+    `rotateX/Y/Z()`, `rotate3d()`, `skew()`, `scale()`, `matrix()`, `matrix3d()`), the `translate`,
+    `rotate` and `scale` properties and the parent's `perspective` property are multiplied into
+    one 4x4 matrix in the browser's order, for every combination the styles allow (each may
+    also be unset; more than `MAX_3D_COMBOS` counts as hidden);
+  * the matrix is drawn flat the way the browser does (dividing by the depth) at the element's
+    centre: the text shrinks by the smaller of how far the two axes reach times the sine of the
+    angle left between them, so a tilt away from the viewer, a skew or a far-away depth
+    shrinks it, and the v6 floor (`MIN_TEXT_PX`, 9px) applies. A plain turn (`rotate(180deg)`)
+    or a mirror keeps the size. Ancestors' transforms multiply, as in v6;
+  * a centre at or behind the viewer's eye, and `backface-visibility:hidden` on an element whose
+    back faces the viewer (Chromium's test: the inverse matrix's z-to-z entry below 0, so
+    `rotateY(180deg)` hides and `scaleX(-1)` doesn't), hide the element and everything in it;
+  * two scales on one element (`scale:.75` and `transform:scale(.75)`) now multiply; v6 took
+    only the smaller one;
+  * the depth amount of a translation no longer counts as "moved off-screen": v1 to v7 failed
+    `translateZ(-900px)` with no perspective, which Chromium draws unchanged.
+Where it leans to "hidden": a skew over about 41 degrees fails on the 12px disclaimer (the
+letters' height across the slant drops under 9px; `skewX(45deg)` can still be read, but runs off
+a phone's left edge), a depth or perspective in a unit that needs the page size (`vw`) or a share
+(`%`) counts as can't-work-out, and `em` in a transform counts as 16px. Approximations: the
+matrix is read at the element's centre with `perspective-origin` on it (an element far from the
+parent's centre is drawn a little differently), `transform-origin` is ignored, and a perspective
+reaches only the element's own children, as in the browser without `preserve-3d`.
+
 Not checked: `mix-blend-mode` (the footer is its own layer here, so it hid nothing when
 measured), `text-shadow` and `-webkit-text-stroke`, a pseudo-element or another box drawn over
 the words, `text-align`/`text-justify` stretching words apart, `font-stretch` and
-`font-variation-settings` squeezing the letters, `perspective` with `translateZ()` (moving the words away from the viewer shrinks them),
+`font-variation-settings` squeezing the letters, `transform-style:preserve-3d` chains (each
+step is counted flat and multiplied, so two 45-degree turns count as half size each, not as one
+edge-on turn), text made so big it runs off the screen (`perspective` with `translateZ()` toward
+the viewer, `scale(3)`),
 `@property` initial values, the `all` shorthand, `clip: rect()` with `calc()`, math functions
 other than these four (`round()`, `abs()`, `sin()`...), an ancestor that clips a box moved only
 a little, the visitor's own minimum font size setting, and anything a script does after the
@@ -154,6 +191,7 @@ Standard library only: `site_check` runs on GitHub with no packages installed.
 from __future__ import annotations
 
 import itertools
+import math as _math
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -161,7 +199,7 @@ from urllib.parse import unquote
 
 from app import css_color
 
-RULE = "disclaimer-v7"
+RULE = "disclaimer-v8"
 DOC = Path("docs") / "plan" / "COMPLIANCE-DRAFTS.md"
 MAX_SHEET_BYTES = 2 * 1024 * 1024
 _SKIP_TAGS = {"script", "style", "template", "noscript"}
@@ -197,8 +235,11 @@ _BOX_PROPS = {"position"} | _OFFSETS | _MARGINS | _SIZES | _CLIPS
 _TEXT_SIZE_PROPS = {"font", "font-size-adjust", "zoom"}
 # Spacing between letters and between words (v7): inherited, read by `_Visibility.text_piled`.
 _SPACING_PROPS = {"letter-spacing", "word-spacing"}
+# 3D (v8): `rotate` and `backface-visibility` on the element, `perspective` on its parent;
+# read with `transform`, `translate` and `scale` by `_Visibility._turn` and `_Visibility._shrink`.
+_3D_PROPS = {"rotate", "perspective", "backface-visibility"}
 _PROPS = (_SUBTREE_PROPS | _INHERITED_PROPS | _BOX_PROPS | _PAINT_PROPS | _TEXT_SIZE_PROPS
-          | _SPACING_PROPS)
+          | _SPACING_PROPS | _3D_PROPS)
 
 
 def _kept(prop: str) -> bool:
@@ -693,10 +734,15 @@ def _start_end(value: str) -> tuple[str, str]:
 
 
 def _translated_away(prop: str, value: str) -> bool:
+    """Whether a translation moves the element far across the screen. The depth (z) amount
+    moves nothing across the screen: without a `perspective` nothing changes, and with one the
+    element grows or shrinks, which `_flatten` works out (v8; v1 to v7 counted
+    `translateZ(-900px)` as off-screen, though Chromium shows the text unchanged)."""
     if prop == "translate":
-        return any(_far(v) for v in _values(value))
-    for _name, args in _functions(value, "translate(?:x|y|z|3d)?"):
-        if any(_far(p) for p in args):
+        return any(_far(v) for v in _values(value)[:2])
+    for name, args in _functions(value, "translate(?:x|y|z|3d)?"):
+        across = [] if name == "translatez" else args[:2]
+        if any(_far(p) for p in across):
             return True
     return False
 
@@ -1072,30 +1118,11 @@ def _scale_factor(prop: str, value: str):
         if any(r is None for r in ratios):
             return _UNKNOWN
         return min(abs(r) for r in ratios)
-    sx = sy = 1.0
-    for name, args in _functions(v, "scale[xyz3d]?|scale3d|matrix(?:3d)?"):
-        nums = [_ratio(a) for a in args]
-        if any(n is None for n in nums) or not nums:
-            return _UNKNOWN
-        if name == "matrix" and len(nums) == 6:
-            fx, fy = (nums[0] ** 2 + nums[1] ** 2) ** 0.5, (nums[2] ** 2 + nums[3] ** 2) ** 0.5
-        elif name == "matrix3d" and len(nums) == 16:
-            fx = sum(x * x for x in nums[0:3]) ** 0.5
-            fy = sum(x * x for x in nums[4:7]) ** 0.5
-        elif name == "scale" and len(nums) in (1, 2):
-            fx, fy = nums[0], nums[-1]
-        elif name == "scalex" and len(nums) == 1:
-            fx, fy = nums[0], 1.0
-        elif name == "scaley" and len(nums) == 1:
-            fx, fy = 1.0, nums[0]
-        elif name == "scale3d" and len(nums) == 3:
-            fx, fy = nums[0], nums[1]
-        elif name == "scalez" and len(nums) == 1:
-            fx, fy = 1.0, 1.0
-        else:
-            return _UNKNOWN
-        sx, sy = sx * abs(fx), sy * abs(fy)
-    return min(sx, sy)
+    m = _transform_matrix("transform", v)   # v8: every function, 3D included
+    if m == _UNKNOWN:
+        return _UNKNOWN
+    f = _flatten(m)
+    return 0.0 if f == _BEHIND else f
 
 
 def _adjust_factor(value: str):
@@ -1111,6 +1138,265 @@ def _adjust_factor(value: str):
         return _UNKNOWN if "(" in parts[-1] else 1.0
     n = amounts[0][0]
     return 1.0 if n < 0 else n / _ADJUST_SHARE[metric]
+
+
+# ------------------------------------------------------------------ 3D transforms (v8)
+
+
+# What `_transform_matrix` and `_flatten` give for a transform that puts the element behind
+# the viewer (a point at or past the perspective's eye): the browser draws nothing.
+_BEHIND = "behind"
+MAX_3D_COMBOS = 4096
+
+
+def _identity() -> list[list[float]]:
+    return [[1.0 if r == c else 0.0 for c in range(4)] for r in range(4)]
+
+
+def _mat_mul(a: list[list[float]], b: list[list[float]]) -> list[list[float]]:
+    return [[sum(a[r][k] * b[k][c] for k in range(4)) for c in range(4)] for r in range(4)]
+
+
+def _mat_inverse(m: list[list[float]]) -> list[list[float]] | None:
+    """The inverse of a 4x4 matrix (Gauss-Jordan), or None when it has none."""
+    a = [row[:] + [1.0 if r == c else 0.0 for c in range(4)] for r, row in enumerate(m)]
+    for col in range(4):
+        pivot = max(range(col, 4), key=lambda r: abs(a[r][col]))
+        if abs(a[pivot][col]) < 1e-12:
+            return None
+        a[col], a[pivot] = a[pivot], a[col]
+        p = a[col][col]
+        a[col] = [x / p for x in a[col]]
+        for r in range(4):
+            if r != col and a[r][col]:
+                f = a[r][col]
+                a[r] = [x - f * y for x, y in zip(a[r], a[col])]
+    return [row[4:] for row in a]
+
+
+def _top_functions(value: str) -> list[tuple[str, list[str]]] | None:
+    """(name, arguments) for each top-level function in a transform list, in order; None when
+    something other than functions is there (the browser drops such a value)."""
+    out, i, v = [], 0, value.strip()
+    while i < len(v):
+        m = re.compile(r"\s*([a-z][a-z0-9]*)\(").match(v, i)
+        if not m:
+            return None if v[i:].strip() else out
+        depth, j = 1, m.end()
+        while j < len(v) and depth:
+            depth += {"(": 1, ")": -1}.get(v[j], 0)
+            j += 1
+        if depth:
+            return None
+        inner = v[m.end():j - 1]
+        args = [a for part in _split_top(inner, ",") for a in _split_top(part, " ")]
+        out.append((m.group(1), [a.strip() for a in args if a.strip()]))
+        i = j
+    return out
+
+
+def _angle_deg(arg: str) -> float | None:
+    amounts = _amounts(arg)
+    if len(amounts) != 1:
+        return None
+    n, unit = amounts[0]
+    if unit not in _ANGLES or (unit == "" and n != 0):
+        return None
+    return n * _ANGLES[unit]
+
+
+def _length_px(arg: str, depth: bool = False):
+    """A length in px. A share (`%`) of the box, or a unit that needs the page size, counts as 0
+    across the screen (it moves, it doesn't shrink); along the depth axis (`depth=True`) it
+    can't be worked out (`_UNKNOWN`). `em`/`rem` count as 16px."""
+    amounts = _amounts(arg, px=True)
+    if len(amounts) != 1:
+        return _UNKNOWN if depth or not amounts else 0.0
+    n, unit = amounts[0]
+    if unit in _PX:
+        return n * _PX[unit]
+    if unit == "" and n == 0:
+        return 0.0
+    return _UNKNOWN if depth else 0.0
+
+
+def _rotation(x: float, y: float, z: float, deg: float) -> list[list[float]]:
+    """CSS `rotate3d(x, y, z, deg)`."""
+    n = _math.sqrt(x * x + y * y + z * z)
+    if n == 0:
+        return _identity()
+    x, y, z = x / n, y / n, z / n
+    a = _math.radians(deg)
+    c, s, t = _math.cos(a), _math.sin(a), 1 - _math.cos(a)
+    return [[t * x * x + c, t * x * y - s * z, t * x * z + s * y, 0.0],
+            [t * x * y + s * z, t * y * y + c, t * y * z - s * x, 0.0],
+            [t * x * z - s * y, t * y * z + s * x, t * z * z + c, 0.0],
+            [0.0, 0.0, 0.0, 1.0]]
+
+
+def _perspective(d: float) -> list[list[float]]:
+    m = _identity()
+    m[3][2] = -1.0 / max(d, 1.0)  # Chromium treats a depth under 1px as 1px
+    return m
+
+
+def _translation(x: float, y: float, z: float) -> list[list[float]]:
+    m = _identity()
+    m[0][3], m[1][3], m[2][3] = x, y, z
+    return m
+
+
+def _scaling(x: float, y: float, z: float = 1.0) -> list[list[float]]:
+    m = _identity()
+    m[0][0], m[1][1], m[2][2] = x, y, z
+    return m
+
+
+def _function_matrix(name: str, args: list[str]):
+    """One transform function as a 4x4 matrix, or `_UNKNOWN`."""
+    if name in ("scale", "scalex", "scaley", "scalez", "scale3d"):
+        nums = [_ratio(a) for a in args]
+        if not nums or any(n is None for n in nums):
+            return _UNKNOWN
+        if name == "scale" and len(nums) in (1, 2):
+            return _scaling(nums[0], nums[-1])
+        if name == "scale3d" and len(nums) == 3:
+            return _scaling(*nums)
+        if len(nums) == 1 and name != "scale3d":
+            return _scaling(*{"scalex": (nums[0], 1.0), "scaley": (1.0, nums[0]),
+                              "scalez": (1.0, 1.0, nums[0])}[name])
+        return _UNKNOWN
+    if name in ("matrix", "matrix3d"):
+        nums = [_ratio(a) for a in args]
+        if any(n is None for n in nums):
+            return _UNKNOWN
+        if name == "matrix" and len(nums) == 6:
+            a, b, c, d, e, f = nums
+            return [[a, c, 0.0, e], [b, d, 0.0, f], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]]
+        if name == "matrix3d" and len(nums) == 16:
+            return [[nums[c * 4 + r] for c in range(4)] for r in range(4)]  # column by column
+        return _UNKNOWN
+    if name in ("translate", "translatex", "translatey", "translatez", "translate3d"):
+        want = {"translate": (1, 2), "translatex": (1,), "translatey": (1,), "translatez": (1,),
+                "translate3d": (3,)}[name]
+        if len(args) not in want:
+            return _UNKNOWN
+        if name == "translatez":
+            parts = [None, None, args[0]]
+        elif name == "translatey":
+            parts = [None, args[0], None]
+        else:
+            parts = (args + [None, None])[:3]
+        x, y = (_length_px(p) if p else 0.0 for p in parts[:2])
+        z = _length_px(parts[2], depth=True) if parts[2] else 0.0
+        if _UNKNOWN in (x, y, z):
+            return _UNKNOWN
+        return _translation(x, y, z)
+    if name in ("rotate", "rotatez", "rotatex", "rotatey", "rotate3d"):
+        if name == "rotate3d":
+            if len(args) != 4:
+                return _UNKNOWN
+            axis = [_ratio(a) for a in args[:3]]
+            if any(a is None for a in axis):
+                return _UNKNOWN
+        elif len(args) != 1:
+            return _UNKNOWN
+        else:
+            axis = {"rotate": (0, 0, 1), "rotatez": (0, 0, 1), "rotatex": (1, 0, 0),
+                    "rotatey": (0, 1, 0)}[name]
+        deg = _angle_deg(args[-1])
+        return _UNKNOWN if deg is None else _rotation(*axis, deg)
+    if name in ("skew", "skewx", "skewy"):
+        if not 1 <= len(args) <= (2 if name == "skew" else 1):
+            return _UNKNOWN
+        angles = [_angle_deg(a) for a in args]
+        if any(a is None for a in angles):
+            return _UNKNOWN
+        ax, ay = {"skew": (angles[0], angles[-1] if len(angles) == 2 else 0.0),
+                  "skewx": (angles[0], 0.0), "skewy": (0.0, angles[0])}[name]
+        m = _identity()
+        m[0][1], m[1][0] = _math.tan(_math.radians(ax)), _math.tan(_math.radians(ay))
+        return m
+    if name == "perspective":
+        if len(args) != 1:
+            return _UNKNOWN
+        if args[0] == "none":
+            return _identity()
+        d = _length_px(args[0], depth=True)
+        if d == _UNKNOWN or d < 0:
+            return _UNKNOWN
+        return _perspective(d)
+    return _UNKNOWN
+
+
+def _transform_matrix(prop: str, value: str):
+    """The 4x4 matrix a `transform`, `translate`, `rotate` or `scale` value gives (about the
+    element's centre), or `_UNKNOWN`. `none` and the CSS-wide words give the identity."""
+    v = value.strip()
+    if v in ("none", "initial", "unset", "inherit", "revert", "revert-layer", ""):
+        return _identity()
+    if prop == "transform":
+        funcs = _top_functions(v)
+        if funcs is None:
+            return _UNKNOWN
+        m = _identity()
+        for name, args in funcs:
+            f = _function_matrix(name, args)
+            if f == _UNKNOWN:
+                return _UNKNOWN
+            m = _mat_mul(m, f)
+        return m
+    parts = _values(v)
+    if prop == "translate":
+        if not 1 <= len(parts) <= 3:
+            return _UNKNOWN
+        return _function_matrix("translate3d", (parts + ["0", "0"])[:3])
+    if prop == "scale":
+        if not 1 <= len(parts) <= 3:
+            return _UNKNOWN
+        return _function_matrix("scale3d", (parts + [parts[0], "1"])[:3] if len(parts) == 1
+                                else (parts + ["1"])[:3])
+    if prop == "rotate":
+        if len(parts) == 1:
+            return _function_matrix("rotate", parts)
+        if len(parts) == 2:
+            axis_word = next((p for p in parts if p in ("x", "y", "z")), None)
+            if axis_word is None:
+                return _UNKNOWN
+            angle = [p for p in parts if p != axis_word][0]
+            return _function_matrix("rotate" + axis_word, [angle])
+        if len(parts) == 4:
+            return _function_matrix("rotate3d", parts)
+        return _UNKNOWN
+    if prop == "perspective":  # the property, set on the parent
+        return _function_matrix("perspective", [v])
+    return _UNKNOWN
+
+
+def _flatten(m: list[list[float]]):
+    """How much the matrix shrinks text at the element's centre once drawn flat on the screen:
+    the smaller of how far the two axes reach, times the sine of the angle left between them
+    (a skew or a turn away from the viewer squashes the letters), or `_BEHIND` when the centre
+    lands at or behind the viewer's eye, where the browser draws nothing."""
+    w = m[3][3]
+    if w <= 1e-9:
+        return _BEHIND
+    x0, y0 = m[0][3], m[1][3]
+    ax, ay = (m[0][0] * w - x0 * m[3][0]) / (w * w), (m[1][0] * w - y0 * m[3][0]) / (w * w)
+    bx, by = (m[0][1] * w - x0 * m[3][1]) / (w * w), (m[1][1] * w - y0 * m[3][1]) / (w * w)
+    la, lb = _math.hypot(ax, ay), _math.hypot(bx, by)
+    if la < 1e-12 or lb < 1e-12:
+        return 0.0
+    sine = abs(ax * by - ay * bx) / (la * lb)
+    return min(la, lb) * sine
+
+
+def _faces_away(m: list[list[float]]) -> bool:
+    """Whether the element's back faces the viewer (what `backface-visibility:hidden` hides):
+    Chromium's test, the inverse matrix's z-to-z entry below 0. A turn (`rotateY(180deg)`)
+    shows the back; a mirror (`scaleX(-1)`) doesn't."""
+    inv = _mat_inverse(m)
+    return inv is not None and inv[2][2] < 0
 
 
 # ------------------------------------------------------------------ selectors
@@ -1614,6 +1900,8 @@ class _Visibility:
                     break
             if why is None:
                 why = _box_hides(self.decls(el))
+            if why is None and el.tag != "#document":
+                why = self.turned_away(el)
             self._hidden[key] = why
         return self._hidden[key]
 
@@ -1887,24 +2175,100 @@ class _Visibility:
         self._cache[key] = best or (_MEDIUM_PX, [])
         return self._cache[key]
 
+    def _turns(self, el: _El) -> list[tuple[object, list[str]]] | str:
+        """(matrix, rules) for every combination of the parent's `perspective` and el's
+        `translate`, `rotate`, `scale` and `transform` the styles allow (each may also be
+        unset), applied in the browser's order; the matrix is `_UNKNOWN` when a value can't be
+        worked out. A message instead when there are more than `MAX_3D_COMBOS` (v8)."""
+        key = ("turns", id(el))
+        if key in self._cache:
+            return self._cache[key]
+        decls = self.decls(el)
+        options = []
+        parent = el.parent if el.parent is not None and el.parent.tag != "#document" else None
+        groups = [("perspective", self.decls(parent) if parent is not None else [], " (on the parent)")]
+        groups += [(p, decls, "") for p in ("translate", "rotate", "scale", "transform")]
+        for prop, source, suffix in groups:
+            opts = [(None, None)]
+            for p, value, where in source:
+                if p == prop and value.strip() not in ("none", "inherit", "unset", "initial"):
+                    opts.append((_transform_matrix(prop, value), f"{prop}:{value} from {where}{suffix}"))
+            options.append(opts)
+        count = 1
+        for opts in options:
+            count *= len(opts)
+        if count > MAX_3D_COMBOS:
+            out = (f"its transforms allow more than {MAX_3D_COMBOS} combinations to check, so "
+                   "they count as hidden")
+        else:
+            out = []
+            for combo in itertools.product(*options):
+                m, notes = _identity(), []
+                for part, note in combo:
+                    if part is None:
+                        continue
+                    notes.append(note)
+                    m = _UNKNOWN if (m == _UNKNOWN or part == _UNKNOWN) else _mat_mul(m, part)
+                if notes and not (len(notes) == 1 and combo[0][0] is not None):
+                    out.append((m, notes))  # a perspective alone, with no transform, does nothing
+        self._cache[key] = out
+        return out
+
+    def turned_away(self, el: _El) -> str | None:
+        """Why a 3D transform hides el and everything in it, or None (v8): its centre is put at
+        or behind the viewer's eye (`perspective` with `translateZ()` toward the viewer), or
+        `backface-visibility:hidden` with its back turned to the viewer (`rotateY(180deg)`)."""
+        turns = self._turns(el)
+        if isinstance(turns, str):
+            return turns
+        backface = [w for p, v, w in self.decls(el) if p == "backface-visibility" and v.strip() == "hidden"]
+        for m, notes in turns:
+            if m == _UNKNOWN:
+                continue
+            if _flatten(m) == _BEHIND:
+                return f"{'; '.join(notes)}: that puts it behind the viewer, where the browser draws nothing"
+            if backface and _faces_away(m):
+                return (f"{'; '.join(notes)} turns its back to the viewer, and "
+                        f"backface-visibility:hidden from {backface[0]} hides a turned-away back")
+        return None
+
     def _shrink(self, el: _El) -> tuple[float, list[str]]:
-        """How much `transform`, `scale`, `zoom` on el and above it, and an inherited
+        """How much `transform` (3D included, v8), `translate`, `rotate`, `scale` and the
+        parent's `perspective`, and `zoom`, on el and above it, and an inherited
         `font-size-adjust`, shrink its text: the product of the smallest each may give."""
         factor, notes = 1.0, []
         for e in [el, *el.ancestors()]:
+            if e.tag == "#document":
+                continue
+            turns = self._turns(e)
             smallest = (1.0, "")
-            for prop, value, where in self.decls(e):
-                if prop in ("transform", "scale", "zoom"):
-                    f = _scale_factor(prop, value)
+            if isinstance(turns, str):
+                smallest = (0.0, turns)
+            else:
+                for m, rules in turns:
+                    f = _UNKNOWN if m == _UNKNOWN else _flatten(m)
+                    if f == _BEHIND:
+                        continue  # `turned_away` reports it
                     if f == _UNKNOWN:
-                        f, why = 0.0, f"{prop}:{value} from {where}: a scale this check can't work out"
+                        f, why = 0.0, f"{'; '.join(rules)}: a transform this check can't work out"
                     else:
-                        why = f"{prop}:{value} from {where}"
+                        why = "; ".join(rules)
                     if f < smallest[0]:
                         smallest = (f, why)
+            zooms = []
+            for prop, value, where in self.decls(e):
+                if prop == "zoom":
+                    f = _scale_factor(prop, value)
+                    why = f"{prop}:{value} from {where}"
+                    zooms.append((0.0, f"{why}: a scale this check can't work out") if f == _UNKNOWN
+                                 else (f, why))
             if smallest[0] < 1.0:
                 factor *= smallest[0]
                 notes.append(smallest[1])
+            z = min(zooms, default=(1.0, ""), key=lambda t: t[0])
+            if z[0] < 1.0:
+                factor *= z[0]
+                notes.append(z[1])
         found, maybe_unset = self._inherited(el, "font-size-adjust")
         smallest = (1.0, "")
         for value, where, _owner in found:

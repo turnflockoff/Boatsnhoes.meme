@@ -1692,6 +1692,61 @@ the readable ones, all 12 real pages, the px maths). 13 deliberate breaks of the
 the check never called, the properties never read, `rem` from the parent, a bare number read as
 px): **13 of 13 caught**.
 
+## 3D tricks don't get past it (0.5.245, `disclaimer-v8`)
+
+Code audit, hundred-and-forty-first pass, the gap 0.5.244 wrote down. v6 read only the scale
+functions of a `transform`; the third dimension went unread. Measured in Chromium on the real
+`mine.html` and `site.css` at 390 and 1440 px (line heights from a Range, and the pixels of a
+footer picture that stand out from its background: about 7,000 on the plain page, about 390 on
+an empty footer), passing `site_check static` on 0.5.244:
+* `rotateX(90deg)`, `rotate:x 90deg`, `rotate3d(1,0,0,90deg)`: edge-on, 0px lines, nothing drawn;
+* `rotateX(80deg)`: 2.6px lines; `rotateY(89deg)`: a box 6px wide; `perspective:400px` on the
+  parent with `rotateX(85deg)`: 2.2-2.7px lines;
+* `perspective(100px) translateZ(150px)`: past the viewer's eye, nothing drawn;
+* `rotateY(180deg)` with `backface-visibility:hidden`: nothing drawn;
+* `skewX(80deg)`: every line a streak; `skewX(60deg)`: barely readable.
+And three more that failed only by accident: `perspective(100px) translateZ(-900px)` (or the
+parent's `perspective:100px` with `translateZ(-900px)` / `translate:0 0 -900px`) left 1.5px lines,
+but v1-v7 failed them as "moved off-screen", the same rule that wrongly failed
+`translateZ(-900px)` with **no** perspective, which Chromium draws unchanged.
+
+**Now:** every transform function, the `translate`/`rotate`/`scale` properties and the parent's
+`perspective` are multiplied into one 4x4 matrix in the browser's order, for every combination
+the styles allow. The matrix is drawn flat like the browser does (divided by depth) at the
+element's centre; the text shrinks by the smaller axis times the sine of the angle left between
+the axes, and the 9px floor applies. A centre at or behind the viewer's eye, or
+`backface-visibility:hidden` with the back turned (Chromium's test: `rotateY(180deg)` yes,
+`scaleX(-1)` no), hides it. Two scales on one element now multiply (v6 took the smaller). The
+depth of a translation no longer counts as off-screen.
+
+    FAIL  disclaimer      mine.html: footer has the approved disclaimer, but a visitor can't see it: too small to read: the text comes out about 1.2px on a 390px-wide screen, needs 9px (font-size:12px from `footer` in /assets/site.css; transform:perspective(100px) translatez(-900px) from `footer p:last-child` in /assets/site.css) (docs/plan/COMPLIANCE-DRAFTS.md, disclaimer-v8)
+    FAIL  disclaimer      mine.html: footer has the approved disclaimer, but a visitor can't see it: transform:rotatey(180deg) from `footer p:last-child` in /assets/site.css turns its back to the viewer, and backface-visibility:hidden from `footer p:last-child` in /assets/site.css hides a turned-away back (docs/plan/COMPLIANCE-DRAFTS.md, disclaimer-v8)
+
+Matches Chromium where measured: `rotateX(30deg)` 0.87 (13px lines of 15), `perspective:1000px`
+with `translateZ(-100px)` 0.91 (13.6px), `perspective:100px` with `translateZ(50px)` 2x (30px).
+Still passing, measured readable: `translateZ(-900px)` with no perspective, a `perspective`
+alone, `rotateY(180deg)` (mirrored), `rotate(10deg)`, `rotate(180deg)`, `skewX(20deg)`,
+`skewX(35deg)`, `rotateX(30deg)`, `backface-visibility:hidden` alone or with `scaleX(-1)`.
+Leans to "hidden": a skew past about 41 degrees fails the 12px disclaimer (`skewX(45deg)` reads,
+but runs off a phone's left edge); a depth in `vw` or `%` counts as can't-work-out.
+
+**Not checked:** `transform-style:preserve-3d` chains (counted as flat steps), `transform-origin`
+and `perspective-origin` (read at the centre), text made bigger than the screen,
+`font-stretch`/`font-variation-settings`, `text-align:justify`, `mix-blend-mode`,
+`text-shadow`/`-webkit-text-stroke`, something drawn over the words, the visitor's own minimum
+font size setting, and the older list.
+
+**Tested:** 92 tests in `tests/test_disclaimer_3d.py` (every measured case on the real page, the
+readable ones, all 12 real pages, the matrix maths, which way a matrix faces). On 0.5.244 **10 of
+the 13 measured hiding cases passed CI**, and the readable `translateZ(-900px)` cases failed. 16
+deliberate breaks of the fix (no sine, no depth divide, "behind" never, backface ignored or tested
+by the determinant, the parent's perspective or the `rotate` property ignored, matrices multiplied
+the wrong way round, the wrong `rotateX` axis, `tan()` of degrees, `matrix3d()` read row by row,
+depth still off-screen, unknown transforms passing, two scales taking the smaller, no 1px
+perspective floor, a lone perspective counted): **15 of 16 caught**; the 16th changes nothing,
+because a perspective with no transform after it leaves the matrix unchanged anyway (that check
+only skips work).
+
 
 Code audit, hundred-and-thirty-fourth pass: **every other tool, run the same way.** Last pass
 made five tools run on a bare `python3`. Running all 35 `python -m app.<tool>` commands and
