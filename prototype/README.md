@@ -1852,6 +1852,25 @@ selectors, bars along the top, rule lines, all 12 real pages). 20 deliberate bre
 **19 caught**; one (`::before` and `::after` told apart only by "has a pseudo-element") changes
 nothing, because the other pseudo-element left in the selector still fails to match.
 
+## Wide tables a keyboard can scroll (0.5.247, `scroll-keys-v1`)
+
+Found with axe-core 4.14.1 in Chromium at 390 px on 0.5.246 (`scrollable-region-focusable`): on a
+phone the eras and open-questions tables on /tokenomics, the threat table and the system diagram on
+/litepaper and the colours table on /meme-lab scroll sideways inside `.tablewrap` / `.prose pre`
+boxes (`overflow-x:auto`) that hold nothing focusable. Tab never stops there, so someone using a
+keyboard or a switch can't scroll them and never sees the columns cut off on the right. The
+litepaper's status table holds a link, so Tab already reached it. `a11y_check` passed all five.
+
+**Now:** each box has `tabindex="0"`, `role="region"` and a name (`aria-labelledby` its caption, or
+an `aria-label` like "Threat model summary table"), gets the site's one `:focus-visible` ring and
+scrolls with the arrow keys (checked in Chromium: 0 to 172-200 px after five presses, page width
+still 390). `a11y_check` now fails any element a stylesheet, `<style>` block or `style=""` gives
+`overflow`/`overflow-x`/`overflow-y` of `auto` or `scroll` unless it holds something Tab reaches,
+or is itself a focusable named region. Print-only rules, `::before`/`::after`, the page itself and
+hidden boxes are left out; `var()` is filled in; a selector it can't match is a note. 45 tests in
+`tests/test_scroll_keys.py`; 16 of 16 deliberate breaks caught. axe finds nothing on any subpage
+now; the homepage's findings are notes for the owner.
+
 ## Tests
 
     cd prototype

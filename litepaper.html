@@ -87,7 +87,7 @@
       <blockquote>There is no inexpensive cryptographic proof that a particular model ran correctly on a particular GPU. The prototype doesn't pretend otherwise: it relies on sampling, hidden tests and agreement between independent rigs, and says how much each is worth.</blockquote>
 
       <h2 id="system">4. System overview</h2>
-<pre><code>          Operator (owner)
+<pre tabindex="0" role="region" aria-label="System overview diagram"><code>          Operator (owner)
                |
          Coordinator  ── signs jobs (Ed25519), keeps the ledger (SQLite)
           /        \
@@ -163,7 +163,7 @@
       <p>An internal audit is not an outside one. An independent review and a bug bounty are still to come.</p>
 
       <h2 id="threats">11. Threat model (summary)</h2>
-      <div class="tablewrap">
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Threat model summary table">
         <table class="data">
           <thead><tr><th scope="col">Attack</th><th scope="col">Defence today</th><th scope="col">What's left</th></tr></thead>
           <tbody>

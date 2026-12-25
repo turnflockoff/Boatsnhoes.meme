@@ -39,6 +39,12 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
     `maxlength` keeps only what fits when someone pastes and drops the rest silently, so
     some script on the page must listen for `paste` (comments don't count).
     `/assets/nav.js` does it: it says under the field how much was left out.
+  * scroll boxes (`scroll-keys-v1`): an element a stylesheet, `<style>` block or `style=""`
+    gives `overflow`, `overflow-x` or `overflow-y` of `auto` or `scroll` (print-only rules,
+    pseudo-elements and the page itself left out) must hold something Tab can reach, or
+    itself have `tabindex="0"`, `role="region"` and a name (`aria-label`, or
+    `aria-labelledby` its caption), so keyboard users can scroll what's cut off. A selector
+    this checker can't match is a note.
 
 Pages listed with `--owner-page` (default: `index.html`, the owner-approved homepage) are
 checked the same way, but their findings are `note`s, not failures: they're for the owner
@@ -955,6 +961,84 @@ def check_paste_fit(doc: _TreeBuilder, scripts: list[tuple[str, str]]) -> list[F
     return out
 
 
+# `scroll-keys-v1` (0.5.247): a box that scrolls must be reachable by keyboard. Found with
+# axe-core in Chromium at 390 px on 0.5.246: the wide tables (`.tablewrap`) on /tokenomics,
+# /litepaper and /meme-lab and the /litepaper diagram (`.prose pre`) scroll sideways on a
+# phone, hold nothing focusable, and so a keyboard or switch user could never scroll them.
+_SCROLL_PROPS = ("overflow", "overflow-x", "overflow-y")
+_SCROLL_VALUE = re.compile(r"\b(auto|scroll)\b", re.I)
+
+
+def _region_name(n: Node, ids: dict[str, Node]) -> str:
+    """The name a screen reader reads for a scroll region: aria-labelledby, else aria-label."""
+    if n.get("aria-labelledby"):
+        return " ".join(_text(ids[i], ids) for i in n.get("aria-labelledby").split()
+                        if i in ids).strip()
+    return (n.get("aria-label") or "").strip()
+
+
+def _scroll_ok(n: Node, ids: dict[str, Node]) -> bool:
+    if any(_focusable(d) and d.get("tabindex", "").strip() != "-1"
+           for d in list(n.walk())[1:]):
+        return True  # Tab lands inside it, and the browser scrolls what it lands on into view
+    return ((n.get("tabindex") or "").strip() == "0"
+            and (n.get("role") or "").strip().lower() == "region"
+            and bool(_region_name(n, ids)))
+
+
+def check_scroll_keys(doc: _TreeBuilder, rules: list[Rule]) -> list[Finding]:
+    """Boxes a style makes scroll (`overflow*: auto|scroll`) that a keyboard can't reach or a
+    screen reader can't name (`scroll-keys-v1`)."""
+    props = _custom_props(rules)
+    ids = {n.get("id"): n for n in doc.root.walk() if n.get("id")}
+    why: dict[int, tuple[Node, str]] = {}
+    out: list[Finding] = []
+
+    def scrolls(decls: dict[str, str]) -> str | None:
+        for p in _SCROLL_PROPS:
+            if p in decls:
+                v = _resolve(decls[p], props)
+                if _SCROLL_VALUE.search(v):
+                    return f"{p}:{' '.join(v.split()).lower()}"
+        return None
+
+    for r in rules:
+        media = r.media.lower()
+        if "print" in media and "screen" not in media:
+            continue
+        setting = scrolls(r.decls)
+        if setting is None:
+            continue
+        if "::" in r.selector or re.search(r":(before|after)\b", r.selector):
+            continue
+        found = _matched_elements(doc, r)
+        if found is None:
+            out.append(Finding("note", "scroll-keys", f"`{r.selector}` sets {setting}, but this "
+                               "checker can't tell which elements it matches; check by hand that "
+                               "a keyboard can reach and scroll them"))
+            continue
+        for n in found:
+            why.setdefault(id(n), (n, f"{setting} from `{r.selector}`"))
+    for n in list(doc.root.walk())[1:]:
+        setting = scrolls(_inline(n))
+        if setting is not None:
+            why.setdefault(id(n), (n, f'{setting} from its style=""'))
+    for n, reason in why.values():
+        if n.tag in ("html", "body"):
+            continue  # the page itself scrolls with the arrow keys
+        if _hidden(n) or any(a.get("hidden") is not None for a in [n, *n.ancestors()]):
+            continue
+        if _scroll_ok(n, ids):
+            continue
+        label = n.tag + (f"#{n.get('id')}" if n.get("id") else
+                         "".join(f".{c}" for c in (n.get("class") or "").split()[:1]))
+        out.append(Finding("fail", "scroll-keys", f"<{label}> scrolls ({reason}) "
+                           "but a keyboard can't reach it or a screen reader can't name it, so "
+                           "keyboard users never see what's cut off; give it tabindex=\"0\", "
+                           "role=\"region\" and aria-label (or aria-labelledby its caption)"))
+    return out
+
+
 def _check_scripts(root: Path, page: str, doc: _TreeBuilder,
                    origin: str = "https://site.invalid") -> list[Finding]:
     out: list[Finding] = []
@@ -1014,6 +1098,7 @@ def check_site(root: Path = DEFAULT_ROOT, owner_pages=DEFAULT_OWNER_PAGES) -> di
         for href in missing:
             findings.append(Finding("note", "css", f"stylesheet {href!r} isn't a local file, not checked"))
         findings.extend(check_css(rules, "CSS", doc))
+        findings.extend(check_scroll_keys(doc, rules))
         findings.extend(_check_scripts(root, page, doc))
         is_owner = page in owner
         failed = False
