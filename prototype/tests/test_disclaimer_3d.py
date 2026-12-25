@@ -212,7 +212,7 @@ def test_every_real_page_passes_v8():
 
 
 def test_the_rule_and_the_docs():
-    assert dc.RULE == "disclaimer-v8"
+    assert dc.RULE in ("disclaimer-v8", "disclaimer-v9")  # v9 (0.5.246): boxes drawn over the words
     doc = " ".join(dc.__doc__.split())
     assert "`disclaimer-v8`" in doc and "backface-visibility" in doc
     not_checked = doc.split("Not checked:")[-1]

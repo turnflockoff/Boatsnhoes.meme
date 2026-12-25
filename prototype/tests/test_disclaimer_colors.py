@@ -299,7 +299,7 @@ def test_text_that_is_not_the_disclaimer_doesnt_matter():
 # ------------------------------------------------------------------ bookkeeping
 
 def test_the_rule_name_is_v5_and_site_check_says_so():
-    assert dc.RULE in ("disclaimer-v5", "disclaimer-v6", "disclaimer-v7", "disclaimer-v8")  # v6 (0.5.243): tiny text; v7 (0.5.244): spacing
+    assert dc.RULE in ("disclaimer-v5", "disclaimer-v6", "disclaimer-v7", "disclaimer-v8", "disclaimer-v9")  # v6 (0.5.243): tiny text; v7 (0.5.244): spacing
     assert "disclaimer-v5" in (REPO / "prototype" / "app" / "site_check.py").read_text(encoding="utf-8")
 
 

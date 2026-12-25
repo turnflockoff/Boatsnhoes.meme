@@ -288,7 +288,7 @@ def test_a_huge_or_deep_sum_doesnt_crash():
 # ------------------------------------------------------------------ bookkeeping
 
 def test_the_rule_name_is_v4_and_site_check_says_so():
-    assert dc.RULE in ("disclaimer-v4", "disclaimer-v5", "disclaimer-v6", "disclaimer-v7", "disclaimer-v8")  # v5 (0.5.242): colours, filters
+    assert dc.RULE in ("disclaimer-v4", "disclaimer-v5", "disclaimer-v6", "disclaimer-v7", "disclaimer-v8", "disclaimer-v9")  # v5 (0.5.242): colours, filters
     assert "disclaimer-v4" in (REPO / "prototype" / "app" / "site_check.py").read_text(encoding="utf-8")
 
 

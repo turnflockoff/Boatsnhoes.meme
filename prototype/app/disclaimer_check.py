@@ -169,9 +169,49 @@ matrix is read at the element's centre with `perspective-origin` on it (an eleme
 parent's centre is drawn a little differently), `transform-origin` is ignored, and a perspective
 reaches only the element's own children, as in the browser without `preserve-3d`.
 
+`disclaimer-v9` (0.5.246): v8 read the disclaimer's own styles and its parents', never another
+box drawn on top of it. Measured in Chromium on the real page, scrolled to the end, at 390 and
+1440 px: `footer::after{content:"";position:absolute;inset:0;background:#0a0908}` (or a 1px box
+with `box-shadow:0 0 0 9999px`, or words as its `content`) left no letter, a `::before` with
+`backdrop-filter:blur(8px)` smeared it, a fixed full-screen `backdrop-filter` blurred the whole
+screen, a fixed bar at the bottom with `z-index:5` covered it, a fixed consent bar ran its own
+words through it, and boxes under the words in red or orange left grey on red (2.3:1) or on
+orange (1.2:1), all while CI stayed green. Now, once the words are found readable:
+  * the boxes that may sit over or under them are listed: every box fixed to the screen
+    (`position:fixed`) anywhere on the page (an element, or a `::before`/`::after` that exists
+    because `content` is set), since a fixed box sits over the end of the page where the footer
+    is; and every absolutely placed box inside the footer (the footer's own `::before`/`::after`
+    too). The disclaimer's own containers don't count. A box that is marked `hidden`, hidden by
+    a style (v1 to v8's rules), `visibility:hidden`, or inside something hidden paints nothing;
+  * a box paints when it has a background, a `box-shadow`, a `border` or `outline`, a
+    `backdrop-filter` (it blurs or recolours what is behind it), words or pictures of its own
+    (an element's text or children, a pseudo-element's `content` other than `""`);
+  * which is on top is worked out from `z-index` the way the browser stacks layers: from the
+    nearest element the box and the words share, the first element on each side that is
+    positioned with a number for `z-index` makes a layer and decides; otherwise the box uses its
+    own `z-index` (`auto` is 0) and plain text sits under every positioned box. A tie counts
+    as over (the browser puts whichever comes later on top). The real `site.css` gives `footer`
+    `position:relative;z-index:1`, so a fixed box with `z-index` auto is painted under the words;
+  * a box over the words fails the page. A box under them fails if it has words or pictures of
+    its own (the two overlap), and otherwise its colours join the contrast floor (v5, 4.5:1):
+    the page's dark under the words passes, red or orange fails;
+  * still passing: a bar fixed along the top (it starts within `TOP_BAR_PX`, 200px, of the
+    top, its bottom isn't pinned, it is at most 200px tall with its padding, and no transform,
+    shadow or wide border moves or grows it), a rule line at most `THIN_PX` (2px) high or wide
+    that only paints a background, a box with `content:none`, and a box that paints nothing.
+Where it leans to "covered": a `z-index` it can't read counts as on top; a colour it can't read
+under the words, or a background image, counts as hidden; every rule that may match counts (a
+`position:fixed` from any matching rule makes a box fixed). Approximations: other things that
+make a layer in the browser (`opacity` under 1, `transform`, `filter`, `isolation`) are not
+counted, a fixed box inside a transformed parent is taken as fixed to the screen, and the filters
+and opacity on the way up are left out of the contrast against a box under the words.
+
 Not checked: `mix-blend-mode` (the footer is its own layer here, so it hid nothing when
-measured), `text-shadow` and `-webkit-text-stroke`, a pseudo-element or another box drawn over
-the words, `text-align`/`text-justify` stretching words apart, `font-stretch` and
+measured), `text-shadow` and `-webkit-text-stroke`, boxes drawn over the words that are
+placed `relative` (moved with offsets or negative margins) or `sticky`, absolutely placed
+boxes outside the footer (the homepage's orbit drawings are such boxes), elements pulled
+over the footer by a negative margin, a `<dialog>` opened as a modal,
+`text-align`/`text-justify` stretching words apart, `font-stretch` and
 `font-variation-settings` squeezing the letters, `transform-style:preserve-3d` chains (each
 step is counted flat and multiplied, so two 45-degree turns count as half size each, not as one
 edge-on turn), text made so big it runs off the screen (`perspective` with `translateZ()` toward
@@ -199,7 +239,7 @@ from urllib.parse import unquote
 
 from app import css_color
 
-RULE = "disclaimer-v8"
+RULE = "disclaimer-v9"
 DOC = Path("docs") / "plan" / "COMPLIANCE-DRAFTS.md"
 MAX_SHEET_BYTES = 2 * 1024 * 1024
 _SKIP_TAGS = {"script", "style", "template", "noscript"}
@@ -238,13 +278,21 @@ _SPACING_PROPS = {"letter-spacing", "word-spacing"}
 # 3D (v8): `rotate` and `backface-visibility` on the element, `perspective` on its parent;
 # read with `transform`, `translate` and `scale` by `_Visibility._turn` and `_Visibility._shrink`.
 _3D_PROPS = {"rotate", "perspective", "backface-visibility"}
+# Boxes drawn over the words (v9): what makes a `::before`/`::after` box exist, what it paints,
+# how tall it is and which layer it sits in; read by `_Visibility.covered`. `border*` and
+# `outline*` paint too (see `_kept`).
+_COVER_PROPS = {"content", "box-shadow", "backdrop-filter", "-webkit-backdrop-filter", "z-index",
+                "min-height", "min-block-size", "min-width", "min-inline-size", "padding",
+                "padding-top", "padding-bottom", "padding-left", "padding-right", "padding-block",
+                "padding-inline", "padding-block-start", "padding-block-end",
+                "padding-inline-start", "padding-inline-end"}
 _PROPS = (_SUBTREE_PROPS | _INHERITED_PROPS | _BOX_PROPS | _PAINT_PROPS | _TEXT_SIZE_PROPS
-          | _SPACING_PROPS | _3D_PROPS)
+          | _SPACING_PROPS | _3D_PROPS | _COVER_PROPS)
 
 
 def _kept(prop: str) -> bool:
     """A declaration this check reads: a property that can hide, or a custom property (`--x`)."""
-    return prop in _PROPS or prop.startswith("--")
+    return prop in _PROPS or prop.startswith(("--", "border", "outline"))
 
 # Pseudo-classes that are false for a visitor who has just opened the page.
 _STATE_FALSE = {"hover", "active", "focus", "focus-visible", "focus-within", "visited", "target",
@@ -1558,9 +1606,18 @@ class _Selector:
         self.text = " ".join(text.split())
         self.parsed = _parse_complex(self.text)
 
-    def match(self, el: _El) -> bool | None:
+    def match(self, el: _El, pseudo: str | None = None) -> bool | None:
+        """Does it style el (pseudo=None), or el's `::before`/`::after` box (v9)?"""
         if self.parsed is None:
             return None
+        if pseudo is not None:
+            comb, parts = self.parsed[-1]
+            if ("pseudo-element", pseudo) not in parts:
+                return False
+            rest = [p for p in parts if p != ("pseudo-element", pseudo)] or [("any",)]
+            other = _Selector.__new__(_Selector)
+            other.text, other.parsed = self.text, [*self.parsed[:-1], (comb, rest)]
+            return other.match(el)
         memo: dict = {}
         return self._at(el, len(self.parsed) - 1, memo)
 
@@ -1857,31 +1914,35 @@ class _Visibility:
         with CSS variables filled in (one entry for each value a variable may take)."""
         key = id(el)
         if key not in self._decls:
-            found = []
-            for prop, value, where in self.raw_decls(el):
-                if prop.startswith("--"):
-                    continue
-                if "var(" not in value:
-                    found.append((prop, value, where))
-                    continue
-                try:
-                    options = self.resolve(el, value)
-                except (OverflowError, RecursionError):
-                    found.append((_TOO_MANY, f"{prop}:{value}", where))
-                    continue
-                for v, notes in options:
-                    if v is None:
-                        continue  # dropped by the browser: hides nothing
-                    note = f"written {prop}:{value}" + (f", with {', '.join(notes)}" if notes else "")
-                    found.append((prop, v, f"{where} ({note})"))
-            # the `font` shorthand always sets the size too (v6): read it as a font-size
-            for prop, value, where in list(found):
-                if prop == "font":
-                    size = _font_shorthand_size(value)
-                    if size is not None:
-                        found.append(("font-size", size, f"{where} (the size in font:{value})"))
-            self._decls[key] = found
+            self._decls[key] = self._fill(el, self.raw_decls(el))
         return self._decls[key]
+
+    def _fill(self, el: _El, raw: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
+        """raw declarations with CSS variables filled in from el and its ancestors."""
+        found = []
+        for prop, value, where in raw:
+            if prop.startswith("--"):
+                continue
+            if "var(" not in value:
+                found.append((prop, value, where))
+                continue
+            try:
+                options = self.resolve(el, value)
+            except (OverflowError, RecursionError):
+                found.append((_TOO_MANY, f"{prop}:{value}", where))
+                continue
+            for v, notes in options:
+                if v is None:
+                    continue  # dropped by the browser: hides nothing
+                note = f"written {prop}:{value}" + (f", with {', '.join(notes)}" if notes else "")
+                found.append((prop, v, f"{where} ({note})"))
+        # the `font` shorthand always sets the size too (v6): read it as a font-size
+        for prop, value, where in list(found):
+            if prop == "font":
+                size = _font_shorthand_size(value)
+                if size is not None:
+                    found.append(("font-size", size, f"{where} (the size in font:{value})"))
+        return found
 
     def element_hidden(self, el: _El) -> str | None:
         """Why el (and everything in it) is hidden, or None. Style rules only."""
@@ -2380,6 +2441,354 @@ class _Visibility:
         self._cache[key] = why
         return why
 
+    # ---------------------------------------------------------- boxes drawn over the words (v9)
+
+    def pseudo_decls(self, el: _El, which: str) -> list[tuple[str, str, str]]:
+        """Like `decls`, for el's `::before` or `::after` box (no inline styles reach it)."""
+        key = ("pseudo", id(el), which)
+        if key not in self._cache:
+            raw = []
+            for selectors, decls, source, text in self.rules:
+                verdict = _any(s.match(el, which) for s in selectors)
+                if verdict is False:
+                    continue
+                where = f"`{' '.join(text.split())[:80]}` in {source}"
+                if verdict is None:
+                    where += " " + _UNSURE
+                raw.extend((prop, value, where) for prop, value in decls)
+            self._cache[key] = self._fill(el, raw)
+        return self._cache[key]
+
+    def _gone(self, el: _El) -> bool:
+        """el or an element above it is marked hidden or hidden by a style: it paints nothing."""
+        for e in [el, *el.ancestors()]:
+            if e.tag == "#document":
+                break
+            if _marked_hidden(e) or e.tag == "head" or self.element_hidden(e):
+                return True
+        return False
+
+    def _invisible(self, el: _El, own: list | None) -> bool:
+        """Every value `visibility` may have for el (or its pseudo box, `own`) hides it."""
+        values: list[str] = []
+        if own is not None:
+            values = [v for p, v, w in own if p == "visibility" and v not in ("inherit", "unset")]
+        if not values:
+            found, maybe_unset = self._inherited(el, "visibility")
+            if maybe_unset:
+                return False
+            values = [v for v, _w, _e in found]
+        return bool(values) and all(v.split()[:1] in (["hidden"], ["collapse"]) for v in values)
+
+    def _boxes(self, tree: _El, footer: _El, text_el: _El):
+        """(description, declarations, host element, pseudo name or None) for every box that may
+        sit over or under the disclaimer: boxes fixed to the screen anywhere on the page, and
+        absolutely placed boxes inside the footer (or the footer's own ::before/::after)."""
+        text_chain = {id(text_el), *(id(a) for a in text_el.ancestors())}
+        in_footer = {id(footer), *(id(e) for e in _walk(footer))}
+        for el in _walk(tree):
+            if el.tag in _SKIP_TAGS or el.tag == "#document" or self._gone(el):
+                continue
+            inside = id(el) in in_footer
+            if id(el) not in text_chain:  # the text's own containers hold it, they don't cover it
+                d = self.decls(el)
+                kinds = _positions(d)
+                if "fixed" in kinds or (inside and el is not footer and "absolute" in kinds):
+                    if not self._invisible(el, None):
+                        yield _describe(el), d, el, None
+            for which in ("before", "after"):
+                pd = self.pseudo_decls(el, which)
+                if not pd or not _pseudo_exists(pd):
+                    continue
+                kinds = _positions(pd)
+                if "fixed" in kinds or (inside and "absolute" in kinds):
+                    if any(p in _SUBTREE_PROPS and _subtree_hides(p, v) for p, v, _w in pd):
+                        continue
+                    if _box_hides(pd) or self._invisible(el, pd):
+                        continue
+                    yield f"{_describe(el)}::{which}", pd, el, which
+
+    def _paints(self, decls: list, host: _El, pseudo: str | None):
+        """(what it paints as words, background colours [(colour or None, note)], its own
+        content or None, whether only a background/backdrop paints)."""
+        what: list[str] = []
+        colours: list[tuple[tuple | None, str]] = []
+        plain = True
+        for prop, value, where in decls:
+            low = value.strip().lower()
+            note = f"{prop}:{value} from {where}"
+            if prop in _PAINT_PROPS:
+                layers = self._paint(prop, value, host)
+                if layers:
+                    what.append(note)
+                    colours.extend((c, note + extra) for c, extra in layers)
+            elif prop in ("backdrop-filter", "-webkit-backdrop-filter"):
+                if low not in _NO_PAINT:
+                    what.append(note + " (blurs or recolours whatever is behind it)")
+            elif prop == "box-shadow" or _border_paint(prop):
+                if low in _NO_PAINT or (prop != "box-shadow" and _no_border(low)):
+                    continue
+                what.append(note)
+                plain = False
+                colours.extend(self._edge_colours(value, host, note))
+        content = None
+        if pseudo is not None:
+            texts = [v for p, v, _w in decls if p == "content" and v not in _NO_CONTENT
+                     and v.strip() not in ('""', "''")]
+            if texts:
+                content = f"its own content ({texts[0][:40]})"
+        elif host.tag in _REPLACED or any(isinstance(k, _El) for k in host.kids) or _text(host).strip():
+            content = "its own text or pictures"
+        if content:
+            what.append(content)
+        return what, colours, content, plain
+
+    def _edge_colours(self, value: str, host: _El, note: str) -> list[tuple[tuple | None, str]]:
+        """The colours a `box-shadow`, `border` or `outline` paints (currentcolor if none named)."""
+        out: list[tuple[tuple | None, str]] = []
+        for layer in _split_top(value, ","):
+            named = [c for c in (css_color.parse(t) for t in _split_top(layer, " ") if t.strip())
+                     if c is not None]
+            if named:
+                out.extend((c, note) for c in named if c[3] > 0)
+            elif "(" in layer or "#" in layer:
+                out.append((None, note))  # a colour this check can't read
+            else:
+                out.extend((c, f"{note}, in {n}") for c, n in self._colors(host))
+        return out
+
+    def _level(self, chain: list[_El], own: list | None, highest: bool) -> float:
+        """The layer something sits in, from the elements between it and the nearest element it
+        shares with the other side (shallowest first). The first one that is positioned with a
+        number for `z-index` makes a layer of its own and decides; with none, a positioned box
+        uses its own `z-index` (`auto` is 0) and plain text sits under every positioned box
+        (-0.5). `highest` picks the worst case for a box (the highest layer it may sit in), the
+        text gets the lowest."""
+        pick = max if highest else min
+        for i, e in enumerate(chain):
+            decls = self.decls(e)
+            zs = _z_values(decls)
+            positioned = _positions(decls) - {"static"}
+            if not zs or not positioned:
+                continue
+            if None in zs:
+                return float("inf") if highest else float("-inf")
+            sure = (_positions(decls) == positioned and all(_UNSURE not in w for p, _v, w in decls
+                                                             if p in ("position", "z-index")))
+            here = pick(zs)
+            if sure:
+                return here
+            rest = self._level(chain[i + 1:], own, highest)
+            return pick(here, rest)
+        if own is None:
+            return -0.5
+        zs = _z_values(own) or [0]
+        if None in zs:
+            return float("inf")
+        return max(zs)
+
+    def covered(self, tree: _El, footer: _El, text_el: _El) -> str | None:
+        """Why a box drawn over (or under) the words in text_el keeps a visitor from reading
+        them, or None."""
+        text_path = [*reversed(list(text_el.ancestors())), text_el]
+        text_path = [e for e in text_path if e.tag != "#document"]
+        for desc, decls, host, pseudo in self._boxes(tree, footer, text_el):
+            what, colours, content, plain = self._paints(decls, host, pseudo)
+            if not what:
+                continue  # an empty box paints nothing
+            kinds = _positions(decls)
+            fixed = "fixed" in kinds
+            if fixed and _top_bar(decls):
+                continue
+            if plain and not content and _thin(decls):
+                continue
+            pos = next(f"position:{v} from {w}" for p, v, w in decls
+                       if p == "position" and v.split()[:1] in (["fixed"], ["absolute"]))
+            box_path = [*reversed(list(host.ancestors())), host]
+            box_path = [e for e in box_path if e.tag != "#document"]
+            shared = 0
+            while (shared < len(text_path) and shared < len(box_path)
+                   and text_path[shared] is box_path[shared]):
+                shared += 1
+            text_level = self._level(text_path[shared:], None, highest=False)
+            below = box_path[shared:]
+            if pseudo is None:
+                below, own = below[:-1], decls  # the element itself is the box
+            else:
+                own = decls
+            box_level = self._level(below, own, highest=True)
+            where = ("fixed to the screen, so it sits over the end of the page" if fixed
+                     else "placed inside the footer")
+            if box_level >= text_level:
+                return (f"covered: {desc} is drawn over the words ({what[0]}; {pos}, {where}). "
+                        "Give it a negative z-index or move it away from the footer")
+            if content:
+                return (f"covered: {desc} sits under the words with {content}, so the two overlap "
+                        f"({pos}, {where})")
+            why = self._faint_over(text_el, desc, colours)
+            if why:
+                return why
+        return None
+
+    def _faint_over(self, text_el: _El, desc: str, colours: list) -> str | None:
+        """Why the text is too faint over a box that sits behind it, or None."""
+        texts = self._text_colors(text_el)
+        worst = None
+        for c, note in colours:
+            if c is None:
+                return (f"{note}: this check can't tell what colour {desc} puts behind the words, "
+                        "so it counts as hidden")
+            backs = [(c, note)] if c[3] >= 1 else [
+                (css_color.over(c, b), f"{note}, over {bn}") for b, bn, _o in self._backdrops(text_el)
+                if b is not None]
+            for back, bnote in backs:
+                back = (*back[:3], 1.0)
+                for t, tnote in texts:
+                    if t is None:
+                        continue
+                    seen = css_color.over(t, back)
+                    ratio = round(css_color.contrast(seen, back), 2)
+                    if worst is None or ratio < worst[0]:
+                        worst = (ratio, seen, back, tnote, bnote)
+        if worst is None or worst[0] >= MIN_CONTRAST:
+            return None
+        ratio, seen, back, tnote, bnote = worst
+        return (f"too faint to read over {desc}, which sits behind the words: text "
+                f"{css_color.hex_of(seen)} on {css_color.hex_of(back)} is {ratio:g}:1, needs "
+                f"{MIN_CONTRAST:g}:1 ({tnote}; on {bnote})")
+
+
+# v9: what counts as painting nothing, or as no box at all.
+_NO_PAINT = {"none", "initial", "unset", "inherit", "revert", "revert-layer", ""}
+_NO_CONTENT = {"none", "normal", "initial", "unset", "inherit", "revert", "revert-layer"}
+_REPLACED = {"img", "svg", "video", "canvas", "iframe", "object", "embed", "picture", "input",
+             "textarea", "select", "button", "progress", "meter", "audio"}
+_BORDER_NOT_PAINT = {"border-radius", "border-collapse", "border-spacing", "border-color",
+                     "border-top-color", "border-right-color", "border-bottom-color",
+                     "border-left-color", "border-block-color", "border-inline-color",
+                     "outline-color", "outline-offset", "border-start-start-radius",
+                     "border-start-end-radius", "border-end-start-radius", "border-end-end-radius",
+                     "border-top-left-radius", "border-top-right-radius",
+                     "border-bottom-left-radius", "border-bottom-right-radius"}
+THIN_PX = 2       # a box this thin (or thinner) can't hide a line of 12px text
+TOP_BAR_PX = 200  # a bar fixed along the top: starts and ends within this of the top
+
+
+def _describe(el: _El) -> str:
+    cls = el.attrs.get("class", "").split()
+    ident = el.attrs.get("id")
+    return f"<{el.tag}{f' id={ident}' if ident else ''}{f' class={cls[0]}' if cls else ''}>"
+
+
+def _positions(decls: list) -> set[str]:
+    return {v.split()[0] for p, v, _w in decls if p == "position" and v.split()}
+
+
+def _pseudo_exists(decls: list) -> bool:
+    """A ::before/::after box exists only when `content` gives it something (`""` counts)."""
+    return any(p == "content" and v.strip() not in _NO_CONTENT for p, v, _w in decls)
+
+
+def _z_values(decls: list) -> list[float | None]:
+    """The numbers `z-index` may be (auto is left out; None for one this check can't read)."""
+    out: list[float | None] = []
+    for p, v, _w in decls:
+        if p != "z-index" or v.strip() in ("auto", "initial", "unset", "inherit", "revert",
+                                           "revert-layer"):
+            continue
+        n = _number(v)
+        out.append(n[0] if n is not None and n[1] == "" else None)
+    return out
+
+
+def _border_paint(prop: str) -> bool:
+    return prop.startswith(("border", "outline")) and prop not in _BORDER_NOT_PAINT
+
+
+def _no_border(value: str) -> bool:
+    """`none`, `hidden` or a zero width: a border or outline that paints nothing."""
+    return any(w in ("none", "hidden") or _zero(w) for w in _values(value))
+
+
+def _screen_px(value: str) -> list[float] | None:
+    """A length on a box fixed to the screen, in px at both screens (`%` of the screen
+    height), or None if this check can't work it out."""
+    out = []
+    for w, h in _VIEWPORTS:
+        f = _factors(w, h)
+        f["%"] = h / 100
+        v = value.strip()
+        n = _number(v)
+        try:
+            if n is not None:
+                if n[1] not in f:
+                    return None
+                out.append(n[0] * f[n[1]])
+            elif v.split("(")[0] in _MATH_FUNCS:
+                out.append(_math_eval(v, f))
+            else:
+                return None
+        except (_MathError, OverflowError, ValueError, RecursionError):
+            return None
+    return out
+
+
+def _small(value: str, limit: float) -> bool:
+    px = _screen_px(value)
+    return px is not None and all(p <= limit for p in px)
+
+
+def _top_bar(decls: list) -> bool:
+    """A box fixed along the top of the screen: it starts near the top, its bottom isn't
+    pinned, it is short, and nothing moves, stretches or outlines it. When the page is scrolled
+    to the end it sits over the top of the screen, away from the footer."""
+    tops, bottoms, tall = [], [], []
+    for p, v, _w in decls:
+        if p in ("top", "inset-block-start"):
+            tops.append(v)
+        elif p in ("bottom", "inset-block-end"):
+            bottoms.append(v)
+        elif p == "inset":
+            sides = _sides(v)
+            tops.append(sides.get("top", "?"))
+            bottoms.append(sides.get("bottom", "?"))
+        elif p == "inset-block":
+            start, end = _start_end(v)
+            tops.append(start)
+            bottoms.append(end)
+        elif p in ("height", "min-height", "block-size", "min-block-size"):
+            tall.append(v)
+        elif p in ("padding", "padding-top", "padding-bottom", "padding-block",
+                   "padding-block-start", "padding-block-end", "margin", "margin-top",
+                   "margin-block", "margin-block-start"):
+            tall.extend(w for w in _values(v) if w != "auto")
+        elif p in ("transform", "translate", "rotate", "scale", "box-shadow"):
+            if v.strip() not in _NO_PAINT:
+                return False  # moved, turned, stretched or shadowed: it may reach the footer
+        elif _border_paint(p) and v.strip() not in _NO_PAINT and not _no_border(v):
+            return False
+    if not tops or any(b.strip() != "auto" for b in bottoms):
+        return False
+    return (all(_small(t, TOP_BAR_PX) for t in tops)
+            and all(t.strip() == "auto" or _small(t, TOP_BAR_PX) for t in tall))
+
+
+def _thin(decls: list) -> bool:
+    """A box at most `THIN_PX` high or wide (a rule line), with no padding to grow it."""
+    for p, v, _w in decls:
+        if p.startswith("padding") and any(not _zero(w) for w in _values(v)):
+            return False
+    for axis in (("height", "max-height", "block-size", "max-block-size"),
+                 ("width", "max-width", "inline-size", "max-inline-size")):
+        mins = [v for p, v, _w in decls if p == "min-" + axis[0]
+                or p == "min-" + axis[2]]
+        for prop in axis:
+            values = [v for p, v, _w in decls if p == prop]
+            if values and all(_small(v, THIN_PX) for v in values) \
+                    and all(_small(v, THIN_PX) for v in mins):
+                return True
+    return False
+
 
 _BLACK = (0.0, 0.0, 0.0, 1.0)
 _WHITE = (255.0, 255.0, 255.0, 1.0)
@@ -2423,7 +2832,8 @@ def _marked_hidden(el: _El) -> bool:
     return el.attrs.get("aria-hidden", "").strip().lower() == "true"
 
 
-def _footer_texts(tree: _El, vis: _Visibility | None) -> list[str]:
+def _footer_texts(tree: _El, vis: _Visibility | None, els: list | None = None) -> list[str]:
+    """The visible text of each outermost <footer>; their elements go in `els`, same order."""
     footers: list[str] = []
 
     def collect(el: _El, parts: list[str]) -> None:
@@ -2462,6 +2872,8 @@ def _footer_texts(tree: _El, vis: _Visibility | None) -> list[str]:
                 parts: list[str] = []
                 collect(kid, parts)
                 footers.append(normalize("".join(parts)))
+                if els is not None:
+                    els.append(kid)
             else:
                 find(kid)
 
@@ -2476,6 +2888,16 @@ def footer_texts(html: str, page: str = "page.html", root: Path | None = None) -
     return _footer_texts(tree, _Visibility(rules))
 
 
+def _holder(footer: _El, approved: str) -> _El:
+    """The innermost element in footer whose text holds all of the approved words."""
+    el = footer
+    while True:
+        kid = next((k for k in el.elements() if approved in normalize(_text(k))), None)
+        if kid is None:
+            return el
+        el = kid
+
+
 def _sentences(text: str) -> list[str]:
     return [s for s in re.split(r"(?<=[.!?])\s+", text) if s]
 
@@ -2488,12 +2910,23 @@ def check_page(page: str, html: str, approved: str, root: Path | None = None) ->
     tree = _parse(html)
     rules, problems = page_rules(tree, page, root)
     vis = _Visibility(rules)
-    seen = _footer_texts(tree, vis)
+    footers: list[_El] = []
+    seen = _footer_texts(tree, vis, footers)
     if any(approved in text for text in seen):
         if problems:
             return False, (f"{page}: footer carries the approved disclaimer, but {problems[0]}, so it "
                            f"can't tell whether a style hides it ({DOC.as_posix()}, {RULE})")
-        return True, f"{page}: footer carries the approved disclaimer"
+        # v9: the words are there and readable; is anything drawn over (or under) them?
+        reasons = []
+        for footer, text in zip(footers, seen):
+            if approved not in text:
+                continue
+            why = vis.covered(tree, footer, _holder(footer, approved))
+            if why is None:
+                return True, f"{page}: footer carries the approved disclaimer"
+            reasons.append(why)
+        return False, (f"{page}: footer has the approved disclaimer, but a visitor can't see it: "
+                       f"{reasons[0]} ({DOC.as_posix()}, {RULE})")
     unstyled = _footer_texts(tree, None)
     if any(approved in text for text in unstyled):
         # name what hid the disclaimer itself, not another line of the footer

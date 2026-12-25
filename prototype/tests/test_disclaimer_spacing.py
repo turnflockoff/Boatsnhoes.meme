@@ -175,7 +175,7 @@ def test_spacing_px_dropped_or_unknown(value, want):
 
 def test_the_bars_and_the_docs():
     assert dc.MIN_SPACING_EM == -0.1 and dc.MAX_LETTER_SPACING_EM == 1.0
-    assert dc.RULE in ("disclaimer-v7", "disclaimer-v8")  # v8 (0.5.245): 3D transforms
+    assert dc.RULE in ("disclaimer-v7", "disclaimer-v8", "disclaimer-v9")  # v8 (0.5.245): 3D transforms
     doc = " ".join(dc.__doc__.split())
     assert "`disclaimer-v7`" in doc and "MIN_SPACING_EM" in doc and "MAX_LETTER_SPACING_EM" in doc
     not_checked = doc.split("Not checked:")[-1]

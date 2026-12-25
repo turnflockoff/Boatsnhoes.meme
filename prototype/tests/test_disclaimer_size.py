@@ -232,7 +232,7 @@ def test_every_real_page_clears_the_size_floor():
 
 def test_the_floor_and_the_docs():
     assert dc.MIN_TEXT_PX == 9.0 and dc._ABS_SIZE_PX["xx-small"] == dc.MIN_TEXT_PX
-    assert dc.RULE in ("disclaimer-v6", "disclaimer-v7", "disclaimer-v8")  # v7 (0.5.244): spacing
+    assert dc.RULE in ("disclaimer-v6", "disclaimer-v7", "disclaimer-v8", "disclaimer-v9")  # v7 (0.5.244): spacing
     doc = " ".join(dc.__doc__.split())
     assert "`disclaimer-v6`" in doc and "MIN_TEXT_PX" in doc
     not_checked = doc.split("Not checked:")[-1]

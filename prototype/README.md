@@ -1804,6 +1804,54 @@ module (`apt install python3-venv` on some Ubuntu images, which the message does
 A package missing from `requirements.lock` itself (a new import nobody locked) still shows
 the traceback; a test fails first. No GPU involved.
 
+## Boxes drawn over the words don't get past it (0.5.246, `disclaimer-v9`)
+
+Code audit, hundred-and-forty-second pass, the gap 0.5.245 wrote down ("something drawn over the
+words"). v1-v8 read the disclaimer's own styles and its parents', never another box on top of
+it. Measured in Chromium on the real `mine.html` and `site.css`, scrolled to the end, at 390 and
+1440 px (a picture of the disclaimer's box against the plain page's), passing `site_check static`
+on 0.5.245:
+* `footer::after{content:"";position:absolute;inset:0;background:#0a0908}`: no letter left; the
+  same with a 1px box and `box-shadow:0 0 0 9999px`, or with words as its `content`;
+* `footer .wrap::before` with `backdrop-filter:blur(8px)`: smeared;
+* `body::before{position:fixed;inset:0;backdrop-filter:blur(6px);z-index:9}`: the whole screen
+  blurred, the disclaimer with it;
+* a fixed bar at the bottom with `z-index:5`: no letter left;
+* a fixed consent bar (`<div>`, orange, its own words): the bar's words run through the
+  disclaimer's;
+* a fixed red bar under the footer: grey on red, 2.3:1; `footer::after` in orange with
+  `z-index:-1`: grey on orange, 1.2:1.
+
+**Now:** once the words are found readable, every box that may sit over or under them is listed:
+boxes fixed to the screen anywhere on the page (elements, or `::before`/`::after` boxes that
+exist because `content` is set), and absolutely placed boxes inside the footer. A box paints when
+it has a background, `box-shadow`, `border`/`outline`, `backdrop-filter`, or words or pictures of
+its own. Which one is on top is worked out from `z-index` the way the browser stacks layers (the
+real `site.css` gives `footer` `position:relative;z-index:1`, so a fixed box with `z-index` auto
+is painted *under* its words; measured). Over the words fails; under them fails with words or
+pictures of its own, and otherwise its colours join the 4.5:1 contrast floor.
+
+    FAIL  disclaimer      mine.html: footer has the approved disclaimer, but a visitor can't see it: covered: <footer>::after is drawn over the words (background:#0a0908 from `footer::after` in /assets/site.css; position:absolute from `footer::after` in /assets/site.css, placed inside the footer). Give it a negative z-index or move it away from the footer (docs/plan/COMPLIANCE-DRAFTS.md, disclaimer-v9)
+    FAIL  disclaimer      mine.html: footer has the approved disclaimer, but a visitor can't see it: too faint to read over <body>::after, which sits behind the words: text #aaa29b on #cc0000 is 2.34:1, needs 4.5:1 (...)
+
+Still passing, measured readable: the same bars in the page's own dark colour under the footer,
+a bar fixed along the top (starts and ends within 200px of the top, bottom not pinned, nothing
+moves or grows it), `footer::after` with `z-index:-1` in the page colour, a 1px rule line,
+`content:none`, `display:none`, an empty box, a sticky bar, a fixed box marked `hidden`.
+Leans to "covered": a `z-index` it can't read counts as on top, a tie counts as on top, an
+unreadable colour or a background image under the words counts as hidden.
+
+**Not checked:** boxes placed `relative` or `sticky`, absolutely placed boxes outside the footer
+(the homepage's orbit drawings are such boxes), negative margins pulling an element over the
+footer, a modal `<dialog>`, layers made by `opacity`/`transform`/`filter`/`isolation`, and the
+older list.
+
+**Tested:** 90 tests in `tests/test_disclaimer_cover.py` (every measured case, the readable
+ones, the layer rules, each way a box paints, boxes that aren't there, `::before` vs `::after`
+selectors, bars along the top, rule lines, all 12 real pages). 20 deliberate breaks of the fix:
+**19 caught**; one (`::before` and `::after` told apart only by "has a pseudo-element") changes
+nothing, because the other pseudo-element left in the selector still fails to match.
+
 ## Tests
 
     cd prototype

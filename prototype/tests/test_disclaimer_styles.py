@@ -301,5 +301,5 @@ def test_html_structure_is_read_like_a_browser():
 
 def test_the_rule_name_moved_to_v2_everywhere_it_is_reported():
     # v3 (0.5.240, off-screen and squeezed boxes) builds on v2; site_check names every step.
-    assert dc.RULE in ("disclaimer-v2", "disclaimer-v3", "disclaimer-v4", "disclaimer-v5", "disclaimer-v6", "disclaimer-v7", "disclaimer-v8")
+    assert dc.RULE in ("disclaimer-v2", "disclaimer-v3", "disclaimer-v4", "disclaimer-v5", "disclaimer-v6", "disclaimer-v7", "disclaimer-v8", "disclaimer-v9")
     assert "disclaimer-v2" in (REPO / "prototype" / "app" / "site_check.py").read_text(encoding="utf-8")
