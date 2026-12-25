@@ -169,7 +169,7 @@ def test_a_phone_only_variable_counts():
 
 @pytest.mark.parametrize("css", [
     f"{LAST}{{display:var(--missing)}}",                     # dropped by the browser: inline
-    f":root{{--muted:#aaa29b}} footer{{color:var(--muted)}}",
+    f":root{{--muted:#aaa29b}} body{{background:#090705}} footer{{color:var(--muted)}}",  # dark page, as on the site
     f":root{{--d:block}} {LAST}{{display:var(--d, none)}}",  # set, so the fallback isn't used
     f":root{{--a:var(--b);--b:var(--a)}} {LAST}{{display:var(--a)}}",  # a loop: dropped
     f":root{{--x:-9999px}} {LAST}{{left:var(--x)}}",          # not positioned: does nothing
@@ -288,7 +288,7 @@ def test_a_huge_or_deep_sum_doesnt_crash():
 # ------------------------------------------------------------------ bookkeeping
 
 def test_the_rule_name_is_v4_and_site_check_says_so():
-    assert dc.RULE == "disclaimer-v4"
+    assert dc.RULE in ("disclaimer-v4", "disclaimer-v5")  # v5 (0.5.242): colours, filters
     assert "disclaimer-v4" in (REPO / "prototype" / "app" / "site_check.py").read_text(encoding="utf-8")
 
 

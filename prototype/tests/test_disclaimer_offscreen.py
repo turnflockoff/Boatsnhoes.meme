@@ -236,7 +236,7 @@ def test_calc_offsets_are_now_worked_out():
 
 def test_the_rule_name_is_v3_and_site_check_says_so():
     # v4 (0.5.241, variables and calc()) builds on v3; site_check names every step.
-    assert dc.RULE in ("disclaimer-v3", "disclaimer-v4")
+    assert dc.RULE in ("disclaimer-v3", "disclaimer-v4", "disclaimer-v5")
     assert "disclaimer-v3" in (REPO / "prototype" / "app" / "site_check.py").read_text(encoding="utf-8")
 
 
@@ -249,4 +249,5 @@ def test_the_docstring_no_longer_says_offscreen_is_unchecked():
 def test_it_still_needs_only_the_standard_library():
     src = (REPO / "prototype" / "app" / "disclaimer_check.py").read_text(encoding="utf-8")
     imports = set(re.findall(r"^(?:from|import) ([\w.]+)", src, re.M))
-    assert imports <= {"__future__", "re", "html.parser", "pathlib", "urllib.parse", "itertools"}
+    # v5 (0.5.242) adds app.css_color, itself standard library only (tests/test_disclaimer_colors.py).
+    assert imports <= {"__future__", "re", "html.parser", "pathlib", "urllib.parse", "itertools", "app"}

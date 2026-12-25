@@ -124,7 +124,10 @@ def test_each_hiding_style_fails(decl):
     "color:#e9e3db", "color:rgba(255,255,255,.8)", "text-indent:2em", "font-size:clamp(11px,1vw,13px)",
 ])
 def test_ordinary_styles_pass(decl):
-    ok, why = check(styled(f"footer p{{{decl}}}"))
+    # On the site's dark page: since v5 (0.5.242) light text on the default white page is too
+    # faint to read, and fails (tests/test_disclaimer_colors.py).
+    page = "body{background:#090705} " if decl.startswith("color:") else ""
+    ok, why = check(styled(f"{page}footer p{{{decl}}}"))
     assert ok, (decl, why)
 
 
@@ -137,7 +140,7 @@ def test_a_hidden_footer_or_body_fails():
 def test_a_closer_style_shows_inherited_text_again():
     assert check(styled("footer{font-size:0} footer p{font-size:12px}"))[0]
     assert check(styled("footer{visibility:hidden} footer p{visibility:visible}"))[0]
-    assert check(styled("footer{color:transparent} p{color:#ccc}"))[0]
+    assert check(styled("body{background:#090705} footer{color:transparent} p{color:#ccc}"))[0]
 
 
 def test_a_relative_size_of_nothing_is_still_nothing():
@@ -168,7 +171,7 @@ def test_a_phone_only_rule_hides_it_from_phone_visitors():
 @pytest.mark.parametrize("css, head", [
     ("@media print{footer p{display:none}}", ""),
     ("@media only print, print and (min-width:1px){footer{display:none}}", ""),
-    ("/* footer p{display:none} */ footer p{color:#ccc}", ""),
+    ("/* footer p{display:none} */ body{background:#090705} footer p{color:#ccc}", ""),
     ("@font-face{font-family:x;src:url(x.woff2)} @keyframes k{from{opacity:0}to{opacity:1}}", ""),
     ("footer a{content:\"}\";opacity:0}", ""),
 ])
@@ -298,5 +301,5 @@ def test_html_structure_is_read_like_a_browser():
 
 def test_the_rule_name_moved_to_v2_everywhere_it_is_reported():
     # v3 (0.5.240, off-screen and squeezed boxes) builds on v2; site_check names every step.
-    assert dc.RULE in ("disclaimer-v2", "disclaimer-v3", "disclaimer-v4")
+    assert dc.RULE in ("disclaimer-v2", "disclaimer-v3", "disclaimer-v4", "disclaimer-v5")
     assert "disclaimer-v2" in (REPO / "prototype" / "app" / "site_check.py").read_text(encoding="utf-8")

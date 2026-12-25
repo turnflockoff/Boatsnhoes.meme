@@ -46,6 +46,7 @@ This roadmap separates implemented repository assets from proposed work. A check
 - [x] Make sure no stylesheet hides the approved disclaimer. *(`disclaimer-v2`, 0.5.239: the `sr-only` class or one `display:none` rule in `site.css` hid it from visitors and CI still passed; the check now reads each page's own CSS and fails the page, naming the rule.)*
 - [x] Make sure no style moves the approved disclaimer off-screen or squeezes it out of sight. *(`disclaimer-v3`, 0.5.240: the site's own `.hide` and `.skip` classes, a far margin or translate, `scale:0`, or a 1px clipped box hid it and CI still passed; now each fails the page, naming the rules.)*
 - [x] Make sure no CSS variable or `calc()` sum hides the approved disclaimer. *(`disclaimer-v4`, 0.5.241: `display:var(--quiet)`, a `var()` fallback, `left:calc(50% - 99999px)`, `opacity:calc(1 - 1)` or `opacity:-1` hid it and CI still passed; now variables are filled in and sums worked out, and the failure names the variable.)*
+- [x] Make sure the approved disclaimer is never painted too faint to read. *(`disclaimer-v5`, 0.5.242: `filter:brightness(0)`, `filter:opacity(0)`, a blur, `-webkit-text-fill-color` the page's own colour, `opacity:.1` or a `color-mix()` hid it and CI still passed; now the words must stand out at least 4.5:1 from what's behind them, worked out the way the browser paints them.)*
 - [ ] Record Ubuntu release: `lsb_release -a`.
 - [ ] Record kernel: `uname -r`.
 - [ ] Capture PCI IDs and bound drivers: `lspci -nnk | grep -A3 -E 'VGA|Display'`.

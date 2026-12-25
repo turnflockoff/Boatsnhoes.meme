@@ -70,10 +70,41 @@ amount, `top:100%` (a dropdown under its parent), and a 2px box are not counted.
     as 16px), and "far" means a whole page width. So `calc(50% - 10px)` still passes.
   * `opacity` at or below 0 hides.
 
-Not checked: text the same colour as its background or too faint (`a11y_check` checks
-contrast), `@property` initial values, the `all` shorthand, `clip: rect()` with `calc()`, math
-functions other than these four (`round()`, `abs()`, `sin()`...), an ancestor that clips a box
-moved only a little, and anything a script does after the page loads.
+`disclaimer-v5` (0.5.242): v4 only counted a fully transparent colour. `filter:brightness(0)`,
+`filter:opacity(0)`, `filter:blur(8px)`, `-webkit-text-fill-color` set to the page's own
+background colour (every browser paints text with it instead of `color`, and it is inherited,
+so one line on `footer` did it), `opacity:.1`, and a `color-mix()` that came out as the
+background colour all left 0 readable pixels in Chromium while `site_check` and `a11y_check`
+both stayed green. Now:
+  * the text's colour is worked out the way the browser paints it: `-webkit-text-fill-color`
+    when set, otherwise `color` (with `currentcolor`, `initial` and inheritance followed), read
+    by `app/css_color.py` (named colours, hex, `rgb()`, `hsl()`, `hwb()`, `color-mix()` in
+    srgb). Then every `filter` colour function (`brightness`, `contrast`, `grayscale`,
+    `hue-rotate`, `invert`, `opacity`, `saturate`, `sepia`) and `opacity` on the element and
+    its ancestors is applied, nearest first;
+  * what sits behind it is the nearest background colour (a semi-transparent one laid over the
+    next one up; every stop of a gradient counts; a filter on that element or above it changes
+    the background too, except on `html`/`body`, whose background the browser paints on the
+    page itself, unfiltered);
+  * the text must stand out by at least `MIN_CONTRAST`, 4.5:1 (WCAG AA for normal text, the
+    bar `a11y_check` holds every page to). Every value any matching rule could give counts.
+    The failure names the colours, the ratio and each rule involved;
+  * a `filter` with `opacity(0)`, a blur of `BLUR_LIMIT_PX` (2px) or more, or a `url(...)` it
+    can't work out hides the element outright. A filter the browser throws away (a negative
+    amount, an unknown function) hides nothing, as in Chromium.
+Where it leans to "hidden": a colour it can't read (`oklch()`, `lab()`, `light-dark()`, a
+`color-mix()` in another space, or one the browser would drop) and a background image
+(`url()`, `image-set()`) fail the page with a message saying so; an `opacity` counts against the
+text only, so faded but readable text over a contrasting box of its own can fail; readable but
+weak text (for example `filter:invert(1)` on the footer's grey, about 3:1) fails because it is
+under the site's own bar.
+
+Not checked: tiny text (`font-size:1px` showed one pixel in Chromium and still passes; only 0
+is caught), `mix-blend-mode` (the footer is its own layer here, so it hid nothing when
+measured), `text-shadow` and `-webkit-text-stroke`, a pseudo-element or another box drawn over
+the words, `@property` initial values, the `all` shorthand, `clip: rect()` with `calc()`,
+math functions other than these four (`round()`, `abs()`, `sin()`...), an ancestor that clips a
+box moved only a little, and anything a script does after the page loads.
 
 Changing the approved words means changing the doc first; the pages then fail until they
 match, which is the point. If the doc isn't in the folder being checked (a test site), the
@@ -90,7 +121,9 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote
 
-RULE = "disclaimer-v4"
+from app import css_color
+
+RULE = "disclaimer-v5"
 DOC = Path("docs") / "plan" / "COMPLIANCE-DRAFTS.md"
 MAX_SHEET_BYTES = 2 * 1024 * 1024
 _SKIP_TAGS = {"script", "style", "template", "noscript"}
@@ -106,7 +139,9 @@ _P_SCOPE = {"applet", "button", "caption", "html", "marquee", "object", "table",
 
 # Properties whose hiding value hides the whole element, whatever its children say.
 _SUBTREE_PROPS = {"display", "content-visibility", "opacity", "clip", "clip-path", "transform",
-                  "scale", "translate"}
+                  "scale", "translate", "filter"}
+# What paints behind the text: read by `_Visibility.text_faint` for the contrast floor.
+_PAINT_PROPS = {"background", "background-color", "background-image"}
 # Inherited properties: the nearest element that sets one decides for the text inside it.
 _INHERITED_PROPS = {"visibility", "font-size", "color", "-webkit-text-fill-color", "text-indent"}
 # Properties that only hide in combination (an offset needs `position`; a tiny box needs
@@ -119,7 +154,7 @@ _SIZES = {"width", "height", "max-width", "max-height", "inline-size", "block-si
           "max-inline-size", "max-block-size"}
 _CLIPS = {"overflow", "overflow-x", "overflow-y", "overflow-inline", "overflow-block", "contain"}
 _BOX_PROPS = {"position"} | _OFFSETS | _MARGINS | _SIZES | _CLIPS
-_PROPS = _SUBTREE_PROPS | _INHERITED_PROPS | _BOX_PROPS
+_PROPS = _SUBTREE_PROPS | _INHERITED_PROPS | _BOX_PROPS | _PAINT_PROPS
 
 
 def _kept(prop: str) -> bool:
@@ -622,7 +657,94 @@ def _translated_away(prop: str, value: str) -> bool:
     return False
 
 
+# Filter functions: their default when written with no argument, and whether a value over 1
+# is cut to 1. A negative value makes the whole `filter` line invalid, so the browser drops it.
+_FILTER_DEFAULTS = {"brightness": 1.0, "contrast": 1.0, "saturate": 1.0, "grayscale": 1.0,
+                    "invert": 1.0, "opacity": 1.0, "sepia": 1.0}
+_FILTER_CAPPED = {"grayscale", "invert", "opacity", "sepia"}
+_ANGLES = {"": 1.0, "deg": 1.0, "grad": 0.9, "rad": 180 / 3.141592653589793, "turn": 360.0}
+# A blur this wide (or wider) leaves 12px text unreadable. Measured in Chromium on mine.html:
+# blur(1px) still reads, blur(8px) leaves no pixel of the text standing out.
+BLUR_LIMIT_PX = 2.0
+_UNREADABLE = "unreadable"
+
+
+def _filter_ops(value: str) -> list[tuple[str, float]] | None | str:
+    """The functions of a `filter` value as (name, amount), with blur in px.
+
+    [] for `none`; None when the browser drops the line (a negative amount, an unknown
+    function, a stray word); `_UNREADABLE` when it is valid but this check can't tell what it
+    does (`url(#svg-filter)`, a sum it can't work out)."""
+    v = value.strip().lower()
+    if v in ("none", "initial", "unset", "inherit", "revert", "revert-layer"):
+        return []
+    ops: list[tuple[str, float]] = []
+    for token in (t for t in _split_top(v, " ") if t.strip()):
+        m = re.fullmatch(r"([a-z-]+)\((.*)\)", token.strip(), re.S)
+        if not m:
+            return None
+        name, inner = m.group(1), m.group(2).strip()
+        if name == "url":
+            return _UNREADABLE
+        if name == "drop-shadow":
+            continue  # draws a shadow; the text itself is unchanged
+        if name == "blur":
+            if not inner:
+                continue
+            amounts = _amounts(inner, px=True)
+            if not amounts:
+                return _UNREADABLE
+            px = []
+            for n, unit in amounts:
+                if n < 0 or (unit not in _PX and not (unit == "" and n == 0)):
+                    return None
+                px.append(n * _PX.get(unit, 1.0))
+            ops.append(("blur", max(px)))
+            continue
+        if name == "hue-rotate":
+            amounts = _amounts(inner) if inner else [(0.0, "")]
+            if not amounts:
+                return _UNREADABLE
+            n, unit = amounts[0]
+            if unit not in _ANGLES or (unit == "" and n != 0):
+                return None
+            ops.append((name, n * _ANGLES[unit]))
+            continue
+        if name not in _FILTER_DEFAULTS:
+            return None
+        if not inner:
+            ops.append((name, _FILTER_DEFAULTS[name]))
+            continue
+        amounts = _amounts(inner)
+        if not amounts:
+            return _UNREADABLE
+        n, unit = amounts[0]
+        if unit not in ("", "%") or n < 0:
+            return None
+        n = n / 100 if unit == "%" else n
+        ops.append((name, min(n, 1.0) if name in _FILTER_CAPPED else n))
+    return ops
+
+
+def _filter_hides(value: str) -> str | None:
+    """Why this `filter` hides the element and everything in it, or None."""
+    ops = _filter_ops(value)
+    if ops == _UNREADABLE:
+        return "a filter this check can't work out, so it counts as hidden"
+    if not ops:
+        return None
+    alpha = 1.0
+    for name, n in ops:
+        if name == "opacity":
+            alpha *= n
+        if name == "blur" and n >= BLUR_LIMIT_PX:
+            return f"blurred by {n:g}px, too blurred to read"
+    return "made fully see-through" if alpha <= 0 else None
+
+
 def _subtree_hides(prop: str, value: str) -> bool:
+    if prop == "filter":
+        return _filter_hides(value) is not None
     if prop == "scale":
         return any(_zero(v) for v in _values(value))
     if prop == "translate":
@@ -1101,6 +1223,8 @@ class _Visibility:
         self._decls: dict[int, list] = {}
         self._hidden: dict[int, str | None] = {}
         self.reasons: list[str] = []  # why footer text was left out (style rules only)
+        self.reason_texts: list[str] = []  # the text each reason left out, same order
+        self._cache: dict = {}
 
     def raw_decls(self, el: _El) -> list[tuple[str, str, str]]:
         """(property, value as written, where it came from) for every style that applies or
@@ -1223,6 +1347,8 @@ class _Visibility:
                     break
                 if prop in _SUBTREE_PROPS and _subtree_hides(prop, value):
                     why = f"{prop}:{value} from {where}"
+                    if prop == "filter":
+                        why += f" ({_filter_hides(value)})"
                     break
             if why is None:
                 why = _box_hides(self.decls(el))
@@ -1241,6 +1367,252 @@ class _Visibility:
                     break
         return None
 
+    # ---------------------------------------------------------- the contrast floor (v5)
+
+    def _inherited(self, el: _El, prop: str) -> tuple[list[tuple[str, str, _El]], bool]:
+        """(every value an inherited property may have at el, whether it may be set nowhere).
+        The nearest element that sets it decides; every value set there counts."""
+        found: list[tuple[str, str, _El]] = []
+        for e in [el, *el.ancestors()]:
+            definite = False
+            for p, value, where in self.decls(e):
+                if p != prop or value.strip().lower() in ("inherit", "unset"):
+                    continue
+                found.append((value, where, e))
+                if _UNSURE not in where:
+                    definite = True
+            if definite:
+                return found, False
+        return found, True
+
+    def _colors(self, el: _El | None) -> list[tuple[tuple | None, str]]:
+        """Every `color` the text at el may have, as (colour or None if unreadable, note)."""
+        if el is None or el.tag == "#document":
+            return [(_BLACK, "the browser's default text colour (black)")]
+        key = ("color", id(el))
+        if key not in self._cache:
+            out: list[tuple[tuple | None, str]] = []
+            found, maybe_unset = self._inherited(el, "color")
+            for value, where, owner in found:
+                low = value.strip().lower()
+                note = f"color:{value} from {where}"
+                if low == "initial":
+                    out.append((_BLACK, note))
+                elif low in ("revert", "revert-layer"):
+                    out.extend(self._colors(owner.parent))
+                elif "currentcolor" in low:
+                    for parent_color, pnote in self._colors(owner.parent):
+                        c = css_color.parse(value, parent_color) if parent_color else None
+                        out.append((c, f"{note}, with currentcolor from {pnote}"))
+                else:
+                    out.append((css_color.parse(value), note))
+            if maybe_unset:
+                out.append((_BLACK, "the browser's default text colour (black)"))
+            self._cache[key] = out
+        return self._cache[key]
+
+    def _text_colors(self, el: _El) -> list[tuple[tuple | None, str]]:
+        """What the text is painted in: `-webkit-text-fill-color` when set (every browser
+        paints with it instead of `color`), otherwise `color`."""
+        colors = self._colors(el)
+        found, maybe_unset = self._inherited(el, "-webkit-text-fill-color")
+        out: list[tuple[tuple | None, str]] = []
+        for value, where, _owner in found:
+            low = value.strip().lower()
+            note = f"-webkit-text-fill-color:{value} from {where}"
+            if low in ("currentcolor", "initial", "revert", "revert-layer"):
+                out.extend(colors)
+            elif "currentcolor" in low:
+                out.extend((css_color.parse(value, c) if c else None, f"{note}, with {cnote}")
+                           for c, cnote in colors)
+            else:
+                out.append((css_color.parse(value), note))
+        if maybe_unset:
+            out.extend(colors)
+        return out
+
+    def _paint(self, prop: str, value: str, el: _El) -> list[tuple[tuple | None, str]]:
+        """The colours a background declaration may put behind the text; [] for none."""
+        low = value.strip().lower()
+        if low in ("none", "transparent", "initial", "unset", "inherit", "revert", "revert-layer", ""):
+            return []
+        if prop == "background-color":
+            if "currentcolor" in low:
+                return [(css_color.parse(value, c) if c else None, f", with {n}") for c, n in self._colors(el)]
+            return [(css_color.parse(value), "")]
+        out: list[tuple[tuple | None, str]] = []
+        layers = _split_top(low, ",")
+        for i, layer in enumerate(layers):
+            for token in (t.strip() for t in _split_top(layer, " ") if t.strip()):
+                fn = re.match(r"([a-z-]+)\(", token)
+                name = fn.group(1) if fn else None
+                if name and _GRADIENT.fullmatch(name):
+                    out.extend(_gradient_colors(token))
+                elif name and name not in _COLOR_FUNCS:
+                    if name in _NOT_IMAGES:
+                        continue  # a size or position worked out with calc() and the like
+                    out.append((None, f" (an image: {token[:60]})"))
+                elif i == len(layers) - 1 and (name or token in css_color.NAMED or token.startswith("#")
+                                               or token in ("currentcolor", "transparent")):
+                    if token == "currentcolor":
+                        out.extend((c, f", with {n}") for c, n in self._colors(el))
+                    else:
+                        out.append((css_color.parse(token), ""))
+        return [(c, n) for c, n in out if c is None or c[3] > 0]
+
+    def _backdrops(self, el: _El | None) -> list[tuple[tuple | None, str, _El | None]]:
+        """Every opaque colour that may sit behind text at el, as (colour or None if this
+        check can't tell, note, the element that paints it or None for the page itself)."""
+        if el is None or el.tag == "#document":
+            return [(_WHITE, "the browser's default white page", None)]
+        key = ("bg", id(el))
+        if key in self._cache:
+            return self._cache[key]
+        out: list[tuple[tuple | None, str, _El | None]] = []
+        definite = False
+        for prop, value, where in self.decls(el):
+            if prop not in _PAINT_PROPS:
+                continue
+            if _UNSURE not in where:
+                definite = True
+            note = f"{prop}:{value} from {where}"
+            layers = self._paint(prop, value, el)
+            if not layers:
+                out.extend(self._backdrops(el.parent))
+            for c, extra in layers:
+                if c is None:
+                    out.append((None, note + extra, el))
+                elif c[3] >= 1:
+                    out.append((c, note + extra, el))
+                else:
+                    for back, bnote, _owner in self._backdrops(el.parent):
+                        if back is None:
+                            out.append((None, bnote, _owner))
+                        else:
+                            out.append((css_color.over(c, back), f"{note}{extra}, over {bnote}", el))
+        if not definite:
+            out.extend(self._backdrops(el.parent))
+        seen, unique = set(), []
+        for c, note, owner in out:
+            k = (css_color.hex_of(c) if c else note, id(owner))
+            if k not in seen:
+                seen.add(k)
+                unique.append((c, note, owner))
+        self._cache[key] = unique
+        return unique
+
+    def _effects(self, el: _El) -> list[tuple[list, float, str]]:
+        """(filter functions, opacity, note) for each way el's own `filter` and `opacity` may
+        come out, the no-effect case included."""
+        filters: list[tuple[list, str]] = [([], "")]
+        alphas: list[tuple[float, str]] = [(1.0, "")]
+        for prop, value, where in self.decls(el):
+            if prop == "filter":
+                ops = _filter_ops(value)
+                if isinstance(ops, list) and ops:
+                    filters.append(([o for o in ops if o[0] != "blur"], f"filter:{value} from {where}"))
+            elif prop == "opacity":
+                for n, unit in _amounts(value):
+                    if unit in ("", "%"):
+                        a = n / 100 if unit == "%" else n
+                        if a < 1:
+                            alphas.append((max(a, 0.0), f"opacity:{value} from {where}"))
+        return [(ops, a, "; ".join(x for x in (fn, an) if x))
+                for (ops, fn), (a, an) in itertools.product(filters, alphas)]
+
+    def text_faint(self, parent: _El) -> str | None:
+        """Why text directly inside `parent` is too faint to read, or None: its colour, after
+        every filter and opacity on the way up, against what sits behind it, below
+        `MIN_CONTRAST` for any combination the styles allow (it leans to "hidden")."""
+        key = ("faint", id(parent))
+        if key in self._cache:
+            return self._cache[key]
+        why = self._faint(parent)
+        self._cache[key] = why
+        return why
+
+    def _faint(self, parent: _El) -> str | None:
+        chain = [parent, *parent.ancestors()]
+        for e in chain:
+            for prop, value, where in self.decls(e):
+                if prop == _TOO_MANY and value.split(":", 1)[0] in _COLOR_PROPS:
+                    return (f"{value} from {where} uses more than {MAX_VAR_COMBOS} combinations of CSS "
+                            "variables to check, so it counts as hidden")
+        texts = self._text_colors(parent)
+        for c, note in texts:
+            if c is None:
+                return f"{note}: a colour this check can't read, so it counts as hidden"
+        backs = self._backdrops(parent)
+        for c, note, _owner in backs:
+            if c is None:
+                return f"{note}: this check can't tell what colour is behind the text, so it counts as hidden"
+        effects = [self._effects(e) for e in chain]
+        total = len(texts) * len(backs)
+        for options in effects:
+            total *= len(options)
+        if total > MAX_COLOR_COMBOS:
+            return (f"its colours, backgrounds and filters make more than {MAX_COLOR_COMBOS} "
+                    "combinations to check, so it counts as hidden")
+        worst = None
+        for combo in itertools.product(*effects):
+            for text, tnote in texts:
+                for back, bnote, owner in backs:
+                    group = set()  # elements whose filter covers the background as well
+                    if owner is not None and owner.tag not in ("html", "body"):
+                        group = {id(owner), *(id(a) for a in owner.ancestors())}
+                    t, b = text, back
+                    for e, (ops, alpha, _n) in zip(chain, combo):
+                        t = css_color.apply_filter(t, ops)
+                        t = (*t[:3], t[3] * alpha)
+                        if id(e) in group:
+                            b = css_color.apply_filter(b, ops)
+                    b = (*b[:3], 1.0)
+                    seen = css_color.over(t, b)
+                    ratio = round(css_color.contrast(seen, b), 2)
+                    if worst is None or ratio < worst[0]:
+                        notes = [n for (_o, _a, n) in combo if n]
+                        worst = (ratio, seen, b, tnote, bnote, notes)
+        if worst is None or worst[0] >= MIN_CONTRAST:
+            return None
+        ratio, seen, back, tnote, bnote, notes = worst
+        extra = "".join(f"; {n}" for n in notes)
+        return (f"too faint to read: text {css_color.hex_of(seen)} on {css_color.hex_of(back)} is "
+                f"{ratio:g}:1, needs {MIN_CONTRAST:g}:1 ({tnote}; on {bnote}{extra})")
+
+
+_BLACK = (0.0, 0.0, 0.0, 1.0)
+_WHITE = (255.0, 255.0, 255.0, 1.0)
+# The text must stand out from what's behind it at least this much: WCAG's level AA for
+# normal-size text (the disclaimer is 12px), the same bar `a11y_check` uses for every page.
+MIN_CONTRAST = 4.5
+MAX_COLOR_COMBOS = 4096
+_COLOR_PROPS = {"color", "-webkit-text-fill-color", "filter", "opacity"} | _PAINT_PROPS
+_GRADIENT = re.compile(r"(?:-[a-z]+-)?(?:repeating-)?(?:linear|radial|conic)-gradient")
+_COLOR_FUNCS = {"rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color",
+                "color-mix", "light-dark", "device-cmyk", "contrast-color"}
+_NOT_IMAGES = _MATH_FUNCS
+# Words inside a gradient that aren't colours: directions, shapes, sizes, positions.
+_GRADIENT_WORDS = {"to", "from", "at", "in", "left", "right", "top", "bottom", "center", "circle",
+                   "ellipse", "closest-side", "closest-corner", "farthest-side", "farthest-corner",
+                   "srgb", "srgb-linear", "oklab", "oklch", "lab", "lch", "hsl", "hwb",
+                   "display-p3", "a98-rgb", "prophoto-rgb", "rec2020", "xyz", "xyz-d50", "xyz-d65",
+                   "shorter", "longer", "increasing", "decreasing", "hue"}
+
+
+def _gradient_colors(token: str) -> list[tuple[tuple | None, str]]:
+    """Each colour stop of a gradient (any of them may end up behind a line of text); None
+    for a stop this check can't read."""
+    inner = token[token.index("(") + 1:token.rindex(")")] if token.endswith(")") else ""
+    out: list[tuple[tuple | None, str]] = []
+    for arg in _split_top(inner, ","):
+        for word in (w.strip() for w in _split_top(arg, " ") if w.strip()):
+            if word in _GRADIENT_WORDS or _number(word) is not None or re.fullmatch(
+                    rf"({_NUM})(deg|grad|rad|turn|%|[a-z]+)", word) or word.split("(")[0] in _MATH_FUNCS:
+                continue
+            c = css_color.parse(word)
+            out.append((c, f" (the gradient stop {word})" if c is None else ""))
+    return out or [(None, f" (a gradient with no colour this check can read: {token[:60]})")]
+
 
 def _marked_hidden(el: _El) -> bool:
     if el.tag in _SKIP_TAGS:
@@ -1258,9 +1630,10 @@ def _footer_texts(tree: _El, vis: _Visibility | None) -> list[str]:
         for kid in el.kids:
             if isinstance(kid, str):
                 if vis is not None and kid.strip():
-                    why = vis.text_hidden(el)
+                    why = vis.text_hidden(el) or vis.text_faint(el)
                     if why:
                         vis.reasons.append(why)
+                        vis.reason_texts.append(kid)
                         continue
                 parts.append(kid)
             elif not _marked_hidden(kid):
@@ -1268,6 +1641,7 @@ def _footer_texts(tree: _El, vis: _Visibility | None) -> list[str]:
                 if why:
                     if _text(kid).strip():
                         vis.reasons.append(why)
+                        vis.reason_texts.append(_text(kid))
                     continue
                 collect(kid, parts)
         parts.append(" ")
@@ -1280,6 +1654,7 @@ def _footer_texts(tree: _El, vis: _Visibility | None) -> list[str]:
             if why:
                 if any(e.tag == "footer" for e in [kid, *_walk(kid)]):
                     vis.reasons.append(why)
+                    vis.reason_texts.append(_text(kid))
                 continue
             if kid.tag == "footer":
                 parts: list[str] = []
@@ -1319,7 +1694,10 @@ def check_page(page: str, html: str, approved: str, root: Path | None = None) ->
         return True, f"{page}: footer carries the approved disclaimer"
     unstyled = _footer_texts(tree, None)
     if any(approved in text for text in unstyled):
-        why = vis.reasons[0] if vis.reasons else "a style rule"
+        # name what hid the disclaimer itself, not another line of the footer
+        why = next((r for r, t in zip(vis.reasons, vis.reason_texts)
+                    if normalize(t) and (normalize(t) in approved or approved in normalize(t))),
+                   vis.reasons[0] if vis.reasons else "a style rule")
         return False, (f"{page}: footer has the approved disclaimer, but a visitor can't see it: "
                        f"{why} ({DOC.as_posix()}, {RULE})")
     if not unstyled:

@@ -1556,6 +1556,60 @@ mixed units skipped or measured in px, one page size only, `min`/`max` swapped, 
 negative opacity allowed, brackets inside `translateX()`, `/` or `-` worked out wrong, and
 more): **21 of 21 caught**. Still standard library only.
 
+## Faint, filtered or recoloured text doesn't get past it (0.5.242, `disclaimer-v5`)
+
+Code audit, hundred-and-thirty-eighth pass, the first gap 0.5.241 wrote down ("text the same
+colour as its background"). `a11y_check` already fails plain low-contrast colours, so that was
+tried first; it catches `color:#090705` on the page's `#090705`. But these passed **both**
+`site_check static` and `a11y_check`: `filter:brightness(0)`, `filter:opacity(0)`,
+`filter:blur(8px)`, `-webkit-text-fill-color:#090705` (every browser paints text with it instead
+of `color`; set on `footer` it reaches every line), `color:#090705;-webkit-text-fill-color:currentcolor`,
+`opacity:.1`, and `color:color-mix(in srgb,#090705 100%,white)`. Measured in Chromium on the real
+`mine.html` and `site.css`, at 390 and 1440 px: 0 pixels of the disclaimer stood out from the
+page in each case (`brightness(.3)` left a few faint ones). Still readable there:
+`filter:opacity(-1)` (invalid, so dropped), `contrast(0)`, `body{filter:contrast(0)}`, `blur(1px)`
+and `mix-blend-mode:multiply` (the footer is its own layer).
+
+**Now:** the check works out what colour the words are painted in and what is behind them, and
+fails below **4.5:1** contrast (WCAG AA for 12px text, the bar `a11y_check` uses everywhere):
+* text colour: `-webkit-text-fill-color` when set, otherwise `color`, with `currentcolor`,
+  `initial` and inheritance followed, read by the new `app/css_color.py` (named colours, hex,
+  `rgb()`, `hsl()`, `hwb()`, `color-mix()` in srgb; standard library only);
+* then every `filter` colour function (`brightness`, `contrast`, `grayscale`, `hue-rotate`,
+  `invert`, `opacity`, `saturate`, `sepia`, using the Filter Effects spec's matrices) and every
+  `opacity` on the paragraph and the elements around it;
+* against the nearest background colour (a see-through one laid over the next one up, every
+  gradient stop counted, the filter of the element that paints it applied to it as well; the
+  page's own `html`/`body` background stays unfiltered, as in Chromium);
+* `filter:opacity(0)`, a blur of 2px or more, or `filter:url(...)` hides the element outright.
+
+Its colours match Chromium's pixels: `invert(1)` gives `#555d64` (Chromium `#555d64`),
+`brightness(.3)` `#33312e` (`#33312f`), `opacity:.1` `#191614` (`#191714`).
+
+    FAIL  disclaimer      mine.html: footer has the approved disclaimer, but a visitor can't see it: too faint to read: text #000000 on #090705 is 1.04:1, needs 4.5:1 (color:#aaa29b from `footer` in /assets/site.css (written color:var(--muted), with --muted:#aaa29b from `:root` in /assets/site.css); on background:#090705 from `body` in /assets/site.css (written background:var(--bg), with --bg:#090705 from `:root` in /assets/site.css); filter:brightness(0) from `footer p:last-child` in /assets/site.css) (docs/plan/COMPLIANCE-DRAFTS.md, disclaimer-v5)
+
+**Leans to "hidden" (fails with a message):** a colour it can't read (`oklch()`, `lab()`,
+`light-dark()`, `color-mix()` in another space or with shares over 100%), a background image, and
+readable-but-weak text such as `filter:invert(1)` on the footer grey (3:1). An `opacity` is
+counted against the text only, so faded text on a contrasting box of its own can fail. The
+failure now names what hid the disclaimer itself, not another line of the footer.
+
+**Not checked:** tiny text (`font-size:1px` shows one pixel in Chromium and still passes),
+`mix-blend-mode`, `text-shadow`/`-webkit-text-stroke`, something drawn over the words, and the
+older list (`@property`, `all`, other math functions, scripts).
+
+**Tested:** 128 tests in `tests/test_disclaimer_colors.py`, including every measured case on the
+real page and all 12 real pages passing; **55 fail on 0.5.241** (the 73 that pass are must-stay-
+visible cases and the colour maths). Five older tests now put their light text on the site's
+dark page (on the default white page it really is too faint, which the new check rightly
+catches), and the allowed-imports test lists `app` (for `app.css_color`). 22 deliberate breaks
+(fill colour ignored, filters or opacity skipped, the bar at 3:1, negative filter amounts
+accepted, gradient stops ignored, `body`'s filter applied to the page, filters never applied to
+the background, the blur limit at 10px, `url()` trusted, unreadable colours or background images
+passing, see-through backgrounds taken as solid, wrong brightness/invert/`color-mix()`/luminance
+maths, the combination cap ignored, the message naming the wrong line, and more): **22 of 22
+caught**.
+
 
 Code audit, hundred-and-thirty-fourth pass: **every other tool, run the same way.** Last pass
 made five tools run on a bare `python3`. Running all 35 `python -m app.<tool>` commands and
