@@ -35,9 +35,29 @@ let hidden words through, so it always leans to "hidden"):
     and the failure says so;
   * a stylesheet it can't read (another site, a missing file, `@import`, nested rules) fails
     the page if the disclaimer is otherwise there, because it can't tell.
-Not checked: text moved off-screen with `position`/`margin`, text the same colour as its
-background or too faint (`a11y_check` checks contrast), sizes worked out with `calc()`, and
-anything a script does after the page loads.
+`disclaimer-v3` (0.5.240): v2 didn't look at where a rule puts the words. `site.css` already
+has `.hide{position:absolute;left:-9999px}` (the forms' honeypot field) and
+`.skip{position:absolute;left:-999px}` (the skip link); either class on the disclaimer moved it
+off-screen while CI stayed green, and so did a far negative margin, `translateX(-9999px)`, a
+`1px` box with `overflow:hidden`, and the standalone `scale:0` property. Now an element (and
+everything in it) is also hidden when:
+  * it is positioned (`absolute`, `fixed` or `relative`, from any rule) and moved far by
+    `left`/`right` (either way: off the left edge, or off the right edge, which the site clips),
+    `top` (up) or `bottom` (up), or the `inset` properties that mean the same;
+  * `margin-left`/`margin-inline-start` moves it far either way, or `margin-top`/
+    `margin-block-start` far up (the `margin`, `margin-inline` and `margin-block` shorthands too);
+  * `transform: translate...()` or the `translate` property moves it far on any axis, or the
+    `scale` property scales it to 0;
+  * its `width`, `height`, `max-width`, `max-height` (or the `inline-size`/`block-size` names)
+    is 1px or less, and `overflow` (any axis) or `contain: paint|strict|content` clips it.
+"Far" means at least 500px, 30em/rem, or 100% / 100vw / 100vh (so the usual centring trick,
+`left:50%; transform:translateX(-50%)`, still passes). Moving it down or right of a small
+amount, `top:100%` (a dropdown under its parent), and a 2px box are not counted.
+
+Not checked: text pushed off-screen by a value worked out with `calc()`, `min()` or a CSS
+variable, text the same colour as its background or too faint (`a11y_check` checks contrast),
+font sizes from `calc()`, an ancestor that clips a box moved only a little, and anything a
+script does after the page loads.
 
 Changing the approved words means changing the doc first; the pages then fail until they
 match, which is the point. If the doc isn't in the folder being checked (a test site), the
@@ -53,7 +73,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote
 
-RULE = "disclaimer-v2"
+RULE = "disclaimer-v3"
 DOC = Path("docs") / "plan" / "COMPLIANCE-DRAFTS.md"
 MAX_SHEET_BYTES = 2 * 1024 * 1024
 _SKIP_TAGS = {"script", "style", "template", "noscript"}
@@ -68,10 +88,21 @@ _P_SCOPE = {"applet", "button", "caption", "html", "marquee", "object", "table",
             "th"}
 
 # Properties whose hiding value hides the whole element, whatever its children say.
-_SUBTREE_PROPS = {"display", "content-visibility", "opacity", "clip", "clip-path", "transform"}
+_SUBTREE_PROPS = {"display", "content-visibility", "opacity", "clip", "clip-path", "transform",
+                  "scale", "translate"}
 # Inherited properties: the nearest element that sets one decides for the text inside it.
 _INHERITED_PROPS = {"visibility", "font-size", "color", "-webkit-text-fill-color", "text-indent"}
-_PROPS = _SUBTREE_PROPS | _INHERITED_PROPS
+# Properties that only hide in combination (an offset needs `position`; a tiny box needs
+# something that clips): read together by `_box_hides`.
+_OFFSETS = {"left", "right", "top", "bottom", "inset", "inset-inline", "inset-block",
+            "inset-inline-start", "inset-inline-end", "inset-block-start", "inset-block-end"}
+_MARGINS = {"margin", "margin-left", "margin-top", "margin-inline", "margin-block",
+            "margin-inline-start", "margin-block-start"}
+_SIZES = {"width", "height", "max-width", "max-height", "inline-size", "block-size",
+          "max-inline-size", "max-block-size"}
+_CLIPS = {"overflow", "overflow-x", "overflow-y", "overflow-inline", "overflow-block", "contain"}
+_BOX_PROPS = {"position"} | _OFFSETS | _MARGINS | _SIZES | _CLIPS
+_PROPS = _SUBTREE_PROPS | _INHERITED_PROPS | _BOX_PROPS
 
 # Pseudo-classes that are false for a visitor who has just opened the page.
 _STATE_FALSE = {"hover", "active", "focus", "focus-visible", "focus-within", "visited", "target",
@@ -385,7 +416,57 @@ def _scaled_away(value: str) -> bool:
     return False
 
 
+# How far counts as "off-screen": 500px, 30em, or a whole container / viewport.
+_FAR = {"px": 500, "em": 30, "rem": 30, "%": 100, "vw": 100, "vh": 100, "vmin": 100, "vmax": 100,
+        "svw": 100, "svh": 100, "lvw": 100, "lvh": 100, "dvw": 100, "dvh": 100, "vi": 100,
+        "vb": 100, "pt": 375, "pc": 32, "in": 6, "cm": 14, "mm": 140, "q": 560}
+
+
+def _far(value: str) -> int:
+    """-1 if value moves something far back (left/up), +1 far forward, 0 otherwise."""
+    n = _number(value)
+    if n is None or n[1] not in _FAR:
+        return 0
+    if n[0] <= -_FAR[n[1]]:
+        return -1
+    return 1 if n[0] >= _FAR[n[1]] else 0
+
+
+def _values(value: str) -> list[str]:
+    return [v.strip() for v in _split_top(value, " ") if v.strip()]
+
+
+def _sides(value: str) -> dict[str, str]:
+    """top/right/bottom/left from a 1-4 value shorthand (`margin`, `inset`)."""
+    v = _values(value)
+    if not 1 <= len(v) <= 4:
+        return {}
+    if len(v) == 3:
+        v = [*v, v[1]]
+    elif len(v) < 3:
+        v = v * (4 // len(v))
+    return dict(zip(("top", "right", "bottom", "left"), v))
+
+
+def _start_end(value: str) -> tuple[str, str]:
+    v = _values(value)
+    return (v[0], v[1] if len(v) > 1 else v[0]) if v else ("", "")
+
+
+def _translated_away(prop: str, value: str) -> bool:
+    if prop == "translate":
+        return any(_far(v) for v in _values(value))
+    for _name, args in re.findall(r"(translate(?:x|y|z|3d)?)\(([^)]*)\)", value):
+        if any(_far(p) for p in re.split(r"[\s,]+", args.strip()) if p):
+            return True
+    return False
+
+
 def _subtree_hides(prop: str, value: str) -> bool:
+    if prop == "scale":
+        return any(_zero(v) for v in _values(value))
+    if prop == "translate":
+        return _translated_away(prop, value)
     if prop == "display":
         return value.split()[:1] == ["none"]
     if prop == "content-visibility":
@@ -397,8 +478,75 @@ def _subtree_hides(prop: str, value: str) -> bool:
     if prop == "clip-path":
         return _empty_clip_path(value)
     if prop == "transform":
-        return _scaled_away(value)
+        return _scaled_away(value) or _translated_away(prop, value)
     return False
+
+
+def _offset_moves(prop: str, value: str) -> bool:
+    """Does this offset (on a positioned element) move it far out of sight?"""
+    if prop == "inset":
+        return any(_offset_moves(side, v) for side, v in _sides(value).items())
+    if prop in ("inset-inline", "inset-block"):
+        start, end = _start_end(value)
+        axis = prop.split("-")[1]
+        return _offset_moves(f"inset-{axis}-start", start) or _offset_moves(f"inset-{axis}-end", end)
+    far = _far(value)
+    if prop in ("left", "right", "inset-inline-start", "inset-inline-end"):
+        return far != 0  # off the left edge, or off the right edge (the site clips sideways)
+    if prop in ("top", "inset-block-start"):
+        return far < 0   # pulled up above the page; far down is still reachable by scrolling
+    if prop in ("bottom", "inset-block-end"):
+        return far > 0   # a big `bottom` pushes it up
+    return False
+
+
+def _margin_moves(prop: str, value: str) -> bool:
+    if prop == "margin":
+        sides = _sides(value)
+        return _margin_moves("margin-left", sides.get("left", "")) or \
+            _margin_moves("margin-top", sides.get("top", ""))
+    if prop in ("margin-inline", "margin-block"):
+        start = _start_end(value)[0]
+        return _margin_moves(f"{prop}-start", start)
+    far = _far(value)
+    if prop in ("margin-left", "margin-inline-start"):
+        return far != 0
+    if prop in ("margin-top", "margin-block-start"):
+        return far < 0
+    return False
+
+
+def _tiny(value: str) -> bool:
+    n = _number(value)
+    return n is not None and (n[0] <= 0 or (n[1] == "px" and n[0] <= 1))
+
+
+def _clips(prop: str, value: str) -> bool:
+    if prop == "contain":
+        return any(v in ("paint", "strict", "content") for v in value.split())
+    return any(v in ("hidden", "clip", "scroll", "auto") for v in value.split())
+
+
+def _box_hides(decls: list[tuple[str, str, str]]) -> str | None:
+    """Why these declarations together move or squeeze an element out of sight, or None.
+
+    They may come from different rules; like the rest of this check, it doesn't run the
+    cascade, so any matching rule counts (it leans to "hidden")."""
+    positioned = next(((v, w) for p, v, w in decls
+                       if p == "position" and v.split()[:1] in (["absolute"], ["fixed"], ["relative"])),
+                      None)
+    for prop, value, where in decls:
+        if positioned and prop in _OFFSETS and _offset_moves(prop, value):
+            return (f"{prop}:{value} from {where}, with position:{positioned[0]} from "
+                    f"{positioned[1]} (moved off-screen)")
+        if prop in _MARGINS and _margin_moves(prop, value):
+            return f"{prop}:{value} from {where} (moved off-screen)"
+    tiny = next(((p, v, w) for p, v, w in decls if p in _SIZES and _tiny(v)), None)
+    clip = next(((p, v, w) for p, v, w in decls if p in _CLIPS and _clips(p, v)), None)
+    if tiny and clip:
+        return (f"{tiny[0]}:{tiny[1]} from {tiny[2]}, with {clip[0]}:{clip[1]} from {clip[2]} "
+                f"(squeezed into a box too small to show it)")
+    return None
 
 
 def _inherited_verdict(prop: str, value: str) -> str | None:
@@ -779,6 +927,8 @@ class _Visibility:
                 if prop in _SUBTREE_PROPS and _subtree_hides(prop, value):
                     why = f"{prop}:{value} from {where}"
                     break
+            if why is None:
+                why = _box_hides(self.decls(el))
             self._hidden[key] = why
         return self._hidden[key]
 

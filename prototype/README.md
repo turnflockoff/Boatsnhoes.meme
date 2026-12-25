@@ -1470,11 +1470,47 @@ rule shows the element again, a selector part it can't evaluate (`:has()`, `:lan
 matching and the failure says so, and a stylesheet it can't read (another site, a missing file,
 `@import`, nested rules) fails a page that otherwise has the words. **Not checked:** text moved
 off-screen with `position`/`margin`, text the same colour as the background (`a11y_check` checks
-contrast), sizes from `calc()`, and anything a script changes after loading.
+contrast), sizes from `calc()`, and anything a script changes after loading. *(Off-screen and
+squeezed boxes are checked since 0.5.240, below.)*
 
 **Tested:** 119 tests in `tests/test_disclaimer_styles.py` (the real 12 pages with the real
 stylesheet pass; the `sr-only` and added-rule cases above fail on the real files). 14 deliberate
 breaks of the checker, 14 caught. Still standard library only (`python -S -m app.site_check static`).
+
+## Moved off-screen or squeezed into 1px doesn't count either (0.5.240, `disclaimer-v3`)
+
+Code audit, hundred-and-thirty-sixth pass, the gap 0.5.239 wrote down. `site.css` already has
+two classes that move an element out of sight: `.hide{position:absolute;left:-9999px}` (the
+forms' honeypot field) and `.skip{position:absolute;left:-999px}` (the skip link before it gets
+focus). Shown on 0.5.239 with the real `mine.html` and the real stylesheet: putting the
+disclaimer paragraph in either class, or giving it `margin-left:-9999px`,
+`transform:translateX(-9999px)`, `width:1px;height:1px;overflow:hidden` or the standalone
+`scale:0`, still passed `site_check static`. Measured in Chromium at 390px and 1440px, all six
+left 0 (or 1) visible pixels of the paragraph.
+
+**Now** an element and everything in it is also hidden when it is positioned (`absolute`,
+`fixed`, `relative`) and `left`/`right` move it far either way, `top` far up or `bottom` far
+(the `inset` names too); when `margin-left`/`margin-inline-start` move it far, or
+`margin-top`/`margin-block-start` far up (shorthands too); when `translate...()` or the
+`translate` property move it far on any axis, or `scale` is 0; or when a size is 1px or less and
+`overflow` or `contain: paint|strict|content` clips it. "Far" is at least 500px, 30em, or 100%
+/ 100vw / 100vh. The message names both rules of a pair:
+
+    FAIL  disclaimer      mine.html: footer has the approved disclaimer, but a visitor can't see it: left:-9999px from `.hide` in /assets/site.css, with position:absolute from `.hide` in /assets/site.css (moved off-screen) (docs/plan/COMPLIANCE-DRAFTS.md, disclaimer-v3)
+
+Still passing, on purpose: an offset with no `position` (it does nothing), `sticky`, the usual
+centring trick (`left:50%; transform:translateX(-50%)`), `top:100%` or `top:9999px` (further
+down the page is still reachable by scrolling; Chromium agrees), a 2px clipped box, and a
+`height:0` box without clipping (its text spills out and shows). **Not checked:** offsets
+from `calc()`, `min()` or a variable, an ancestor that clips a box moved only a little, text
+the same colour as its background, and anything a script does.
+
+**Tested:** 88 tests in `tests/test_disclaimer_offscreen.py`; **56 fail on 0.5.239**, the 32
+that pass are the cases that must stay visible and the real pages. 16 deliberate breaks of the
+fix (relative not counted, sticky counted, offsets without position, `top:9999px` counted,
+`right` ignored, 50% counted as far, a 2px box counted, a tiny box without clipping counted,
+`contain`/`translate`/`scale` ignored, stylesheet box rules not read, and more): **16 of 16
+caught**. Still standard library only; `python3.11 -S -m app.site_check static` passes.
 
 
 Code audit, hundred-and-thirty-fourth pass: **every other tool, run the same way.** Last pass

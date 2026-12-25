@@ -22,7 +22,7 @@ and the rules in `netlify.toml`. This tool checks two things:
     Netlify never saw (`netlify-forms-v1`, app/netlify_forms.py);
   * every page's footer carries the lawyer-approved disclaimer word for word, as written in
     docs/plan/COMPLIANCE-DRAFTS.md, and no stylesheet the page uses hides it
-    (`disclaimer-v1`, `disclaimer-v2`, app/disclaimer_check.py);
+    (`disclaimer-v1`, `disclaimer-v2`, `disclaimer-v3`, app/disclaimer_check.py);
   * every link to another site (`outbound-links-v1`) uses https://, a link opening a new
     tab has rel="noopener" (or "noreferrer"), and a link into this project's GitHub repo
     (`.../blob/main/<file>`, `.../tree/main/<folder>`) names a file or folder that exists

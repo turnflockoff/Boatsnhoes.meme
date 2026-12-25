@@ -44,6 +44,7 @@ This roadmap separates implemented repository assets from proposed work. A check
 - [x] Bring the Mine and Contribute pages up to date, and check every subpage against the plan's decisions. *(`site-facts-v1`, 0.5.234: the chain is your own, picked 2026-12-16, not "open"; the fair launch is "leaning", not planned; "When mining opens" and "Mining runs for hours" gone; the Kaggle T4 suite run reported without claiming a model ran. `tests/test_site_facts.py`, 8 tests, 7 fail on 0.5.233, 14 of 14 deliberate breaks caught.)*
 - [x] Put the approved disclaimer on every page and check it in CI. *(`disclaimer-v1`, 0.5.238: the thanks, meme-thanks and 404 pages had no footer although the docs said "every page"; `site_check static` now fails any public page whose footer doesn't carry the words in `COMPLIANCE-DRAFTS.md`.)*
 - [x] Make sure no stylesheet hides the approved disclaimer. *(`disclaimer-v2`, 0.5.239: the `sr-only` class or one `display:none` rule in `site.css` hid it from visitors and CI still passed; the check now reads each page's own CSS and fails the page, naming the rule.)*
+- [x] Make sure no style moves the approved disclaimer off-screen or squeezes it out of sight. *(`disclaimer-v3`, 0.5.240: the site's own `.hide` and `.skip` classes, a far margin or translate, `scale:0`, or a 1px clipped box hid it and CI still passed; now each fails the page, naming the rules.)*
 - [ ] Record Ubuntu release: `lsb_release -a`.
 - [ ] Record kernel: `uname -r`.
 - [ ] Capture PCI IDs and bound drivers: `lspci -nnk | grep -A3 -E 'VGA|Display'`.
