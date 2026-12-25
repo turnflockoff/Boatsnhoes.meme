@@ -1,37 +1,90 @@
-"""Every public page carries the approved disclaimer in its footer (`disclaimer-v1`).
+"""Every public page carries the approved disclaimer in its footer, where a visitor can see it.
 
-The owner's lawyer approved one disclaimer on 2026-12-18. `docs/plan/COMPLIANCE-DRAFTS.md`
-holds the approved words (the quote under "**Disclaimer**") and says it is "in every page
-footer since 0.5.204". At 0.5.237 that was true for 9 of the 12 pages, not for the three a visitor
-lands on after sending a form or following a broken link (`thanks.html`,
-`meme-thanks.html`, `404.html`): they had no footer at all, and nothing checked it.
+`disclaimer-v1` (0.5.238): the owner's lawyer approved one disclaimer on 2026-12-18.
+`docs/plan/COMPLIANCE-DRAFTS.md` holds the approved words (the quote under "**Disclaimer**").
+At 0.5.237 three of the twelve pages had no footer at all and nothing checked it.
+`site_check static` (run by CI on every site change) calls `check_page` for each public page.
+A page passes when the visible text of one of its `<footer>` elements contains the approved
+words, word for word, in order. Spacing, line breaks, `&nbsp;` and character references
+(`&#36;` for `$`) don't matter; extra words around it are fine ("Draft project.", "No
+gambling is offered on this site.").
 
-`site_check static` (run by CI on every site change) calls `check_page` for each public
-page. A page passes when the visible text of one of its `<footer>` elements contains the
-approved words, word for word, in order. Spacing, line breaks, `&nbsp;` and character
-references (`&#36;` for `$`) don't matter; extra words around it are fine ("Draft project.",
-"No gambling is offered on this site."). Text a visitor can't see doesn't count: HTML
-comments, `<script>`, `<style>`, `<template>`, `<noscript>`, and anything inside an element
-marked `hidden`, `aria-hidden="true"`, or styled `display:none` / `visibility:hidden` inline.
+`disclaimer-v2` (0.5.239): v1 only read inline `style=""` attributes, so one rule in
+`/assets/site.css` (`footer p{display:none}`, or putting the words in the existing
+`.sr-only` class) hid the words from every visitor while CI stayed green. Now the page's own
+stylesheets count too: every local `<link rel="stylesheet">` (not `alternate`, `disabled`
+or print-only) and every `<style>` block, including rules inside `@media`, `@supports`,
+`@layer` and `@container` (a rule that only applies on phones still hides it from phone
+visitors). Print-only rules are skipped: a printout isn't a visitor's screen.
+
+Text a visitor can't see doesn't count:
+  * HTML comments, `<script>`, `<style>`, `<template>`, `<noscript>`, and anything inside an
+    element marked `hidden` or `aria-hidden="true"`;
+  * anything inside an element that a style (inline or from a stylesheet) gives
+    `display:none`, `content-visibility:hidden`, `opacity:0`, a `clip`/`clip-path` that
+    leaves nothing, or a `transform` that scales it to 0;
+  * text whose nearest style for that property gives `visibility:hidden`/`collapse`,
+    `font-size:0`, a transparent `color` or `-webkit-text-fill-color`, or a `text-indent`
+    that pushes it off the page (these are inherited, so a closer element can set them back).
+
+Where it is careful rather than exact (a wrong "hidden" fails CI; a wrong "visible" would
+let hidden words through, so it always leans to "hidden"):
+  * a hiding rule counts even if a later or stronger rule would show the element again:
+    reword the CSS so nothing hides the footer, rather than relying on the cascade;
+  * a selector part it can't evaluate (`:has()`, `:lang()`, a namespace) counts as matching,
+    and the failure says so;
+  * a stylesheet it can't read (another site, a missing file, `@import`, nested rules) fails
+    the page if the disclaimer is otherwise there, because it can't tell.
+Not checked: text moved off-screen with `position`/`margin`, text the same colour as its
+background or too faint (`a11y_check` checks contrast), sizes worked out with `calc()`, and
+anything a script does after the page loads.
 
 Changing the approved words means changing the doc first; the pages then fail until they
 match, which is the point. If the doc isn't in the folder being checked (a test site), the
 check is a note, not a failure. If the doc is there but the quote can't be found, that fails:
 the check would otherwise quietly stop working.
+
+Standard library only: `site_check` runs on GitHub with no packages installed.
 """
 from __future__ import annotations
 
 import re
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote
 
-RULE = "disclaimer-v1"
+RULE = "disclaimer-v2"
 DOC = Path("docs") / "plan" / "COMPLIANCE-DRAFTS.md"
+MAX_SHEET_BYTES = 2 * 1024 * 1024
 _SKIP_TAGS = {"script", "style", "template", "noscript"}
 _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source",
          "track", "wbr"}
-_HIDDEN_STYLE = re.compile(r"(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse))\b",
-                           re.I)
+# A start tag of one of these closes an open <p> (HTML's "close a p element" rule).
+_CLOSES_P = {"address", "article", "aside", "blockquote", "details", "dialog", "div", "dl",
+             "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5",
+             "h6", "header", "hgroup", "hr", "main", "menu", "nav", "ol", "p", "pre", "search",
+             "section", "table", "ul"}
+_P_SCOPE = {"applet", "button", "caption", "html", "marquee", "object", "table", "td", "template",
+            "th"}
+
+# Properties whose hiding value hides the whole element, whatever its children say.
+_SUBTREE_PROPS = {"display", "content-visibility", "opacity", "clip", "clip-path", "transform"}
+# Inherited properties: the nearest element that sets one decides for the text inside it.
+_INHERITED_PROPS = {"visibility", "font-size", "color", "-webkit-text-fill-color", "text-indent"}
+_PROPS = _SUBTREE_PROPS | _INHERITED_PROPS
+
+# Pseudo-classes that are false for a visitor who has just opened the page.
+_STATE_FALSE = {"hover", "active", "focus", "focus-visible", "focus-within", "visited", "target",
+                "target-within", "autofill", "-webkit-autofill", "user-invalid", "user-valid",
+                "fullscreen", "modal", "picture-in-picture", "popover-open", "playing", "paused"}
+# Pseudo-elements that style generated boxes, not the element's own text.
+_OTHER_BOXES = {"before", "after", "marker", "placeholder", "selection", "backdrop",
+                "file-selector-button", "cue", "grammar-error", "spelling-error",
+                "target-text", "highlight", "part", "slotted", "view-transition"}
+_ABS_FONT_UNITS = {"px", "pt", "pc", "in", "cm", "mm", "q", "rem", "vw", "vh", "vmin", "vmax",
+                   "svw", "svh", "lvw", "lvh", "dvw", "dvh", "vi", "vb"}
+_FONT_KEYWORDS = {"xx-small", "x-small", "small", "medium", "large", "x-large", "xx-large",
+                  "xxx-large", "initial", "revert", "revert-layer"}
 
 
 def normalize(text: str) -> str:
@@ -54,8 +107,6 @@ def approved_text(root: Path) -> str | None:
         for later in lines[i + 1:]:
             if later.startswith(">"):
                 quote.append(later[1:].strip())
-            elif quote and later.strip():
-                break
             elif quote:
                 break
         text = normalize(" ".join(quote))
@@ -64,92 +115,770 @@ def approved_text(root: Path) -> str | None:
     raise ValueError(f"{DOC.as_posix()} has no quoted text under a '**Disclaimer**' line")
 
 
-class _FooterText(HTMLParser):
-    """The visible text of each <footer>, one string per footer."""
+# ------------------------------------------------------------------ the page as a tree
 
+class _El:
+    __slots__ = ("tag", "attrs", "parent", "kids")
+
+    def __init__(self, tag: str, attrs: list, parent: _El | None) -> None:
+        self.tag = tag
+        self.attrs: dict[str, str] = {}
+        for name, value in attrs:
+            self.attrs.setdefault(name.lower(), value or "")  # browsers keep the first copy
+        self.parent = parent
+        self.kids: list = []  # _El or str
+
+    def elements(self) -> list[_El]:
+        return [k for k in self.kids if isinstance(k, _El)]
+
+    def ancestors(self):
+        node = self.parent
+        while node is not None and node.tag != "#document":
+            yield node
+            node = node.parent
+
+
+class _Tree(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
-        self.footers: list[str] = []
-        self._depth = 0  # how many <footer> elements we're inside
-        self._parts: list[str] = []
-        self._skip: list[str] = []  # open elements whose text is hidden
+        self.root = _El("#document", [], None)
+        self.stack = [self.root]
 
-    def _hidden(self, tag: str, attrs: list[tuple[str, str | None]]) -> bool:
-        if tag in _SKIP_TAGS:
-            return True
-        for name, value in attrs:
-            name = name.lower()
-            value = value or ""
-            if name == "hidden":
-                return True
-            if name == "aria-hidden" and value.strip().lower() == "true":
-                return True
-            if name == "style" and _HIDDEN_STYLE.search(value):
-                return True
-        return False
+    def _truncate_to(self, i: int) -> None:
+        del self.stack[i:]
+
+    def _close_p(self) -> None:
+        for i in range(len(self.stack) - 1, 0, -1):
+            tag = self.stack[i].tag
+            if tag == "p":
+                self._truncate_to(i)
+                return
+            if tag in _P_SCOPE:
+                return
+
+    def _close_item(self, tags: set[str], stop: set[str]) -> None:
+        for i in range(len(self.stack) - 1, 0, -1):
+            tag = self.stack[i].tag
+            if tag in tags:
+                self._truncate_to(i)
+                return
+            if tag in stop:
+                return
 
     def handle_starttag(self, tag: str, attrs: list) -> None:
-        if self._skip:
-            if tag == self._skip[0]:
-                self._skip.append(tag)
-            return
-        if tag not in _VOID and self._hidden(tag, attrs):
-            self._skip.append(tag)
-            return
-        if tag == "footer":
-            if self._depth == 0:
-                self._parts = []
-            self._depth += 1
-        if self._depth:
-            self._parts.append(" ")
+        if tag in _CLOSES_P:
+            self._close_p()
+        if tag == "li":
+            self._close_item({"li"}, {"ul", "ol", "menu", "table"})
+        elif tag in ("dt", "dd"):
+            self._close_item({"dt", "dd"}, {"dl", "table"})
+        el = _El(tag, attrs, self.stack[-1])
+        self.stack[-1].kids.append(el)
+        if tag not in _VOID:
+            self.stack.append(el)
 
     def handle_startendtag(self, tag: str, attrs: list) -> None:
-        if self._depth and not self._skip:
-            self._parts.append(" ")
+        self.handle_starttag(tag, attrs)  # HTML ignores the "/" in <div/>
 
     def handle_endtag(self, tag: str) -> None:
-        if self._skip:
-            if tag == self._skip[0]:
-                self._skip.pop()
-            return
-        if self._depth:
-            self._parts.append(" ")
-        if tag == "footer" and self._depth:
-            self._depth -= 1
-            if self._depth == 0:
-                self.footers.append(normalize("".join(self._parts)))
+        for i in range(len(self.stack) - 1, 0, -1):
+            if self.stack[i].tag == tag:
+                self._truncate_to(i)
+                return
 
     def handle_data(self, data: str) -> None:
-        if self._depth and not self._skip:
-            self._parts.append(data)
-
-    def close(self) -> None:
-        super().close()
-        if self._depth:  # a footer never closed: count what it had
-            self.footers.append(normalize("".join(self._parts)))
-            self._depth = 0
+        self.stack[-1].kids.append(data)
 
 
-def footer_texts(html: str) -> list[str]:
-    parser = _FooterText()
-    parser.feed(html)
-    parser.close()
-    return parser.footers
+def _parse(html: str) -> _El:
+    tree = _Tree()
+    tree.feed(html)
+    tree.close()
+    return tree.root
+
+
+def _walk(el: _El):
+    for kid in el.kids:
+        if isinstance(kid, _El):
+            yield kid
+            yield from _walk(kid)
+
+
+def _text(el: _El) -> str:
+    return "".join(k if isinstance(k, str) else _text(k) for k in el.kids)
+
+
+# ------------------------------------------------------------------ CSS: rules and values
+
+def _strip_comments(css: str) -> str:
+    return re.sub(r"/\*.*?(?:\*/|\Z)", " ", css, flags=re.S)
+
+
+def _scan(css: str, i: int, stops: str) -> tuple[int, str | None]:
+    """Index of the next top-level character in `stops` (outside strings and brackets)."""
+    depth = 0
+    quote = ""
+    n = len(css)
+    while i < n:
+        ch = css[i]
+        if quote:
+            if ch == "\\":
+                i += 1
+            elif ch == quote:
+                quote = ""
+        elif ch in "\"'":
+            quote = ch
+        elif ch == "\\":
+            i += 1
+        elif depth == 0 and ch in stops:
+            return i, ch
+        elif ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth = max(0, depth - 1)
+        i += 1
+    return n, None
+
+
+def _block_end(css: str, open_at: int) -> int:
+    """Index of the '}' closing the '{' at open_at (or len(css) if it never closes)."""
+    depth = 0
+    i = open_at
+    while True:
+        i, ch = _scan(css, i, "{}")
+        if ch is None:
+            return len(css)
+        depth += 1 if ch == "{" else -1
+        if depth == 0:
+            return i
+        i += 1
+
+
+def _print_only(media: str) -> bool:
+    items = [m.strip().lower() for m in _split_top(media, ",")]
+    items = [m[5:].strip() if m.startswith("only ") else m for m in items]
+    return bool(items) and all(re.match(r"print\b", m) for m in items)
+
+
+def _split_top(text: str, sep: str) -> list[str]:
+    parts = []
+    i = 0
+    while True:
+        j, ch = _scan(text, i, sep)
+        parts.append(text[i:j])
+        if ch is None:
+            return [p for p in parts if p.strip()]
+        i = j + 1
+
+
+_GROUP_AT = {"media", "supports", "layer", "container", "document", "-moz-document", "scope",
+             "starting-style"}
+
+
+def _rules(css: str, source: str, out: list, problems: list[str]) -> None:
+    """Append (selector list, [(property, value)], source) for every style rule in css."""
+    i = 0
+    while i < len(css):
+        j, ch = _scan(css, i, "{;}")
+        prelude = css[i:j].strip()
+        if ch is None:
+            return
+        if ch in ";}":
+            if prelude.lower().startswith("@import"):
+                problems.append(f"{source} uses @import, which this check doesn't follow "
+                                "(put those rules in the file itself)")
+            i = j + 1
+            continue
+        end = _block_end(css, j)
+        body = css[j + 1:end]
+        i = end + 1
+        if prelude.startswith("@"):
+            name = re.match(r"@([-\w]*)", prelude).group(1).lower()
+            if name == "media" and _print_only(prelude[6:]):
+                continue
+            if name in _GROUP_AT:
+                _rules(body, source, out, problems)
+            continue  # @font-face, @keyframes, @page...: no element styles
+        if _scan(body, 0, "{")[1] is not None:
+            problems.append(f"{source} nests rules inside `{prelude[:60]}`, which this check "
+                            "can't read (write each rule out in full)")
+            continue
+        decls = [d for d in _declarations(body) if d[0] in _PROPS]
+        if decls and prelude:
+            out.append((prelude, decls, source))
+
+
+def _declarations(block: str) -> list[tuple[str, str]]:
+    out = []
+    for part in _split_top(block, ";"):
+        if ":" not in part:
+            continue
+        name, value = part.split(":", 1)
+        value = re.sub(r"!\s*important\s*$", "", value.strip(), flags=re.I).strip()
+        out.append((name.strip().lower(), value.lower()))
+    return out
+
+
+_NUM = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?"
+
+
+def _number(value: str) -> tuple[float, str] | None:
+    m = re.fullmatch(rf"({_NUM})([a-z%]*)", value.strip())
+    return (float(m.group(1)), m.group(2)) if m else None
+
+
+def _zero(value: str) -> bool:
+    n = _number(value)
+    return n is not None and n[0] == 0
+
+
+def _transparent(value: str) -> bool:
+    v = value.strip()
+    if v == "transparent":
+        return True
+    m = re.fullmatch(r"#([0-9a-f]{4}|[0-9a-f]{8})", v)
+    if m:
+        hexes = m.group(1)
+        return hexes[-1] == "0" if len(hexes) == 4 else hexes[-2:] == "00"
+    m = re.fullmatch(r"(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\((.*)\)", v)
+    if m:
+        args = m.group(1)
+        alpha = args.split("/")[-1] if "/" in args else None
+        if alpha is None:
+            parts = [p for p in re.split(r"[\s,]+", args.strip()) if p]
+            alpha = parts[3] if v.startswith(("rgba", "hsla", "rgb(", "hsl(")) and len(parts) == 4 else None
+        return alpha is not None and _zero(alpha)
+    return False
+
+
+def _empty_clip(value: str) -> bool:
+    m = re.fullmatch(r"rect\((.*)\)", value.strip())
+    if not m:
+        return False
+    parts = [p for p in re.split(r"[\s,]+", m.group(1).strip()) if p]
+    nums = [_number(p) for p in parts]
+    if len(nums) != 4 or any(n is None or n[1] not in ("", "px") for n in nums):
+        return False
+    top, right, bottom, left = (n[0] for n in nums)
+    return bottom <= top or right <= left
+
+
+def _empty_clip_path(value: str) -> bool:
+    v = value.strip()
+    m = re.match(r"inset\(\s*([^\s,)]+)", v)
+    if m:
+        n = _number(m.group(1))
+        return n is not None and n[1] == "%" and n[0] >= 50
+    m = re.match(r"(?:circle|ellipse)\(\s*([^\s,)]+)", v)
+    if m:
+        return _zero(m.group(1))
+    return False
+
+
+def _scaled_away(value: str) -> bool:
+    for name, args in re.findall(r"(scale[xy3d]*)\(([^)]*)\)", value):
+        nums = [p for p in re.split(r"[\s,]+", args.strip()) if p]
+        if name == "scale3d":
+            nums = nums[:2]
+        if any(_zero(p) for p in nums):
+            return True
+    return False
+
+
+def _subtree_hides(prop: str, value: str) -> bool:
+    if prop == "display":
+        return value.split()[:1] == ["none"]
+    if prop == "content-visibility":
+        return value == "hidden"
+    if prop == "opacity":
+        return _zero(value)
+    if prop == "clip":
+        return _empty_clip(value)
+    if prop == "clip-path":
+        return _empty_clip_path(value)
+    if prop == "transform":
+        return _scaled_away(value)
+    return False
+
+
+def _inherited_verdict(prop: str, value: str) -> str | None:
+    """'hide', 'show', or None (this value leaves it to the parent)."""
+    if value in ("inherit", "unset", ""):
+        return None
+    if prop == "visibility":
+        return "hide" if value in ("hidden", "collapse") else "show"
+    if prop == "font-size":
+        n = _number(value)
+        if n is not None:
+            if n[0] <= 0:
+                return "hide"
+            return "show" if n[1] in _ABS_FONT_UNITS else None  # em, % follow the parent
+        return "show" if value in _FONT_KEYWORDS else None  # calc(), smaller, larger...
+    if prop in ("color", "-webkit-text-fill-color"):
+        if value == "currentcolor":
+            return None
+        return "hide" if _transparent(value) else "show"
+    if prop == "text-indent":
+        n = _number(value.split()[0])
+        if n is None:
+            return None
+        far = {"px": -500, "em": -30, "rem": -30, "%": -50, "vw": -50}.get(n[1])
+        return "hide" if far is not None and n[0] <= far else "show"
+    return None
+
+
+# ------------------------------------------------------------------ selectors
+
+def _unescape(ident: str) -> str:
+    def one(m: re.Match) -> str:
+        if m.group(1):
+            try:
+                return chr(int(m.group(1), 16))
+            except (ValueError, OverflowError):
+                return "\ufffd"
+        return m.group(2)
+    return re.sub(r"\\(?:([0-9a-fA-F]{1,6})[ \t\n\f]?|(.))", one, ident)
+
+
+_ESC = r"\\(?:[0-9a-fA-F]{1,6}[ \t\n\f]?|.)"  # a hex escape takes one space after it
+_IDENT = rf"-?(?:[_a-zA-Z\u0080-\U0010ffff]|{_ESC})(?:[-\w\u0080-\U0010ffff]|{_ESC})*"
+
+
+def _parse_complex(sel: str) -> list | None:
+    """[(combinator, [parts])], first combinator '', or None if it can't be read."""
+    out: list = []
+    i, n = 0, len(sel)
+    comb = ""
+    while i < n:
+        ws = False
+        while i < n and sel[i].isspace():
+            i, ws = i + 1, True
+        if i >= n:
+            break
+        if sel[i] in ">+~":
+            comb = sel[i]
+            i += 1
+            continue
+        if out and not comb:
+            comb = " " if ws else ""
+            if not comb:
+                return None
+        parts, i = _parse_compound(sel, i)
+        if parts is None:
+            return None
+        out.append((comb if out else "", parts))
+        comb = ""
+    return out or None
+
+
+def _parse_compound(sel: str, i: int) -> tuple[list | None, int]:
+    parts: list = []
+    n = len(sel)
+    while i < n and not sel[i].isspace() and sel[i] not in ">+~":
+        ch = sel[i]
+        if ch == "*":
+            if i + 1 < n and sel[i + 1] == "|":
+                return None, i
+            parts.append(("any",))
+            i += 1
+            continue
+        if ch in "#.":
+            m = re.compile(_IDENT).match(sel, i + 1)
+            if not m:
+                return None, i
+            parts.append(("id" if ch == "#" else "class", _unescape(m.group(0))))
+            i = m.end()
+            continue
+        if ch == "[":
+            end, found = _scan(sel, i + 1, "]")
+            if found is None:
+                return None, i
+            attr = _parse_attr(sel[i + 1:end])
+            if attr is None:
+                return None, i
+            parts.append(attr)
+            i = end + 1
+            continue
+        if ch == ":":
+            element = sel.startswith("::", i)
+            m = re.compile(_IDENT).match(sel, i + (2 if element else 1))
+            if not m:
+                return None, i
+            name = _unescape(m.group(0)).lower()
+            i = m.end()
+            arg = None
+            if i < n and sel[i] == "(":
+                end, found = _scan(sel, i + 1, ")")
+                if found is None:
+                    return None, i
+                arg = sel[i + 1:end]
+                i = end + 1
+            if element or name in ("before", "after", "first-line", "first-letter"):
+                parts.append(("pseudo-element", name))
+            else:
+                parts.append(("pseudo", name, arg))
+            continue
+        m = re.compile(_IDENT).match(sel, i)
+        if not m or (m.end() < n and sel[m.end()] == "|"):
+            return None, i
+        parts.append(("tag", _unescape(m.group(0)).lower()))
+        i = m.end()
+    return (parts or None), i
+
+
+def _parse_attr(text: str) -> tuple | None:
+    m = re.fullmatch(rf"\s*({_IDENT})\s*(?:([~|^$*]?=)\s*(?:\"((?:[^\"\\]|\\.)*)\"|'((?:[^'\\]|\\.)*)'"
+                     rf"|({_IDENT}|[-\w]+))\s*([is])?)?\s*", text, re.I)
+    if not m:
+        return None
+    value = next((g for g in (m.group(3), m.group(4), m.group(5)) if g is not None), None)
+    return ("attr", _unescape(m.group(1)).lower(), m.group(2), None if value is None else _unescape(value),
+            (m.group(6) or "").lower() == "i")
+
+
+def _all(values) -> bool | None:
+    result: bool | None = True
+    for v in values:
+        if v is False:
+            return False
+        if v is None:
+            result = None
+    return result
+
+
+def _any(values) -> bool | None:
+    result: bool | None = False
+    for v in values:
+        if v is True:
+            return True
+        if v is None:
+            result = None
+    return result
+
+
+def _nth(arg: str, index: int) -> bool | None:
+    a_b = arg.strip().lower().replace(" ", "")
+    if " of " in arg.lower():
+        return None
+    if a_b == "odd":
+        a, b = 2, 1
+    elif a_b == "even":
+        a, b = 2, 0
+    else:
+        m = re.fullmatch(r"([-+]?\d*)n([-+]\d+)?|([-+]?\d+)", a_b)
+        if not m:
+            return None
+        if m.group(3) is not None:
+            a, b = 0, int(m.group(3))
+        else:
+            a = {"": 1, "+": 1, "-": -1}.get(m.group(1), None)
+            a = int(m.group(1)) if a is None else a
+            b = int(m.group(2) or 0)
+    if a == 0:
+        return index == b
+    return (index - b) % a == 0 and (index - b) // a >= 0
+
+
+class _Selector:
+    """One complex selector; `match(el)` is True, False or None (can't tell)."""
+
+    def __init__(self, text: str) -> None:
+        self.text = " ".join(text.split())
+        self.parsed = _parse_complex(self.text)
+
+    def match(self, el: _El) -> bool | None:
+        if self.parsed is None:
+            return None
+        memo: dict = {}
+        return self._at(el, len(self.parsed) - 1, memo)
+
+    def _at(self, el: _El, k: int, memo: dict) -> bool | None:
+        key = (id(el), k)
+        if key in memo:
+            return memo[key]
+        comb, parts = self.parsed[k]
+        result = _compound(el, parts)
+        if result is not False and k > 0:
+            if comb == " ":
+                candidates = list(el.ancestors())
+            elif comb == ">":
+                candidates = [p for p in [el.parent] if p is not None and p.tag != "#document"]
+            else:
+                sibs = el.parent.elements() if el.parent is not None else []
+                before = sibs[:sibs.index(el)] if el in sibs else []
+                candidates = before[-1:] if comb == "+" else before
+            result = _all([result, _any(self._at(c, k - 1, memo) for c in candidates)])
+        memo[key] = result
+        return result
+
+
+def _selector_list(text: str) -> list[_Selector]:
+    return [_Selector(s) for s in _split_top(text, ",")]
+
+
+def _compound(el: _El, parts: list) -> bool | None:
+    return _all(_part(el, p) for p in parts)
+
+
+def _part(el: _El, part: tuple) -> bool | None:
+    kind = part[0]
+    if kind == "any":
+        return True
+    if kind == "tag":
+        return el.tag == part[1]
+    if kind == "id":
+        return el.attrs.get("id") == part[1]
+    if kind == "class":
+        return part[1] in el.attrs.get("class", "").split()
+    if kind == "attr":
+        _, name, op, want, fold = part
+        if name not in el.attrs:
+            return False
+        if op is None:
+            return True
+        have = el.attrs[name]
+        if fold:
+            have, want = have.lower(), want.lower()
+        if op == "=":
+            return have == want
+        if op == "~=":
+            return want in have.split()
+        if op == "|=":
+            return have == want or have.startswith(want + "-")
+        if not want:
+            return False
+        return {"^=": have.startswith(want), "$=": have.endswith(want), "*=": want in have}[op]
+    if kind == "pseudo-element":
+        # ::first-line/::first-letter style the element's own text; the rest style other boxes.
+        return part[1] in ("first-line", "first-letter")
+    return _pseudo(el, part[1], part[2])
+
+
+def _pseudo(el: _El, name: str, arg: str | None) -> bool | None:
+    parent = el.parent
+    sibs = parent.elements() if parent is not None else [el]
+    if name in _STATE_FALSE:
+        return False
+    if name == "root":
+        return parent is not None and parent.tag == "#document"
+    if name in ("not", "is", "where", "matches", "-webkit-any", "-moz-any") and arg is not None:
+        found = _any(s.match(el) for s in _selector_list(arg))
+        if name == "not":
+            return None if found is None else not found
+        return found
+    if name in ("link", "any-link"):
+        return el.tag in ("a", "area") and "href" in el.attrs
+    if name == "defined":
+        return True
+    if name == "empty":
+        return not any(isinstance(k, _El) or k for k in el.kids)
+    same_type = [s for s in sibs if s.tag == el.tag]
+    pos = {"first-child": (sibs, False), "last-child": (sibs, True), "only-child": (sibs, None),
+           "first-of-type": (same_type, False), "last-of-type": (same_type, True),
+           "only-of-type": (same_type, None)}
+    if name in pos:
+        group, last = pos[name]
+        if last is None:
+            return len(group) == 1
+        return bool(group) and group[-1 if last else 0] is el
+    nth = {"nth-child": (sibs, False), "nth-last-child": (sibs, True),
+           "nth-of-type": (same_type, False), "nth-last-of-type": (same_type, True)}
+    if name in nth and arg is not None:
+        group, last = nth[name]
+        index = (len(group) - group.index(el)) if last else group.index(el) + 1
+        return _nth(arg, index)
+    return None  # :has(), :lang(), :dir(), :checked, form states...: can't tell from here
+
+
+# ------------------------------------------------------------------ the page's stylesheets
+
+def _sheet_file(root: Path, page: str, href: str) -> tuple[Path | None, str | None]:
+    href = href.strip()
+    if re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:|//", href):
+        return None, f"stylesheet {href[:80]!r} is on another site, so this check can't read it"
+    path = unquote(href.split("#", 1)[0].split("?", 1)[0])
+    base = root if path.startswith("/") else (root / page).parent
+    target = (base / path.lstrip("/")).resolve()
+    try:
+        target.relative_to(root.resolve())
+    except ValueError:
+        return None, f"stylesheet {href[:80]!r} points outside the site folder"
+    if not target.is_file():
+        return None, f"stylesheet {href[:80]!r} isn't in the site folder, so this check can't read it"
+    if target.stat().st_size > MAX_SHEET_BYTES:
+        return None, f"stylesheet {href[:80]!r} is over {MAX_SHEET_BYTES // (1024 * 1024)} MiB"
+    return target, None
+
+
+def _inside(el: _El, tag: str) -> bool:
+    return any(a.tag == tag for a in el.ancestors())
+
+
+def page_rules(tree: _El, page: str, root: Path | None) -> tuple[list, list[str]]:
+    """(rules, problems) for the stylesheets a page applies, in page order."""
+    rules: list = []
+    problems: list[str] = []
+    for el in _walk(tree):
+        if _inside(el, "template") or el.tag not in ("link", "style"):
+            continue
+        if _print_only(el.attrs.get("media", "")) or "disabled" in el.attrs:
+            continue
+        if el.tag == "style":
+            _rules(_strip_comments(_text(el)), f"{page} <style>", rules, problems)
+            continue
+        rel = el.attrs.get("rel", "").lower().split()
+        if "stylesheet" not in rel or "alternate" in rel:
+            continue
+        href = el.attrs.get("href", "")
+        if root is None:
+            continue  # library use without a site folder: only <style> blocks are read
+        target, problem = _sheet_file(Path(root), page, href)
+        if problem:
+            problems.append(problem)
+            continue
+        css = target.read_text(encoding="utf-8", errors="replace")
+        _rules(_strip_comments(css), href.split("?", 1)[0], rules, problems)
+    compiled = [(_selector_list(sel), decls, source, sel) for sel, decls, source in rules]
+    return compiled, problems
+
+
+# ------------------------------------------------------------------ what a visitor sees
+
+class _Visibility:
+    def __init__(self, rules: list) -> None:
+        self.rules = rules
+        self._decls: dict[int, list] = {}
+        self._hidden: dict[int, str | None] = {}
+        self.reasons: list[str] = []  # why footer text was left out (style rules only)
+
+    def decls(self, el: _El) -> list[tuple[str, str, str]]:
+        """(property, value, where it came from) for every style that applies or may apply."""
+        key = id(el)
+        if key not in self._decls:
+            found = []
+            for selectors, decls, source, text in self.rules:
+                verdict = _any(s.match(el) for s in selectors)
+                if verdict is False:
+                    continue
+                where = f"`{' '.join(text.split())[:80]}` in {source}"
+                if verdict is None:
+                    where += " (a selector this check can't fully read, so it counts as matching)"
+                found.extend((prop, value, where) for prop, value in decls)
+            for prop, value in _declarations(el.attrs.get("style", "")):
+                if prop in _PROPS:
+                    found.append((prop, value, f"the inline style on <{el.tag}>"))
+            self._decls[key] = found
+        return self._decls[key]
+
+    def element_hidden(self, el: _El) -> str | None:
+        """Why el (and everything in it) is hidden, or None. Style rules only."""
+        key = id(el)
+        if key not in self._hidden:
+            why = None
+            for prop, value, where in self.decls(el):
+                if prop in _SUBTREE_PROPS and _subtree_hides(prop, value):
+                    why = f"{prop}:{value} from {where}"
+                    break
+            self._hidden[key] = why
+        return self._hidden[key]
+
+    def text_hidden(self, parent: _El) -> str | None:
+        """Why text directly inside `parent` is hidden by an inherited style, or None."""
+        for prop in sorted(_INHERITED_PROPS):
+            for el in [parent, *parent.ancestors()]:
+                verdicts = [(_inherited_verdict(prop, v), v, w) for p, v, w in self.decls(el) if p == prop]
+                hide = next(((v, w) for verdict, v, w in verdicts if verdict == "hide"), None)
+                if hide:
+                    return f"{prop}:{hide[0]} from {hide[1]}"
+                if any(verdict == "show" for verdict, _, _ in verdicts):
+                    break
+        return None
+
+
+def _marked_hidden(el: _El) -> bool:
+    if el.tag in _SKIP_TAGS:
+        return True
+    if "hidden" in el.attrs:
+        return True
+    return el.attrs.get("aria-hidden", "").strip().lower() == "true"
+
+
+def _footer_texts(tree: _El, vis: _Visibility | None) -> list[str]:
+    footers: list[str] = []
+
+    def collect(el: _El, parts: list[str]) -> None:
+        parts.append(" ")
+        for kid in el.kids:
+            if isinstance(kid, str):
+                if vis is not None and kid.strip():
+                    why = vis.text_hidden(el)
+                    if why:
+                        vis.reasons.append(why)
+                        continue
+                parts.append(kid)
+            elif not _marked_hidden(kid):
+                why = vis.element_hidden(kid) if vis is not None else None
+                if why:
+                    if _text(kid).strip():
+                        vis.reasons.append(why)
+                    continue
+                collect(kid, parts)
+        parts.append(" ")
+
+    def find(el: _El) -> None:
+        for kid in el.elements():
+            if _marked_hidden(kid):
+                continue
+            why = vis.element_hidden(kid) if vis is not None else None
+            if why:
+                if any(e.tag == "footer" for e in [kid, *_walk(kid)]):
+                    vis.reasons.append(why)
+                continue
+            if kid.tag == "footer":
+                parts: list[str] = []
+                collect(kid, parts)
+                footers.append(normalize("".join(parts)))
+            else:
+                find(kid)
+
+    find(tree)
+    return footers
+
+
+def footer_texts(html: str, page: str = "page.html", root: Path | None = None) -> list[str]:
+    """The text a visitor sees in each outermost <footer>, styles applied."""
+    tree = _parse(html)
+    rules, _problems = page_rules(tree, page, root)
+    return _footer_texts(tree, _Visibility(rules))
 
 
 def _sentences(text: str) -> list[str]:
     return [s for s in re.split(r"(?<=[.!?])\s+", text) if s]
 
 
-def check_page(page: str, html: str, approved: str) -> tuple[bool, str]:
-    """(passes, one-line reason) for one page against the approved words."""
-    footers = footer_texts(html)
-    if not footers:
+def check_page(page: str, html: str, approved: str, root: Path | None = None) -> tuple[bool, str]:
+    """(passes, one-line reason) for one page against the approved words.
+
+    `root` is the site folder, for reading the page's linked stylesheets; without it only the
+    page's own <style> blocks and inline styles are read."""
+    tree = _parse(html)
+    rules, problems = page_rules(tree, page, root)
+    vis = _Visibility(rules)
+    seen = _footer_texts(tree, vis)
+    if any(approved in text for text in seen):
+        if problems:
+            return False, (f"{page}: footer carries the approved disclaimer, but {problems[0]}, so it "
+                           f"can't tell whether a style hides it ({DOC.as_posix()}, {RULE})")
+        return True, f"{page}: footer carries the approved disclaimer"
+    unstyled = _footer_texts(tree, None)
+    if any(approved in text for text in unstyled):
+        why = vis.reasons[0] if vis.reasons else "a style rule"
+        return False, (f"{page}: footer has the approved disclaimer, but a visitor can't see it: "
+                       f"{why} ({DOC.as_posix()}, {RULE})")
+    if not unstyled:
         return False, (f"{page}: has no visible <footer>, so it doesn't carry the approved "
                        f"disclaimer ({DOC.as_posix()}, {RULE})")
-    if any(approved in text for text in footers):
-        return True, f"{page}: footer carries the approved disclaimer"
-    joined = " ".join(footers)
+    joined = " ".join(unstyled)
     missing = next((s for s in _sentences(approved) if s not in joined), None)
     if missing is None:
         why = "every sentence is there, but not together and in order"

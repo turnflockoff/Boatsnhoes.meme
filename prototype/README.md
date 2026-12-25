@@ -1442,6 +1442,39 @@ a note; if the doc is there without the quote, it fails, so the check can't swit
 breaks of the checker: 11 caught; the twelfth (collecting text outside footers) changes no
 result, since that text is thrown away when a footer starts. **Not checked:** CSS from a
 stylesheet that hides the footer (only inline styles are read), and text colour or size.
+*(The stylesheet gap is closed in 0.5.239, below.)*
+
+## A stylesheet can't hide the approved disclaimer (0.5.239, `disclaimer-v2`)
+
+`disclaimer-v1` only read inline `style=""` attributes. Shown on 0.5.238 with the real
+`mine.html` and the real `/assets/site.css`: putting the disclaimer in the site's existing
+`sr-only` class (screen readers only), or adding one rule such as `footer p:last-child{display:none}`
+to `site.css`, hid the words from every sighted visitor while `site_check static` still said
+"all 12 pages carry the approved disclaimer".
+
+**Now** `app/disclaimer_check.py` reads the CSS each page really uses: every local
+`<link rel="stylesheet">` (not `alternate`, `disabled` or print-only) and every `<style>` block,
+including rules inside `@media`, `@supports`, `@layer` and `@container` (a phone-only rule hides
+it from phone visitors; print-only rules are skipped). It matches each rule's selector against
+the elements around the disclaimer (tags, classes, ids, attributes, `>`, `+`, `~`, descendants,
+`:not()`, `:is()`, `:where()`, `:nth-child()` and friends) and leaves out text that a style hides:
+
+    FAIL  disclaimer      mine.html: footer has the approved disclaimer, but a visitor can't see it: clip:rect(0 0 0 0) from `.sr-only` in /assets/site.css (docs/plan/COMPLIANCE-DRAFTS.md, disclaimer-v2)
+
+Hiding styles it knows: `display:none`, `content-visibility:hidden`, `opacity:0`, a `clip` or
+`clip-path` that leaves nothing, `transform` scaled to 0 (these hide everything inside), and
+`visibility:hidden`, `font-size:0`, a transparent `color`/`-webkit-text-fill-color`, a far
+negative `text-indent` (inherited, so a closer element can set them back; `2em` of nothing is
+still nothing). It leans to "hidden", so CI never misses one: a hiding rule counts even if a later
+rule shows the element again, a selector part it can't evaluate (`:has()`, `:lang()`) counts as
+matching and the failure says so, and a stylesheet it can't read (another site, a missing file,
+`@import`, nested rules) fails a page that otherwise has the words. **Not checked:** text moved
+off-screen with `position`/`margin`, text the same colour as the background (`a11y_check` checks
+contrast), sizes from `calc()`, and anything a script changes after loading.
+
+**Tested:** 119 tests in `tests/test_disclaimer_styles.py` (the real 12 pages with the real
+stylesheet pass; the `sr-only` and added-rule cases above fail on the real files). 14 deliberate
+breaks of the checker, 14 caught. Still standard library only (`python -S -m app.site_check static`).
 
 
 Code audit, hundred-and-thirty-fourth pass: **every other tool, run the same way.** Last pass

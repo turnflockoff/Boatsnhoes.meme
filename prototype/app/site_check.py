@@ -21,7 +21,8 @@ and the rules in `netlify.toml`. This tool checks two things:
   * every form is wired the way Netlify Forms needs, and no page script adds a field
     Netlify never saw (`netlify-forms-v1`, app/netlify_forms.py);
   * every page's footer carries the lawyer-approved disclaimer word for word, as written in
-    docs/plan/COMPLIANCE-DRAFTS.md (`disclaimer-v1`, app/disclaimer_check.py);
+    docs/plan/COMPLIANCE-DRAFTS.md, and no stylesheet the page uses hides it
+    (`disclaimer-v1`, `disclaimer-v2`, app/disclaimer_check.py);
   * every link to another site (`outbound-links-v1`) uses https://, a link opening a new
     tab has rel="noopener" (or "noreferrer"), and a link into this project's GitHub repo
     (`.../blob/main/<file>`, `.../tree/main/<folder>`) names a file or folder that exists
@@ -571,7 +572,7 @@ def static_check(root: Path = DEFAULT_ROOT, origin: str = DEFAULT_ORIGIN, repo: 
         before = sum(1 for c in report.data["checks"] if c["status"] == "fail")
         _check_forms(report, root, origin, page, base_url, html, parser, form_fields)
         if approved:
-            carries, why = disclaimer_check.check_page(page, html, approved)
+            carries, why = disclaimer_check.check_page(page, html, approved, root)
             if not carries:
                 report.add("fail", "disclaimer", why, page=page)
         if parser.inline_scripts and csp and not csp_allows_inline(csp, "script-src"):
