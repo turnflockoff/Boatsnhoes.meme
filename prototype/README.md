@@ -1891,6 +1891,31 @@ the run; hidden and `.sr-only` text is left out; children of a flex or grid box 
 counts characters, not pixels. 63 tests in `tests/test_long_words.py`; 17 of 17 deliberate breaks
 caught.
 
+## Focus rings that survive Windows' contrast themes (0.5.249, `focus-forced-v1`)
+
+Found in Chromium on 0.5.248 with forced colours on (Windows "Contrast themes", emulated with
+Playwright's `forcedColors: 'active'`): the form-field rule in `/assets/site.css` removed the
+outline (`outline:none`) and drew a `box-shadow` glow and an orange border instead. Forced
+colours throw `box-shadow` away and paint every border in one system colour, so on the five
+consent and option checkboxes and the text-size slider (/contribute, /meme-lab) focusing changed
+**0 pixels**; text fields showed only the caret. With normal colours those checkboxes' only sign
+of focus was the glow, 20% orange, about 1.4:1 against the page (WCAG 1.4.11 asks 3:1).
+`a11y_check` passed it, because any box-shadow, border colour or background counted as a
+replacement.
+
+**Now:** the rule keeps the outline, so form fields get the site's own `:focus-visible` ring
+(3px orange) like every link and button, and forced colours paint it in the theme's colour.
+Measured by pixel diff of every focusable element before and after focus, on all 12 pages at
+390 px: every one changes, with and without forced colours (the honeypot field, `tabindex=-1`,
+is the only exception and can't be reached by Tab). `a11y_check` now fails a `:focus` rule that
+removes the outline unless what it draws instead survives forced colours (a border thicker than
+the element's own at every screen size, an underline on text that has none,
+`forced-color-adjust:none`, or an `@media (forced-colors: active)` rule for each selector that
+draws an outline, border or underline), fails a ring drawn only with box-shadow under 3:1, and
+fails a transparent outline with nothing else drawn. 43 tests in `tests/test_focus_forced.py`;
+17 of 17 deliberate breaks caught. The homepage keeps its outlines and passed the same browser
+check.
+
 ## Tests
 
     cd prototype

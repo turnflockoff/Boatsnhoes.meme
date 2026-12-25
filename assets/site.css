@@ -97,7 +97,7 @@ code{font-family:var(--mono);font-size:13px;overflow-wrap:anywhere;color:#ffcf8a
 .form{display:grid;gap:14px;background:linear-gradient(145deg,#151210,#0d0c0b);border:1px solid #2d2722;border-radius:12px;padding:24px}
 .form label{display:grid;gap:6px;font-weight:650;font-size:14px}
 .form input,.form select,.form textarea{font:inherit;font-size:16px;color:var(--text);background:#0b0908;border:1px solid #3d332c;border-radius:8px;padding:10px 12px;width:100%}
-.form input:focus,.form select:focus,.form textarea:focus{border-color:var(--acid);outline:none;box-shadow:0 0 0 3px #ff9c2233}
+.form input:focus,.form select:focus,.form textarea:focus{border-color:var(--acid);box-shadow:0 0 0 3px #ff9c2233}
 .form .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @media(max-width:520px){.form .row2{grid-template-columns:1fr}}
 .form .consent{display:flex;gap:10px;align-items:flex-start;font-weight:500;color:#d6cfc8}

@@ -22,7 +22,14 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
     background when it sets none, is at least 4.5:1 (WCAG AA for normal text; we use it
     for large text too); a background with no text colour is checked against the body text
     colour; the focus outline is at least 3:1 against the page; `outline: none` is only
-    allowed in a `:focus` rule that draws a replacement (box-shadow, border, background);
+    allowed in a `:focus` rule that draws a replacement (box-shadow, border, background),
+    and (`focus-forced-v1`) one that Windows' contrast themes keep: forced colours drop
+    box-shadow and paint borders and backgrounds in system colours, so the replacement must be
+    a border thicker than the element's own at every screen size, an underline on text that
+    has none, `forced-color-adjust: none`, or an `@media (forced-colors: active)` rule for
+    each selector that draws an outline, border or underline; a ring drawn only with
+    box-shadow must be 3:1 against the page; a transparent outline (shown only in forced
+    colours) needs something else drawn for normal colours;
     any transition, animation or smooth scrolling comes with a `prefers-reduced-motion`
     rule. Colours it can't read (hsl(), images, `currentColor`) are noted, not passed.
   * scripts (`motion-js-v1`, local `<script src>` files and inline `<script>` blocks): a
@@ -555,6 +562,139 @@ class Finding:
     detail: str
 
 
+# ------------------------------------------------------------------ focus rings in forced colours
+
+FORCED_RULE = "focus-forced-v1"
+_FOCUS_PSEUDO = re.compile(r":focus(?:-visible)?(?![\w-])")
+_BORDER_KEYS = ("border", "border-width", "border-top", "border-right", "border-bottom", "border-left",
+                "border-top-width", "border-right-width", "border-bottom-width", "border-left-width",
+                "border-block", "border-inline", "border-block-width", "border-inline-width",
+                "border-block-start", "border-block-end", "border-inline-start", "border-inline-end")
+_BORDER_WORDS = {"thin": 1.0, "medium": 3.0, "thick": 5.0}
+_REPLACE_KEYS = ("box-shadow", "border-color", "background", "background-color", "text-decoration",
+                 "text-decoration-line") + _BORDER_KEYS + ("border-style",)
+
+
+def _forced_media(media: str) -> bool:
+    """True for a rule inside `@media (forced-colors: active)`."""
+    return "forced-colors:active" in re.sub(r"\s+", "", media.lower())
+
+
+def _sel_parts(selector: str) -> list[str]:
+    return [" ".join(p.split()) for p in selector.split(",") if p.strip()]
+
+
+def _border_px(decls: dict[str, str], props: dict[str, str]) -> float | None:
+    """The widest border these declarations give, in px (None when they don't say)."""
+    widths: list[float] = []
+    for k, v in decls.items():
+        if k not in _BORDER_KEYS:
+            continue
+        words = _resolve(v, props).lower().replace(",", " ").split()
+        if any(w in ("none", "hidden") for w in words) and k in ("border", "border-top", "border-right",
+                                                               "border-bottom", "border-left"):
+            widths.append(0.0)
+        for w in words:
+            m = re.fullmatch(r"(\d*\.?\d+)px", w)
+            if m:
+                widths.append(float(m.group(1)))
+            elif w == "0":
+                widths.append(0.0)
+            elif w in _BORDER_WORDS:
+                widths.append(_BORDER_WORDS[w])
+    return max(widths) if widths else None
+
+
+def _underlines(decls: dict[str, str], props: dict[str, str]) -> bool:
+    return any("underline" in _resolve(decls.get(k, ""), props).lower()
+               for k in ("text-decoration", "text-decoration-line"))
+
+
+def _base_values(rules: list[Rule], base: str, test) -> list:
+    """What the element's own (unfocused) rules say, screen-size rules included (print-only and
+    forced-colours rules left out); rules that don't say are skipped."""
+    found = []
+    for r in rules:
+        media = re.sub(r"\s+", "", r.media.lower())
+        if "print" in media or _forced_media(r.media) or base not in _sel_parts(r.selector):
+            continue
+        v = test(r.decls)
+        if v is not None:
+            found.append(v)
+    return found
+
+
+def _draws_in_forced(decls: dict[str, str], props: dict[str, str]) -> bool:
+    outline = _resolve(decls.get("outline", ""), props).strip().lower()
+    style = _resolve(decls.get("outline-style", ""), props).strip().lower()
+    width = _resolve(decls.get("outline-width", ""), props).strip().lower()
+    if outline and outline not in ("none", "0", "0px", "0 none") and "none" not in outline.split():
+        return True
+    if style and style != "none" and width not in ("0", "0px"):
+        return True
+    return bool(_border_px(decls, props)) or _underlines(decls, props)
+
+
+def _shadow_contrast(r: Rule, props: dict[str, str], label: str, page_bg) -> list[Finding]:
+    """A ring drawn only with box-shadow must reach 3:1 against the page (WCAG 1.4.11)."""
+    others = [k for k in _REPLACE_KEYS if k != "box-shadow" and k in r.decls]
+    if "box-shadow" not in r.decls or others:
+        return []
+    shadow = _resolve(r.decls["box-shadow"], props)
+    cols = [parse_color(t) for t in COLOR_TOKEN.findall(shadow)] + \
+           [parse_color(w) for w in shadow.lower().split() if w in NAMED_COLORS]
+    out = []
+    for c in [c for c in cols if c]:
+        seen = _blend(c, page_bg)
+        ratio = contrast_ratio(seen, page_bg)
+        if ratio < NON_TEXT_RATIO:
+            out.append(Finding("fail", "focus", f"{label}: the focus ring is drawn only with box-shadow "
+                               f"{_hex(seen)}, {ratio}:1 against the page, needs {NON_TEXT_RATIO}:1 "
+                               "(WCAG 1.4.11), so it's too faint to find"))
+    return out
+
+
+def _focus_forced(r: Rule, rules: list[Rule], props: dict[str, str], label: str, page_bg) -> list[Finding]:
+    """`focus-forced-v1`: a `:focus` rule removed the outline and drew a replacement. Windows'
+    contrast themes (forced colours) drop box-shadow and paint every border, background and
+    text in a few system colours, so only some replacements survive there: a border thicker
+    than the element's own, an underline on text that had none, `forced-color-adjust: none`,
+    or an `@media (forced-colors: active)` rule for each selector that draws an outline,
+    border or underline. Anything else leaves keyboard users there with no visible focus."""
+    out = _shadow_contrast(r, props, label, page_bg)
+    if _resolve(r.decls.get("forced-color-adjust", ""), props).strip().lower() == "none":
+        return out
+    forced = [fr for fr in rules if _forced_media(fr.media) and _draws_in_forced(fr.decls, props)]
+    missing = []
+    for part in _sel_parts(r.selector):
+        if any(part in _sel_parts(fr.selector) for fr in forced):
+            continue
+        base = " ".join(_FOCUS_PSEUDO.sub("", part).split()) or "*"
+        width = _border_px(r.decls, props)
+        if width is not None:
+            before = _base_values(rules, base, lambda d: _border_px(d, props))
+            if before and width > max(before):
+                continue  # thicker than the element's own border at every screen size
+        if _underlines(r.decls, props):
+            plain = _base_values(rules, base, lambda d: (
+                "none" in _resolve(d.get("text-decoration", d.get("text-decoration-line", "")), props).lower()
+                if ("text-decoration" in d or "text-decoration-line" in d) else None))
+            if plain and all(plain):
+                continue  # underlined only when focused
+        missing.append(part)
+    if missing:
+        drawn = [k for k in ("box-shadow", "border-color", "background", "background-color", "border",
+                             "border-width", "text-decoration") if k in r.decls]
+        out.append(Finding(
+            "fail", "focus",
+            f"{label}: removes the focus outline and draws its replacement with {', '.join(drawn) or 'a style'}, "
+            "which Windows' contrast themes (forced colours) take away or paint the same as before, so keyboard "
+            f"users there see no focus at all on {', '.join(f'`{m}`' for m in missing)}; keep an outline "
+            "(`outline:2px solid transparent` is invisible normally and shows in forced colours) or put one back "
+            f"in an `@media (forced-colors: active)` rule for the same selector ({FORCED_RULE})"))
+    return out
+
+
 def check_css(rules: list[Rule], where: str, doc: "_TreeBuilder | None" = None) -> list[Finding]:
     out: list[Finding] = []
     props = _custom_props(rules)
@@ -662,14 +802,26 @@ def check_css(rules: list[Rule], where: str, doc: "_TreeBuilder | None" = None) 
         removes = outline in ("none", "0", "0px", "0 none") or style == "none" \
             or _resolve(r.decls.get("outline-width", ""), props).strip() in ("0", "0px")
         if removes:
-            replaced = any(k in r.decls for k in ("box-shadow", "border", "border-color", "border-bottom",
-                                                  "background", "background-color", "text-decoration"))
+            if _forced_media(r.media):
+                continue  # forced colours' own rule: what it draws there is checked by eye, not here
+            replaced = any(k in r.decls for k in _REPLACE_KEYS)
             if ":focus" not in sel:
                 out.append(Finding("fail", "focus", f"{label}: removes the focus outline outside a :focus "
                                    "rule, so keyboard users can't see where they are"))
             elif not replaced:
                 out.append(Finding("fail", "focus", f"{label}: removes the focus outline and draws "
                                    "nothing in its place"))
+            else:
+                out.extend(_focus_forced(r, rules, props, label, page_bg))
+            continue
+        if ":focus" in sel and not _forced_media(r.media) and "transparent" in (
+                outline.split() + [_resolve(r.decls.get("outline-color", ""), props).strip().lower()]):
+            # invisible in normal colours (forced colours paint it): something else must show focus
+            if not any(k in r.decls for k in _REPLACE_KEYS):
+                out.append(Finding("fail", "focus", f"{label}: a transparent outline only shows in forced "
+                                   "colours and nothing else is drawn, so with normal colours keyboard users "
+                                   "can't see where they are"))
+            out.extend(_shadow_contrast(r, props, label, page_bg))
             continue
         if ":focus" in sel and outline:
             cols = [parse_color(t) for t in COLOR_TOKEN.findall(outline)] + \
