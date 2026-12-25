@@ -1871,6 +1871,26 @@ hidden boxes are left out; `var()` is filled in; a selector it can't match is a 
 `tests/test_scroll_keys.py`; 16 of 16 deliberate breaks caught. axe finds nothing on any subpage
 now; the homepage's findings are notes for the owner.
 
+## Long words that fit a 320px screen (0.5.248, `long-words-v1`)
+
+Found in Chromium at 320 px wide (WCAG 1.4.10 reflow, the narrowest width pages must work at) on
+0.5.247: the GitHub address on /stay-safe ("github.com/turnflockoff/Boatsnhoes.meme", 39
+characters) has no place a browser may break a line, so it ran to x=329 in a card ending at
+x=300. `body` has `overflow-x:hidden`, so the page couldn't scroll sideways and the end of the
+address was cut off. With WCAG's text-spacing override (wider letters, words and lines),
+"received." on /meme-thanks was clipped too. `a11y_check` passed both.
+
+**Now:** `/assets/site.css` gives `body` `overflow-wrap:break-word`, so a word too long for its
+line breaks inside instead of running off (only then; screenshots of every page at 320, 390 and
+1440 px are pixel-identical except /stay-safe at 320 px, where the address wraps onto two lines).
+`a11y_check` fails a run of 30 or more characters with no break opportunity (a space, or after
+`-`, an en or em dash, `?`, a soft hyphen, a zero-width space or `<wbr>`; measured in Chromium,
+which does not break after `/`, `.`, `_`, `=` or `&`) unless a style on it or above it lets it
+break inside words, or it sits in a scroll box. `white-space:nowrap` makes its spaces part of
+the run; hidden and `.sr-only` text is left out; children of a flex or grid box are separate. It
+counts characters, not pixels. 63 tests in `tests/test_long_words.py`; 17 of 17 deliberate breaks
+caught.
+
 ## Tests
 
     cd prototype

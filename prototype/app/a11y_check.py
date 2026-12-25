@@ -45,6 +45,14 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
     itself have `tabindex="0"`, `role="region"` and a name (`aria-label`, or
     `aria-labelledby` its caption), so keyboard users can scroll what's cut off. A selector
     this checker can't match is a note.
+  * long words (`long-words-v1`, WCAG 1.4.10 reflow): a run of 30 or more characters with no
+    place a browser breaks a line (a space, or after `-`, an en or em dash, `?`, a soft
+    hyphen, a zero-width space or `<wbr>`; not after `/` or `.`, so web addresses count) is
+    too wide for a 320px screen, so a style on it or above it must set
+    `overflow-wrap:anywhere|break-word` or `word-break:break-all|break-word`, or it must sit
+    in a box that scrolls. `white-space:nowrap`/`pre` makes its spaces part of the run.
+    Hidden text (`hidden`, `display:none`, a 1px clipped `.sr-only` box) is left out. It
+    counts characters, not pixels: big headings can overflow with fewer.
 
 Pages listed with `--owner-page` (default: `index.html`, the owner-approved homepage) are
 checked the same way, but their findings are `note`s, not failures: they're for the owner
@@ -1039,6 +1047,174 @@ def check_scroll_keys(doc: _TreeBuilder, rules: list[Rule]) -> list[Finding]:
     return out
 
 
+# `long-words-v1` (0.5.248): text must reflow on a 320 CSS px screen (WCAG 1.4.10). Found in
+# Chromium at 320 px on 0.5.247: the GitHub address on /stay-safe
+# ("github.com/turnflockoff/Boatsnhoes.meme", 39 characters, no place a browser breaks a
+# line) ran 284 px wide in a 230 px card, and because `body` has `overflow-x:hidden` its last
+# letters were cut off with no way to scroll to them. With WCAG's text-spacing override the
+# same happened to "received." on /meme-thanks. A browser only breaks a line at a space or
+# after `-`, an en or em dash, `?`, a soft hyphen or a zero-width space (measured in
+# Chromium; not after `/`, `.`, `_`, `=` or `&`), unless a style lets it break inside words.
+LONG_RUN = 30  # about 230 px of 14-16 px text: the narrowest text column at 320 px
+_BREAK_AFTER = set("-\u00ad\u2013\u2014?")
+_SPACE = set(" \t\n\r\f\u200b")
+_INLINE_TAGS = {"a", "abbr", "b", "bdi", "bdo", "cite", "code", "data", "dfn", "em", "i", "kbd",
+                "label", "mark", "q", "s", "samp", "small", "span", "strong", "sub", "sup",
+                "time", "u", "var"}
+_SKIP_TAGS = {"script", "style", "template", "noscript", "textarea", "select", "option",
+              "head", "title", "svg"}
+_BLOCKY = re.compile(r"\b(block|flex|grid|table|list-item|inline-block|inline-flex|inline-grid)\b")
+
+
+def _scroll_boxes(doc: _TreeBuilder, rules: list[Rule], props: dict[str, str]) -> set[int]:
+    """ids of elements a screen style makes scroll (the same reading as `scroll-keys-v1`)."""
+    boxes: set[int] = set()
+
+    def scrolls(decls: dict[str, str]) -> bool:
+        return any(p in decls and _SCROLL_VALUE.search(_resolve(decls[p], props))
+                   for p in _SCROLL_PROPS)
+
+    for r in rules:
+        media = r.media.lower()
+        if ("print" in media and "screen" not in media) or not scrolls(r.decls):
+            continue
+        if "::" in r.selector or re.search(r":(before|after)\b", r.selector):
+            continue
+        boxes.update(id(n) for n in (_matched_elements(doc, r) or []))
+    boxes.update(id(n) for n in list(doc.root.walk())[1:] if scrolls(_inline(n)))
+    return boxes
+
+
+def check_long_words(doc: _TreeBuilder, rules: list[Rule]) -> list[Finding]:
+    """Words or addresses too long to fit a 320 px screen that no style lets wrap
+    (`long-words-v1`)."""
+    props = _custom_props(rules)
+    cascade = _Cascade(rules, props)
+    boxes = _scroll_boxes(doc, rules, props)
+    memo: dict[tuple[int, tuple[str, ...]], tuple[str, str]] = {}
+
+    def inherited(n: Node, names: tuple[str, ...]) -> tuple[str, str]:
+        """(value, where) of the nearest rule on n or an ancestor that sets one of `names`."""
+        key = (id(n), names)
+        if key not in memo:
+            r = cascade._winner(n, names)
+            if r is not None:
+                raw = next(r.decls[p] for p in names if p in r.decls)
+                value = " ".join(_resolve(raw, props).lower().split())
+                if value in ("inherit", "unset"):
+                    memo[key] = inherited(n.parent, names) if n.parent else ("", "")
+                else:
+                    memo[key] = (value, f"{names[0]}:{value} from `{r.selector}`")
+            elif n.parent is not None and n.parent.tag != "#document":
+                memo[key] = inherited(n.parent, names)
+            else:
+                memo[key] = ("", "")
+        return memo[key]
+
+    owned: dict[tuple[int, str], str] = {}
+
+    def own(n: Node, prop: str) -> str:
+        if (id(n), prop) not in owned:
+            r = cascade._winner(n, (prop,))
+            owned[(id(n), prop)] = " ".join(_resolve(r.decls[prop], props).lower().split()) \
+                if r else ""
+        return owned[(id(n), prop)]
+
+    hid: dict[int, bool] = {}
+
+    def unseen(n: Node) -> bool:
+        if id(n) not in hid:
+            if n.tag == "#document":
+                hid[id(n)] = False
+            elif n.get("hidden") is not None or own(n, "display") == "none":
+                hid[id(n)] = True
+            elif (own(n, "clip") or own(n, "clip-path")) and \
+                    re.fullmatch(r"[01](px)?", own(n, "width")):  # the `.sr-only` 1px box
+                hid[id(n)] = True
+            else:
+                hid[id(n)] = unseen(n.parent) if n.parent is not None else False
+        return hid[id(n)]
+
+    def wraps(n: Node) -> bool:
+        ow = inherited(n, ("overflow-wrap", "word-wrap"))[0]
+        wb = inherited(n, ("word-break",))[0]
+        return ow in ("anywhere", "break-word") or wb in ("break-all", "break-word")
+
+    def nowrap(n: Node) -> str:
+        ws, where = inherited(n, ("white-space",))
+        if ws.split()[:1] and ws.split()[0] in ("nowrap", "pre"):
+            return where
+        tw, where = inherited(n, ("text-wrap-mode", "text-wrap"))
+        return where if tw.split()[:1] == ["nowrap"] else ""
+
+    out: list[Finding] = []
+    seen: set[str] = set()
+    run: list[tuple[str, Node]] = []
+
+    def flush():
+        stretch: list[tuple[str, Node]] = []
+        longest: list[tuple[str, Node]] = []
+        for ch, n in run + [("", doc.root)]:
+            ok = ch == "" or wraps(n) or any(id(a) in boxes for a in [n, *n.ancestors()])
+            if ok:
+                if len(stretch) > len(longest):
+                    longest = stretch
+                stretch = []
+            else:
+                stretch.append((ch, n))
+        run.clear()
+        if len(longest) < LONG_RUN:
+            return
+        word = "".join(c for c, _ in longest).strip()
+        if word in seen:
+            return
+        seen.add(word)
+        n = longest[0][1]
+        label = n.tag + (f"#{n.get('id')}" if n.get("id") else
+                         "".join(f".{c}" for c in (n.get("class") or "").split()[:1]))
+        shown = word if len(word) <= 60 else word[:57] + "..."
+        why = nowrap(n)
+        extra = f" ({why}, so its spaces don't break the line either)" if why else ""
+        out.append(Finding("fail", "long-words", f"<{label}> holds {shown!r}{extra}: "
+                           f"{len(longest)} characters with nowhere a browser may break the "
+                           "line, and no style lets it break inside words, so on a 320px-wide "
+                           "screen (WCAG 1.4.10, reflow) it runs past the edge and is cut off; "
+                           "give the page overflow-wrap:break-word, or put <wbr> where it may "
+                           "break"))
+
+    def visit(n: Node):
+        for c in n.children:
+            if isinstance(c, str):
+                if unseen(n):
+                    continue
+                nw = bool(nowrap(n))
+                for ch in c:
+                    if ch in _SPACE and not nw:
+                        flush()
+                    elif ch in _BREAK_AFTER:
+                        run.append((ch, n))
+                        flush()
+                    else:
+                        run.append((ch, n))
+                continue
+            if c.tag in _SKIP_TAGS:
+                continue
+            # <br>, <wbr> and blocks end a run; so does a child of a flex or grid box (each
+            # is a box of its own: the nav's links)
+            boundary = (c.tag not in _INLINE_TAGS or bool(_BLOCKY.search(own(c, "display")))
+                        or bool(re.search(r"\b(inline-)?(flex|grid)\b", own(n, "display"))))
+            if boundary:
+                flush()
+            visit(c)
+            if boundary:
+                flush()
+
+    body = next((n for n in doc.root.walk() if n.tag == "body"), doc.root)
+    visit(body)
+    flush()
+    return out
+
+
 def _check_scripts(root: Path, page: str, doc: _TreeBuilder,
                    origin: str = "https://site.invalid") -> list[Finding]:
     out: list[Finding] = []
@@ -1099,6 +1275,7 @@ def check_site(root: Path = DEFAULT_ROOT, owner_pages=DEFAULT_OWNER_PAGES) -> di
             findings.append(Finding("note", "css", f"stylesheet {href!r} isn't a local file, not checked"))
         findings.extend(check_css(rules, "CSS", doc))
         findings.extend(check_scroll_keys(doc, rules))
+        findings.extend(check_long_words(doc, rules))
         findings.extend(_check_scripts(root, page, doc))
         is_owner = page in owner
         failed = False

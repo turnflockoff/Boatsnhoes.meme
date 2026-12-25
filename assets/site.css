@@ -8,7 +8,7 @@
 }
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 var(--sans);overflow-x:hidden;padding-bottom:env(safe-area-inset-bottom,0)}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 var(--sans);overflow-x:hidden;overflow-wrap:break-word;padding-bottom:env(safe-area-inset-bottom,0)}
 .wrap{width:min(1100px,calc(100% - 40px));margin:0 auto}
 h1,h2,h3{margin:0;font-weight:850;letter-spacing:-.05em;line-height:1.05}
 h2{font-size:clamp(32px,5vw,48px);margin-bottom:14px}
