@@ -120,10 +120,25 @@ each left the disclaimer's lines 0 to 1px high while CI stayed green. Now:
     the screen width and each rule. A size or scale it can't work out (`round()`, `abs()`)
     counts as too small.
 
+`disclaimer-v7` (0.5.244): v6 kept the size but not the spacing, so `letter-spacing:-1em`
+(every letter in one spot, pushed off the left edge), `-.2em`, `-20%`, `-1vw` and
+`calc(1em - 30px)` piled the letters up, `letter-spacing:2em` left a column of loose letters,
+and `word-spacing:-.2em` ran the words together, all while CI stayed green. Measured in
+Chromium on the real page at 390 and 1440 px. Now the spacing is worked out the way the browser
+does (`em`/`ex`/`ch` count from the font size of the element that sets it, and that px is what
+is inherited, so `footer{font-size:24px;letter-spacing:-.1em}` is -0.2em of the 12px text;
+`%` stays a share of the text's own size; `vw`, `calc()` and the rest as in v6), and the text
+fails when `letter-spacing` comes out under `MIN_SPACING_EM` (-0.1em) or over
+`MAX_LETTER_SPACING_EM` (1em) of its font size, or `word-spacing` under -0.1em, for any value a
+matching rule allows (an `em` amount counts from the largest size the element may have), on
+both screens. An amount it can't work out (`round()`) counts as hidden. Still passing, measured
+readable: `-.1em`, `-10%`, `1em`, `normal`, `word-spacing:50em` (one word a line), and an
+invalid value such as `letter-spacing:5` (dropped by the browser).
+
 Not checked: `mix-blend-mode` (the footer is its own layer here, so it hid nothing when
 measured), `text-shadow` and `-webkit-text-stroke`, a pseudo-element or another box drawn over
-the words, letters piled on top of each other (`letter-spacing:-1em`) or stretched apart,
-`perspective` with `translateZ()` (moving the words away from the viewer shrinks them),
+the words, `text-align`/`text-justify` stretching words apart, `font-stretch` and
+`font-variation-settings` squeezing the letters, `perspective` with `translateZ()` (moving the words away from the viewer shrinks them),
 `@property` initial values, the `all` shorthand, `clip: rect()` with `calc()`, math functions
 other than these four (`round()`, `abs()`, `sin()`...), an ancestor that clips a box moved only
 a little, the visitor's own minimum font size setting, and anything a script does after the
@@ -146,7 +161,7 @@ from urllib.parse import unquote
 
 from app import css_color
 
-RULE = "disclaimer-v6"
+RULE = "disclaimer-v7"
 DOC = Path("docs") / "plan" / "COMPLIANCE-DRAFTS.md"
 MAX_SHEET_BYTES = 2 * 1024 * 1024
 _SKIP_TAGS = {"script", "style", "template", "noscript"}
@@ -180,7 +195,10 @@ _BOX_PROPS = {"position"} | _OFFSETS | _MARGINS | _SIZES | _CLIPS
 # What decides how big the text comes out on screen: read by `_Visibility.text_tiny` (v6).
 # `font` is the shorthand; its size is read as a `font-size` (see `_font_shorthand_size`).
 _TEXT_SIZE_PROPS = {"font", "font-size-adjust", "zoom"}
-_PROPS = _SUBTREE_PROPS | _INHERITED_PROPS | _BOX_PROPS | _PAINT_PROPS | _TEXT_SIZE_PROPS
+# Spacing between letters and between words (v7): inherited, read by `_Visibility.text_piled`.
+_SPACING_PROPS = {"letter-spacing", "word-spacing"}
+_PROPS = (_SUBTREE_PROPS | _INHERITED_PROPS | _BOX_PROPS | _PAINT_PROPS | _TEXT_SIZE_PROPS
+          | _SPACING_PROPS)
 
 
 def _kept(prop: str) -> bool:
@@ -982,6 +1000,48 @@ def _font_size_px(value: str, parent: float, root: float, viewport: tuple[int, i
     if px < 0:
         return _DROPPED if n is not None else 0.0  # calc() clamps; a plain negative is invalid
     return px
+
+
+# The spacing floor and ceiling (v7), as shares of the text's own font size. Measured in
+# Chromium on the real page: at -0.1em the disclaimer is tight but reads; at -0.2em letters run
+# into each other and can't be read, and at -1em every letter sits in one spot (pushed off the
+# left edge). Up to 1em apart the words still read; at 2em each line is a few loose letters, and
+# at 3em the longest words run off a phone screen (which the site clips). Words pushed together
+# by `word-spacing` under -0.1em run into one another ("workonthisnetwork").
+MIN_SPACING_EM = -0.1
+MAX_LETTER_SPACING_EM = 1.0
+
+
+def _spacing_px(value: str, owner_px: float, text_px: float, root: float,
+                viewport: tuple[int, int]):
+    """The px `letter-spacing`/`word-spacing: value` adds at the text, or `_DROPPED` (the browser
+    ignores it) or `_UNKNOWN` (this check can't work it out).
+
+    `em` (and `ex`, `ch`...) count from the font size of the element that sets it (the browser
+    turns them into px there, and that px is what is inherited); `%` stays a share and counts
+    from the text's own font size, as Chromium shows in its computed style ("-10%")."""
+    v = value.strip()
+    if v in ("normal", "initial", "revert", "revert-layer"):
+        return 0.0
+    n = _number(v)
+    if n is not None and n[1] == "" and n[0] != 0:
+        return _DROPPED  # a bare number is not a length
+    if n is None and not re.fullmatch(r"([a-z-]+)\(.*\)", v, re.S):
+        return _DROPPED  # an unknown word
+    factors = _factors(*viewport)
+    for unit in ("cqw", "cqi"):
+        factors[unit] = viewport[0] / 100
+    for unit in ("cqh", "cqb"):
+        factors[unit] = viewport[1] / 100
+    factors["cqmin"], factors["cqmax"] = factors["vmin"], factors["vmax"]
+    factors["%"] = text_px / 100
+    for unit, share in _FONT_UNIT_SHARE.items():
+        factors[unit] = owner_px * share
+        factors["r" + unit] = root * share
+    try:
+        return _math_eval(v, factors)
+    except (_MathError, OverflowError, ValueError, RecursionError):
+        return _UNKNOWN if "(" in v else _DROPPED
 
 
 def _ratio(arg: str) -> float | None:
@@ -1789,11 +1849,15 @@ class _Visibility:
             el = el.parent
         return el
 
-    def _font_px(self, el: _El | None, viewport: tuple[int, int]) -> tuple[float, list[str]]:
-        """The smallest font size, in px, any matching rules can give el, with the rules."""
+    def _font_px(self, el: _El | None, viewport: tuple[int, int],
+                 largest: bool = False) -> tuple[float, list[str]]:
+        """The smallest font size, in px, any matching rules can give el, with the rules; the
+        largest with `largest=True` (v7: an `em` spacing counts from it), infinite when one of
+        them can't be worked out."""
         if el is None or el.tag == "#document":
             return _MEDIUM_PX, []
-        key = ("fpx", id(el), viewport)
+        worse = (lambda a, b: a > b) if largest else (lambda a, b: a < b)
+        key = ("fpx", id(el), viewport, largest)
         if key in self._cache:
             return self._cache[key]
         self._cache[key] = (_MEDIUM_PX, [])  # a guard; finished below
@@ -1804,21 +1868,21 @@ class _Visibility:
         found = [f for f in found if not (f[1].startswith(_UA_WHERE) and id(f[2]) in authored)]
         root = self._root(el)
         for value, where, owner in found:
-            parent_px, parent_notes = self._font_px(owner.parent, viewport)
-            root_px = _MEDIUM_PX if owner is root else self._font_px(root, viewport)[0]
+            parent_px, parent_notes = self._font_px(owner.parent, viewport, largest)
+            root_px = _MEDIUM_PX if owner is root else self._font_px(root, viewport, largest)[0]
             px = _font_size_px(value, parent_px, root_px, viewport)
             note = f"font-size:{value} from {where}"
             if px == _DROPPED:
                 option = (parent_px, parent_notes)
             elif px == _UNKNOWN:
-                option = (0.0, [f"{note}: a size this check can't work out"])
+                option = (float("inf") if largest else 0.0, [f"{note}: a size this check can't work out"])
             else:
                 num = _number(value)
                 relative = not (value in _ABS_SIZE_PX or (num is not None and num[1] in _ABS_FONT_UNITS))
                 option = (px, [note, *(parent_notes if relative else [])])
-            if best is None or option[0] < best[0]:
+            if best is None or worse(option[0], best[0]):
                 best = option
-        if maybe_unset and (best is None or _MEDIUM_PX < best[0]):
+        if maybe_unset and (best is None or worse(_MEDIUM_PX, best[0])):
             best = (_MEDIUM_PX, [])
         self._cache[key] = best or (_MEDIUM_PX, [])
         return self._cache[key]
@@ -1878,6 +1942,81 @@ class _Visibility:
         return why
 
 
+    # ---------------------------------------------------------- letters piled up or pulled apart (v7)
+
+    def _spacings(self, el: _El | None, prop: str, viewport: tuple[int, int],
+                  text_px: float) -> list[tuple[float | None, list[str]]]:
+        """Every px amount inherited `prop` (`letter-spacing`/`word-spacing`) may add at text
+        whose font size is `text_px`, with the rules; None for one this check can't work out."""
+        if el is None or el.tag == "#document":
+            return [(0.0, [])]
+        found, maybe_unset = self._inherited(el, prop)
+        out: list[tuple[float | None, list[str]]] = []
+        root = self._root(el)
+        for value, where, owner in found:
+            # an `em` amount counts from the largest font size the element may have: the
+            # biggest pile (or gap) any matching rules allow
+            owner_px = self._font_px(owner, viewport, largest=True)[0]
+            root_px = _MEDIUM_PX if owner is root else self._font_px(root, viewport, largest=True)[0]
+            note = f"{prop}:{value} from {where}"
+            if owner_px == float("inf") or root_px == float("inf"):
+                if re.search(r"\d(r?(em|ex|ch|cap|ic|lh))\b", value):
+                    out.append((None, [f"{note}, from a font size this check can't work out"]))
+                    continue
+                owner_px = root_px = _MEDIUM_PX  # not used: the amount has no font units
+            px = _spacing_px(value, owner_px, text_px, root_px, viewport)
+            if px == _DROPPED:
+                out.extend(self._spacings(owner.parent, prop, viewport, text_px))
+            elif px == _UNKNOWN:
+                out.append((None, [f"{note}: an amount this check can't work out"]))
+            else:
+                num = _number(value)
+                if num is not None and num[1] in _FONT_UNIT_SHARE and owner_px != text_px:
+                    note += f" ({num[0]:g}{num[1]} of that element's {owner_px:.3g}px font)"
+                out.append((px, [note]))
+        if maybe_unset:
+            out.append((0.0, []))
+        return out
+
+    def text_piled(self, parent: _El) -> str | None:
+        """Why text directly inside `parent` can't be read for its spacing, or None: letters
+        pulled together past `MIN_SPACING_EM` (they pile up), pulled apart past
+        `MAX_LETTER_SPACING_EM`, or words pushed into each other past `MIN_SPACING_EM`, as a
+        share of the text's font size, for any value the matching rules allow, on both screens."""
+        key = ("piled", id(parent))
+        if key in self._cache:
+            return self._cache[key]
+        why = None
+        for viewport in _VIEWPORTS:
+            text_px = self._font_px(parent, viewport)[0]
+            if text_px <= 0:
+                continue  # no text to space: the size floor says why
+            for prop in ("letter-spacing", "word-spacing"):
+                for px, notes in self._spacings(parent, prop, viewport, text_px):
+                    where = f"on a {viewport[0]}px-wide screen ({'; '.join(notes)})"
+                    if px is None:
+                        why = f"spacing this check can't work out, so it counts as hidden {where}"
+                        break
+                    share = round(px / text_px, 4)
+                    if share < MIN_SPACING_EM:
+                        what = "letters pile on top of each other" if prop == "letter-spacing" \
+                            else "words run into each other"
+                        why = (f"{what}: {prop} comes out {share:.3g}em of the {text_px:.3g}px text, "
+                               f"needs at least {MIN_SPACING_EM:g}em {where}")
+                        break
+                    if prop == "letter-spacing" and share > MAX_LETTER_SPACING_EM:
+                        why = (f"letters pulled too far apart: letter-spacing comes out {share:.3g}em "
+                               f"of the {text_px:.3g}px text, at most {MAX_LETTER_SPACING_EM:g}em "
+                               f"reads {where}")
+                        break
+                if why:
+                    break
+            if why:
+                break
+        self._cache[key] = why
+        return why
+
+
 _BLACK = (0.0, 0.0, 0.0, 1.0)
 _WHITE = (255.0, 255.0, 255.0, 1.0)
 # The text must stand out from what's behind it at least this much: WCAG's level AA for
@@ -1928,7 +2067,8 @@ def _footer_texts(tree: _El, vis: _Visibility | None) -> list[str]:
         for kid in el.kids:
             if isinstance(kid, str):
                 if vis is not None and kid.strip():
-                    why = vis.text_hidden(el) or vis.text_faint(el) or vis.text_tiny(el)
+                    why = (vis.text_hidden(el) or vis.text_faint(el) or vis.text_tiny(el)
+                           or vis.text_piled(el))
                     if why:
                         vis.reasons.append(why)
                         vis.reason_texts.append(kid)

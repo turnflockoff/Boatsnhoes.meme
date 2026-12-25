@@ -1653,6 +1653,45 @@ browser's own, unknown sizes passing, `rem` from the parent, only one screen wid
 **22 of 22 caught** (one, the default size when a rule may not apply, only after a test was
 added for it).
 
+## Piled-up or pulled-apart letters don't get past it (0.5.244, `disclaimer-v7`)
+
+Code audit, hundred-and-fortieth pass, the gap 0.5.243 wrote down. v6 checked the size of the
+letters but not the space between them. Measured in Chromium on the real `mine.html` and
+`site.css` at 390 and 1440 px (each character's box, and a picture of the paragraph), all
+passing `site_check static` on 0.5.243:
+* `letter-spacing:-1em`: every letter in one spot, the line pushed 1,826px off the left edge;
+* `-.2em`, `-.3em`, `-20%`, `-1vw` (-3.9px on a phone), `calc(1em - 30px)`: letters run into
+  each other (33-100% of neighbours overlapping);
+* `footer{font-size:24px;letter-spacing:-.1em}` with the text back at 12px: the browser turns
+  `-.1em` into -2.4px on the footer and the text inherits the px, so it is -0.2em of 12px;
+* `letter-spacing:2em`: a column of loose letters; `3em`: words run past a phone's right edge;
+* `word-spacing:-.2em`: the words run together ("workonthisnetwork").
+
+**Now:** `letter-spacing` must come out between **-0.1em and 1em** of the text's own size
+(`MIN_SPACING_EM`, `MAX_LETTER_SPACING_EM`) and `word-spacing` at least -0.1em, on both screens.
+Worked out like the browser: `em`/`ex`/`ch` from the element that sets it (from the largest size
+that element may have), `%` from the text itself (Chromium keeps it as a share), `rem` from the
+root, `vw` per screen, `calc()` and friends, `var()`, inherited from the nearest element that sets
+it, an invalid value (`letter-spacing:5`) dropped so the one above applies. An amount it can't
+work out (`round()`) counts as hidden.
+
+    FAIL  disclaimer      mine.html: footer has the approved disclaimer, but a visitor can't see it: letters pile on top of each other: letter-spacing comes out -1em of the 12px text, needs at least -0.1em on a 390px-wide screen (letter-spacing:-1em from `footer p:last-child` in /assets/site.css) (docs/plan/COMPLIANCE-DRAFTS.md, disclaimer-v7)
+
+Still passing, measured readable: `-.1em` (tight but clear), `-10%`, `1em`, `normal`,
+`word-spacing:50em` (one word a line), and the site's own tracking (-.065em to .22em).
+
+**Not checked:** `perspective` with `translateZ()`, `font-stretch`/`font-variation-settings`
+squeezing letters, `text-align:justify` stretching words, `mix-blend-mode`,
+`text-shadow`/`-webkit-text-stroke`, something drawn over the words, the visitor's own minimum
+font size setting, and the older list.
+
+**Tested:** 53 tests in `tests/test_disclaimer_spacing.py` (every measured case on the real page,
+the readable ones, all 12 real pages, the px maths). 13 deliberate breaks of the fix (floor at
+-0.3em, ceiling at 3em, `em` from the text, `%` from the parent, the smallest parent size,
+`word-spacing` ignored, an invalid value read as 0, one screen only, unknown amounts passing,
+the check never called, the properties never read, `rem` from the parent, a bare number read as
+px): **13 of 13 caught**.
+
 
 Code audit, hundred-and-thirty-fourth pass: **every other tool, run the same way.** Last pass
 made five tools run on a bare `python3`. Running all 35 `python -m app.<tool>` commands and

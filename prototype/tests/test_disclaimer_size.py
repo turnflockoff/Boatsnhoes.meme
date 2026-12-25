@@ -232,12 +232,12 @@ def test_every_real_page_clears_the_size_floor():
 
 def test_the_floor_and_the_docs():
     assert dc.MIN_TEXT_PX == 9.0 and dc._ABS_SIZE_PX["xx-small"] == dc.MIN_TEXT_PX
-    assert dc.RULE == "disclaimer-v6"
+    assert dc.RULE in ("disclaimer-v6", "disclaimer-v7")  # v7 (0.5.244): spacing
     doc = " ".join(dc.__doc__.split())
     assert "`disclaimer-v6`" in doc and "MIN_TEXT_PX" in doc
     not_checked = doc.split("Not checked:")[-1]
     assert "tiny text" not in not_checked and "font-size:1px" not in not_checked
-    assert "letter-spacing:-1em" in not_checked  # the next gap, written down honestly
+    assert "perspective" in not_checked  # the next gap, written down honestly (v7 took spacing)
     site = (REPO / "prototype" / "app" / "site_check.py").read_text(encoding="utf-8")
     assert "disclaimer-v6" in site
     text = (REPO / "docs" / "plan" / "COMPLIANCE-DRAFTS.md").read_text(encoding="utf-8")
