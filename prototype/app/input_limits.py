@@ -17,6 +17,10 @@ This module adds three small guards:
                       Since 0.5.253 (`utf8-body-v1`) it first refuses, with 400, a body
                       Python's JSON reader would read as UTF-16 or UTF-32: no client of
                       ours sends one, and in those encodings the bracket count was fooled.
+                      Since 0.5.254 (`strict-body-v1`) it also refuses, with 400, a body
+                      with a key written twice in one object or a `NaN`/`Infinity`:
+                      Python's reader kept the last copy, so the same bytes could mean
+                      one job to the coordinator and another to anything reading the first.
   json_depth          how deeply brackets nest outside strings, without parsing the JSON.
   validation_error    422 handler that sends back only type, location and message for each
                       problem, never the value that was sent.
@@ -34,7 +38,8 @@ from starlette.requests import Request
 
 # bare-python-v1: the bracket counter lives in a standard-library-only module so file
 # readers can use it on a plain `python3`; re-exported here for existing callers.
-from app.json_limits import MAX_JSON_DEPTH, json_depth, parser_encoding  # noqa: F401
+from app.json_limits import (MAX_JSON_DEPTH, json_depth, parser_encoding,  # noqa: F401
+                             strict_problem)
 
 INPUT_LIMITS_VERSION = "input-limits-v1"
 
@@ -100,6 +105,14 @@ class BodyLimit:
         if body and json_depth(bytes(body)) > self.max_depth:
             await _refuse(400, f"request body is nested too deeply "
                                f"(limit {self.max_depth} levels)")(scope, receive, send)
+            return
+        problem = strict_problem(bytes(body)) if body.strip() else None
+        if problem is not None:
+            # `strict-body-v1`: Python's reader keeps the last copy of a key written twice
+            # (many other readers keep the first), so the coordinator signed a payload that
+            # a proxy, log reader or reviewer of the same bytes would read differently.
+            await _refuse(400, f"request body is not strict JSON: {problem}")(
+                scope, receive, send)
             return
         await self.app(scope, _replay(bytes(body), None, receive), send)
 

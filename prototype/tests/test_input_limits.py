@@ -217,11 +217,16 @@ def test_json_depth_counts_brackets_outside_strings(raw: bytes, depth: int) -> N
 
 # -- validation errors -----------------------------------------------------------------------
 
-@pytest.mark.parametrize("raw", [b"1e999", b'{"reason": 1e999}', b"-Infinity", b"NaN"])
-def test_infinite_numbers_get_a_422_not_a_crash(tmp_path: Path, raw: bytes) -> None:
+@pytest.mark.parametrize("raw, status", [
+    (b"1e999", 422), (b'{"reason": 1e999}', 422),
+    # `strict-body-v1` (0.5.254): not JSON at all, refused before the route with 400.
+    (b"-Infinity", 400), (b"NaN", 400),
+])
+def test_infinite_numbers_get_a_422_not_a_crash(tmp_path: Path, raw: bytes,
+                                                status: int) -> None:
     client = make(tmp_path)
     r = client.post("/v1/operator/pause", content=raw, headers=JSON | OP)
-    assert r.status_code == 422, r.text
+    assert r.status_code == status, r.text
 
 
 def test_validation_errors_do_not_echo_what_was_sent(tmp_path: Path) -> None:

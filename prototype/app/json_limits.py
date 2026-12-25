@@ -3,6 +3,8 @@
   MAX_JSON_DEPTH / json_depth   how deeply brackets nest, counted without parsing.
   parser_encoding               which encoding Python's JSON reader would read bytes in
                                 (`utf8-body-v1`, 0.5.253: UTF-16/32 hid nesting from the count).
+  strict_problem                a key twice or `NaN` in bytes Python's reader would take
+                                (`strict-body-v1`, 0.5.254: the coordinator kept the last copy).
   finite_float                  `parse_float` hook that refuses numbers like `1e400`.
 
 These lived in `app/input_limits.py` (the coordinator's web middleware, which imports
@@ -52,6 +54,44 @@ def json_depth(raw: bytes) -> int:
         depth += 1 if b in (0x5B, 0x7B) else -1  # [ {  vs  ] }
         deepest = max(deepest, depth)
     return deepest
+
+
+class _NotStrict(ValueError):
+    """Raised inside `strict_problem`'s parse; carries the plain-words reason."""
+
+
+def _refuse_constant(name: str) -> object:
+    raise _NotStrict(f"{name} is not JSON; send a number or null")
+
+
+def _refuse_twice(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for key, value in pairs:
+        if key in out:
+            shown = "".join(c if " " <= c <= "~" else "?" for c in key[:40])
+            raise _NotStrict(f"key {shown!r} appears twice in one object; send each key once")
+        out[key] = value
+    return out
+
+
+def strict_problem(raw: bytes) -> str | None:
+    """Why `raw` is JSON Python's reader takes but strict JSON refuses, else None
+    (`strict-body-v1`, 0.5.254).
+
+    Read exactly as FastAPI reads a request body (`json.loads` on the bytes), plus two
+    rules the project's file readers (`app/json_file.py`) already keep: no key twice in
+    one object (Python keeps the last copy, many other readers the first, so the same
+    bytes meant two different jobs) and no `NaN`/`Infinity`/`-Infinity` (not JSON at all).
+    Keys are compared after escapes are undone, so `"p\\u0061yload"` is `"payload"`.
+    Anything that isn't JSON at all returns None: the framework refuses it as before.
+    Callers check the nesting first (`json_depth`), so this never recurses deeply."""
+    try:
+        json.loads(raw, parse_constant=_refuse_constant, object_pairs_hook=_refuse_twice)
+    except _NotStrict as exc:
+        return str(exc)
+    except (ValueError, RecursionError):  # not JSON, not UTF-8, a 4,300-digit number...
+        return None
+    return None
 
 
 def finite_float(text: str) -> float:

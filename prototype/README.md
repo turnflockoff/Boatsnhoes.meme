@@ -2052,6 +2052,48 @@ encoding left out of the message, the check moved after the depth count): **6 of
 Also checked on a real uvicorn server: UTF-8 job 200, UTF-16 and UTF-32-LE jobs 400, the deep
 UTF-16-LE body 400 with the new message. Not checked: other web servers in front of uvicorn.
 
+## Request bodies with a key written twice, or `NaN`, refused (0.5.254, `strict-body-v1`)
+
+Code audit, hundred-and-forty-seventh pass: **do two readers of the same body see the same
+job?** FastAPI reads a request body with Python's `json.loads`, which takes a key written twice
+in one object and keeps the *last* copy. Many other readers (Go's standard library, several
+proxies and log tools) keep the *first*, and the JSON specification warns that behaviour
+differs. The project's own file readers (`app/json_file.py`) and `python -m app.submit send`
+already refused a repeated key; the coordinator was the one lenient reader.
+
+**Found (0.5.253), with the test client and a real uvicorn server:**
+
+    POST /v1/jobs  {"task_type":"demo:sha256","payload":"first","payload":"second"}
+      -> 200, signed payload "second"
+
+A worker's result with `"result"` twice and a registration with `"worker_id"` twice were read
+the same way, and `NaN` in a field the model doesn't use (`{"payload":"x","note":NaN}`) was
+accepted although it isn't JSON. (NaN in a number field and lone surrogates were already
+refused by the field checks.)
+
+**Fixed:** after the size, encoding and depth checks, the body middleware parses the body
+exactly as FastAPI will (`json.loads` on the bytes, so a UTF-8 byte-order mark behaves the
+same) with two extra rules: no key twice in one object (compared after escapes are undone,
+so `"p\u0061yload"` is `"payload"`) and no `NaN`/`Infinity`/`-Infinity`. Either is
+`400 request body is not strict JSON: key 'payload' appears twice in one object; send each key
+once`, before any route, token check or ledger write; the key is cut at 40 characters and
+anything unprintable shown as `?`. The same key in two different objects, keys that differ in
+case, and bodies that aren't JSON at all (still the framework's own answer) are unchanged. The
+rule is `strict_problem` in `app/json_limits.py`, standard library only.
+
+**Tests:** `tests/test_strict_body.py`, 35 tests (the rule on repeated, escaped, nested,
+listed and byte-order-marked keys, the three constants, what passes and what is left to the
+framework, unprintable and long keys; the coordinator refusing a job, hidden test, rig name,
+result, enrollment owner and pause reason written twice, with nothing queued, registered,
+used up, submitted or paused; normal bodies still going through). 29 fail on 0.5.253 (all 9
+coordinator refusals; the other 20 because the rule didn't exist). One older test in
+`test_input_limits.py` now expects 400 instead of 422 for a bare `NaN`/`-Infinity` body (still
+never a crash). Nine deliberate breaks (middleware check off or inverted, repeats kept
+silently, `NaN` let through, key printed raw or uncut, the body decoded differently from
+FastAPI, non-JSON refused as "not strict", the repeat raised as a plain error): **9 of 9
+caught**. Real uvicorn server: a normal job 200, `payload` twice 400, `p\u0061yload` 400,
+`NaN` 400. Not checked: a reverse proxy in front of uvicorn (none set up yet).
+
 ## Tests
 
     cd prototype

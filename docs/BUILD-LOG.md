@@ -6776,3 +6776,22 @@ Can't read it: line 12, column 21 of the JSON (counting from the line after 'cop
 1. **A guard has to read the input the same way as the thing it guards.** The bracket counter and the JSON reader looked at the same bytes, but one read them as UTF-8 and the other as UTF-16. Any gap like that is a door.
 2. **"It still said 400" isn't the same as "the guard worked".** The coordinator was saved by FastAPI's catch-all, a layer we don't control. The test now checks *which* layer refused, not just the status code.
 3. **Accept one format, and say so.** Our clients only ever send UTF-8, so the simplest safe rule is to refuse everything else with a clear message, instead of trying to understand every encoding correctly.
+
+## 2026-12-25: Request bodies with a key written twice, or NaN, refused (0.5.254)
+
+- Checked first: PR #11 (drafts into main) is green (tests, vulnerability check, Netlify preview) and merges cleanly; `main` is already inside the drafts branch. The Dependabot pull requests (#6, #7) still wait for you. Everything left on the GPU-worker list needs the RX 470 rig, your Kaggle run or your decision. Code audit, hundred-and-forty-seventh pass, following last session's lesson ("a guard has to read the input the same way as the thing it guards").
+- The question: when the same request body is read by two programs, do they see the same job?
+- Found: no. FastAPI reads bodies with Python's `json.loads`, which accepts a key written twice in one object and keeps the **last** copy; many other readers (Go, proxies, log tools) keep the **first**. Shown on 0.5.253:
+  - `POST /v1/jobs {"task_type":"demo:sha256","payload":"first","payload":"second"}` got **200**, and the coordinator signed `second`.
+  - A worker's result with `"result"` twice and a registration with `"worker_id"` twice were read the same way.
+  - `{"payload":"x","note":NaN}` was accepted (NaN isn't JSON). NaN in a number field and broken text (lone surrogates) were already refused by the field checks.
+  - Our own file readers and the submit tool already refuse a repeated key, so the coordinator was the one lenient reader.
+- Fixed (`strict-body-v1`): the body check now reads each body exactly as FastAPI will, plus two rules: no key twice in one object (compared after escapes are undone, so `p\u0061yload` counts as `payload`) and no `NaN`/`Infinity`. Either is a 400 that names the key, before any route, token check or ledger write. Normal bodies, a UTF-8 byte-order mark, the same key in two different objects and bodies that aren't JSON at all behave as before.
+- Tests: 35 new in `tests/test_strict_body.py`; **29 fail on 0.5.253** (all 9 coordinator refusals; 20 because the rule didn't exist yet; the 6 "still works" tests pass on both). One older test now expects 400 instead of 422 for a bare `NaN` body (its point, "never a crash", still holds). 9 deliberate breaks of the fix (check off, check inverted, repeats kept silently, NaN let through, key printed raw, key not cut, body decoded differently from FastAPI, non-JSON called "not strict", the repeat raised as a plain error): **9 of 9 caught**. Real uvicorn server: normal job 200; `payload` twice, `p\u0061yload` and `NaN` all 400 with the new message.
+- Full test suite (Python 3.13, 4 in parallel): **6,864 passed, 39 skipped, 0 failed**.
+- Not checked (honest limits): a reverse proxy in front of uvicorn (none is set up yet). Nothing here touches a GPU, the T4 or the RX 470s; no site files changed.
+
+### What you learned
+1. **JSON lets you write the same key twice, and readers disagree on what it means.** Python keeps the last copy, others keep the first. If two programs in a chain read the same message differently, one of them can be fooled; the fix is to refuse the ambiguous message instead of guessing.
+2. **"Be strict in what you accept" works best at the front door.** The check runs before any route, so no job, rig, code or pause is ever made from an ambiguous body, and every route is covered at once, including ones added later.
+3. **A deliberate break is how you test the test.** Each of the 9 small sabotages of the fix made at least one test fail. If one had passed, it would have shown a gap in the tests, not in the code.
