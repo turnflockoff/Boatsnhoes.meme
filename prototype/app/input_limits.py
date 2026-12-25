@@ -14,6 +14,9 @@ This module adds three small guards:
                       the Content-Length header says so (nothing is read) and when a body
                       without a length streams past the limit (reading stops there); then
                       refuses JSON nested deeper than MAX_JSON_DEPTH with 400.
+                      Since 0.5.253 (`utf8-body-v1`) it first refuses, with 400, a body
+                      Python's JSON reader would read as UTF-16 or UTF-32: no client of
+                      ours sends one, and in those encodings the bracket count was fooled.
   json_depth          how deeply brackets nest outside strings, without parsing the JSON.
   validation_error    422 handler that sends back only type, location and message for each
                       problem, never the value that was sent.
@@ -31,7 +34,7 @@ from starlette.requests import Request
 
 # bare-python-v1: the bracket counter lives in a standard-library-only module so file
 # readers can use it on a plain `python3`; re-exported here for existing callers.
-from app.json_limits import MAX_JSON_DEPTH, json_depth  # noqa: F401
+from app.json_limits import MAX_JSON_DEPTH, json_depth, parser_encoding  # noqa: F401
 
 INPUT_LIMITS_VERSION = "input-limits-v1"
 
@@ -86,6 +89,14 @@ class BodyLimit:
                 return
             if not message.get("more_body", False):
                 break
+        encoding = parser_encoding(bytes(body)) if body else "utf-8"
+        if encoding not in ("utf-8", "utf-8-sig"):
+            # `utf8-body-v1`: every client of ours sends UTF-8. Python's JSON reader would
+            # also take UTF-16/32, which hid deep nesting from the guard below and read
+            # the same bytes differently from anything treating them as UTF-8.
+            await _refuse(400, f"request body must be UTF-8 JSON (this one reads as "
+                               f"{encoding})")(scope, receive, send)
+            return
         if body and json_depth(bytes(body)) > self.max_depth:
             await _refuse(400, f"request body is nested too deeply "
                                f"(limit {self.max_depth} levels)")(scope, receive, send)

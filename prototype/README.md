@@ -2016,6 +2016,42 @@ three call sites back to the old limit, the limit set to 200, paths no longer cu
 **5 of 5 caught**. Also looked at: every other `say(str(exc))` in `app/` and the worker; those
 quote the coordinator's text or a short reason and keep the 200 limit. Nothing here touches a GPU.
 
+## Request bodies in UTF-16 or UTF-32 refused (0.5.253, `utf8-body-v1`)
+
+Code audit, hundred-and-forty-sixth pass: **what the coordinator's nesting guard can't read.**
+The guard (`input-limits-v1`, first pass) counts brackets byte by byte and skips everything
+between two `"` bytes. That is right for UTF-8, the only encoding the worker and the tools
+send. But FastAPI hands the body to Python's `json.loads` as bytes, and that also reads UTF-16
+and UTF-32 when the bytes start with their mark or have zero bytes where they put them. In
+those encodings one character can contain a `"` byte: `∀` (U+2200) is `00 22` in UTF-16-LE.
+
+**Found (0.5.252):** this body, about 20 KB in UTF-16, well under the 256 KB limit,
+
+    ["∀", [[[[ ... 10,000 levels ... ]]]], "∀"]
+
+was counted as depth 1 in all six UTF-16/UTF-32 forms, passed the guard, and made the parser
+run out of recursion depth. The coordinator still answered 400, but only because FastAPI turns
+any parsing error into "There was an error parsing the body"; the guard had not done its job.
+And a normal job sent as UTF-16 or UTF-32 was **accepted** (200): the coordinator read those
+bytes one way, anything that treats them as UTF-8 (a log reader, a proxy filter) another.
+
+**Fixed:** the body limit middleware now asks `json.detect_encoding` (the same function
+`json.loads` uses) how the parser would read the body, and refuses anything but UTF-8 with
+`400 request body must be UTF-8 JSON (this one reads as utf-16-le)`. A UTF-8 byte-order mark
+is still accepted (some Windows tools add one; it hides nothing). `json_depth` itself now
+counts brackets in the text the parser will see, so the guard holds for any future caller
+that hands it raw bytes. The worker, `json_file` readers and the hidden-test file loader
+already decoded as UTF-8 before counting, so they were never affected.
+
+**Tests:** `tests/test_utf8_body.py`, 30 tests (the counter in every UTF-16/32 form, the
+coordinator refusing the deep body and a normal job in each, UTF-8 jobs with emoji and
+non-Latin text still accepted, the byte-order mark, deep UTF-8 still refused as nesting, the
+refusal logged and rate-limited without its body). 19 fail on 0.5.252. Six deliberate breaks
+(middleware check off, counter not re-reading, the mark refused, UTF-32 let through, the
+encoding left out of the message, the check moved after the depth count): **6 of 6 caught**.
+Also checked on a real uvicorn server: UTF-8 job 200, UTF-16 and UTF-32-LE jobs 400, the deep
+UTF-16-LE body 400 with the new message. Not checked: other web servers in front of uvicorn.
+
 ## Tests
 
     cd prototype
