@@ -23,7 +23,9 @@ and the rules in `netlify.toml`. This tool checks two things:
   * every page's footer carries the lawyer-approved disclaimer word for word, as written in
     docs/plan/COMPLIANCE-DRAFTS.md, and no stylesheet the page uses hides it
     (`disclaimer-v1`, `disclaimer-v2`, `disclaimer-v3`, `disclaimer-v4`, `disclaimer-v5`,
-    app/disclaimer_check.py), nor paints it too faint to read against what's behind it;
+    `disclaimer-v6`, app/disclaimer_check.py), nor paints it too faint to read against
+    what's behind it, nor makes it too small to read (under 9px once sizes and scales are
+    worked out);
   * every link to another site (`outbound-links-v1`) uses https://, a link opening a new
     tab has rel="noopener" (or "noreferrer"), and a link into this project's GitHub repo
     (`.../blob/main/<file>`, `.../tree/main/<folder>`) names a file or folder that exists

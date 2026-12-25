@@ -1610,6 +1610,49 @@ passing, see-through backgrounds taken as solid, wrong brightness/invert/`color-
 maths, the combination cap ignored, the message naming the wrong line, and more): **22 of 22
 caught**.
 
+## Tiny text doesn't get past it (0.5.243, `disclaimer-v6`)
+
+Code audit, hundred-and-thirty-ninth pass, the gap 0.5.242 wrote down ("tiny text"). On 0.5.242
+only a font size of exactly 0 was caught, and the `font` shorthand wasn't read at all, so even
+`font:0/0 a` (a zero size written the short way) passed. Measured in Chromium on the real
+`mine.html` and `site.css` at 390 and 1440 px (the height of the disclaimer's text lines): 21
+ways left lines 0 to 3.75px high while `site_check static` stayed green, among them
+`font-size:1px`, `font-size:.05em`, `font:1px a`, `transform:scale(.05)`, `scale:.05`,
+`zoom:.05`, `font-size-adjust:.01`, `font-size:.3vw` (1px on a phone), `html{font-size:1px}`
+with `1rem`, and `footer{zoom:.5}` with `scale:.5`. The plain page has 15px lines (12px text).
+
+**Now:** the check works out how big the words come out on screen and fails under **9px**
+(`MIN_TEXT_PX`, the smallest size browsers name, `xx-small`; the site's smallest text is 10px,
+the disclaimer 12px), on both screen widths:
+* font size from the root down: the `font` shorthand's size, absolute units, `em`/`%`/`ex`/`ch`
+  from the parent, `rem` from the root, `vw`/`vh`/container units at 390 and 1440 px, the size
+  keywords (`smaller` divides by 1.2), `calc()`/`min()`/`max()`/`clamp()`, and the browser's own
+  `font-size:smaller` on `<small>`, `<sub>` and `<sup>` (five nested `<small>`s add up to 4.8px;
+  a page rule that surely applies replaces the browser's own);
+* times every `transform` scale (`scale*()`, `matrix()`, `matrix3d()`, the smaller axis), `scale`
+  and `zoom` on the paragraph and above it, and `font-size-adjust`.
+
+    FAIL  disclaimer      mine.html: footer has the approved disclaimer, but a visitor can't see it: too small to read: the text comes out about 3.6px on a 390px-wide screen, needs 9px (font-size:1.2em from `footer p:last-child` in /assets/site.css; font-size:12px from `footer` in /assets/site.css; scale:.5 from `footer p:last-child` in /assets/site.css; zoom:.5 from `footer` in /assets/site.css) (docs/plan/COMPLIANCE-DRAFTS.md, disclaimer-v6)
+
+Matches Chromium where it matters: `zoom:0` counts as 1 and a negative `font-size` is dropped,
+both measured. **That fixed a false alarm v1 to v5 had:** `font-size:-5px` failed CI although
+Chromium ignores it and shows 12px text. A size or scale it can't work out (`round()`, `abs()`)
+counts as too small; every value any matching rule could give counts.
+
+**Not checked:** letters piled on top of each other (`letter-spacing:-1em`), `perspective` with
+`translateZ()`, `mix-blend-mode`, `text-shadow`/`-webkit-text-stroke`, something drawn over the
+words, the visitor's own minimum font size setting, and the older list.
+
+**Tested:** 126 tests in `tests/test_disclaimer_size.py` (every measured case on the real page,
+all 12 real pages, the size, shorthand, scale and `font-size-adjust` maths). All 21 measured
+hiding cases pass on 0.5.242, and its `font-size:-5px` false alarm fails the must-pass list.
+22 deliberate breaks of the fix (floor at 5px, the shorthand ignored, a weight read as a size,
+`smaller` not divided, `em` from the root, ancestors' scales or `zoom` ignored, `zoom:0` counted,
+the larger axis taken, `font-size-adjust` or `<small>` ignored, a page rule never replacing the
+browser's own, unknown sizes passing, `rem` from the parent, only one screen width, and more):
+**22 of 22 caught** (one, the default size when a rule may not apply, only after a test was
+added for it).
+
 
 Code audit, hundred-and-thirty-fourth pass: **every other tool, run the same way.** Last pass
 made five tools run on a bare `python3`. Running all 35 `python -m app.<tool>` commands and

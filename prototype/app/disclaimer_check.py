@@ -99,12 +99,35 @@ text only, so faded but readable text over a contrasting box of its own can fail
 weak text (for example `filter:invert(1)` on the footer's grey, about 3:1) fails because it is
 under the site's own bar.
 
-Not checked: tiny text (`font-size:1px` showed one pixel in Chromium and still passes; only 0
-is caught), `mix-blend-mode` (the footer is its own layer here, so it hid nothing when
+`disclaimer-v6` (0.5.243): v5 only caught a size of exactly 0, and never read the `font`
+shorthand at all, so `font:0/0 a` (a zero size written the short way) passed too. Measured in
+Chromium on the real page at 390 and 1440 px: `font-size:1px`, `font-size:.05em`, `font:1px a`,
+`transform:scale(.05)`, `scale:.05`, `zoom:.05`, `font-size-adjust:.01` and `font-size:.3vw`
+each left the disclaimer's lines 0 to 1px high while CI stayed green. Now:
+  * the font size is worked out the way the browser does, from the root down: the `font`
+    shorthand's size, `px`/`pt`/... , `em`/`%`/`ex`/`ch` from the parent, `rem` from the root,
+    `vw`/`vh`/container units at both page widths, the size keywords (`xx-small` is 9px,
+    `smaller` divides by 1.2), `calc()`/`min()`/`max()`/`clamp()`, and the browser's own
+    `font-size:smaller` on `<small>`, `<sub>` and `<sup>` (nested ones add up; a page rule that
+    surely applies to the element replaces it). A negative size is dropped, as in Chromium
+    (v1 to v5 wrongly counted `font-size:-5px` as hidden);
+  * it is multiplied by every `transform` scale (`scale()`, `scaleX()`, `scaleY()`,
+    `scale3d()`, `matrix()`, `matrix3d()`, the smaller axis), `scale` and `zoom` on the element
+    and above it (`zoom:0` counts as 1, as in Chromium), and by `font-size-adjust` (taken against
+    a typical font's shares: x-height 0.5, cap height 0.7);
+  * the text must come out at least `MIN_TEXT_PX`, 9px, on both screens. Every value any
+    matching rule could give counts (it leans to "hidden"), and the failure names the size,
+    the screen width and each rule. A size or scale it can't work out (`round()`, `abs()`)
+    counts as too small.
+
+Not checked: `mix-blend-mode` (the footer is its own layer here, so it hid nothing when
 measured), `text-shadow` and `-webkit-text-stroke`, a pseudo-element or another box drawn over
-the words, `@property` initial values, the `all` shorthand, `clip: rect()` with `calc()`,
-math functions other than these four (`round()`, `abs()`, `sin()`...), an ancestor that clips a
-box moved only a little, and anything a script does after the page loads.
+the words, letters piled on top of each other (`letter-spacing:-1em`) or stretched apart,
+`perspective` with `translateZ()` (moving the words away from the viewer shrinks them),
+`@property` initial values, the `all` shorthand, `clip: rect()` with `calc()`, math functions
+other than these four (`round()`, `abs()`, `sin()`...), an ancestor that clips a box moved only
+a little, the visitor's own minimum font size setting, and anything a script does after the
+page loads.
 
 Changing the approved words means changing the doc first; the pages then fail until they
 match, which is the point. If the doc isn't in the folder being checked (a test site), the
@@ -123,7 +146,7 @@ from urllib.parse import unquote
 
 from app import css_color
 
-RULE = "disclaimer-v5"
+RULE = "disclaimer-v6"
 DOC = Path("docs") / "plan" / "COMPLIANCE-DRAFTS.md"
 MAX_SHEET_BYTES = 2 * 1024 * 1024
 _SKIP_TAGS = {"script", "style", "template", "noscript"}
@@ -154,7 +177,10 @@ _SIZES = {"width", "height", "max-width", "max-height", "inline-size", "block-si
           "max-inline-size", "max-block-size"}
 _CLIPS = {"overflow", "overflow-x", "overflow-y", "overflow-inline", "overflow-block", "contain"}
 _BOX_PROPS = {"position"} | _OFFSETS | _MARGINS | _SIZES | _CLIPS
-_PROPS = _SUBTREE_PROPS | _INHERITED_PROPS | _BOX_PROPS | _PAINT_PROPS
+# What decides how big the text comes out on screen: read by `_Visibility.text_tiny` (v6).
+# `font` is the shorthand; its size is read as a `font-size` (see `_font_shorthand_size`).
+_TEXT_SIZE_PROPS = {"font", "font-size-adjust", "zoom"}
+_PROPS = _SUBTREE_PROPS | _INHERITED_PROPS | _BOX_PROPS | _PAINT_PROPS | _TEXT_SIZE_PROPS
 
 
 def _kept(prop: str) -> bool:
@@ -837,6 +863,9 @@ def _inherited_verdict(prop: str, value: str) -> str | None:
     if prop == "visibility":
         return "hide" if value in ("hidden", "collapse") else "show"
     if prop == "font-size":
+        plain = _number(value)
+        if plain is not None and plain[0] < 0:
+            return None  # a negative size is invalid: the browser drops it (v6, measured)
         amounts = _amounts(value, px=True)
         if amounts:
             if any(n[0] <= 0 for n in amounts):
@@ -857,6 +886,171 @@ def _inherited_verdict(prop: str, value: str) -> str | None:
         hides = any(n[1] in limits and n[0] <= limits[n[1]] for n in amounts)
         return "hide" if hides else "show"
     return None
+
+
+# ------------------------------------------------------------------ text size (v6)
+
+# Text that comes out smaller than this on screen, in CSS px, is too small to read. It is the
+# smallest size browsers name (`xx-small`); the site's smallest text is 10px and the disclaimer
+# 12px. Measured in Chromium on the real page: `font-size:1px`, `.05em`, `transform:scale(.05)`,
+# `zoom:.05` and `font-size-adjust:.01` each leave lines 0 to 1px high.
+MIN_TEXT_PX = 9.0
+_MEDIUM_PX = 16.0
+_ABS_SIZE_PX = {"xx-small": 9.0, "x-small": 10.0, "small": 13.0, "medium": 16.0, "large": 18.0,
+                "x-large": 24.0, "xx-large": 32.0, "xxx-large": 48.0}
+# `font: caption` and friends take the system's UI font; Chromium on Linux gave 16px. 13px is
+# what other systems use, the smaller guess.
+_SYSTEM_FONTS = {"caption", "icon", "menu", "message-box", "small-caption", "status-bar"}
+_SYSTEM_FONT_PX = "13px"
+# Elements the browser's own style sheet gives `font-size: smaller`: nested ones add up.
+_UA_SMALLER = {"small", "sub", "sup"}
+_UA_WHERE = "the browser's own style for"
+# Font-relative units as a share of the font size (typical fonts; the check is approximate).
+_FONT_UNIT_SHARE = {"em": 1.0, "ex": 0.5, "ch": 0.5, "cap": 0.7, "ic": 1.0, "lh": 1.2}
+# `font-size-adjust` sets one of the font's measurements to this share of the font size; a
+# typical font's own share, so the glyphs scale by (value / share).
+_ADJUST_SHARE = {"ex-height": 0.5, "cap-height": 0.7, "ch-width": 0.5, "ic-width": 1.0,
+                 "ic-height": 1.0}
+_ANGLE_UNITS = {"deg", "grad", "rad", "turn"}
+_DROPPED = "dropped"   # a value the browser throws away: it changes nothing
+_UNKNOWN = "unknown"   # a value this check can't work out: it counts as too small
+
+
+def _font_shorthand_size(value: str) -> str | None:
+    """The font-size a `font` shorthand sets, or None if the browser would drop it.
+
+    `font: [style] [variant] [weight] [stretch] <size>[/<line-height>] <family>`: the size is the
+    first part that is a length, a percentage, a size keyword or a calc(); a bare number is a
+    weight (`700`), except `0`."""
+    v = value.strip()
+    if v in ("inherit", "unset", "initial", "revert", "revert-layer"):
+        return v
+    if v in _SYSTEM_FONTS:
+        return _SYSTEM_FONT_PX
+    for token in _split_top(v, " "):
+        token = token.strip()
+        if token == "/":
+            continue
+        head = (_split_top(token, "/") or [""])[0].strip()
+        if head in _ABS_SIZE_PX or head in ("smaller", "larger", "math"):
+            return head
+        n = _number(head)
+        if n is not None:
+            if n[1] in _ANGLE_UNITS or (n[1] == "" and n[0] != 0):
+                continue  # `oblique 10deg`, a weight
+            return head
+        if re.fullmatch(r"([a-z-]+)\(.*\)", head, re.S) and head.split("(")[0] in _MATH_FUNCS:
+            return head
+        if token.startswith(("'", '"')):
+            return None  # reached the family without a size
+    return None
+
+
+def _font_size_px(value: str, parent: float, root: float, viewport: tuple[int, int]):
+    """The px size `font-size: value` gives, from the parent's and the root's size; or
+    `_DROPPED` (the browser ignores it) or `_UNKNOWN` (this check can't work it out)."""
+    v = value.strip()
+    if v in _ABS_SIZE_PX:
+        return _ABS_SIZE_PX[v]
+    if v == "smaller":
+        return parent / 1.2
+    if v == "larger":
+        return parent * 1.2
+    if v in ("math", "revert", "revert-layer"):
+        return parent  # no default size for footer text: it takes the parent's
+    if v == "initial":
+        return _MEDIUM_PX
+    n = _number(v)
+    if n is not None and n[1] == "" and n[0] != 0:
+        return _DROPPED  # a bare number is not a size
+    if n is None and not re.fullmatch(r"([a-z-]+)\(.*\)", v, re.S):
+        return _DROPPED  # an unknown word
+    factors = _factors(*viewport)
+    for unit in ("cqw", "cqi"):
+        factors[unit] = viewport[0] / 100
+    for unit in ("cqh", "cqb"):
+        factors[unit] = viewport[1] / 100
+    factors["cqmin"], factors["cqmax"] = factors["vmin"], factors["vmax"]
+    factors["%"] = parent / 100
+    for unit, share in _FONT_UNIT_SHARE.items():
+        factors[unit] = parent * share
+        factors["r" + unit] = root * share
+    try:
+        px = _math_eval(v, factors)
+    except (_MathError, OverflowError, ValueError, RecursionError):
+        return _UNKNOWN if "(" in v else _DROPPED
+    if px < 0:
+        return _DROPPED if n is not None else 0.0  # calc() clamps; a plain negative is invalid
+    return px
+
+
+def _ratio(arg: str) -> float | None:
+    """A scale factor written as a number or a percentage; None if it can't be read."""
+    amounts = _amounts(arg)
+    if len(amounts) != 1 or amounts[0][1] not in ("", "%"):
+        return None
+    n, unit = amounts[0]
+    return n / 100 if unit == "%" else n
+
+
+def _scale_factor(prop: str, value: str):
+    """How much this `transform`, `scale` or `zoom` shrinks what's inside (the smaller of the
+    two axes, as a positive factor), or `_UNKNOWN`."""
+    v = value.strip()
+    if prop == "zoom":
+        if v in ("normal", "reset", "initial", "unset", "inherit", "revert", "revert-layer"):
+            return 1.0
+        r = _ratio(v)
+        if r is None:
+            return _UNKNOWN if "(" in v else 1.0
+        return 1.0 if r <= 0 else r   # Chromium treats `zoom:0` as 1; a negative is invalid
+    if prop == "scale":
+        parts = _values(v)
+        if v in ("none", "initial", "unset", "inherit", "revert", "revert-layer") or not parts:
+            return 1.0
+        ratios = [_ratio(a) for a in parts[:2]]
+        if any(r is None for r in ratios):
+            return _UNKNOWN
+        return min(abs(r) for r in ratios)
+    sx = sy = 1.0
+    for name, args in _functions(v, "scale[xyz3d]?|scale3d|matrix(?:3d)?"):
+        nums = [_ratio(a) for a in args]
+        if any(n is None for n in nums) or not nums:
+            return _UNKNOWN
+        if name == "matrix" and len(nums) == 6:
+            fx, fy = (nums[0] ** 2 + nums[1] ** 2) ** 0.5, (nums[2] ** 2 + nums[3] ** 2) ** 0.5
+        elif name == "matrix3d" and len(nums) == 16:
+            fx = sum(x * x for x in nums[0:3]) ** 0.5
+            fy = sum(x * x for x in nums[4:7]) ** 0.5
+        elif name == "scale" and len(nums) in (1, 2):
+            fx, fy = nums[0], nums[-1]
+        elif name == "scalex" and len(nums) == 1:
+            fx, fy = nums[0], 1.0
+        elif name == "scaley" and len(nums) == 1:
+            fx, fy = 1.0, nums[0]
+        elif name == "scale3d" and len(nums) == 3:
+            fx, fy = nums[0], nums[1]
+        elif name == "scalez" and len(nums) == 1:
+            fx, fy = 1.0, 1.0
+        else:
+            return _UNKNOWN
+        sx, sy = sx * abs(fx), sy * abs(fy)
+    return min(sx, sy)
+
+
+def _adjust_factor(value: str):
+    """How much `font-size-adjust: value` scales the glyphs (approximate), or `_UNKNOWN`."""
+    parts = _values(value.strip())
+    if not parts or parts[-1] in ("none", "from-font", "initial", "revert", "revert-layer"):
+        return 1.0
+    metric = parts[0] if len(parts) == 2 else "ex-height"
+    if metric not in _ADJUST_SHARE or len(parts) > 2:
+        return 1.0  # invalid: dropped
+    amounts = _amounts(parts[-1])
+    if len(amounts) != 1 or amounts[0][1] != "":
+        return _UNKNOWN if "(" in parts[-1] else 1.0
+    n = amounts[0][0]
+    return 1.0 if n < 0 else n / _ADJUST_SHARE[metric]
 
 
 # ------------------------------------------------------------------ selectors
@@ -1232,6 +1426,8 @@ class _Visibility:
         key = id(el)
         if key not in self._raw:
             found = []
+            if el.tag in _UA_SMALLER:  # the browser's own style sheet shrinks these (v6)
+                found.append(("font-size", "smaller", f"{_UA_WHERE} <{el.tag}>"))
             for selectors, decls, source, text in self.rules:
                 verdict = _any(s.match(el) for s in selectors)
                 if verdict is False:
@@ -1332,6 +1528,12 @@ class _Visibility:
                         continue  # dropped by the browser: hides nothing
                     note = f"written {prop}:{value}" + (f", with {', '.join(notes)}" if notes else "")
                     found.append((prop, v, f"{where} ({note})"))
+            # the `font` shorthand always sets the size too (v6): read it as a font-size
+            for prop, value, where in list(found):
+                if prop == "font":
+                    size = _font_shorthand_size(value)
+                    if size is not None:
+                        found.append(("font-size", size, f"{where} (the size in font:{value})"))
             self._decls[key] = found
         return self._decls[key]
 
@@ -1580,6 +1782,102 @@ class _Visibility:
                 f"{ratio:g}:1, needs {MIN_CONTRAST:g}:1 ({tnote}; on {bnote}{extra})")
 
 
+    # ---------------------------------------------------------- the size floor (v6)
+
+    def _root(self, el: _El) -> _El:
+        while el.parent is not None and el.parent.tag != "#document":
+            el = el.parent
+        return el
+
+    def _font_px(self, el: _El | None, viewport: tuple[int, int]) -> tuple[float, list[str]]:
+        """The smallest font size, in px, any matching rules can give el, with the rules."""
+        if el is None or el.tag == "#document":
+            return _MEDIUM_PX, []
+        key = ("fpx", id(el), viewport)
+        if key in self._cache:
+            return self._cache[key]
+        self._cache[key] = (_MEDIUM_PX, [])  # a guard; finished below
+        best: tuple[float, list[str]] | None = None
+        found, maybe_unset = self._inherited(el, "font-size")
+        # the browser's own style is the weakest: a page rule that surely applies replaces it
+        authored = {id(o) for _v, w, o in found if not w.startswith(_UA_WHERE) and _UNSURE not in w}
+        found = [f for f in found if not (f[1].startswith(_UA_WHERE) and id(f[2]) in authored)]
+        root = self._root(el)
+        for value, where, owner in found:
+            parent_px, parent_notes = self._font_px(owner.parent, viewport)
+            root_px = _MEDIUM_PX if owner is root else self._font_px(root, viewport)[0]
+            px = _font_size_px(value, parent_px, root_px, viewport)
+            note = f"font-size:{value} from {where}"
+            if px == _DROPPED:
+                option = (parent_px, parent_notes)
+            elif px == _UNKNOWN:
+                option = (0.0, [f"{note}: a size this check can't work out"])
+            else:
+                num = _number(value)
+                relative = not (value in _ABS_SIZE_PX or (num is not None and num[1] in _ABS_FONT_UNITS))
+                option = (px, [note, *(parent_notes if relative else [])])
+            if best is None or option[0] < best[0]:
+                best = option
+        if maybe_unset and (best is None or _MEDIUM_PX < best[0]):
+            best = (_MEDIUM_PX, [])
+        self._cache[key] = best or (_MEDIUM_PX, [])
+        return self._cache[key]
+
+    def _shrink(self, el: _El) -> tuple[float, list[str]]:
+        """How much `transform`, `scale`, `zoom` on el and above it, and an inherited
+        `font-size-adjust`, shrink its text: the product of the smallest each may give."""
+        factor, notes = 1.0, []
+        for e in [el, *el.ancestors()]:
+            smallest = (1.0, "")
+            for prop, value, where in self.decls(e):
+                if prop in ("transform", "scale", "zoom"):
+                    f = _scale_factor(prop, value)
+                    if f == _UNKNOWN:
+                        f, why = 0.0, f"{prop}:{value} from {where}: a scale this check can't work out"
+                    else:
+                        why = f"{prop}:{value} from {where}"
+                    if f < smallest[0]:
+                        smallest = (f, why)
+            if smallest[0] < 1.0:
+                factor *= smallest[0]
+                notes.append(smallest[1])
+        found, maybe_unset = self._inherited(el, "font-size-adjust")
+        smallest = (1.0, "")
+        for value, where, _owner in found:
+            f = _adjust_factor(value)
+            if f == _UNKNOWN:
+                f, why = 0.0, f"font-size-adjust:{value} from {where}: a value this check can't work out"
+            else:
+                why = f"font-size-adjust:{value} from {where}"
+            if f < smallest[0]:
+                smallest = (f, why)
+        if smallest[0] < 1.0:
+            factor *= smallest[0]
+            notes.append(smallest[1])
+        return factor, notes
+
+    def text_tiny(self, parent: _El) -> str | None:
+        """Why text directly inside `parent` comes out too small to read, or None: its font
+        size (the `font` shorthand, `em`, `%`, `smaller`, `calc()` and viewport units worked
+        out at both page widths), times every `transform` scale, `scale` and `zoom` on the way
+        up and `font-size-adjust`, under `MIN_TEXT_PX` for any combination the styles allow."""
+        key = ("tiny", id(parent))
+        if key in self._cache:
+            return self._cache[key]
+        factor, shrink_notes = self._shrink(parent)
+        why = None
+        for viewport in _VIEWPORTS:
+            px, notes = self._font_px(parent, viewport)
+            seen = px * factor
+            if seen < MIN_TEXT_PX:
+                rules = [*notes, *shrink_notes] or ["the browser's default size"]
+                why = (f"too small to read: the text comes out about {seen:.2g}px on a "
+                       f"{viewport[0]}px-wide screen, needs {MIN_TEXT_PX:g}px ({'; '.join(rules)})")
+                break
+        self._cache[key] = why
+        return why
+
+
 _BLACK = (0.0, 0.0, 0.0, 1.0)
 _WHITE = (255.0, 255.0, 255.0, 1.0)
 # The text must stand out from what's behind it at least this much: WCAG's level AA for
@@ -1630,7 +1928,7 @@ def _footer_texts(tree: _El, vis: _Visibility | None) -> list[str]:
         for kid in el.kids:
             if isinstance(kid, str):
                 if vis is not None and kid.strip():
-                    why = vis.text_hidden(el) or vis.text_faint(el)
+                    why = vis.text_hidden(el) or vis.text_faint(el) or vis.text_tiny(el)
                     if why:
                         vis.reasons.append(why)
                         vis.reason_texts.append(kid)
