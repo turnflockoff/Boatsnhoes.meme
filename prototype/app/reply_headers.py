@@ -34,12 +34,17 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable, MutableMapping
 from typing import Any
 
+from . import no_framework_pages
+
 RULE = "no-store-v1"
 
 # (name, value) as sent; names lower-case, as ASGI carries them.
+# Since 0.5.268 (`no-framework-pages-v1`) also a Content-Security-Policy that lets a browser
+# load, run, frame or send nothing from a reply, and `Referrer-Policy: no-referrer`.
 HEADERS: tuple[tuple[bytes, bytes], ...] = (
     (b"cache-control", b"no-store"),
     (b"x-content-type-options", b"nosniff"),
+    *no_framework_pages.HEADERS,
 )
 _NAMES = frozenset(name for name, _ in HEADERS)
 

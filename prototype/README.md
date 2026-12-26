@@ -1058,7 +1058,7 @@ Later runs (from `prototype/`, with the venv active) reuse the saved worker key 
 
 If a later run is given a `--coordinator-key` that differs from the pinned one, the worker stops instead of guessing which is right. After a planned key rotation, just leave the option off: the worker follows the signed handover itself.
 
-The API docs at http://127.0.0.1:8000/docs list every route. A program that queues normal work should use its own `SUBMITTER_TOKEN` (it can only queue jobs) and `python -m app.submit send` (see "A submitter tool that queues normal work at random moments" above).
+`python -m app.no_framework_pages` lists every route and who may call it (no server or browser needed). Since 0.5.268 the coordinator serves no `/docs` page (`no-framework-pages-v1`, below). A program that queues normal work should use its own `SUBMITTER_TOKEN` (it can only queue jobs) and `python -m app.submit send` (see "A submitter tool that queues normal work at random moments" above).
 
 ## Pinned dependencies and licenses (`deps-check-v1`, `bnh-deps-check/1`)
 
@@ -2838,6 +2838,57 @@ Honest limits: started with uvicorn's own command instead (no `ws="none"`), WebS
 still go to uvicorn's WebSocket class, are rejected there with 403 and are logged with the
 client's address, like the other limits that command lacks (it warns at start-up). Only the h11
 reader is guarded, as before.
+
+## No pages the coordinator didn't write (0.5.268, `no-framework-pages-v1`)
+
+Code audit, hundred-and-sixty-first pass. The last passes looked at what a client sends; this
+one asks what the coordinator serves that **we never wrote**. FastAPI adds four routes of its
+own unless told not to, and the coordinator never told it: `GET /docs` (Swagger UI, an
+interactive page with a form field for `X-Operator-Token` on every operator route and for a
+rig's `Authorization` key on the worker routes), `GET /docs/oauth2-redirect`, `GET /redoc` and
+`GET /openapi.json` (a map of every route and parameter). This README even sent you to the
+`/docs` page on your own coordinator.
+
+The two pages load their code from outside: `swagger-ui-dist@5` and `redoc@2` from
+cdn.jsdelivr.net (a floating major version, no integrity check), plus Google fonts and an icon
+from fastapi.tiangolo.com, each told the coordinator's address in the `Referer`. That code runs
+**as the coordinator's own page**, so `browser-guard-v1` sees its requests as the coordinator's
+(`Sec-Fetch-Site: same-origin`) and lets them through, and it can read every reply.
+
+Shown on 0.5.267 with a real Chromium against the real `python -m app.serve`, the CDN file
+swapped for a stand-in (what a hijacked package release or CDN would serve):
+
+    what the stand-in did, from /docs                  result on 0.5.267
+    read GET /v1/ledger                                the reply, in full
+    read GET /openapi.json                             all 18 routes and their headers
+    the page sends the operator token ("Try it out")   200, and the stand-in had a copy
+
+Fixed (new `app/no_framework_pages.py`, standard library only):
+
+- The app is built with all four pages switched off, so those paths are a plain **404** like
+  any unknown path. Nothing in the project used them.
+- `ROUTES` lists every route the coordinator serves (18). `create_app` stops with an error if
+  the app has any other route, so a FastAPI upgrade that adds a page, or a new route nobody
+  listed, fails the tests instead of going live.
+- Every reply also carries `Content-Security-Policy: default-src 'none'; frame-ancestors
+  'none'; base-uri 'none'; form-action 'none'` and `Referrer-Policy: no-referrer`, next to
+  `no-store-v1`'s two headers: if a browser ever shows a coordinator reply as a page, it may
+  load, run, frame or send nothing from it.
+- `python -m app.no_framework_pages` prints the route list and who may call each route, with
+  no server, no browser and none of the project's packages. It replaces the docs page.
+
+Same probe after: `/docs`, `/redoc` and `/openapi.json` got 404, the browser asked no outside
+host for anything, and a script added to a coordinator reply shown as a page was blocked.
+
+Tests: 36 in `tests/test_no_framework_pages.py` (one with a real Chromium, skipped where
+Playwright isn't installed, as in CI); **20 fail on 0.5.267** with the new file present but not
+wired in. The 16 that pass on both test the new file on its own, honest use and the route
+table. 10 deliberate breaks of the fix: **10 of 10 caught**.
+
+Honest limits: this covers pages the coordinator serves. A web page elsewhere can still send
+requests to it (that is `browser-guard-v1`), and a program already on the machine can send
+anything. The JSON replies were never run as code by a browser (`nosniff` and a JSON type), so
+the two new headers are a second lock, not the fix.
 
 ## Tests
 

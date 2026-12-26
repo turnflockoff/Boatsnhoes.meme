@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
 from . import (audit_policy, body_framing, browser_guard, client_address, code_files, coordinator_lock,
-               input_limits, key_lock, key_rotation, length_only, model_registry, no_get_body, no_upgrade, observability, owners, plain_head, plain_path, plain_query, plain_type, points,
+               input_limits, key_lock, key_rotation, length_only, model_registry, no_framework_pages, no_get_body, no_upgrade, observability, owners, plain_head, plain_path, plain_query, plain_type, points,
                public_counts,
                rate_limit, reply_headers, review, rewards, schemas, secret_file, slow_client, storage,
                tasks, vouches,
@@ -268,8 +268,11 @@ def create_app(settings: Settings | None = None,
     # `no-get-body-v1`: no trailing-slash redirect. A 307 built from the request's Host (and
     # X-Forwarded-Proto) was followed by `curl -L`, which sent the token again, over http
     # behind an https proxy that sets no X-Forwarded-Proto. A trailing slash is a plain 404.
+    # `no-framework-pages-v1` (app/no_framework_pages.py): none of FastAPI's own pages
+    # (/docs, /redoc, /openapi.json). Swagger UI loaded its code from a CDN into the
+    # coordinator's own origin, past the browser guard, with a form for the operator token.
     app = FastAPI(title="Boats N Hoes Useful-Compute MVP", version="0.5.0", lifespan=lifespan,
-                  redirect_slashes=False)
+                  redirect_slashes=False, **no_framework_pages.OPTIONS)
     app.state.ledger = ledger
     app.state.storage = disk
     app.state.settings = settings
@@ -1672,6 +1675,8 @@ def create_app(settings: Settings | None = None,
     # handler (the framework's own 500 included), says `Cache-Control: no-store`, so a
     # cache in front never keeps an operator's or a rig's reply and hands it to a stranger.
     reply_headers.wrap(app)
+    # `no-framework-pages-v1`: every route is one we listed, or the app doesn't start.
+    no_framework_pages.check(app)
     return app
 
 
