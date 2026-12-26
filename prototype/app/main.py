@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
 from . import (audit_policy, body_framing, browser_guard, client_address, code_files, coordinator_lock,
-               expect_close, input_limits, key_lock, key_rotation, length_only, model_registry, no_framework_pages, no_get_body, no_upgrade, observability, owners, plain_head, plain_path, plain_query, plain_type, points,
+               expect_close, input_limits, key_lock, key_rotation, length_only, model_registry, no_framework_pages, no_get_body, no_upgrade, observability, owners, plain_coding, plain_head, plain_path, plain_query, plain_type, points,
                public_counts,
                rate_limit, reply_headers, review, rewards, schemas, secret_file, slow_client, storage,
                tasks, vouches,
@@ -461,6 +461,21 @@ def create_app(settings: Settings | None = None,
             response = JSONResponse(status_code=415,
                                     content={"detail": f"unsupported media type: {mistyped}"},
                                     headers={"Connection": "close"})
+            response.headers["X-Request-ID"] = request_id
+            access_log.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `plain-coding-v1`: a request that says its body is coded (`Content-Encoding`: gzip,
+        # br, an unknown coding, even `identity`) is refused next, with the connection closed
+        # and the body unread: the coordinator never unpacks a body, a reader in front may.
+        coded = plain_coding.problem(request.scope)
+        if coded is not None:
+            log.warning("body coding refused", extra={"rule": plain_coding.RULE})
+            response = JSONResponse(status_code=415,
+                                    content={"detail": f"unsupported media type: {coded}"},
+                                    headers={"Connection": "close",
+                                             "Accept-Encoding": plain_coding.ACCEPTED})
             response.headers["X-Request-ID"] = request_id
             access_log.info("request", extra=fields | {
                 "status": response.status_code,

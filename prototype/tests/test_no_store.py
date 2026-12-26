@@ -164,6 +164,9 @@ def test_a_rigs_own_replies(tmp_path: Path) -> None:
     ("GET", "/v1/ledger?limit=010", {}, 422),                           # plain-query-v1
     ("POST", "/v1/jobs", {"content": b"{}",
                           "headers": {"Content-Type": "text/plain"}}, 415),  # plain-type-v1
+    ("POST", "/v1/jobs", {"content": b"{}",
+                          "headers": {"Content-Type": "application/json",
+                                      "Content-Encoding": "gzip"}}, 415),  # plain-coding-v1
     ("GET", "/no/such/page", {}, 404),
     ("DELETE", "/v1/ledger", {}, 405),
     ("POST", "/v1/jobs", {"json": {"task_type": "demo:sha256", "payload": "x",

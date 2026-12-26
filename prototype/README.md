@@ -2943,6 +2943,66 @@ on a route that reads its body (the body is read, up to `MAX_BODY_BYTES`, then r
 without asking. A proxy in front that answers `100 Continue` itself and then drops the body is
 outside what the coordinator can see.
 
+## A request body sent as it is, never coded (0.5.270, `plain-coding-v1`)
+
+Code audit, hundred-and-sixty-third pass. `plain-type-v1` (0.5.260) made every body say it is
+plain JSON in one spelling. This pass asks the same of the other header that tells a reader
+*how* to read the body: `Content-Encoding`, which says the bytes are compressed (`gzip`, `br`,
+`deflate`, ...) and have to be unpacked before they mean anything.
+
+Shown on 0.5.269 (FastAPI 0.163.1; `POST /v1/jobs` with a valid submitter token,
+`Content-Type: application/json` and the same plain JSON body each time):
+
+    Content-Encoding                      result on 0.5.269
+    gzip                                  200, job queued
+    br                                    200, job queued
+    deflate                               200, job queued
+    x-evil (a coding nobody knows)        200, job queued
+    gzip, identity                        200, job queued
+    (empty value)                         200, job queued
+    identity                              200, job queued
+    gzip, body really gzip-compressed     400 "There was an error parsing the body"
+
+The coordinator never looks at `Content-Encoding`; it read the raw bytes as JSON whatever the
+header said. A filter or proxy in front that honours the header tries to unzip a body labelled
+`gzip`, fails, and may pass it on unchecked; one that does unzip a really compressed body sees
+valid JSON the coordinator then can't read. Two readers, two different bodies: the same family
+as `plain-type-v1`. RFC 9110 8.4.1 also says a sender shouldn't put `identity` in this header.
+
+Fixed (`plain-coding-v1`, new `app/plain_coding.py`, standard library only). Right after
+`plain-type-v1`, before the browser guard, the rate limiter, any route or token check, a request
+that carries a `Content-Encoding` header at all (any value, with or without a body, two of them
+too) gets `415 unsupported media type: ...` with `Connection: close` and `Accept-Encoding:
+identity` (RFC 9110 15.5.16: a 415 caused by a coding ought to say which codings would be
+accepted; `identity` means none). The body is never read. `/health` is not exempt; a refusal
+uses no rate-limit bucket and never counts as a failed login; the line is still logged.
+`Accept-Encoding` on a request (asking for a compressed *reply*) is a different header and is
+left alone.
+
+Honest use is unchanged: httpx and requests (the worker, the operator tools, `submit`,
+`challenge_pool`, the rehearsal), the test client and the docs' curl lines never send
+`Content-Encoding` on a request; two tests now check that no client of ours sets it and no
+documented curl line sends it.
+
+Tests: 68 in `tests/test_plain_coding.py` (no header is fine; 18 values refused; with or without
+a body; header names in any case; two headers; other headers left alone; a short plain reason;
+through the app: each finding queues nothing, a really compressed body gets a clear 415, the
+connection is closed, `Accept-Encoding: identity` and `Cache-Control: no-store` are on the
+refusal, honest JSON and `json=` still work, asking for a compressed reply is still fine, a GET
+with the header is refused, the operator pause is guarded, refused before the rate limiter, the
+token check and the browser guard, `plain-type-v1`'s reason comes first for a mistyped body,
+logged; our clients and docs; a real uvicorn server with both parsers: the seven findings,
+nothing read after a refusal on a kept-open connection, honest JSON still taken), plus one line in
+`tests/test_no_store.py`. **29 fail on 0.5.269** with the new file present but not wired in.
+Ten deliberate breaks (connection kept open, 400 instead of 415, no `Accept-Encoding`, `identity`
+allowed, only bodies checked, the header name's case, an empty value allowed, only known codings
+refused, the check moved after the browser guard, no reason given): **10 of 10 caught**.
+
+Honest limits: a proxy in front that unzips a body itself and strips the header before passing
+it on is outside what the coordinator can see (it then gets plain JSON, which is fine). Other
+body-describing request headers (`Content-Range`, `Content-MD5`, `Digest`) are still ignored, as
+before; a later pass can ask the same question of them.
+
 ## Tests
 
     cd prototype
