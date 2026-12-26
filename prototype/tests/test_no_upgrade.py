@@ -272,7 +272,8 @@ def test_python_m_app_serve_keeps_upgrades_out_of_the_log(tmp_path: Path) -> Non
             assert time.monotonic() < deadline, log.read_text()
             time.sleep(0.2)
         before = log.stat().st_size
-        query = b"/health?" + b"A" * 8000
+        # Under request-line-v1's 2,048-byte query limit, so no-upgrade-v1 is what answers.
+        query = b"/health?" + b"A" * 2000
         conns = []
         for _ in range(20):  # from one address, cap 4, none read until the end
             conn = connect(port)

@@ -168,7 +168,8 @@ def test_new_results_show_up_on_later_pages(tmp_path: Path) -> None:
     {"after": "nonsense"}, {"after": "123"}, {"after": ":abc"}, {"after": "12:"},
     {"after": "-5:abc"}, {"after": "1e9:abc"}, {"after": "12:a b"}, {"after": "12:ab;--"},
     {"after": "12:" + "a" * 81}, {"after": "9" * 17 + ":abc"},
-    {"after": f"{2 ** 53 + 1}:abc"}, {"after": "12:abc\n"}, {"after": "x" * 5000},
+    {"after": f"{2 ** 53 + 1}:abc"}, {"after": "12:abc\n"},
+    {"after": "x" * 1500},  # a longer query gets 414 first (request-line-v1)
     {"after": "12:аbc"},  # Cyrillic a
 ])
 def test_bad_page_parameters_are_refused_without_echoing_them(tmp_path: Path,

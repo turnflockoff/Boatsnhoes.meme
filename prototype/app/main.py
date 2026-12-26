@@ -22,7 +22,7 @@ from .config import Settings, get_settings
 from . import (audit_policy, body_framing, browser_guard, client_address, code_files, coordinator_lock,
                expect_auth, expect_close, head_too, input_limits, key_lock, key_rotation, length_only, model_registry, no_framework_pages, no_get_body, no_upgrade, observability, owners, plain_coding, plain_head, plain_path, plain_query, plain_type, points,
                public_counts,
-               rate_limit, reply_headers, review, rewards, schemas, secret_file, slow_client, storage,
+               rate_limit, reply_headers, request_line, review, rewards, schemas, secret_file, slow_client, storage,
                tasks, vouches,
                whole_body, workers)
 from .ledger import (MAX_JOB_EVENTS, MAX_PAGE, PAUSE_VERSION, PUBLIC_EVENTS_RULE,
@@ -342,8 +342,11 @@ def create_app(settings: Settings | None = None,
         to the coordinator's log line."""
         request_id = (observability.safe_request_id(request.headers.get("x-request-id"))
                       or uuid.uuid4().hex)
-        fields = {"request_id": request_id, "method": request.method,
-                  "path": request.url.path}
+        # `request-line-v1`: an unknown method or an overlong path is logged cut short, so
+        # no request can make the log line longer than a few hundred bytes.
+        fields = {"request_id": request_id,
+                  "method": request_line.logged_method(request.method),
+                  "path": request_line.logged_path(request.url.path)}
         started = time.perf_counter()
         # `one-frame-v1`: a body whose length is given two ways (Content-Length and
         # Transfer-Encoding, or a coding we don't apply) is refused first, before it is
@@ -385,6 +388,24 @@ def create_app(settings: Settings | None = None,
             status, why = head
             log.warning("ambiguous request head refused", extra={"rule": plain_head.RULE})
             prefix = "http version not supported" if status == 505 else "ambiguous request"
+            response = JSONResponse(status_code=status,
+                                    content={"detail": f"{prefix}: {why}"},
+                                    headers={"Connection": "close"})
+            response.headers["X-Request-ID"] = request_id
+            access_log.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `request-line-v1`: a method that isn't one of the standard nine in capitals (`get`,
+        # `FOO`, 14,000 `X`s) gets 501, and a path over 256 bytes or a query over 2,048 gets
+        # 414, next, with the connection closed, before it is counted or any token is looked
+        # at: no client of ours sends either, and both used to be written whole to the log.
+        line = request_line.problem(request.scope)
+        if line is not None:
+            status, why = line
+            log.warning("request line refused", extra={"rule": request_line.RULE,
+                                                       "status": status})
+            prefix = "not implemented" if status == 501 else "uri too long"
             response = JSONResponse(status_code=status,
                                     content={"detail": f"{prefix}: {why}"},
                                     headers={"Connection": "close"})

@@ -3199,6 +3199,52 @@ how a server answers can still give it away, so keeping the locked packages up t
 weekly vulnerability check) is what really counts. A proxy in front may add its own `Server`
 line; that's outside what the coordinator can see.
 
+## A request line the coordinator knows, short enough to log (0.5.275, `request-line-v1`)
+
+Code audit, hundred-and-sixty-eighth pass. The last passes asked what the coordinator reads
+and what each reply says about it; this one asks what a stranger's request can make the
+coordinator *write*. Every request, refused or not, gets one line in the access log
+(`bnh.access`) with its method and path. Shown on 0.5.274 with the real `python -m app.serve`
+and raw sockets, no token:
+
+* a request whose method was 14,000 `X`s got 405 and a **14,212-byte** log line (uvicorn's
+  h11 reader takes any "token" characters as a method, up to its 16 KB head limit);
+* `GET /aaaa...` with 14,000 letters (all characters a path may hold) got 404 and a
+  14,209-byte line. The longest path the coordinator serves is under 100 bytes;
+* `get /health` (methods are case-sensitive, RFC 9110 9.1) and made-up methods like `FOO`
+  got 405 with `Allow: GET, HEAD`, as if the coordinator knew them.
+
+An honest log line is about 215 bytes, so each such request wrote what 65 honest ones do,
+and all of it before the rate limiter, which never counts these early refusals: a few
+thousand a minute fill the disk the ledger lives on.
+
+Fixed (`request-line-v1`, new `app/request_line.py`, standard library only), checked right
+after `plain-head-v1`, before the browser guard, the rate limiter, any route or token check,
+with the connection closed:
+
+* a method that isn't one of the nine standard ones written in capitals (GET, HEAD, POST,
+  PUT, DELETE, CONNECT, OPTIONS, TRACE, PATCH) gets **501 Not Implemented** (RFC 9110
+  15.6.2). PUT, DELETE, OPTIONS, TRACE, PATCH and CONNECT still get 405 with `Allow`;
+* a path over 256 bytes or a query string over 2,048 bytes gets **414 URI Too Long**. The
+  worker's longest request (an 80-character id and 16 model hashes in `pins`) is about
+  1,200 bytes of query;
+* the access log shows at most 60 characters of a method it doesn't know or a path over 256
+  bytes, cut with "..." and the full length. This holds for every log line, the other
+  guards' refusals included.
+
+    python -m app.request_line      # prints the known methods and the limits
+
+Tests: 55 in `tests/test_request_line.py` (the rule on its own; the worker's real next-job
+request fits well inside; through the app; raw sockets on `python -m app.serve`'s guarded h11,
+plain h11 and httptools; the real command end to end, where no log line is longer than 600
+bytes). 22 fail on 0.5.274; 10 deliberate breaks of the fix, 10 caught.
+
+Honest limits: under uvicorn's httptools reader, methods httptools doesn't know (`get`,
+`FOO`) get httptools' own 400 before the coordinator sees them (the tests record this); the
+Quick start uses h11. A proxy in front keeps its own logs and limits. The rate limiter still
+doesn't count early refusals, so the log still grows by one short line per refused request;
+keep the log on a disk with room, or rotate it.
+
 ## Tests
 
     cd prototype
