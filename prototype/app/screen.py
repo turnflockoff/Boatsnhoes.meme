@@ -22,6 +22,13 @@ MAX_SAY_CHARS = 200
 # Longest line a text view prints (`say_lines`). Views cut long fields themselves; this is
 # only a backstop.
 MAX_SCREEN_LINE_CHARS = 4000
+# `own-message-v1` (0.5.252): longest message *of the tools' own making* printed in one go,
+# such as a refusal that names a local file and the command that fixes it. Every part that
+# came from outside (a path, a setting's value) is already cut on its own (paths at 160), so
+# this only has to keep the fix whole. Before 0.5.252 these went through the 200-character
+# limit meant for the coordinator's text, and with the default card lock folder in a home
+# folder of 30 or more characters the `chmod` command at the end was cut mid-path.
+MAX_OWN_MESSAGE_CHARS = 1000
 
 
 def say(value: Any, limit: int = MAX_SAY_CHARS) -> str:

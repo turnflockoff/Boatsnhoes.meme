@@ -88,10 +88,11 @@ from typing import Any
 
 import httpx
 
-from app import code_files, durable, pool_lock, secret_file, tasks
+from app import code_files, durable, json_file, pool_lock, secret_file, tasks
+from app.input_limits import MAX_JSON_DEPTH, json_depth
 from app.operator_client import OperatorClient, ReplyRefused, check_operator_url
 from app.security import sha256_text
-from app.worker_guard import JOB_ID_PATTERN, say
+from app.worker_guard import JOB_ID_PATTERN, finite_float, say
 
 POOL_FORMAT = "bnh-test-pool/1"
 POOL_POLICY = "test-pool-v1"
@@ -101,6 +102,11 @@ OWNER_LABEL = re.compile(r"[A-Za-z0-9._-]{1,64}")
 # Same limits as ChallengeCreate in app/models.py, so `add` refuses what the coordinator would.
 MAX_PAYLOAD = 4096
 MAX_EXPECTED = 8192
+# `test-file-v1` (0.5.225, code audit hundred-and-twenty-ninth pass): how `add --file` reads
+# the file of new tests (see `read_jsonl`). A test is at most ~12 KB of text, ~75 KB with
+# every character written as a \u escape; 64 MiB is several hundred of the largest ones.
+TEST_FILE_RULE = "test-file-v1"
+MAX_TEST_FILE_BYTES = 64 * 1024 * 1024
 MAX_ISSUE = 50
 LEADS_POLICY = "lead-tests-v1"
 # `lead-owner-v1` (0.5.95): issue-leads aims at a lead's owner when they run other cards.
@@ -149,9 +155,15 @@ def load_pool(path: Path) -> dict[str, Any]:
         raise PoolError(f"{path} can be read by other users; it holds hidden-test answers. "
                         f"Run `chmod 600 {path}` and check nobody copied it")
     try:
-        pool = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raw = path.read_bytes()
+    except OSError as exc:
         raise PoolError(f"{path} isn't a readable pool file ({exc.__class__.__name__})") from None
+    try:
+        # `test-file-v1`: also no traceback for a 4,300-digit number or deep nesting, and a
+        # key written twice (a hand edit) is refused instead of quietly read as the last one.
+        pool = json_file.parse(raw, f"{path}")
+    except json_file.UnsafeJSONError as exc:
+        raise PoolError(f"{path} isn't a readable pool file: {exc}") from None
     if not isinstance(pool, dict) or pool.get("format") != POOL_FORMAT \
             or not isinstance(pool.get("entries"), list) or not isinstance(pool.get("used"), list):
         raise PoolError(f"{path} isn't a {POOL_FORMAT} pool file")
@@ -292,6 +304,9 @@ def add_tests(pool: dict[str, Any], items: Iterable[tuple[str, Any]], source: st
     seen = known_inputs(pool)
     added, skipped = 0, []
     for label, item in items:
+        if isinstance(item, BadLine):
+            skipped.append(f"{label}: {item.reason}")
+            continue
         if not isinstance(item, dict):
             skipped.append(f"{label}: not a JSON object")
             continue
@@ -330,15 +345,83 @@ def add_tests(pool: dict[str, Any], items: Iterable[tuple[str, Any]], source: st
     return added, skipped
 
 
+class BadLine:
+    """A line of the tests file that isn't one plain JSON object. `reason` says why without
+    repeating the line, which may hold an answer."""
+
+    __slots__ = ("reason",)
+
+    def __init__(self, reason: str) -> None:
+        self.reason = reason
+
+
+def _parse_line(line: bytes) -> Any:
+    """One line as JSON, or a BadLine saying why not (`test-file-v1`)."""
+    try:
+        text = line.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        return BadLine(f"not UTF-8 text (byte {exc.start + 1} of the line); save the file "
+                       "as UTF-8")
+    if json_depth(line) > MAX_JSON_DEPTH:
+        return BadLine(f"nested deeper than {MAX_JSON_DEPTH} levels")
+    try:
+        return json.loads(text, parse_constant=json_file._no_constants,
+                          parse_float=finite_float,
+                          object_pairs_hook=json_file._no_duplicate_keys)
+    except RecursionError:
+        return BadLine("nested too deeply")
+    except json.JSONDecodeError as exc:
+        return BadLine(f"broken JSON at column {exc.colno} ({exc.msg})")
+    except ValueError as exc:
+        reason = str(exc)
+        if "appears twice" in reason:
+            # Python keeps the last copy, other readers the first: say which to fix.
+            return BadLine(f"{reason}; keep only the one you mean")
+        if "integer string conversion" in reason:
+            return BadLine("a number with 4,300 or more digits")
+        return BadLine(f"not plain JSON ({say(reason, 80)})")
+
+
 def read_jsonl(path: Path) -> list[tuple[str, Any]]:
+    """The tests file for `add`: one JSON object per line, as (label, item) pairs. A line
+    that isn't one plain JSON object becomes a BadLine, so `add` skips it and says why.
+
+    `test-file-v1` (0.5.225, code audit hundred-and-twenty-ninth pass). This file is where
+    the answers of hidden tests come from, and an answer stored wrong marks honest rigs as
+    cheaters. Before, it was `read_text().splitlines()` and a plain `json.loads` per line:
+
+      * a key written twice (`"expected_result": "old answer", ..., "expected_result":
+        "new answer"`) was quietly stored as the last one. An `llm:generate` answer passes
+        its verifier whatever it says, so nothing caught it;
+      * `splitlines()` also splits at U+2028, U+2029, U+0085 and a few other characters
+        that JSON allows inside text, and that `json.dumps(ensure_ascii=False)`, `jq` and
+        JavaScript write as they are. A prompt pasted from a web page with one of them was
+        cut into two halves, both skipped as "not a JSON object", and the line numbers after
+        it no longer matched the file;
+      * a file that isn't UTF-8 (saved as Latin-1 or Windows-1252), a number with 4,300+
+        digits or a line nested thousands deep ended `add` with a traceback;
+      * a file saved with a byte-order mark (old Windows Notepad) lost its first test as
+        "not a JSON object", and so did every line with a typo, with no hint where;
+      * a named pipe was called a file that "doesn't exist", and the file had no size limit.
+
+    Now: a regular file of at most MAX_TEST_FILE_BYTES, read once; split only at newlines
+    (a `\r` before one is dropped); a leading byte-order mark is ignored; and each line is
+    parsed with the same rules as `json_file` (no key twice, no NaN/Infinity, no number
+    that turns into infinity or has 4,300+ digits, at most MAX_JSON_DEPTH levels deep). A
+    line that breaks a rule is skipped with the reason (and the column, for a typo)."""
+    try:
+        raw = json_file.read_bytes(path, "tests file", max_bytes=MAX_TEST_FILE_BYTES)
+    except FileNotFoundError:
+        raise PoolError(f"{say(str(path), 200)} doesn't exist") from None
+    except json_file.UnsafeJSONError as exc:
+        raise PoolError(str(exc)) from None
+    raw = raw.removeprefix(b"\xef\xbb\xbf")
     items: list[tuple[str, Any]] = []
-    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+    for number, line in enumerate(raw.split(b"\n"), start=1):
+        line = line.removesuffix(b"\r")
         if not line.strip():
             continue
-        try:
-            items.append((f"line {number}", json.loads(line)))
-        except json.JSONDecodeError:
-            items.append((f"line {number}", None))
+        items.append((f"line {number}", _parse_line(line)))
     return items
 
 
@@ -1173,8 +1256,6 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command in ("add", "make-demo"):
             if args.command == "add":
-                if not args.file.is_file():
-                    raise PoolError(f"{args.file} doesn't exist")
                 items, source = read_jsonl(args.file), f"file:{args.file.name}"
             else:
                 if not 1 <= args.count <= 1000:

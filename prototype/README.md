@@ -349,7 +349,7 @@ Tested in software only. First pass of the "code audit" item: every API route wa
 - **The fuzz** (`tests/test_input_limits.py`): every API route, with valid operator, submitter and worker credentials, gets odd path segments, odd query values, 11 broken bodies and 19 hostile values in each field of a valid example (about 1,000 requests). A request may be refused, never crash (`5xx`) or show a stack trace. A new route or request type without an example makes the test fail, so it stays complete.
 - 38 new tests (1,063 in total). Each fix was switched off once on purpose (13 changes); all were caught, two only after a sharper test was added (see BUILD-LOG 0.5.52).
 
-**Limits:** this checks crashes and resource use from single requests, not slow-sending clients (that's the web server's job: run uvicorn with `--timeout-keep-alive` and behind a proxy with its own limits) and not a flood from many addresses (threat model #17). A fuzz finds what it tries; it is not a full audit.
+**Limits:** this checks crashes and resource use from single requests, not slow-sending or slow-reading clients (since 0.5.265 and 0.5.266 `python -m app.serve` cuts those off, see `slow-client-v1` and `slow-reader-v1`) and not a flood from many addresses (threat model #17). A fuzz finds what it tries; it is not a full audit.
 
 ## Implemented: worker-side guards against a hostile coordinator (0.5.53, `worker-input-v1`)
 
@@ -357,7 +357,7 @@ Tested in software only. Second pass of the "code audit" item, the other side of
 
 - **Size:** a reply over `MAX_RESPONSE_BYTES` (8 MiB; the biggest honest reply, a job at the coordinator's highest body setting, is about 4 MiB) is refused before reading if it says its size, otherwise the moment it passes the limit.
 - **No compressed replies:** the worker asks for `Accept-Encoding: identity` and refuses any `Content-Encoding`, because 50 KB of gzip can unpack to 50 MB (or 1 MB to 1 GB).
-- **Time:** the whole reply must arrive within 60 s. httpx's own timeout is per read, so a server sending one byte every few seconds could otherwise hold the worker for ever.
+- **Time:** the whole reply must arrive within 60 s. httpx's own timeout is per read, so a server sending one byte every few seconds could otherwise hold the worker for ever. *(Until 0.5.221 this only covered the body: connecting and waiting for the headers had no deadline. Fixed by `reply-deadline-v1`, see the next section.)*
 - **JSON:** nesting deeper than 32, `NaN`/`Infinity`, numbers over 4,300 digits, invalid UTF-8 or anything not a JSON object on a `2xx` is a plain refusal. An error reply with a junk body is just an error.
 - **Printing:** every piece of text from the coordinator goes through `say()`: control characters (`ESC` starts colour, cursor, screen-clear and window-title codes), invisible and right-to-left marks and line breaks become `?`, cut to 200 characters.
 - **Shapes:** the worker key must be exactly `bnhw_` + 32-128 URL-safe characters before it is saved (a bad one: nothing saved); a job id must be 1-80 of `A-Z a-z 0-9 _ -` before it goes into the submit URL, even on a correctly signed job; `expires_at` must be a whole number; `check_manifest` raises `ManifestError`, never a crash, for any malformed job.
@@ -365,6 +365,25 @@ Tested in software only. Second pass of the "code audit" item, the other side of
 - **Back-off:** after a refused job the worker waits 5, 10, 20, 40, then 60 s each time (reset after a job runs), so a broken or hostile coordinator can't make it spin.
 - **Tests** (`tests/test_worker_guard.py`, 103): 16 hostile replies (HTML, 200,000 `[`, `NaN`, 6,000 digits, bad bytes, lists, terminal codes in every field, wrong types, 12.5 MB without a size, gzip, `403`/`500`/`422`/`503` with terminal codes) against each worker step (pinning the coordinator key, enrolling, claiming); every field of a signed job replaced with 15 hostile values; must stop cleanly or carry on, never crash, never print a control character, never pin, save or run anything hostile. Also checked against a real hostile HTTP server on a socket: an endless body was cut at 8 MiB, a declared 5 GiB body refused before reading, a gzip bomb refused, a one-byte-every-0.5 s drip given up at the deadline.
 - 21 deliberate breakages of the guards; 20 caught. The one that slipped past is printing the submit reply without `say()`: Python already escapes control characters when it prints a whole dict, so it's a second layer there (see BUILD-LOG 0.5.53).
+
+## Implemented: the reply deadline covers connecting and the headers too (0.5.221, `reply-deadline-v1`)
+
+Tested in software only (real sockets on 127.0.0.1). Code audit, hundred-and-twenty-fifth pass: after `fetch-deadline-v1` (site checker, 0.5.218) and `pypi-fetch-v1` (vulnerability check, 0.5.220), every other place that waits for a web reply was checked for the same "timeout is per read, not per reply" mistake. Three had it:
+
+- **The worker** (`worker_guard.request_json`) promised a whole reply within 60 s but only looked at the clock while reading the *body*. Waiting for the *headers* had no deadline. **Shown on 0.5.220:** headers sent one byte every 0.2 s held a request with a 1 s deadline for 8 s, until the test server gave up. With the worker's real settings (10 s per read, 60 s deadline), one header byte every 9 s could hold a worker for about 40 hours (h11 accepts 16 KiB of unfinished headers): no jobs taken, nothing printed. A coordinator, a stalled proxy or anyone in the middle of the connection could do it.
+- **The operator tools** (`OperatorClient`: `challenge_pool`, `submit`, `rehearsal`) share that reader, so the same.
+- **The model download** (60 s per read, 3600 s deadline) had the header gap too, and only looked at the clock after each whole 1 MiB block, so a body dripping one byte every 59 s also slipped past its deadline.
+
+Now (`app/http_deadline.py`): `guard(client)` wraps httpx's network layer for every transport the client has (its own and any proxy one from the environment), and `within(seconds)` sets the deadline for the requests inside it. Every connect, TLS handshake, read and write then waits at most the time left, and kept-alive (reused) connections are covered too, because the limit sits on the connection itself. Outside `within`, nothing changes.
+
+- Worker: no headers in time is "no reply from the coordinator within 60 s", treated like any unreachable coordinator (it backs off and asks again). A body that is too slow is still "reply too slow (over 60 s)" and stops the worker, as before.
+- Operator tools: running out raises httpx's own timeout error, which the tools already treat as lost contact.
+- Model download: "download took longer than N seconds; stopped (use --deadline-minutes for a slow connection)", with nothing left behind.
+- If a future httpx or httpcore release no longer looks the way the wrapper expects, the worker stops with one line (`Stopped: ... reply-deadline-v1 ...`) rather than run without the deadline.
+
+**Tests:** `tests/test_reply_deadline.py` (26): dripping headers, dripping body, a server that never answers, a connect that never completes (full listen queue), a TLS handshake that never comes, dripping headers over TLS, a reused connection, an honest slow-ish reply, three replies on one connection each getting their own deadline, the operator client, the model download (headers and body over TLS, an honest download, nothing left behind), proxies from the environment, refusing an unexpected httpx layout. **10 fail (or hang) on 0.5.220.** Deliberate breaks of the fix: see BUILD-LOG 0.5.221.
+
+**Limits:** the DNS lookup before connecting follows the system's own limits, as in the site checker. A request body is sent in one write; the worker's are small (a result), so this can't be drip-read for long.
 
 **Limits:** it protects the worker from replies, not from a coordinator that signs bad jobs with the real key (the coordinator is trusted; signature, pin and hash checks are unchanged). A server that dribbles its *headers* slowly is only bounded by httpx's per-read timeout. Plain http to this machine is still allowed, so anything else on that machine can read the key. Only `demo_worker.py` uses these guards; other tools that talk to the coordinator (`rehearsal`, `challenge_pool`) are run by the operator against their own coordinator.
 
@@ -957,7 +976,7 @@ Tested in software only; no model has been downloaded for real. Seventh pass of 
 
 ## Implemented: checking a release folder for planted code (0.5.57, `release-folder-v1`)
 
-Tested in software only. Sixth pass of the "code audit" item. The Stay Safe page tells people to run `python -m app.release verify release.json --signers signers.json --root .` on a download before running it, so the folder it checks is something a stranger handed over. Python runs more than `.py` files, and `verify` only looked for extra `.py`/`.pth` files and skipped `__pycache__`. Three planted files passed `verify` (it printed OK) and then **ran their code** when the worker started (`python demo_worker.py`):
+Tested in software only. Sixth pass of the "code audit" item. The Stay Safe page told people (until 0.5.235, see `signers-place-v1`) to run `app.release verify` with `--root .` on a download before running it, so the folder it checks is something a stranger handed over. Python runs more than `.py` files, and `verify` only looked for extra `.py`/`.pth` files and skipped `__pycache__`. Three planted files passed `verify` (it printed OK) and then **ran their code** when the worker started (`python demo_worker.py`):
 
 - **A sourceless `json.pyc` next to the code.** `python -m` puts the folder first on Python's search path, so a compiled `json.pyc` (or `hashlib.so`, or a `json/` folder holding only `__init__.pyc`) is imported instead of the standard library's `json`. `.pyc` files were skipped and `.so` files counted as harmless "extra files".
 - **A `__pycache__/worker.cpython-313.pyc` with other code inside.** Python trusts a cache file whose header carries the source's modification time and size, and runs it *instead of* the source. A download can set any time it likes. The signed, unchanged `worker.py` checked out fine; the cache beside it ran.
@@ -1012,9 +1031,9 @@ Terminal 1, the coordinator (from the repository folder):
     install -m 600 .env.example .env   # a copy only you can read (env-file-v1)
     echo "OPERATOR_TOKEN=$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" >> .env
     python -m app.signing   # creates the signing key; note the public_key line it prints
-    uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers
+    python -m app.serve --host 127.0.0.1 --port 8000
 
-The `echo` line makes a fresh random operator token and saves it in `.env` without showing it. Without a token nobody can queue jobs (`403`). `.env` is in `.gitignore`: never commit it or paste the token anywhere. `install -m 600` is `cp` plus "only you can read or change it": since 0.5.136 the coordinator and the worker refuse to start when other accounts on the machine can read a `.env` holding a token or code, can change it, or put it there (see `env-file-v1` below).
+`python -m app.serve` (since 0.5.265, `slow-client-v1`) runs uvicorn the way the old command did, `uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers --http h11`, and adds what that command can't: a connection that doesn't send one whole request within 30 s is closed (`408`), and one address can hold at most 32 connections open at once (512 in all). Before, a connection that sent nothing, or one byte every few seconds, stayed open for ever, and about 300 of them from one machine locked everyone out (see `slow-client-v1` below). The old command still works, with a warning in the log and in operator health. Both use uvicorn's h11 request reader: the other one (httptools) drops an `http://host` part and a `#` fragment from the request line before the coordinator can check them (`plain-path-v1`, 0.5.257). The `echo` line makes a fresh random operator token and saves it in `.env` without showing it. Without a token nobody can queue jobs (`403`). `.env` is in `.gitignore`: never commit it or paste the token anywhere. `install -m 600` is `cp` plus "only you can read or change it": since 0.5.136 the coordinator and the worker refuse to start when other accounts on the machine can read a `.env` holding a token or code, can change it, or put it there (see `env-file-v1` below).
 
 Terminal 2: queue a demo job, then make a one-time code for the rig and start the worker with it. Put the `public_key` from terminal 1 where it says so:
 
@@ -1039,7 +1058,7 @@ Later runs (from `prototype/`, with the venv active) reuse the saved worker key 
 
 If a later run is given a `--coordinator-key` that differs from the pinned one, the worker stops instead of guessing which is right. After a planned key rotation, just leave the option off: the worker follows the signed handover itself.
 
-The API docs at http://127.0.0.1:8000/docs list every route. A program that queues normal work should use its own `SUBMITTER_TOKEN` (it can only queue jobs) and `python -m app.submit send` (see "A submitter tool that queues normal work at random moments" above).
+`python -m app.no_framework_pages` lists every route and who may call it (no server or browser needed). Since 0.5.268 the coordinator serves no `/docs` page (`no-framework-pages-v1`, below). A program that queues normal work should use its own `SUBMITTER_TOKEN` (it can only queue jobs) and `python -m app.submit send` (see "A submitter tool that queues normal work at random moments" above).
 
 ## Pinned dependencies and licenses (`deps-check-v1`, `bnh-deps-check/1`)
 
@@ -1066,6 +1085,26 @@ A version that was fine when it was locked can later turn out to have a security
 
 On GitHub, the `vuln-check` workflow runs it when the lock or exceptions change, every Monday, and by hand (**Actions > vuln-check > Run workflow**); a failed scheduled run emails the repository owner. It is a separate workflow so a newly published problem doesn't block unrelated pull requests.
 
+### How it asks PyPI (`pypi-fetch-v1`, 0.5.220)
+
+Code audit, hundred-and-twenty-fourth pass. The workflow runs this every Monday with nobody watching, so a slow or strange answer must not hang it or hide a problem. Shown on 0.5.219 with real local servers standing in for PyPI:
+
+- an answer whose headers came one byte every 0.25 s was accepted after 86 s, though the timeout was 20 s (httpx's timeout limits each single read, not the whole answer), and the workflow had no time limit, so GitHub's 6 hours applied;
+- a 298 KB compressed answer was unpacked to 300 MB and parsed (memory 620 MB to 1.4 GB); there was no size limit;
+- an answer nested 100,000 brackets deep crashed the run with a RecursionError, and a record with `"aliases": 5` with a TypeError: a traceback, no report;
+- `"vulnerabilities"` written twice, a real problem first and an empty list second, passed as "no known problems" (Python keeps the last copy), and so did a record without an id (it was skipped);
+- a redirect to another site was followed, and only then refused.
+
+Now:
+
+- every answer must arrive whole within 30 s (connecting, TLS, headers and body), through the site checker's watchdog (`fetch-deadline-v1`); a slow, cut-short or not-HTTP answer is retried once, then that package **fails** as "couldn't check";
+- no compression is asked for, a compressed answer is refused, and at most 8 MiB is read (the biggest real answer seen is 1.2 MB, `tensorflow` 1.0.0 with 758 records; this lock's biggest is 145 KB);
+- redirects are followed only to https on `pypi.org`, at most 3 times; another site is never asked;
+- the answer must be plain JSON (no key written twice, no NaN, at most 32 levels deep), and every record must have PyPI's shape (an id; `aliases` and `fixed_in` lists of text, at most 100; text or null elsewhere; at most 5,000 records). Anything else **fails** as "couldn't check", never passes;
+- all lookups together get 600 s; packages not asked by then fail as not checked. The workflow stops at 20 minutes.
+
+Real run against PyPI on 2026-12-18: 32 of 32 packages checked in 2 s, no known problems. Tests: `tests/test_pypi_fetch.py` (real sockets on 127.0.0.1), plus the fetcher tests in `tests/test_vuln_check.py`. **Limits:** this guards against a broken or slow answer, not a PyPI that lies; DNS lookups follow the system's own limits; and it trusts the machine's normal certificate list (no secret is sent).
+
 First run (2026-11-24) found one: `pytest` 8.4.2, CVE-2025-71176 (a local user on a shared Linux machine could interfere with pytest's temporary folders; fixed in 9.0.3). `pytest` is test-only, but it was raised to 9.2.0 anyway (`requirements.txt` now `pytest>=9.0.3,<10`); all tests pass on it. **Limits:** it only knows problems that have been found and published, so a pass means "nothing known today", not "safe". It checks the Python packages only, not llama.cpp, the GPU driver or the OS.
 
 ## Website checker (`site-check-v1`, `bnh-site-check/1`)
@@ -1085,6 +1124,58 @@ hidden folder answers 404, and the homepage's share image loads. Exit 0 = all go
 something failed, 2 = usage error. On GitHub: **Actions > site-check > Run workflow** runs the
 live check with one click; its JSON report appears on the run's summary page. Tested against a local server and a fake site; not yet run
 against boatsnhoes.meme from here (this sandbox can't reach it).
+
+### Links to other sites (0.5.215, `outbound-links-v1`)
+
+Tested in software only. `static` (so CI, on every push) now also looks at every `<a href>`
+that leaves the site, and fails when:
+
+- it is plain `http://` (visitors would leave over an unencrypted connection);
+- it opens a new tab (`target="_blank"`) without `rel="noopener"` or `"noreferrer"`;
+- it points into this project's GitHub repo (`github.com/turnflockoff/boatsnhoes.meme`, any
+  capitals) at `blob/main/<file>`, `raw/main/<file>` or `tree/main/<folder>` and that file or
+  folder is not in the repo, e.g. a doc was moved or renamed. A link naming another branch
+  is a note (it may break once that branch is deleted); other repos aren't checked.
+
+`live --outbound` asks each other-site address once (plain GET, redirects not followed):
+2xx or a redirect passes, 404/410 fails, anything else (403, 429, 5xx, no answer) is a note,
+because many sites turn robots away. At most 60 addresses per run. The weekly `site-check`
+workflow now runs with `--outbound`. Links a page's script builds while it runs aren't seen.
+
+    python -m app.site_check live --url https://boatsnhoes.meme --outbound
+
+Today's pages link to 8 other addresses, 5 of them into this repo; all pass `static`.
+Not run from here against the real sites (this sandbox can't reach them); the next Monday run
+of the workflow will be the first.
+
+### Whole-answer deadline (0.5.218, `fetch-deadline-v1`)
+
+Code audit, hundred-and-twenty-second pass. `live` talks to the live site and, with
+`--outbound`, to every site the pages link to, none of which this project controls. Shown on
+0.5.217 with a real server on this machine:
+
+- urllib's `timeout` limits **each single read**, not the answer. Headers sent one byte every
+  0.5 s held `fetch_url(..., timeout=2)` for 18.5 s, a dripping body for as long as it dripped.
+  At the real 15 s and 2 MB cap that is hours, and the workflow had no `timeout-minutes`, so
+  GitHub's 6-hour default applied.
+- An answer that isn't HTTP (`HELLO`), with 101 headers, or with a 70,000-byte header line
+  raised `http.client` errors that nothing caught: one odd linked site **crashed the whole run**
+  with a traceback and wrote no report.
+- A body that stopped before its `Content-Length` came back as a normal 200.
+
+Now each request has `WHOLE_ANSWER_SECONDS` (30 s) from connecting to the last byte, plain or
+TLS, handshake included: a timer shuts the socket from outside, which ends whatever read is
+waiting (it keeps a duplicate of the socket, since the TLS wrap detaches the first one). Bad
+answers are one `FetchError` line, a note for an outbound site and a failure for the site
+itself; a 2xx cut short is refused; non-2xx bodies are never read (status and headers decide).
+The outbound pass stops after `OUTBOUND_BUDGET_SECONDS` (600 s) and lists the addresses it
+didn't ask (`not_asked` in the JSON). The workflow job stops at 30 minutes. Still standard
+library only (a test checks), because the workflow installs nothing.
+
+Tests: `tests/test_fetch_deadline.py`, 19 tests with real sockets and a TLS certificate made in
+the test; 16 fail on 0.5.217 (the drip tests never return there). 15 of 15 deliberate breaks
+caught. **Limits:** the name lookup (DNS) happens before the watch starts and follows the
+system's own limits; nothing here was run against the real sites.
 
 ### Netlify form wiring (0.5.111, `netlify-forms-v1`)
 
@@ -1133,6 +1224,45 @@ on the page, such as script-made content, are compared with the page background)
 outline at least 3:1, no `outline: none` without a replacement, and a
 `prefers-reduced-motion` rule whenever anything animates. Colours it can't read are notes.
 
+Scripts (0.5.228, `motion-js-v1`): it also reads each page's local `<script src>` files and
+inline `<script>` blocks. A script that scrolls with `behavior: 'smooth'` (or sets
+`scrollBehavior = 'smooth'`) overrides the stylesheet's reduced-motion rule, so that same
+statement must ask `matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' :
+'smooth'` itself; the answers written the wrong way round fail too. It reads text, one line
+at a time: a check kept in a variable on another line, or a call split over lines, fails
+on purpose (the one-line form always passes). Comment lines are skipped; a script that
+isn't a local file is a note. Before 0.5.228 the GPU page's "Add to the form" button glided
+down the page for visitors who had asked for less motion; `tests/test_motion_js.py` shows
+the fix in Chromium when Playwright is installed (skipped in CI, which has no browser).
+
+Menus (0.5.229, `menu-keys-v1`): a button with `aria-expanded` that a page script opens
+(the script names the button's id, or the id its `aria-controls` points at) fails unless
+some script on the page handles the `'Escape'` key; comments don't count. The subpages
+share `/assets/nav.js`, which closes the menu on Escape (focus back on Menu) and when
+keyboard focus leaves it, and runs the Copy buttons (`copy-buttons-v1`): "Copied ✓" only
+when the text really reached the clipboard, otherwise "Not copied", the text selected on
+the page and a screen-reader announcement. `tests/test_page_controls.py` (Chromium parts
+skipped in CI).
+
+Pastes (0.5.232, `paste-fit-v1`): a `<textarea>` or text, search, url or tel `<input>`
+with `maxlength` fails unless some script on the page listens for `paste`
+(`addEventListener('paste'`; comments don't count). A browser keeps only what fits when
+someone pastes into such a field and drops the rest without a word. `/assets/nav.js`
+handles it: a note under the field says "This field holds up to N characters, so the last
+M you pasted were left out.", a screen reader hears it, and it goes on the next change.
+The GPU page's report field instead drops its `maxlength` once its script runs
+(`paste-limit-v1`), so the whole paste stays and the field's own check says how much has
+to go and blocks sending. `tests/test_paste_fit.py` (Chromium parts skipped in CI).
+
+Meme Lab captions (0.5.230, `text-fit-v1`, in `assets/meme-lab.js`, not a checker rule):
+every word typed is drawn. The Text size slider sets the largest size; a caption only gets
+smaller when it wouldn't fit in 90% of the width and its own 44% of the height (so top and
+bottom never meet); a word too wide for a line first shrinks to 60% of the chosen size and
+only then breaks. The preview's screen-reader label says what is drawn, and the status
+line says once when the text had to get smaller. A slower, older "Your picture" choice can
+no longer replace a newer one. `tests/test_meme_text.py` runs the page's real script under
+Node with a stand-in canvas (CI runs it) and the real page in Chromium (skipped in CI).
+
 The homepage is the owner's approved design, so its findings are **notes**, not failures
 (`--owner-page`, default `index.html`). Exit 0 = no failures, 1 = something failed, 2 =
 usage error. Limits: no real screen reader, no wording checks, and selectors beyond simple
@@ -1166,10 +1296,11 @@ miner here"), or one stolen key is enough to push a bad release. A release only 
 at least `threshold` (minimum 2) **different** people from a pinned signer list have each
 signed it with their own Ed25519 key.
 
+    # once, in prototype/: python3 -m venv .venv && .venv/bin/pip install --require-hashes -r requirements.lock && . .venv/bin/activate
     python -m app.release keygen --out ~/bnh-private/release-signer.key --name alice   # each signer, once
     python -m app.release make --root . --version 0.5.49 --out ../release/release.json  # from a clean checkout
     python -m app.release sign ../release/release.json --key ~/bnh-private/release-signer.key --name alice
-    python -m app.release verify ../release/release.json --signers release-signers.json --root . [--not-older-than 0.5.48] [--json]
+    python -m app.release verify ../release/release.json --signers ../release-signers.json --root . [--not-older-than 0.5.48] [--json]
 
 - `make` lists every file **git tracks** under `--root` with its sha256 and size
   (`bnh-release/1`, sorted, with the source commit) and writes a plain `SHA256SUMS` next to
@@ -1210,6 +1341,1554 @@ signed it with their own Ed25519 key.
 code is safe or that a signer's computer was clean. It checks Python files the worker runs,
 not llama.cpp, model files (those have `model_registry` pins) or the OS. No real signer keys
 exist yet and no release has been signed: choosing the signers is an owner step.
+
+## A download can't vouch for itself (0.5.235, `signers-place-v1`)
+
+Code audit, hundred-and-thirty-second pass: **the Stay Safe page's download check.** Until
+0.5.234 the page said to run `app.release verify release.json --signers signers.json --root .`
+inside the download. Two holes, both shown in `tests/test_signers_place.py`:
+
+1. That runs the **download's own checker**. A two-line fake `app/release.py` that prints
+   "OK: enough different signers signed exactly these files" passed, run the page's way.
+2. The page never said where `signers.json` comes from, so the one in the download was the
+   obvious pick. A fake copy can list its own two keys, sign itself with them, and pass even
+   the real checker.
+
+**Now:** the repo keeps the signer list as `release-signers.json` at its **top level**, outside
+`prototype/`, so `release make --root .` (run in `prototype/`) never puts it in a release.
+`verify` fails when the signer list is inside `--root` or in the manifest's folder ("came with
+the release ... Use release-signers.json from your own copy of the GitHub repo"), judging both
+the path as given and where its links lead, and comparing folders, not text (`prototype-keys/`
+is not inside `prototype/`). When the checker itself runs from inside `--root` it adds a note
+(normal in your own checkout; a nudge for anyone checking a download that way). The report
+gets `place_rule`. The page now says:
+
+    python -m app.release verify <download>/release.json --signers ../release-signers.json --root <download>/prototype
+
+run from `prototype/` in your own clone, never with a checker or signer list from the download.
+
+**Limits:** code can't make a fake checker refuse itself; only running your own copy does that,
+so the page's words carry this part. Your own clone is only as good as where you cloned it
+from (the page names the one GitHub address). No signer keys exist yet and no release has been
+signed. 16 tests (12 fail on 0.5.234); 14 of 14 deliberate breaks caught. Software only.
+
+## The rig tools and the probe run on a plain `python3` (0.5.236, `bare-python-v1`)
+
+Code audit, hundred-and-thirty-third pass: **the first commands on a GPU machine, run the way
+the docs say.** /contribute gives volunteers `python3 -m app.gpu_probe_cli` straight after
+`git clone`, and USER_TODO's Phase 3 steps give the owner `hw_inventory`, `gpu_sensors`,
+`gpu_run` and `phase3_check` on the rig with no venv or `pip install` before them. Tried on
+0.5.235 with Ubuntu 24.04's own Python 3.12 and nothing installed:
+
+| Tool | On 0.5.235 | Why |
+|---|---|---|
+| `gpu_probe_cli`, `hw_inventory`, `gpu_sensors` | worked | standard library only |
+| `gpu_run` | `No module named 'httpx'`, then `'dotenv'` | `card_lock` -> `secret_file` -> `worker_guard` for `say`; `settings_names` for `looks_secret` |
+| `phase3_check` | `No module named 'fastapi'`, then `'httpx'` | `json_file` -> `input_limits` (the web middleware) for the bracket counter; `worker_guard` for `say` |
+
+And on Python 3.8 to 3.10 (Ubuntu 20.04/22.04, Debian 11) `gpu_run` died with a traceback
+about `datetime.UTC`.
+
+**Now:** the bracket counter and `finite_float` live in `app/json_limits.py` (standard library
+only; `input_limits` and `worker_guard` re-export them), `secret_file`, `json_file` and
+`phase3_check` take `say` from `app/screen.py`, and `settings_names` imports python-dotenv only
+inside `check()`, which `gpu_run` never calls. `gpu_run` answers an older Python with one line
+and exit 2: `python3 -m app.gpu_run needs Python 3.11 or newer; this is Python 3.10.20.
+Ubuntu 24.04's python3 is 3.12. Nothing was run.` The probe, `hw_inventory`, `gpu_sensors` and
+`phase3_check` run on 3.8 and newer. USER_TODO, the roadmap and this README write the five as
+`python3 -m`: Ubuntu has no `python` command outside a venv.
+
+**Tests** (`tests/test_bare_python.py`, 28): every module each tool can import, followed through
+the package, has only standard-library imports at module level (python-dotenv inside
+`settings_names.check()` is the one allowed function-level exception); the probe and three rig
+tools still parse as Python 3.8, and so does `gpu_run`, with its check before `datetime.UTC`;
+the check itself is cut from the file and run with a pretend 3.8, 3.10, 3.11 and 3.12; `--help`
+and a real run of all five under `python -S` (no site-packages, like a fresh machine), after
+checking that mode really can't import httpx, FastAPI or python-dotenv; and USER_TODO writes
+them as `python3`. Where other Pythons are installed (not in CI), all five run on each: done here
+on 3.8, 3.9, 3.10, 3.12, 3.13 and 3.14. **17 fail on 0.5.235** (11 of the 22 CI runs). 13 of 13
+deliberate breaks caught here; in CI 11, since two (a 3.11-only call, a 3.9-only string method)
+only show on an older Python.
+
+**Limits:** no GPU, so the real runs record "no cards"; `vulkaninfo` was a stand-in script on
+this machine. The worker and coordinator still need the venv from the Quick start.
+
+## The approved disclaimer on every page (0.5.238, `disclaimer-v1`)
+
+The owner's lawyer approved one disclaimer on 2026-12-18, and the docs said it was "in every
+page footer since 0.5.204". On 0.5.237, 9 of the 12 public pages had it; `/thanks`,
+`/meme-thanks` and `404.html` (where people land after a form, or after a wrong address) had
+no footer at all, and nothing would have noticed a page losing the words or a reworded copy.
+
+**Now:** those three pages have the same footer as the other subpages, and
+`python -m app.site_check static` (CI runs it on every site change) reads the approved words
+from `docs/plan/COMPLIANCE-DRAFTS.md` (the quote under `**Disclaimer**`) and checks every
+public page (`app/disclaimer_check.py`):
+
+    FAIL  disclaimer      thanks.html: has no visible <footer>, so it doesn't carry the approved disclaimer (docs/plan/COMPLIANCE-DRAFTS.md, disclaimer-v1)
+    FAIL  disclaimer      casino.html: footer doesn't carry the approved disclaimer word for word (missing or reworded: "Its price can go to zero."; ...)
+    PASS  disclaimer      all 12 pages carry the approved disclaimer in their footer (disclaimer-v1)
+
+Spacing, line breaks, `&nbsp;`, character references and markup inside the words are fine, and
+so are words around them ("Draft project.", "No gambling is offered on this site."). Text a
+visitor can't see doesn't count: comments, `<script>`, `<style>`, `<template>`, `<noscript>`,
+and anything under `hidden`, `aria-hidden="true"` or inline `display:none` /
+`visibility:hidden`. Pages in folders `netlify.toml` hides (`docs/`) aren't public and aren't
+checked. To change the wording, change the quote in the compliance doc first; every page then
+fails until it matches. If the doc is missing from the folder being checked (a test site), it is
+a note; if the doc is there without the quote, it fails, so the check can't switch itself off.
+
+**Tested:** 46 tests in `tests/test_disclaimer.py`, 5 of them fail on 0.5.237. 12 deliberate
+breaks of the checker: 11 caught; the twelfth (collecting text outside footers) changes no
+result, since that text is thrown away when a footer starts. **Not checked:** CSS from a
+stylesheet that hides the footer (only inline styles are read), and text colour or size.
+*(The stylesheet gap is closed in 0.5.239, below.)*
+
+## A stylesheet can't hide the approved disclaimer (0.5.239, `disclaimer-v2`)
+
+`disclaimer-v1` only read inline `style=""` attributes. Shown on 0.5.238 with the real
+`mine.html` and the real `/assets/site.css`: putting the disclaimer in the site's existing
+`sr-only` class (screen readers only), or adding one rule such as `footer p:last-child{display:none}`
+to `site.css`, hid the words from every sighted visitor while `site_check static` still said
+"all 12 pages carry the approved disclaimer".
+
+**Now** `app/disclaimer_check.py` reads the CSS each page really uses: every local
+`<link rel="stylesheet">` (not `alternate`, `disabled` or print-only) and every `<style>` block,
+including rules inside `@media`, `@supports`, `@layer` and `@container` (a phone-only rule hides
+it from phone visitors; print-only rules are skipped). It matches each rule's selector against
+the elements around the disclaimer (tags, classes, ids, attributes, `>`, `+`, `~`, descendants,
+`:not()`, `:is()`, `:where()`, `:nth-child()` and friends) and leaves out text that a style hides:
+
+    FAIL  disclaimer      mine.html: footer has the approved disclaimer, but a visitor can't see it: clip:rect(0 0 0 0) from `.sr-only` in /assets/site.css (docs/plan/COMPLIANCE-DRAFTS.md, disclaimer-v2)
+
+Hiding styles it knows: `display:none`, `content-visibility:hidden`, `opacity:0`, a `clip` or
+`clip-path` that leaves nothing, `transform` scaled to 0 (these hide everything inside), and
+`visibility:hidden`, `font-size:0`, a transparent `color`/`-webkit-text-fill-color`, a far
+negative `text-indent` (inherited, so a closer element can set them back; `2em` of nothing is
+still nothing). It leans to "hidden", so CI never misses one: a hiding rule counts even if a later
+rule shows the element again, a selector part it can't evaluate (`:has()`, `:lang()`) counts as
+matching and the failure says so, and a stylesheet it can't read (another site, a missing file,
+`@import`, nested rules) fails a page that otherwise has the words. **Not checked:** text moved
+off-screen with `position`/`margin`, text the same colour as the background (`a11y_check` checks
+contrast), sizes from `calc()`, and anything a script changes after loading. *(Off-screen and
+squeezed boxes are checked since 0.5.240, below.)*
+
+**Tested:** 119 tests in `tests/test_disclaimer_styles.py` (the real 12 pages with the real
+stylesheet pass; the `sr-only` and added-rule cases above fail on the real files). 14 deliberate
+breaks of the checker, 14 caught. Still standard library only (`python -S -m app.site_check static`).
+
+## Moved off-screen or squeezed into 1px doesn't count either (0.5.240, `disclaimer-v3`)
+
+Code audit, hundred-and-thirty-sixth pass, the gap 0.5.239 wrote down. `site.css` already has
+two classes that move an element out of sight: `.hide{position:absolute;left:-9999px}` (the
+forms' honeypot field) and `.skip{position:absolute;left:-999px}` (the skip link before it gets
+focus). Shown on 0.5.239 with the real `mine.html` and the real stylesheet: putting the
+disclaimer paragraph in either class, or giving it `margin-left:-9999px`,
+`transform:translateX(-9999px)`, `width:1px;height:1px;overflow:hidden` or the standalone
+`scale:0`, still passed `site_check static`. Measured in Chromium at 390px and 1440px, all six
+left 0 (or 1) visible pixels of the paragraph.
+
+**Now** an element and everything in it is also hidden when it is positioned (`absolute`,
+`fixed`, `relative`) and `left`/`right` move it far either way, `top` far up or `bottom` far
+(the `inset` names too); when `margin-left`/`margin-inline-start` move it far, or
+`margin-top`/`margin-block-start` far up (shorthands too); when `translate...()` or the
+`translate` property move it far on any axis, or `scale` is 0; or when a size is 1px or less and
+`overflow` or `contain: paint|strict|content` clips it. "Far" is at least 500px, 30em, or 100%
+/ 100vw / 100vh. The message names both rules of a pair:
+
+    FAIL  disclaimer      mine.html: footer has the approved disclaimer, but a visitor can't see it: left:-9999px from `.hide` in /assets/site.css, with position:absolute from `.hide` in /assets/site.css (moved off-screen) (docs/plan/COMPLIANCE-DRAFTS.md, disclaimer-v3)
+
+Still passing, on purpose: an offset with no `position` (it does nothing), `sticky`, the usual
+centring trick (`left:50%; transform:translateX(-50%)`), `top:100%` or `top:9999px` (further
+down the page is still reachable by scrolling; Chromium agrees), a 2px clipped box, and a
+`height:0` box without clipping (its text spills out and shows). **Not checked:** offsets
+from `calc()`, `min()` or a variable, an ancestor that clips a box moved only a little, text
+the same colour as its background, and anything a script does.
+
+**Tested:** 88 tests in `tests/test_disclaimer_offscreen.py`; **56 fail on 0.5.239**, the 32
+that pass are the cases that must stay visible and the real pages. 16 deliberate breaks of the
+fix (relative not counted, sticky counted, offsets without position, `top:9999px` counted,
+`right` ignored, 50% counted as far, a 2px box counted, a tiny box without clipping counted,
+`contain`/`translate`/`scale` ignored, stylesheet box rules not read, and more): **16 of 16
+caught**. Still standard library only; `python3.11 -S -m app.site_check static` passes.
+
+## Variables, sums and negative opacity don't get past it (0.5.241, `disclaimer-v4`)
+
+Code audit, hundred-and-thirty-seventh pass, the first gap 0.5.240 wrote down. `disclaimer-v3`
+only understood plain values, so all of these hid the disclaimer while `site_check static` still
+passed: `:root{--quiet:none}` then `display:var(--quiet)`; `display:var(--nope, none)` (a
+fallback); a variable that points at another one; `left:calc(50% - 99999px)` or
+`left:min(-9999px, 0px)` on a positioned paragraph; `opacity:calc(1 - 1)`; `opacity:-1` (the
+browser treats anything below 0 as 0); and `font-size:calc(0px)`. Measured in Chromium on the
+real `mine.html` with the real `site.css`, at 390 and 1440 px wide: each left 0 visible pixels,
+an opacity of 0 or a 0px font. The plain page, `left:calc(50% - 10px)`, a variable set nowhere,
+and `top:clamp(0px, 9999px, 99999px)` stayed visible.
+
+**Now:**
+* `var()` is filled in from the custom properties (`--name`) set on the element or its
+  ancestors, nearest first (like the browser), with the fallback when none is set or it is set
+  to `initial`, and variables inside variables (a loop makes the browser drop the line, so it
+  hides nothing). Every value a variable could take counts, because the check doesn't run the
+  cascade. A variable set nowhere with no fallback makes the browser drop the line, so it hides
+  nothing. More than 256 combinations counts as hidden, with a message saying so.
+* `calc()`, `min()`, `max()` and `clamp()` are worked out, also inside `translate()`,
+  `scale()` and `inset()`. With one unit the answer keeps it (`calc(-9999px)` is `-9999px`);
+  with mixed units it is worked out at 390 and 1440 px wide (`%` as the page width, `em` as
+  16px), and "far" is a whole page width, so `calc(50% - 10px)` still passes.
+* `opacity` at or below 0 hides.
+
+The message names the variable and where it was set:
+
+    FAIL  disclaimer      mine.html: footer has the approved disclaimer, but a visitor can't see it: display:none from `footer p:last-child` in /assets/site.css (written display:var(--quiet), with --quiet:none from `:root` in /assets/site.css) (docs/plan/COMPLIANCE-DRAFTS.md, disclaimer-v4)
+
+**Not checked:** text the same colour as its background (`a11y_check` checks contrast),
+`@property` starting values, the `all` shorthand, `clip: rect()` with `calc()`, other math
+functions (`round()`, `abs()`, `sin()`), an ancestor that clips a box moved only a little, and
+anything a script does.
+
+**Tested:** 95 tests in `tests/test_disclaimer_vars.py`, including the real site's own
+variables (the 12 real pages still pass with `var(--muted)` and friends) and the measured cases
+on the real page; **62 fail on 0.5.240**, the 33 that pass are the cases that must stay visible.
+21 deliberate breaks of the fix (custom properties dropped, fallback ignored, only the element's
+own settings read, a setting from an unreadable selector ending the search, `initial` ignored,
+nested variables or every candidate after the first ignored, too many combinations passing,
+mixed units skipped or measured in px, one page size only, `min`/`max` swapped, `clamp` wrong,
+negative opacity allowed, brackets inside `translateX()`, `/` or `-` worked out wrong, and
+more): **21 of 21 caught**. Still standard library only.
+
+## Faint, filtered or recoloured text doesn't get past it (0.5.242, `disclaimer-v5`)
+
+Code audit, hundred-and-thirty-eighth pass, the first gap 0.5.241 wrote down ("text the same
+colour as its background"). `a11y_check` already fails plain low-contrast colours, so that was
+tried first; it catches `color:#090705` on the page's `#090705`. But these passed **both**
+`site_check static` and `a11y_check`: `filter:brightness(0)`, `filter:opacity(0)`,
+`filter:blur(8px)`, `-webkit-text-fill-color:#090705` (every browser paints text with it instead
+of `color`; set on `footer` it reaches every line), `color:#090705;-webkit-text-fill-color:currentcolor`,
+`opacity:.1`, and `color:color-mix(in srgb,#090705 100%,white)`. Measured in Chromium on the real
+`mine.html` and `site.css`, at 390 and 1440 px: 0 pixels of the disclaimer stood out from the
+page in each case (`brightness(.3)` left a few faint ones). Still readable there:
+`filter:opacity(-1)` (invalid, so dropped), `contrast(0)`, `body{filter:contrast(0)}`, `blur(1px)`
+and `mix-blend-mode:multiply` (the footer is its own layer).
+
+**Now:** the check works out what colour the words are painted in and what is behind them, and
+fails below **4.5:1** contrast (WCAG AA for 12px text, the bar `a11y_check` uses everywhere):
+* text colour: `-webkit-text-fill-color` when set, otherwise `color`, with `currentcolor`,
+  `initial` and inheritance followed, read by the new `app/css_color.py` (named colours, hex,
+  `rgb()`, `hsl()`, `hwb()`, `color-mix()` in srgb; standard library only);
+* then every `filter` colour function (`brightness`, `contrast`, `grayscale`, `hue-rotate`,
+  `invert`, `opacity`, `saturate`, `sepia`, using the Filter Effects spec's matrices) and every
+  `opacity` on the paragraph and the elements around it;
+* against the nearest background colour (a see-through one laid over the next one up, every
+  gradient stop counted, the filter of the element that paints it applied to it as well; the
+  page's own `html`/`body` background stays unfiltered, as in Chromium);
+* `filter:opacity(0)`, a blur of 2px or more, or `filter:url(...)` hides the element outright.
+
+Its colours match Chromium's pixels: `invert(1)` gives `#555d64` (Chromium `#555d64`),
+`brightness(.3)` `#33312e` (`#33312f`), `opacity:.1` `#191614` (`#191714`).
+
+    FAIL  disclaimer      mine.html: footer has the approved disclaimer, but a visitor can't see it: too faint to read: text #000000 on #090705 is 1.04:1, needs 4.5:1 (color:#aaa29b from `footer` in /assets/site.css (written color:var(--muted), with --muted:#aaa29b from `:root` in /assets/site.css); on background:#090705 from `body` in /assets/site.css (written background:var(--bg), with --bg:#090705 from `:root` in /assets/site.css); filter:brightness(0) from `footer p:last-child` in /assets/site.css) (docs/plan/COMPLIANCE-DRAFTS.md, disclaimer-v5)
+
+**Leans to "hidden" (fails with a message):** a colour it can't read (`oklch()`, `lab()`,
+`light-dark()`, `color-mix()` in another space or with shares over 100%), a background image, and
+readable-but-weak text such as `filter:invert(1)` on the footer grey (3:1). An `opacity` is
+counted against the text only, so faded text on a contrasting box of its own can fail. The
+failure now names what hid the disclaimer itself, not another line of the footer.
+
+**Not checked:** tiny text (`font-size:1px` shows one pixel in Chromium and still passes),
+`mix-blend-mode`, `text-shadow`/`-webkit-text-stroke`, something drawn over the words, and the
+older list (`@property`, `all`, other math functions, scripts).
+
+**Tested:** 128 tests in `tests/test_disclaimer_colors.py`, including every measured case on the
+real page and all 12 real pages passing; **55 fail on 0.5.241** (the 73 that pass are must-stay-
+visible cases and the colour maths). Five older tests now put their light text on the site's
+dark page (on the default white page it really is too faint, which the new check rightly
+catches), and the allowed-imports test lists `app` (for `app.css_color`). 22 deliberate breaks
+(fill colour ignored, filters or opacity skipped, the bar at 3:1, negative filter amounts
+accepted, gradient stops ignored, `body`'s filter applied to the page, filters never applied to
+the background, the blur limit at 10px, `url()` trusted, unreadable colours or background images
+passing, see-through backgrounds taken as solid, wrong brightness/invert/`color-mix()`/luminance
+maths, the combination cap ignored, the message naming the wrong line, and more): **22 of 22
+caught**.
+
+## Tiny text doesn't get past it (0.5.243, `disclaimer-v6`)
+
+Code audit, hundred-and-thirty-ninth pass, the gap 0.5.242 wrote down ("tiny text"). On 0.5.242
+only a font size of exactly 0 was caught, and the `font` shorthand wasn't read at all, so even
+`font:0/0 a` (a zero size written the short way) passed. Measured in Chromium on the real
+`mine.html` and `site.css` at 390 and 1440 px (the height of the disclaimer's text lines): 21
+ways left lines 0 to 3.75px high while `site_check static` stayed green, among them
+`font-size:1px`, `font-size:.05em`, `font:1px a`, `transform:scale(.05)`, `scale:.05`,
+`zoom:.05`, `font-size-adjust:.01`, `font-size:.3vw` (1px on a phone), `html{font-size:1px}`
+with `1rem`, and `footer{zoom:.5}` with `scale:.5`. The plain page has 15px lines (12px text).
+
+**Now:** the check works out how big the words come out on screen and fails under **9px**
+(`MIN_TEXT_PX`, the smallest size browsers name, `xx-small`; the site's smallest text is 10px,
+the disclaimer 12px), on both screen widths:
+* font size from the root down: the `font` shorthand's size, absolute units, `em`/`%`/`ex`/`ch`
+  from the parent, `rem` from the root, `vw`/`vh`/container units at 390 and 1440 px, the size
+  keywords (`smaller` divides by 1.2), `calc()`/`min()`/`max()`/`clamp()`, and the browser's own
+  `font-size:smaller` on `<small>`, `<sub>` and `<sup>` (five nested `<small>`s add up to 4.8px;
+  a page rule that surely applies replaces the browser's own);
+* times every `transform` scale (`scale*()`, `matrix()`, `matrix3d()`, the smaller axis), `scale`
+  and `zoom` on the paragraph and above it, and `font-size-adjust`.
+
+    FAIL  disclaimer      mine.html: footer has the approved disclaimer, but a visitor can't see it: too small to read: the text comes out about 3.6px on a 390px-wide screen, needs 9px (font-size:1.2em from `footer p:last-child` in /assets/site.css; font-size:12px from `footer` in /assets/site.css; scale:.5 from `footer p:last-child` in /assets/site.css; zoom:.5 from `footer` in /assets/site.css) (docs/plan/COMPLIANCE-DRAFTS.md, disclaimer-v6)
+
+Matches Chromium where it matters: `zoom:0` counts as 1 and a negative `font-size` is dropped,
+both measured. **That fixed a false alarm v1 to v5 had:** `font-size:-5px` failed CI although
+Chromium ignores it and shows 12px text. A size or scale it can't work out (`round()`, `abs()`)
+counts as too small; every value any matching rule could give counts.
+
+**Not checked:** letters piled on top of each other (`letter-spacing:-1em`), `perspective` with
+`translateZ()`, `mix-blend-mode`, `text-shadow`/`-webkit-text-stroke`, something drawn over the
+words, the visitor's own minimum font size setting, and the older list.
+
+**Tested:** 126 tests in `tests/test_disclaimer_size.py` (every measured case on the real page,
+all 12 real pages, the size, shorthand, scale and `font-size-adjust` maths). All 21 measured
+hiding cases pass on 0.5.242, and its `font-size:-5px` false alarm fails the must-pass list.
+22 deliberate breaks of the fix (floor at 5px, the shorthand ignored, a weight read as a size,
+`smaller` not divided, `em` from the root, ancestors' scales or `zoom` ignored, `zoom:0` counted,
+the larger axis taken, `font-size-adjust` or `<small>` ignored, a page rule never replacing the
+browser's own, unknown sizes passing, `rem` from the parent, only one screen width, and more):
+**22 of 22 caught** (one, the default size when a rule may not apply, only after a test was
+added for it).
+
+## Piled-up or pulled-apart letters don't get past it (0.5.244, `disclaimer-v7`)
+
+Code audit, hundred-and-fortieth pass, the gap 0.5.243 wrote down. v6 checked the size of the
+letters but not the space between them. Measured in Chromium on the real `mine.html` and
+`site.css` at 390 and 1440 px (each character's box, and a picture of the paragraph), all
+passing `site_check static` on 0.5.243:
+* `letter-spacing:-1em`: every letter in one spot, the line pushed 1,826px off the left edge;
+* `-.2em`, `-.3em`, `-20%`, `-1vw` (-3.9px on a phone), `calc(1em - 30px)`: letters run into
+  each other (33-100% of neighbours overlapping);
+* `footer{font-size:24px;letter-spacing:-.1em}` with the text back at 12px: the browser turns
+  `-.1em` into -2.4px on the footer and the text inherits the px, so it is -0.2em of 12px;
+* `letter-spacing:2em`: a column of loose letters; `3em`: words run past a phone's right edge;
+* `word-spacing:-.2em`: the words run together ("workonthisnetwork").
+
+**Now:** `letter-spacing` must come out between **-0.1em and 1em** of the text's own size
+(`MIN_SPACING_EM`, `MAX_LETTER_SPACING_EM`) and `word-spacing` at least -0.1em, on both screens.
+Worked out like the browser: `em`/`ex`/`ch` from the element that sets it (from the largest size
+that element may have), `%` from the text itself (Chromium keeps it as a share), `rem` from the
+root, `vw` per screen, `calc()` and friends, `var()`, inherited from the nearest element that sets
+it, an invalid value (`letter-spacing:5`) dropped so the one above applies. An amount it can't
+work out (`round()`) counts as hidden.
+
+    FAIL  disclaimer      mine.html: footer has the approved disclaimer, but a visitor can't see it: letters pile on top of each other: letter-spacing comes out -1em of the 12px text, needs at least -0.1em on a 390px-wide screen (letter-spacing:-1em from `footer p:last-child` in /assets/site.css) (docs/plan/COMPLIANCE-DRAFTS.md, disclaimer-v7)
+
+Still passing, measured readable: `-.1em` (tight but clear), `-10%`, `1em`, `normal`,
+`word-spacing:50em` (one word a line), and the site's own tracking (-.065em to .22em).
+
+**Not checked:** `perspective` with `translateZ()`, `font-stretch`/`font-variation-settings`
+squeezing letters, `text-align:justify` stretching words, `mix-blend-mode`,
+`text-shadow`/`-webkit-text-stroke`, something drawn over the words, the visitor's own minimum
+font size setting, and the older list.
+
+**Tested:** 53 tests in `tests/test_disclaimer_spacing.py` (every measured case on the real page,
+the readable ones, all 12 real pages, the px maths). 13 deliberate breaks of the fix (floor at
+-0.3em, ceiling at 3em, `em` from the text, `%` from the parent, the smallest parent size,
+`word-spacing` ignored, an invalid value read as 0, one screen only, unknown amounts passing,
+the check never called, the properties never read, `rem` from the parent, a bare number read as
+px): **13 of 13 caught**.
+
+## 3D tricks don't get past it (0.5.245, `disclaimer-v8`)
+
+Code audit, hundred-and-forty-first pass, the gap 0.5.244 wrote down. v6 read only the scale
+functions of a `transform`; the third dimension went unread. Measured in Chromium on the real
+`mine.html` and `site.css` at 390 and 1440 px (line heights from a Range, and the pixels of a
+footer picture that stand out from its background: about 7,000 on the plain page, about 390 on
+an empty footer), passing `site_check static` on 0.5.244:
+* `rotateX(90deg)`, `rotate:x 90deg`, `rotate3d(1,0,0,90deg)`: edge-on, 0px lines, nothing drawn;
+* `rotateX(80deg)`: 2.6px lines; `rotateY(89deg)`: a box 6px wide; `perspective:400px` on the
+  parent with `rotateX(85deg)`: 2.2-2.7px lines;
+* `perspective(100px) translateZ(150px)`: past the viewer's eye, nothing drawn;
+* `rotateY(180deg)` with `backface-visibility:hidden`: nothing drawn;
+* `skewX(80deg)`: every line a streak; `skewX(60deg)`: barely readable.
+And three more that failed only by accident: `perspective(100px) translateZ(-900px)` (or the
+parent's `perspective:100px` with `translateZ(-900px)` / `translate:0 0 -900px`) left 1.5px lines,
+but v1-v7 failed them as "moved off-screen", the same rule that wrongly failed
+`translateZ(-900px)` with **no** perspective, which Chromium draws unchanged.
+
+**Now:** every transform function, the `translate`/`rotate`/`scale` properties and the parent's
+`perspective` are multiplied into one 4x4 matrix in the browser's order, for every combination
+the styles allow. The matrix is drawn flat like the browser does (divided by depth) at the
+element's centre; the text shrinks by the smaller axis times the sine of the angle left between
+the axes, and the 9px floor applies. A centre at or behind the viewer's eye, or
+`backface-visibility:hidden` with the back turned (Chromium's test: `rotateY(180deg)` yes,
+`scaleX(-1)` no), hides it. Two scales on one element now multiply (v6 took the smaller). The
+depth of a translation no longer counts as off-screen.
+
+    FAIL  disclaimer      mine.html: footer has the approved disclaimer, but a visitor can't see it: too small to read: the text comes out about 1.2px on a 390px-wide screen, needs 9px (font-size:12px from `footer` in /assets/site.css; transform:perspective(100px) translatez(-900px) from `footer p:last-child` in /assets/site.css) (docs/plan/COMPLIANCE-DRAFTS.md, disclaimer-v8)
+    FAIL  disclaimer      mine.html: footer has the approved disclaimer, but a visitor can't see it: transform:rotatey(180deg) from `footer p:last-child` in /assets/site.css turns its back to the viewer, and backface-visibility:hidden from `footer p:last-child` in /assets/site.css hides a turned-away back (docs/plan/COMPLIANCE-DRAFTS.md, disclaimer-v8)
+
+Matches Chromium where measured: `rotateX(30deg)` 0.87 (13px lines of 15), `perspective:1000px`
+with `translateZ(-100px)` 0.91 (13.6px), `perspective:100px` with `translateZ(50px)` 2x (30px).
+Still passing, measured readable: `translateZ(-900px)` with no perspective, a `perspective`
+alone, `rotateY(180deg)` (mirrored), `rotate(10deg)`, `rotate(180deg)`, `skewX(20deg)`,
+`skewX(35deg)`, `rotateX(30deg)`, `backface-visibility:hidden` alone or with `scaleX(-1)`.
+Leans to "hidden": a skew past about 41 degrees fails the 12px disclaimer (`skewX(45deg)` reads,
+but runs off a phone's left edge); a depth in `vw` or `%` counts as can't-work-out.
+
+**Not checked:** `transform-style:preserve-3d` chains (counted as flat steps), `transform-origin`
+and `perspective-origin` (read at the centre), text made bigger than the screen,
+`font-stretch`/`font-variation-settings`, `text-align:justify`, `mix-blend-mode`,
+`text-shadow`/`-webkit-text-stroke`, something drawn over the words, the visitor's own minimum
+font size setting, and the older list.
+
+**Tested:** 92 tests in `tests/test_disclaimer_3d.py` (every measured case on the real page, the
+readable ones, all 12 real pages, the matrix maths, which way a matrix faces). On 0.5.244 **10 of
+the 13 measured hiding cases passed CI**, and the readable `translateZ(-900px)` cases failed. 16
+deliberate breaks of the fix (no sine, no depth divide, "behind" never, backface ignored or tested
+by the determinant, the parent's perspective or the `rotate` property ignored, matrices multiplied
+the wrong way round, the wrong `rotateX` axis, `tan()` of degrees, `matrix3d()` read row by row,
+depth still off-screen, unknown transforms passing, two scales taking the smaller, no 1px
+perspective floor, a lone perspective counted): **15 of 16 caught**; the 16th changes nothing,
+because a perspective with no transform after it leaves the matrix unchanged anyway (that check
+only skips work).
+
+
+Code audit, hundred-and-thirty-fourth pass: **every other tool, run the same way.** Last pass
+made five tools run on a bare `python3`. Running all 35 `python -m app.<tool>` commands and
+`demo_worker.py` the way a fresh clone does (`python -S`, no installed packages) on 0.5.236:
+16 worked, **19 stopped with a Python traceback** ending in `ModuleNotFoundError: No module
+named 'packaging'` (or `'dotenv'`, `'httpx'`, `'httpcore'`, `'cryptography'`, `'yaml'`), and so
+did the worker. Two of them are run by people with no venv on purpose: `release verify`, which
+the Stay Safe page asks anyone checking a download to run from their own clone, and `release
+keygen`, which USER_TODO asks the second release signer to run on their own computer. Neither
+page had an install step, and a traceback is exactly what a broken or fake download looks like.
+
+**Now:** `app/__init__.py` installs a small `sys.excepthook` (`app/missing_packages.py`,
+standard library only, parses as Python 3.8). When a `ModuleNotFoundError` reaches the top of
+one of this project's programs and the missing module comes from a package in
+`requirements.lock`, it prints instead:
+
+    python -m app.release can't run here: the package packaging isn't installed for this Python (/usr/bin/python3.12).
+    Install the project's pinned packages once, from the prototype folder (each file is checked against its sha256 in requirements.lock):
+        python3 -m venv .venv
+        .venv/bin/pip install --require-hashes -r requirements.lock
+    then run it with .venv/bin/python instead of python3 (or run '. .venv/bin/activate' first).
+    Nothing was run: it stopped while loading its code.
+    [missing-packages-v1]
+
+Inside a venv it names that venv's own `pip`; under `-S` it says `-S` hides installed packages.
+The last line says whether the tool had started: "Nothing was run" only when every frame of
+this project's code was still a module body; otherwise "It stopped partway, the first time it
+needed X; what it printed above is all it did" (`ledger_format --help` is the one that gets
+this today). Exit code stays Python's 1. Everything else keeps the normal traceback: other
+errors, a missing standard-library module (a Python built without `_sqlite3`), a missing
+module of this project (a real bug), and any program that merely imports `app`.
+`demo_worker.py` imports `app` before httpx so the worker explains too. The Stay Safe page
+(under step 2), USER_TODO's signer step and the signed-releases section above now give the
+two install commands first.
+
+**Tests** (`tests/test_missing_packages.py`, 74 in all, 35 of them one per tool): every tool
+under `python -S` either runs or prints the message, never a traceback (after checking `-S`
+really hides httpx); five that need packages really get the message; `release verify` written
+as the Stay Safe page writes it; the worker; the bare tools still run bare; a plain `-c` program
+importing `app` keeps its traceback; a venv made without packages is told its own `pip`;
+in-process: package names that differ (`python-dotenv`, `pyyaml`), "partway" from a function,
+the standard-library, own-module, non-locked, non-`ModuleNotFoundError` and other-program
+cases stay out of the way, a hook set before `app` still gets other errors, a broken helper
+never hides the real error, an unreadable or oversized lock file means no message; and the
+lock and code agree: every installed locked package imports under the name the table gives
+it, and every outside import in `app/` and `demo_worker.py` is in the table. **28 fail on
+0.5.236** with the helper file present but not wired in (all of them without it). 13
+deliberate breaks of the fix, **13 of 13 caught** after three tests were added for the three
+the first round missed (the standard-library rule hidden behind the lock file, the size cap,
+and keeping the previous hook). Also run on Python 3.8: the bare tools still run, `release`
+gets the message.
+
+**Limits:** it explains, it doesn't install: `pip` still needs the network and Python's venv
+module (`apt install python3-venv` on some Ubuntu images, which the message doesn't mention).
+A package missing from `requirements.lock` itself (a new import nobody locked) still shows
+the traceback; a test fails first. No GPU involved.
+
+## Boxes drawn over the words don't get past it (0.5.246, `disclaimer-v9`)
+
+Code audit, hundred-and-forty-second pass, the gap 0.5.245 wrote down ("something drawn over the
+words"). v1-v8 read the disclaimer's own styles and its parents', never another box on top of
+it. Measured in Chromium on the real `mine.html` and `site.css`, scrolled to the end, at 390 and
+1440 px (a picture of the disclaimer's box against the plain page's), passing `site_check static`
+on 0.5.245:
+* `footer::after{content:"";position:absolute;inset:0;background:#0a0908}`: no letter left; the
+  same with a 1px box and `box-shadow:0 0 0 9999px`, or with words as its `content`;
+* `footer .wrap::before` with `backdrop-filter:blur(8px)`: smeared;
+* `body::before{position:fixed;inset:0;backdrop-filter:blur(6px);z-index:9}`: the whole screen
+  blurred, the disclaimer with it;
+* a fixed bar at the bottom with `z-index:5`: no letter left;
+* a fixed consent bar (`<div>`, orange, its own words): the bar's words run through the
+  disclaimer's;
+* a fixed red bar under the footer: grey on red, 2.3:1; `footer::after` in orange with
+  `z-index:-1`: grey on orange, 1.2:1.
+
+**Now:** once the words are found readable, every box that may sit over or under them is listed:
+boxes fixed to the screen anywhere on the page (elements, or `::before`/`::after` boxes that
+exist because `content` is set), and absolutely placed boxes inside the footer. A box paints when
+it has a background, `box-shadow`, `border`/`outline`, `backdrop-filter`, or words or pictures of
+its own. Which one is on top is worked out from `z-index` the way the browser stacks layers (the
+real `site.css` gives `footer` `position:relative;z-index:1`, so a fixed box with `z-index` auto
+is painted *under* its words; measured). Over the words fails; under them fails with words or
+pictures of its own, and otherwise its colours join the 4.5:1 contrast floor.
+
+    FAIL  disclaimer      mine.html: footer has the approved disclaimer, but a visitor can't see it: covered: <footer>::after is drawn over the words (background:#0a0908 from `footer::after` in /assets/site.css; position:absolute from `footer::after` in /assets/site.css, placed inside the footer). Give it a negative z-index or move it away from the footer (docs/plan/COMPLIANCE-DRAFTS.md, disclaimer-v9)
+    FAIL  disclaimer      mine.html: footer has the approved disclaimer, but a visitor can't see it: too faint to read over <body>::after, which sits behind the words: text #aaa29b on #cc0000 is 2.34:1, needs 4.5:1 (...)
+
+Still passing, measured readable: the same bars in the page's own dark colour under the footer,
+a bar fixed along the top (starts and ends within 200px of the top, bottom not pinned, nothing
+moves or grows it), `footer::after` with `z-index:-1` in the page colour, a 1px rule line,
+`content:none`, `display:none`, an empty box, a sticky bar, a fixed box marked `hidden`.
+Leans to "covered": a `z-index` it can't read counts as on top, a tie counts as on top, an
+unreadable colour or a background image under the words counts as hidden.
+
+**Not checked:** boxes placed `relative` or `sticky`, absolutely placed boxes outside the footer
+(the homepage's orbit drawings are such boxes), negative margins pulling an element over the
+footer, a modal `<dialog>`, layers made by `opacity`/`transform`/`filter`/`isolation`, and the
+older list.
+
+**Tested:** 90 tests in `tests/test_disclaimer_cover.py` (every measured case, the readable
+ones, the layer rules, each way a box paints, boxes that aren't there, `::before` vs `::after`
+selectors, bars along the top, rule lines, all 12 real pages). 20 deliberate breaks of the fix:
+**19 caught**; one (`::before` and `::after` told apart only by "has a pseudo-element") changes
+nothing, because the other pseudo-element left in the selector still fails to match.
+
+## Wide tables a keyboard can scroll (0.5.247, `scroll-keys-v1`)
+
+Found with axe-core 4.14.1 in Chromium at 390 px on 0.5.246 (`scrollable-region-focusable`): on a
+phone the eras and open-questions tables on /tokenomics, the threat table and the system diagram on
+/litepaper and the colours table on /meme-lab scroll sideways inside `.tablewrap` / `.prose pre`
+boxes (`overflow-x:auto`) that hold nothing focusable. Tab never stops there, so someone using a
+keyboard or a switch can't scroll them and never sees the columns cut off on the right. The
+litepaper's status table holds a link, so Tab already reached it. `a11y_check` passed all five.
+
+**Now:** each box has `tabindex="0"`, `role="region"` and a name (`aria-labelledby` its caption, or
+an `aria-label` like "Threat model summary table"), gets the site's one `:focus-visible` ring and
+scrolls with the arrow keys (checked in Chromium: 0 to 172-200 px after five presses, page width
+still 390). `a11y_check` now fails any element a stylesheet, `<style>` block or `style=""` gives
+`overflow`/`overflow-x`/`overflow-y` of `auto` or `scroll` unless it holds something Tab reaches,
+or is itself a focusable named region. Print-only rules, `::before`/`::after`, the page itself and
+hidden boxes are left out; `var()` is filled in; a selector it can't match is a note. 45 tests in
+`tests/test_scroll_keys.py`; 16 of 16 deliberate breaks caught. axe finds nothing on any subpage
+now; the homepage's findings are notes for the owner.
+
+## Long words that fit a 320px screen (0.5.248, `long-words-v1`)
+
+Found in Chromium at 320 px wide (WCAG 1.4.10 reflow, the narrowest width pages must work at) on
+0.5.247: the GitHub address on /stay-safe ("github.com/turnflockoff/Boatsnhoes.meme", 39
+characters) has no place a browser may break a line, so it ran to x=329 in a card ending at
+x=300. `body` has `overflow-x:hidden`, so the page couldn't scroll sideways and the end of the
+address was cut off. With WCAG's text-spacing override (wider letters, words and lines),
+"received." on /meme-thanks was clipped too. `a11y_check` passed both.
+
+**Now:** `/assets/site.css` gives `body` `overflow-wrap:break-word`, so a word too long for its
+line breaks inside instead of running off (only then; screenshots of every page at 320, 390 and
+1440 px are pixel-identical except /stay-safe at 320 px, where the address wraps onto two lines).
+`a11y_check` fails a run of 30 or more characters with no break opportunity (a space, or after
+`-`, an en or em dash, `?`, a soft hyphen, a zero-width space or `<wbr>`; measured in Chromium,
+which does not break after `/`, `.`, `_`, `=` or `&`) unless a style on it or above it lets it
+break inside words, or it sits in a scroll box. `white-space:nowrap` makes its spaces part of
+the run; hidden and `.sr-only` text is left out; children of a flex or grid box are separate. It
+counts characters, not pixels. 63 tests in `tests/test_long_words.py`; 17 of 17 deliberate breaks
+caught.
+
+## Focus rings that survive Windows' contrast themes (0.5.249, `focus-forced-v1`)
+
+Found in Chromium on 0.5.248 with forced colours on (Windows "Contrast themes", emulated with
+Playwright's `forcedColors: 'active'`): the form-field rule in `/assets/site.css` removed the
+outline (`outline:none`) and drew a `box-shadow` glow and an orange border instead. Forced
+colours throw `box-shadow` away and paint every border in one system colour, so on the five
+consent and option checkboxes and the text-size slider (/contribute, /meme-lab) focusing changed
+**0 pixels**; text fields showed only the caret. With normal colours those checkboxes' only sign
+of focus was the glow, 20% orange, about 1.4:1 against the page (WCAG 1.4.11 asks 3:1).
+`a11y_check` passed it, because any box-shadow, border colour or background counted as a
+replacement.
+
+**Now:** the rule keeps the outline, so form fields get the site's own `:focus-visible` ring
+(3px orange) like every link and button, and forced colours paint it in the theme's colour.
+Measured by pixel diff of every focusable element before and after focus, on all 12 pages at
+390 px: every one changes, with and without forced colours (the honeypot field, `tabindex=-1`,
+is the only exception and can't be reached by Tab). `a11y_check` now fails a `:focus` rule that
+removes the outline unless what it draws instead survives forced colours (a border thicker than
+the element's own at every screen size, an underline on text that has none,
+`forced-color-adjust:none`, or an `@media (forced-colors: active)` rule for each selector that
+draws an outline, border or underline), fails a ring drawn only with box-shadow under 3:1, and
+fails a transparent outline with nothing else drawn. 43 tests in `tests/test_focus_forced.py`;
+17 of 17 deliberate breaks caught. The homepage keeps its outlines and passed the same browser
+check.
+
+## The worker explains a missing package on Python 3.13 too (0.5.250, `main-file-313-v1`)
+
+Code audit, hundred-and-forty-third pass: **the worker on a newer Python.** Since 0.5.237
+(`missing-packages-v1`, above) a tool started without the project's packages prints how to
+install them instead of a traceback. On Python 3.13, `python3 demo_worker.py` on a fresh clone
+still printed the bare `ModuleNotFoundError: No module named 'httpx'` traceback. CI runs 3.11,
+where it passed; Debian 13, Ubuntu 25.04 and Fedora 41 (and newer) ship 3.13 as `python3`.
+
+The cause is a Python change, shown with a five-line script on 3.11, 3.12 and 3.13 side by side:
+3.13 removes `__main__.__file__` when a script ends and only then calls `sys.excepthook`, so the
+hook couldn't tell the running script was `demo_worker.py` and stayed out of the way (its rule
+for any program that isn't ours). `python -m app.<tool>` was never affected: it is recognised by
+`__spec__`, which 3.13 keeps.
+
+**Now:** when the main module has no spec and no `__file__`, the hook reads the script's path
+off the error's own traceback: the frame running module code (`<module>`) in the main module's
+own namespace. A frame that only claims the file name from some other namespace (code run with
+`exec`, a module imported under that name) never counts, `python -m somebody.else` never reads
+the traceback, and a `__file__` that is still there (3.8 to 3.12) always wins.
+
+**Tests** (10 more in `tests/test_missing_packages.py`, 84 in all): in-process, so CI's 3.11
+checks the 3.13 case too: a script with no `__file__` is named from its frame, at load and
+partway; another namespace's frame, a script elsewhere, a function frame alone and a `-m`
+program are not; a `__file__` still present wins. And the real thing on every `python3.N` on the
+machine (3.11, 3.12 and 3.13 here): `-S demo_worker.py --help` from the prototype folder and
+from the repo root. Five deliberate breaks of the fix: **5 of 5 caught**. Not checked: Python
+3.14 (none here) and macOS or Windows builds of 3.13. *(3.14 checked at 0.5.251, below.)*
+
+## The whole test suite on Python 3.14 (0.5.251, `fresh-python-v1`)
+
+Code audit, hundred-and-forty-fourth pass: **the newest Python.** 0.5.250 named Python 3.14 as
+not checked. Fedora 43 already ships 3.14 as `python3`, and other distributions follow, so this
+session got CPython 3.14.6 (with `uv`), installed `requirements.lock` into it (it installs
+cleanly on 3.14 with every hash checked; nothing changed in the lock) and ran all ~6,800 tests.
+
+**What it found:** no fault in the tools or the worker. 25 tests failed, for two reasons that
+were both about the test setup, not the code:
+
+- **23 in `tests/test_missing_packages.py`.** These start each tool with `-S` to act out a fresh
+  clone with no packages. Up to 3.13, a venv's Python started with `-S` also forgets it is in a
+  venv, so running the tests from a venv was fine. **Python 3.14 recognises the venv while it
+  starts, `-S` or not** (shown side by side: `sys.prefix` under `-S` is `/usr` on 3.13 and the
+  venv on 3.14). So every tool correctly said "this venv is missing it, install into it", while
+  the tests expected the fresh-clone steps (`python3 -m venv .venv`). The message was right for
+  where it ran; the test's stand-in for "fresh clone" was wrong on 3.14.
+- **2 that drop to the `nobody` account** (`test_secret_files.py`, `test_pycache_prefix.py`) and
+  couldn't open a Python kept in a private folder (mode 700). Run from a Python everyone can
+  read (`/opt`), both pass on 3.14. Nothing to change.
+
+**Now:** the fresh-clone runs use the Python the venv was made from (`sys._base_executable`),
+which is what a volunteer's `python3` really is, so they mean the same thing on every version.
+Three new tests: a real venv started with `-S` gets the venv's own `pip` line on 3.14 and the
+fresh-clone steps on 3.13 and older, both with the `-S` note and no traceback; the same 3.14
+situation faked in-process, so CI's 3.11 guards it; and a check that the fresh-clone runs really
+are outside any venv. The per-Python worker test now also covers 3.14 when it is on `PATH`.
+
+**Tests:** `tests/test_missing_packages.py` 88 (was 84), passing on 3.14, 3.13 and 3.11 venvs and
+the system 3.13. Two deliberate breaks (the helper back to the venv's Python; the tool ignoring
+the venv under `-S`): **2 of 2 caught**. Not checked: macOS or Windows builds of 3.14, Python
+3.15 (not released), and anything on a GPU.
+
+## Refusals of our own making printed whole (0.5.252, `own-message-v1`)
+
+Code audit, hundred-and-forty-fifth pass: **messages cut before their fix.** Running the test
+suite in parallel (`pytest -n 8`), one test failed that passes alone:
+`test_card_lock.py`'s planted-link case. The worker's message was there, but it ended
+`...it must be a plain file of yours, not a...`, without the words the test looks for.
+
+**The cause:** when the card lock folder (`~/.local/state/bnh/cards` by default) or a lock
+file in it is unsafe, the worker, `repeat_check collect` and `gpu_run` stop and say how to fix
+it: `run: chmod 600 <the file> and check it still holds the right key`, `run: chmod 700 <the
+folder>`, or `remove it and start the worker again`. Those messages passed through `say()`,
+whose 200-character limit is meant for text *from the coordinator*. A message that names the
+file twice is longer than that as soon as the home folder is about 30 characters
+(`/home/firstname.lastname` and domain accounts are). Shown with a home folder of 38
+characters, before the fix:
+
+    Stopped: the card lock file /tmp/.../home/volunteer/.local/state/bnh/cards/card-0.lock
+    can be changed by other users; run: chmod 600 /tmp/.../home/volunteer/.local/state/bnh/cards/card-0....
+
+Copied and run, that `chmod` names a file that doesn't exist. Pytest's temporary folders are
+longer under `-n` (`popen-gw6/...`), which is why the test only failed there.
+
+**Now:** these three messages keep up to `MAX_OWN_MESSAGE_CHARS` (1,000, in `app/screen.py`)
+instead of 200. They are still made safe to print: each path inside is cut at 160 characters
+and has ESC, line breaks and right-to-left marks replaced on its own, as before, so a longer
+limit keeps more of *our* words without letting anything act on the terminal. Text from the
+coordinator keeps the 200 limit.
+
+**Tests:** 14 in `tests/test_own_messages.py`: each of the three tools against each of three
+faults (folder others can change, lock file others can change, planted link) with the default
+folder in a realistic home folder, checking the message is longer than the old limit and ends
+with the whole fix; the printed `chmod` command copied and run, after which the lock works;
+a home folder name with ESC codes and a right-to-left mark (nothing gets through); a path over
+160 characters (cut on its own, fix kept); and the limit itself. The planted-link test in
+`test_card_lock.py` now passes under `pytest -n 8` as well. Five deliberate breaks (each of the
+three call sites back to the old limit, the limit set to 200, paths no longer cut on their own):
+**5 of 5 caught**. Also looked at: every other `say(str(exc))` in `app/` and the worker; those
+quote the coordinator's text or a short reason and keep the 200 limit. Nothing here touches a GPU.
+
+## Request bodies in UTF-16 or UTF-32 refused (0.5.253, `utf8-body-v1`)
+
+Code audit, hundred-and-forty-sixth pass: **what the coordinator's nesting guard can't read.**
+The guard (`input-limits-v1`, first pass) counts brackets byte by byte and skips everything
+between two `"` bytes. That is right for UTF-8, the only encoding the worker and the tools
+send. But FastAPI hands the body to Python's `json.loads` as bytes, and that also reads UTF-16
+and UTF-32 when the bytes start with their mark or have zero bytes where they put them. In
+those encodings one character can contain a `"` byte: `∀` (U+2200) is `00 22` in UTF-16-LE.
+
+**Found (0.5.252):** this body, about 20 KB in UTF-16, well under the 256 KB limit,
+
+    ["∀", [[[[ ... 10,000 levels ... ]]]], "∀"]
+
+was counted as depth 1 in all six UTF-16/UTF-32 forms, passed the guard, and made the parser
+run out of recursion depth. The coordinator still answered 400, but only because FastAPI turns
+any parsing error into "There was an error parsing the body"; the guard had not done its job.
+And a normal job sent as UTF-16 or UTF-32 was **accepted** (200): the coordinator read those
+bytes one way, anything that treats them as UTF-8 (a log reader, a proxy filter) another.
+
+**Fixed:** the body limit middleware now asks `json.detect_encoding` (the same function
+`json.loads` uses) how the parser would read the body, and refuses anything but UTF-8 with
+`400 request body must be UTF-8 JSON (this one reads as utf-16-le)`. A UTF-8 byte-order mark
+is still accepted (some Windows tools add one; it hides nothing). `json_depth` itself now
+counts brackets in the text the parser will see, so the guard holds for any future caller
+that hands it raw bytes. The worker, `json_file` readers and the hidden-test file loader
+already decoded as UTF-8 before counting, so they were never affected.
+
+**Tests:** `tests/test_utf8_body.py`, 30 tests (the counter in every UTF-16/32 form, the
+coordinator refusing the deep body and a normal job in each, UTF-8 jobs with emoji and
+non-Latin text still accepted, the byte-order mark, deep UTF-8 still refused as nesting, the
+refusal logged and rate-limited without its body). 19 fail on 0.5.252. Six deliberate breaks
+(middleware check off, counter not re-reading, the mark refused, UTF-32 let through, the
+encoding left out of the message, the check moved after the depth count): **6 of 6 caught**.
+Also checked on a real uvicorn server: UTF-8 job 200, UTF-16 and UTF-32-LE jobs 400, the deep
+UTF-16-LE body 400 with the new message. Not checked: other web servers in front of uvicorn.
+
+## Request bodies with a key written twice, or `NaN`, refused (0.5.254, `strict-body-v1`)
+
+Code audit, hundred-and-forty-seventh pass: **do two readers of the same body see the same
+job?** FastAPI reads a request body with Python's `json.loads`, which takes a key written twice
+in one object and keeps the *last* copy. Many other readers (Go's standard library, several
+proxies and log tools) keep the *first*, and the JSON specification warns that behaviour
+differs. The project's own file readers (`app/json_file.py`) and `python -m app.submit send`
+already refused a repeated key; the coordinator was the one lenient reader.
+
+**Found (0.5.253), with the test client and a real uvicorn server:**
+
+    POST /v1/jobs  {"task_type":"demo:sha256","payload":"first","payload":"second"}
+      -> 200, signed payload "second"
+
+A worker's result with `"result"` twice and a registration with `"worker_id"` twice were read
+the same way, and `NaN` in a field the model doesn't use (`{"payload":"x","note":NaN}`) was
+accepted although it isn't JSON. (NaN in a number field and lone surrogates were already
+refused by the field checks.)
+
+**Fixed:** after the size, encoding and depth checks, the body middleware parses the body
+exactly as FastAPI will (`json.loads` on the bytes, so a UTF-8 byte-order mark behaves the
+same) with two extra rules: no key twice in one object (compared after escapes are undone,
+so `"p\u0061yload"` is `"payload"`) and no `NaN`/`Infinity`/`-Infinity`. Either is
+`400 request body is not strict JSON: key 'payload' appears twice in one object; send each key
+once`, before any route, token check or ledger write; the key is cut at 40 characters and
+anything unprintable shown as `?`. The same key in two different objects, keys that differ in
+case, and bodies that aren't JSON at all (still the framework's own answer) are unchanged. The
+rule is `strict_problem` in `app/json_limits.py`, standard library only.
+
+**Tests:** `tests/test_strict_body.py`, 35 tests (the rule on repeated, escaped, nested,
+listed and byte-order-marked keys, the three constants, what passes and what is left to the
+framework, unprintable and long keys; the coordinator refusing a job, hidden test, rig name,
+result, enrollment owner and pause reason written twice, with nothing queued, registered,
+used up, submitted or paused; normal bodies still going through). 29 fail on 0.5.253 (all 9
+coordinator refusals; the other 20 because the rule didn't exist). One older test in
+`test_input_limits.py` now expects 400 instead of 422 for a bare `NaN`/`-Infinity` body (still
+never a crash). Nine deliberate breaks (middleware check off or inverted, repeats kept
+silently, `NaN` let through, key printed raw or uncut, the body decoded differently from
+FastAPI, non-JSON refused as "not strict", the repeat raised as a plain error): **9 of 9
+caught**. Real uvicorn server: a normal job 200, `payload` twice 400, `p\u0061yload` 400,
+`NaN` 400. Not checked: a reverse proxy in front of uvicorn (none set up yet).
+
+## A query parameter or credential header sent twice, refused (0.5.255, `one-value-v1`)
+
+Code audit, hundred-and-forty-eighth pass: the same question as last time, **do two readers
+of the same request see the same request?**, asked of the query string and the headers
+instead of the body. The web framework (Starlette, under FastAPI) keeps the **last** copy of a
+query parameter written twice and the **first** copy of a header sent twice. A proxy, log
+reader, limiter or firewall in front of the coordinator may keep the other one (Go's
+`Query().Get` keeps the first query copy; many proxies keep the last header).
+
+**Found (0.5.254), with the test client:**
+
+    POST /v1/jobs/next?worker_id=wk-a&worker_id=wk-b    (wk-b's key)  -> 200, leased to wk-b
+    GET  /v1/rewards/report?until=10&until=20&sign=true                -> 200, signed [0, 20)
+    GET  /v1/operator/health   X-Operator-Token: <right>, X-Operator-Token: <wrong>  -> 200
+
+Anything reading the first query copy saw a request from wk-a and a period ending at 10;
+anything reading the last header saw a wrong token let in. The same for `pins` (the model
+files a rig says it has), `sign=false&sign=true`, two rigs' keys in `Authorization`, two
+`X-Submitter-Token`s and two `Content-Type`s.
+
+**Fixed:** `app/one_value.py` (standard library only) names the first repeat, and the body
+middleware refuses the request with `400 ambiguous request: query parameter 'worker_id'
+appears twice; send each parameter once` (or `header 'x-operator-token' appears twice; send
+it once`) before it reads the body, so before any route, token check or ledger write; a
+refused request never counts as a failed login. Query names are read exactly as Starlette
+reads them (`p%69ns` is `pins`, `a+b` is `a b`, blank values count), and a strange name is
+cut at 40 characters with anything unprintable shown as `?`. Covered headers: `Authorization`,
+`X-Operator-Token`, `X-Submitter-Token`, `Content-Type`, `Content-Length` (`Host`, `Origin` and
+`Sec-Fetch-Site` already had this rule, `browser-guard-v1`). Left alone on purpose, because
+they may honestly come twice: `X-Forwarded-For` from a chain of proxies, `X-Request-ID` that a
+proxy adds beside the client's own (it only tags log lines), `Accept` and the like. The worker
+and the operator tools send each name once, so nothing changes for them.
+
+**Tests:** `tests/test_one_value.py`, 42 tests (the rule on each covered header, header names
+in any case, the same value twice, headers left alone, repeated, escaped, spaced and blank
+query names, what passes, strange names, and a check that the rule finds a repeat exactly when
+Starlette's own parser does; the coordinator refusing a rig named twice, `pins` twice, two
+rigs' keys, two operator tokens either way round, two submitter tokens, two content types,
+the report's `since`/`until`/`sign` twice and the ledger page size twice, with nothing leased
+or queued; a refusal not counted as a failed login; honest requests and proxy headers still
+working; a real uvicorn server with both its HTTP parsers, h11 and httptools, passing both
+copies on). 15 fail on 0.5.254. Nine deliberate breaks (guard off, header names not
+lower-cased, query names not decoded, blank values dropped, query or headers not checked,
+`X-Forwarded-For` treated as single, a strange name shown raw, 422 instead of 400): **9 of 9
+caught**. Not checked: a reverse proxy in front of uvicorn (none set up yet).
+
+## A body whose length is given two ways, refused (0.5.256, `one-frame-v1`)
+
+Code audit, hundred-and-forty-ninth pass: the same question as the last two passes, **do two
+readers of the same bytes see the same request?**, asked of a request's *edges*: where its body
+ends and the next request on the same connection begins. HTTP/1.1 gives a body's length in one
+of two ways, `Content-Length: 43` or `Transfer-Encoding: chunked` (pieces, each with its own
+length, then a zero-length piece). A request carrying both is the classic "request smuggling"
+shape: a proxy in front that trusts `Content-Length` and a server behind it that trusts
+`Transfer-Encoding` cut the same bytes into different requests, so bytes the proxy passed on as
+body turn into a second request the proxy never checked.
+
+**Found (0.5.255), with a real uvicorn server and raw sockets:**
+
+    h11 parser:       Content-Length: 4 + Transfer-Encoding: chunked   -> 200, read as chunked,
+                      connection kept open; a request pipelined after it was answered too
+    httptools parser: Transfer-Encoding: gzip, chunked                  -> 200, read as plain JSON
+                      (never unzipped)
+
+httptools already refused both headers together, and both parsers already refused
+`Transfer-Encoding` twice, `chunked, chunked`, `identity`, a list in `Content-Length` with two
+different numbers, and a space before the colon. uvicorn uses httptools when it is installed
+(`uvicorn[standard]`, as in `requirements.txt`) and h11 otherwise, so which parser a coordinator
+got depended on the machine.
+
+**Fixed:** `app/body_framing.py` (standard library only) names the problem, and the request
+middleware in `app/main.py` checks it **first**, before the browser guard, the rate limiter, any
+route, token check or ledger write. It answers `400 ambiguous request: both Content-Length and
+Transfer-Encoding are set; send only one of them` with `Connection: close`, so uvicorn closes the
+connection and nothing after the refused request is read as a request. Also refused: any
+`Transfer-Encoding` but plain `chunked` (in any case, spaces around it allowed), the header
+twice, and `Transfer-Encoding` on HTTP/1.0 (RFC 9112 section 6.1 calls that framing faulty). A
+strange value is shown cut and in printable ASCII. `/health` is not exempt. A refusal uses no
+rate-limit bucket and is never counted as a failed login, like the browser guard's (the closed
+connection means each try costs a new one). The worker and the operator tools always send a
+`Content-Length`, so nothing changes for them. (A plain `chunked` body still worked here until
+0.5.258; `length-only-v1`, below, now refuses it with 411.)
+
+**Tests:** `tests/test_body_framing.py`, 31 tests (both headers in any case and order, nine
+codings that aren't plain `chunked`, plain `chunked` with spaces and capitals, the header twice,
+HTTP/1.0, one length or none passing, a strange value shown safely; through the app: nothing
+queued and the connection closed, refused before the rate limiter and the token check, `/health`
+not exempt, honest requests still working; a real uvicorn server with h11 and with httptools:
+the smuggling shape answered once with 400 and the pipelined job request never read,
+`gzip, chunked` refused, plain `chunked` and `Content-Length` requests still answered). 19 fail
+on 0.5.255, among them the h11 smuggling test and the httptools `gzip` test. Ten deliberate
+breaks (guard off, connection kept open, the both-headers rule dropped, names not lower-cased,
+any value containing `chunked` accepted, spaces not trimmed, the HTTP/1.0 rule dropped, a
+strange value shown raw, the repeat rule dropped, the check moved behind the rate limiter):
+**10 of 10 caught**. Not checked: a real reverse proxy in front of uvicorn (none set up yet;
+the fix makes the coordinator refuse the shape whatever is in front), HTTP/2 (uvicorn doesn't
+speak it).
+
+## A request path two readers can't route differently (0.5.257, `plain-path-v1`)
+
+Code audit, hundred-and-fiftieth pass. The last four passes asked "do two readers of the same
+request see the same request?" of the body, the query string and headers, and where the body
+ends. This one asks it of the first line: **the request target, the path a request is for.**
+
+Shown on 0.5.256 with a real uvicorn server and the real coordinator, raw bytes over a socket:
+
+- **Both parsers:** `GET /v1%2Foperator%2Fhealth` reached the operator route (200 with the
+  token), because uvicorn decodes `%2F` to `/` before the app sees the path. A proxy in front
+  that matches the raw path (Envoy keeps `%2F` as it is by default; any "don't pass
+  `/v1/operator/` on from the internet" rule written against the raw path) sees a different
+  path from the one served. `/v1/%6Fperator/...` (`%6F` is `o`), `POST /v1/%6Aobs` (queued a
+  job) and `/heal%74h` the same.
+- **httptools** (uvicorn's default when installed): `POST http://evil.example/v1/jobs` with
+  `Host: 127.0.0.1` queued a job. RFC 9112 3.2.2 says that when the target names a host, that
+  host is the one meant and the Host header is ignored; uvicorn dropped the `http://evil.example`
+  part, so the browser guard checked `127.0.0.1` while a proxy following the RFC saw
+  `evil.example`. `/v1/jobs#frag` was taken as `/v1/jobs`. **h11** answered 404 to both.
+- Already harmless (404 on both): `..` and `.` names, `//`, `;x=1`, `\`, `%00`.
+
+Fixed (`plain-path-v1`, new `app/plain_path.py`, standard library only). Every path the
+coordinator serves is plain: `/`-separated names of letters, digits and `-._~:` (worker and job
+ids come from those characters), so no client of ours ever needs anything else. Right after
+`one-frame-v1`, before the browser guard, the rate limiter, any route or token check, the
+coordinator now answers `400 ambiguous request: ...` to a target that isn't a path starting
+with `/`, any `%` escape, a `#` fragment, any other character outside that set, and an empty,
+`.` or `..` name (one trailing `/` passes this check; since 0.5.264 the router answers it 404
+instead of redirecting, see `no-get-body-v1`). `/health` is not exempt; a refusal uses no
+rate-limit bucket and never counts as a failed login; the line is still logged.
+
+httptools drops the `http://host` part and the fragment before the app sees anything, so under
+httptools those two can't be caught by the app. **The quick start now starts uvicorn with
+`--http h11`** (and the practice-ledger commands too), and the coordinator logs a start-up
+warning (`request parser hides part of the target`) when it was started from the `uvicorn`
+command without `--http h11` while httptools is installed. With h11 the app sees the whole
+target and refuses both.
+
+Tests: 62 in `tests/test_plain_path.py` (plain paths passing, `%` escapes, non-path targets,
+fragments, odd characters, empty and dot names, dots inside a name fine, the decoded path used
+when a server gives no raw path, a strange target shown safely and cut; the start-up note with
+and without `--http h11`, outside the uvicorn command, without httptools; through the app: the
+escaped operator path refused, nothing queued, `/health` not exempt, refused before the rate
+limiter and the token check, honest requests still working; a real uvicorn server with both
+parsers, and with h11 the absolute target, fragment and `//` refused; the quick start naming
+`--http h11`). 8 fail on 0.5.256. One older test changed: `test_log_screen.py` sent a hostile
+`%`-escaped path and expected 404; it now gets 400 and the line it checks is still logged and
+still clean. Thirteen deliberate breaks (guard off, check moved behind the rate limiter, `%`
+allowed, the decoded path checked instead of the raw one, the absolute form allowed, dot names
+allowed, empty names allowed, `#` allowed, `;` and space allowed, a strange target shown raw,
+the note ignoring `--http h11`, the note never given, 422 instead of 400): **13 of 13 caught**.
+Not checked: a real reverse proxy in front of uvicorn (none set up yet), and a coordinator
+started by a program that runs uvicorn itself with httptools (no warning can see that).
+
+## A request body only with a Content-Length (0.5.258, `length-only-v1`)
+
+Code audit, hundred-and-fifty-first pass. The last five passes asked "do two readers of the
+same request see the same request?" of the body, the query string and headers, where the body
+ends and the path. This one asks it of **what can come after the body**.
+
+A chunked body (`Transfer-Encoding: chunked`) may end with a *trailer*: more header lines sent
+after the last piece of the body. Shown on 0.5.257 with a real uvicorn server and the real
+coordinator, raw bytes over a socket:
+
+    POST /v1/jobs                      (no X-Submitter-Token among the headers)
+    Transfer-Encoding: chunked
+    ...body...
+    0
+    X-Submitter-Token: <token>         <- sent after the body
+
+    h11 parser:       403 (h11 drops trailer lines)
+    httptools parser: 200, job queued  (the trailer line was added to the request's headers)
+
+A proxy in front that checks or strips `X-Submitter-Token` / `X-Operator-Token` among the
+headers never sees a token sent this way. With a wrong token among the headers and the right
+one after the body, httptools gave 400 (`one-value-v1` saw two copies), so that rule had been
+covering half the shape by luck.
+
+httptools reads the whole packet, trailer included, before any coordinator code runs, so the
+trailer lines reach the app looking exactly like ordinary headers: nothing inside the app can
+tell them apart. Only a chunked body can carry a trailer, and no client of ours sends one.
+
+Fixed (`length-only-v1`, new `app/length_only.py`, standard library only). Right after
+`one-frame-v1` (which still answers 400 first to a body whose length is given two ways), before
+`plain-path-v1`, the browser guard, the rate limiter, any route or token check, a request with
+any `Transfer-Encoding` now gets `411 length required: send the body with a Content-Length
+header; ...` with `Connection: close`, so the body is never read and nothing after it on the
+connection is read as a request (RFC 9110 15.5.12 lets a server require a length). `/health` is
+not exempt; a refusal uses no rate-limit bucket and never counts as a failed login; the line is
+still logged. The worker, the operator tools, browsers' ordinary `fetch` and `curl -d` all send a
+`Content-Length`; a request with no body needs neither header. `curl -T -` or a script streaming
+a body of unknown length now gets 411: save it to a file first.
+
+Tests: 24 in `tests/test_length_only.py` (plain `chunked` in any case, the header name in any
+case, other codings, no body / a length / `TE: trailers` passing, a short plain reason; through
+the app: nothing queued, 411 with the connection closed, refused before the rate limiter and the
+token check, `/health` not exempt, honest requests still working; a real uvicorn server with
+both parsers: a token sent only after the body, a second token after the body, a request
+pipelined after a chunked one never read, a `Content-Length` request still answered). 9 fail
+on 0.5.257 (the 6 real-server ones with both parsers, and the 3 app ones), among them the
+httptools trailer test (200, job queued). Two older tests changed: `test_body_framing.py` said
+a plain `chunked` body still works (now 411, and a `Content-Length` request after it still
+200); `test_input_limits.py` streamed a body past the size limit through the test client, which
+sends it chunked (now 411 before any of it is read; a new test calls the size guard directly
+so the 413 cut-off for a body that keeps coming is still covered). Seven deliberate breaks
+(guard off, header name not lower-cased, only the exact value `chunked` refused, connection
+kept open, 400 instead of 411, the reason dropped from the reply, `/health` exempted):
+**7 of 7 caught**. Not checked: a real reverse proxy in front of uvicorn (none set up yet), and
+trailers under h11 (uvicorn drops them before the app, which is safe, and with this rule no
+chunked body gets that far anyway).
+
+## A request head both parsers read the same way (0.5.259, `plain-head-v1`)
+
+Code audit, hundred-and-fifty-second pass. The last six passes asked "do two readers of the
+same request see the same request?" of the body, the query string and headers, where the body
+ends, the path and what comes after the body. This one asks it of **the rest of the request's
+head**: the HTTP version, the Host header, control characters in header values and how
+`Content-Length` is spelled (0.5.258 noted the first and third as leads).
+
+A probe sent 31 odd-but-possible request heads to a real uvicorn server with the real
+coordinator, raw bytes over a socket, once per parser. Where it mattered (0.5.258):
+
+    request                              h11              httptools
+    POST /v1/jobs HTTP/0.9  (+ token)    200, job queued  200, job queued
+    POST /v1/jobs HTTP/2.0  (+ token)    200, job queued  200, job queued
+    HTTP/1.2, HTTP/3.0                   200, job queued  400
+    no Host header                       400              200, job queued
+    X-A: a<0x01>b  or  a<0x7f>b          200, job queued  400
+    Content-Length: 042                  200, job queued  200, job queued
+
+An HTTP/0.9 request has no headers at all, so a reader that believes the version sees the
+token, the length and the body as something else entirely; `HTTP/2.0` isn't HTTP/1 framing.
+HTTP/1.1 requires exactly one Host (RFC 9112 3.2), but the browser guard only checked a Host
+that was there. Control characters are where readers disagree about where a value ends. A
+leading zero is a second way to write the same number.
+
+Fixed (`plain-head-v1`, new `app/plain_head.py`, standard library only). Right after
+`length-only-v1`, before `plain-path-v1`, the browser guard, the rate limiter, any route or token
+check, with `Connection: close`:
+
+- any version but HTTP/1.0 and 1.1 gets `505 http version not supported: ...`;
+- no `Host` or two of them, a header name that isn't an HTTP token, a header value with a
+  control character other than tab, and a `Content-Length` that isn't plain digits (no sign,
+  list, space inside, or leading zero) get `400 ambiguous request: ...`.
+
+`/health` is not exempt; a refusal uses no rate-limit bucket and never counts as a failed login;
+the line is still logged. The worker, the operator tools, browsers and curl all send HTTP/1.1
+with one Host and a plain length, so nothing honest changes. Tabs and bytes above 127 (both
+parsers agree on them) still pass.
+
+Seen and left alone: `Content-Length: 42, 42` and `Content-Length:  42 ` are taken by h11 and
+refused by httptools, but h11 tidies them to a plain `42` before the app sees them, so every
+reader that takes them agrees on the length.
+
+Not fixed, because the app can't see them (candidates for a later pass): h11 takes bare line
+feeds (`\n` without `\r`) and folded header lines (a line starting with a space, joined to the
+one before); httptools takes two spaces between the method and the path. Each parser hands the
+app a tidy result, so nothing in the coordinator can tell these from honest requests. A fix would
+have to read the raw bytes before the parser does.
+
+Tests: 77 in `tests/test_plain_head.py` (HTTP/1.0 and 1.1 pass and nine other versions get 505;
+no Host and two Hosts; eight control characters in a value and one in the Host; tab, UTF-8,
+a byte above 127, an empty value pass; seven names that aren't tokens; six plain lengths pass
+and twelve other spellings are refused; strange values never shown raw; short plain reasons;
+through the app: nothing queued, the connection closed, refused before the rate limiter and the
+token check, `/health` not exempt, HTTP/1.0 and 1.1 still working; a real uvicorn server with both
+parsers: HTTP/0.9 and 2.0, no Host, `0x01` and `0x7f`, a leading zero, and honest HTTP/1.0 and 1.1
+requests). **15 fail on 0.5.258**, among them every finding in the table above. Thirteen
+deliberate breaks (guard off, connection kept open, `2.0` allowed, the version check dropped,
+505 sent as 400, a missing Host allowed, DEL allowed, tab refused, a leading zero allowed, the
+length check off, the name check off, a strange value shown raw, header names not lower-cased):
+**13 of 13 caught**. Not checked: a real reverse proxy in front of uvicorn (none set up yet).
+
+## A request body said to be JSON one plain way (0.5.260, `plain-type-v1`)
+
+Code audit, hundred-and-fifty-third pass. The last seven passes asked "do two readers of the same
+request see the same request?" of the body, the query string, headers named twice, where the body
+ends, the path, what comes after the body and the rest of the head. This one asks it of
+`Content-Type`, the header that tells a reader *how* to decode the body.
+
+Shown on 0.5.259 (FastAPI 0.163.1; `POST /v1/jobs` with a valid submitter token and the same
+plain UTF-8 JSON body each time; the test client and a real uvicorn server with both parsers):
+
+    Content-Type                          result on 0.5.259
+    application/json; charset=latin-1     200, job queued
+    application/json; charset=utf-16      200, job queued
+    application/vnd.evil+json             200, job queued
+    application/json; foo=bar             200, job queued
+    application/json;                     200, job queued
+    Application/JSON                      200, job queued
+
+The coordinator read the bytes as UTF-8 JSON whatever the header said. A filter or proxy in front
+that follows the header reads something else: as Latin-1, the two bytes of an accented `é` are two
+other letters; as UTF-16 the whole body is noise a JSON-checking filter can't parse and may pass
+unchecked; a filter that only inspects `application/json` skips a `+json` type entirely; an
+exact-match rule misses the other spellings. Already refused (422 from FastAPI): no type at all,
+`text/plain`, form types, `text/json`, `application/jsonx`, two types in one value.
+
+Fixed (`plain-type-v1`, new `app/plain_type.py`, standard library only). Right after
+`plain-path-v1`, before the browser guard, the rate limiter, any route or token check, a request
+that carries a body (a `Content-Length` other than 0; since `length-only-v1` there is no other way
+to send one) whose `Content-Type` isn't exactly `application/json`, optionally followed by
+`;charset=utf-8` (no space or one before `charset`; `utf-8` in any case), gets
+`415 unsupported media type: ...` with `Connection: close`. The body is never read. Two
+`Content-Type` headers are left to `one-value-v1`, which answers 400 "'content-type' appears twice"
+before any route. A request with no body is never asked for a type. `/health` is not exempt; a
+refusal uses no rate-limit bucket and never counts as a failed login; the line is still logged.
+
+Honest use is unchanged: httpx's and requests' `json=` (the worker, the operator tools, `submit`,
+`challenge_pool`, the rehearsal) and the test client send `application/json`, and the docs' curl
+lines say `-H "Content-Type: application/json"` (a test now checks every documented curl line that
+sends a body says so). A script that sent JSON as `text/plain` or with no type was already refused
+with 422; it now gets 415 and a reason that says what to send.
+
+Tests: 88 in `tests/test_plain_type.py` (six plain spellings pass and 33 others are refused; a body
+with no type; no body never asked; header names in any case; two types left to `one-value-v1`; a
+short plain reason; through the app: each finding queues nothing, the connection is closed, types
+FastAPI already refused now get 415, honest JSON and `json=` still work, a bodyless POST needs no
+type, the operator pause is guarded, refused before the rate limiter, the token check and the
+browser guard, and logged; the docs' curl lines; a real uvicorn server with both parsers: the six
+findings, nothing read after a refusal on a kept-open connection, honest JSON still taken).
+**27 fail on 0.5.259**, among them every finding in the table above on both parsers. One older
+test changed: `test_one_value.py`'s two-types test still gets its 400 because the new rule leaves
+duplicates to `one-value-v1`. Twelve deliberate breaks (connection kept open, 400 instead of 415,
+any charset allowed, the type in any case, `+json` types allowed, the body never seen, a missing
+type allowed, duplicates answered here, the length header's name case, the `;` optional, anything
+allowed after, the refusal not logged): **12 of 12 caught**. Not checked: a real reverse proxy or
+filter in front of uvicorn (none set up yet).
+
+## A query string written one plain way (0.5.261, `plain-query-v1`)
+
+Code audit, hundred-and-fifty-fourth pass. The last eight passes asked "do two readers of the same
+request see the same request?" of the body, headers named twice, where the body ends, the path,
+what comes after the body, the rest of the head and `Content-Type`. This one asks it of the query
+string, the part after `?` that carries `sign`, `until`, `limit`, `worker_id` and `pins`.
+
+Shown on 0.5.260 (FastAPI 0.163.1, Pydantic 2.14.3; `GET /v1/rewards/report` with the operator
+token; the test client and a real uvicorn server with both parsers):
+
+    query                                 result on 0.5.260
+    until=10&sign=1                       200, report SIGNED
+    until=10&sign=on / yes / YES / y / t  200, report SIGNED
+    until=10&sign=True / TRUE / On        200, report SIGNED
+    until=10&si%67n=true                  200, report SIGNED (%67 is g)
+    until=10&sign=%74rue                  200, report SIGNED (%74 is t)
+    until=1_0&sign=true                   200, period ending at 10 SIGNED
+    until=010 / +10 / %2B10 / 10.0        200, period ending at 10 SIGNED
+    until=%2010 / 10%20 (a space)         200, period ending at 10 SIGNED
+
+Pydantic reads all of those switches as true and all of those numbers as 10, and the framework
+decodes `%` escapes in names and values. A rule in front written as "never pass `sign=true` from
+outside", a log search for signed reports, or a reader that parses `1_0` as 1 or `010` as 8 sees a
+different request from the one the coordinator signed. The same on `/v1/ledger?limit=5.0`,
+`limit=%35`, `order=newes%74` and `/v1/operator/review?needs_person_only=on`, and on
+`/v1/jobs/next?worker_id=wk%2Da` (served as rig `wk-a`).
+
+Fixed (`plain-query-v1`, new `app/plain_query.py`, standard library only). Right after
+`plain-path-v1`, before `plain-type-v1`, the browser guard, the rate limiter, any route or token
+check, a query that isn't written the one plain way is refused: `400 ambiguous request: ...` for a
+shape or character that could be read two ways, `422 invalid query: ...` for a number or switch
+not written plainly (the code FastAPI already gave `limit=lots`). The reason never repeats a value
+from the query, as `ledger-pages-v1` never did:
+
+* pieces split by `&` only, none empty, each exactly one `name=value`;
+* names of lowercase letters and `_` only (no `%`, no `+`);
+* values of letters, digits and `-._~:,` only; `,` and `:` may also come as `%2C` and `%3A` (any
+  case), because httpx writes them that way in `pins` and `after`. No other `%` escape, no `+`
+  (a space to the framework, a plus to other readers), no `;`, nothing outside ASCII;
+* `since`, `until` and `limit` in plain decimal (`0`, or digits with no leading zero);
+* `sign` and `needs_person_only` exactly `true` or `false`.
+
+A name the coordinator doesn't read is held to the character rules and otherwise ignored, as
+before. A name written twice is left to `one-value-v1`, which says so more clearly. `/health` is
+not exempt; a refusal uses no rate-limit bucket and never counts as a failed login; the line is
+logged without the query. A test reads every route and fails if a number or switch is added to the
+query without being listed in the rule.
+
+Honest use is unchanged: the worker's `worker_id` and `pins`, the rehearsal's and operator tools'
+`params=` (httpx writes `true` for True and escapes `,` and `:`), and every query in the docs
+(`?sign=true`, `?limit=1&order=newest`, `?needs_person_only=true`) are already plain.
+
+Tests: 249 in `tests/test_plain_query.py` (19 plain queries pass and 73 other spellings are
+refused, each with a short printable reason that says what to send and never repeats a value;
+numbers and switches get 422, the rest 400; the route list matches the
+rule's lists; through the app: each finding signs nothing and records no signed period, the ledger
+and review findings are refused, `true` and `false` still work, httpx `params=` and the worker's way
+of asking still lease, a rig named another way leases nothing, a name written twice still gets
+`one-value-v1`'s reason, refused before the rate limiter, the token check and the browser guard,
+`/health` guarded, logged without the query; a real uvicorn server with both parsers: all 19
+findings refused, the plain way still signs). **71 fail on 0.5.260**, among them every finding in
+the table above on both parsers. Two older tests changed wording only: `test_ledger_pages.py`'s
+bad-page test and `test_rig_fit.py`'s bad-pins test now also accept the earlier 400 for a space,
+`;`, line feed or non-ASCII letter (still refused, still never echoed). Twelve deliberate breaks
+(any `%` escape allowed, `sign=1` allowed, a leading zero allowed, escapes in names, empty pieces,
+`+`, `;`, two `=` in a piece, switches in any case, the whole query lowercased, 400 for
+everything, a value repeated in the reason): **12 of 12 caught**. Not checked: a real reverse
+proxy or filter in front of uvicorn (none set up yet).
+
+## Request body fields read as written (0.5.262, `plain-fields-v1`)
+
+Code audit, hundred-and-fifty-fifth pass. The last nine passes asked "do two readers of the same
+request see the same request?" of the body's bytes, the query string, headers named twice, where
+the body ends, the path, trailers, the rest of the head, `Content-Type` and the query's spelling.
+This one asks it of the body's *fields*: the keys and values inside the JSON.
+
+Shown on 0.5.261 (FastAPI 0.163.1, Pydantic 2.14.3; the test client and a real uvicorn server
+with both parsers), each answered 200:
+
+    body                                               what the coordinator did
+    POST /v1/challenges  "target_wroker": "wk-a"       key dropped: hidden test for ANY rig
+    POST /v1/challenges  "blend_chek": true            key dropped: no blend check
+    POST /v1/challenges  "answer_model_sha25": "..."   key dropped: no model-file check
+    POST /v1/jobs        "reward_point": 500           key dropped: default points paid
+    POST /v1/jobs        "expected_result": "..."      key dropped: a test sent as normal work
+    POST /v1/jobs        "reward_points": "10" / "1_0" / " 10 " / 10.0     read as 10
+    POST /v1/jobs        "reward_points": true         read as 1 point
+    POST /v1/challenges  "blend_check": "yes" / "on" / 1   read as true; "off" as false
+    POST /v1/enrollments "practise": true              key dropped
+    POST /v1/workers/register "capabilites": [...]     key dropped: rig registered demo-only
+    POST /v1/jobs/{id}/submit "started_at": "1", "completed_at": 2.0   read as numbers
+    POST /v1/operator/pause "resume_at": ...           key dropped
+
+Pydantic's defaults ignore a key the model doesn't have and turn other JSON types into the one
+the field wants. So a reader in front that checks `typeof reward_points === "number"`, or treats
+"no `target_worker`" as first-come, saw a different request from the one the coordinator acted
+on, and an operator's typo silently did something else than what was typed.
+
+Fixed (`plain-fields-v1`). Every request body model now derives from `PlainBody` in
+`app/models.py` (`extra="forbid"`, `strict=True`): a key the route doesn't have, or a value of
+another JSON type (a string or `true` for a number, a number or string for `true`/`false`, a
+decimal for a whole number), is **422** and nothing is queued, registered, paused or accepted
+(a refused registration doesn't use up the code; a refused result leaves the job with the rig).
+The 422 keeps `input-limits-v1`'s rule of never repeating what was sent: an unknown key is named
+only when it is plain (lowercase ASCII letters, digits and `_`, at most 64), with
+`"hint": "did you mean target_worker?"` when it is close to a real field; any other key shows as
+`(not a plain field name)`. Each such problem carries `"rule": "plain-fields-v1"`; older 422s
+(ranges, patterns) are unchanged.
+
+Honest use is unchanged: the worker's registration and results, `challenge_pool issue`, `submit
+send` (which already refused unknown keys; a test keeps its field list equal to the coordinator's),
+the rehearsal and every curl body in the docs send only known keys with plain JSON types. A test
+reads every route and fails if a body model isn't a `PlainBody`, and another validates each
+documented curl body against its route.
+
+Tests: 87 in `tests/test_plain_fields.py`. **63 fail on 0.5.261**, among them the findings above
+through the app and on a real uvicorn server with both parsers. Thirteen deliberate breaks
+(unknown keys ignored, strict off, one model each left forgiving, uppercase keys called plain, the
+plain-key pattern without its end anchor, a non-plain key repeated, no hint, a hint for anything,
+no rule tag, the rule tag on every 422): **13 of 13 caught**. Not checked: a real reverse proxy or
+filter in front of uvicorn (none set up yet).
+
+## Every reply says "don't keep a copy" (0.5.263, `no-store-v1`)
+
+Code audit, hundred-and-fifty-sixth pass. The last ten passes asked whether a reader in front of
+the coordinator sees the same *request*; this one asks what such a reader does with the *reply*.
+A caching proxy (nginx, Varnish, a CDN) keeps a reply when nothing says not to, and hands it to
+the next request for the same address.
+
+Shown on 0.5.262 with a real nginx 1.24 caching proxy in front of the real uvicorn coordinator
+(both of uvicorn's parsers), set up with the common `proxy_cache_valid 200 1m;` line:
+
+    request through nginx                          answer
+    GET /v1/operator/health  with the token        200, X-Cache: MISS
+    GET /v1/operator/health  NO token              200, X-Cache: HIT, the operator's bytes
+      (the same stranger straight to uvicorn:      403)
+    GET /v1/ledger           with the token        200, the live operator view
+    GET /v1/ledger           NO token              200, X-Cache: HIT, the operator's bytes
+      (the same stranger straight to uvicorn:      the delayed public view)
+
+The operator token travels in `X-Operator-Token`, a header no cache knows is a password, and no
+coordinator reply said anything about caching. The live ledger is exactly what `public-delay-v1`
+holds back (a rig could spot a hidden test or a re-check from it), and the review queue, vouch
+check, a rig's own replies and the one-time replies (`worker_key`, enrollment codes) were in the
+same position.
+
+Fixed (`no-store-v1`, `app/reply_headers.py`). Every reply, whatever made it (a route, a refusal
+by one of the guards, a 404 for an unknown path, 405, 413, 415, 422, 429, the 503 while paused,
+even the framework's own 500), now carries
+
+    Cache-Control: no-store
+    X-Content-Type-Options: nosniff
+
+exactly once: the wrapper sits outside the whole middleware stack, and a header of the same name
+set anywhere inside is replaced, never doubled. Nothing else about a reply changes; the worker,
+the operator tools and the site never used a cached reply. Same nginx after: the stranger gets
+403 and the public view, and nothing is stored.
+
+Tests: 39 in `tests/test_no_store.py`; **33 fail on 0.5.262** (every route with and without the
+token, the one-time replies, each kind of refusal, the 500, real uvicorn with both parsers, and
+the nginx case itself, which runs where nginx is installed and is skipped otherwise). Twelve
+deliberate breaks (header names matched case-sensitively, inside headers never removed or always
+kept, `nosniff` dropped, `no-cache` instead of `no-store`, the wrapper on the wrong scope type,
+only on 200s, not wrapped, unwrapped again, added as an inner middleware so the 500 misses it,
+not called at all, one header cut off): **12 of 12 caught**.
+
+Honest limit: a cache told to ignore what the server says (nginx `proxy_ignore_headers
+Cache-Control`, a CDN rule that caches everything for a fixed time) still can. Don't set one up
+in front of the coordinator.
+
+## A body only where it means something; no redirects (0.5.264, `no-get-body-v1`)
+
+Code audit, hundred-and-fifty-seventh pass. It asks what happens to the part of a request the
+coordinator answers *without reading*: the body of a request refused early (bad path or query,
+the browser guard, the rate limiter, an unknown route) or sent to a route that takes none (every
+GET). Shown on 0.5.263 with a real uvicorn server, both parsers, raw bytes on one connection,
+each body being a whole second `POST /v1/jobs` with a valid submitter token:
+
+    request (body = a hidden second request)       answer on 0.5.263
+    POST /nope, POST /health, POST /v1/jobs?a=%20,  one reply (404, 405, 400, 403, 422);
+      POST /v1/jobs with a foreign Origin             body thrown away, no job queued
+    GET /health, GET /v1/ledger with a body         200, body ignored
+    POST /v1/jobs/  (one trailing slash)            307 to http://<Host>/v1/jobs
+
+The first line is good news: the coordinator agrees with itself on where a request ends, and a
+body it never read is never run as a request. That is now a standing test. The other two lines
+were fixed:
+
+- **A GET with a body.** RFC 9110 9.3.1 says content in a GET "has no generally defined
+  semantics" and warns that it can be used for request smuggling. A reader in front that takes a
+  GET to end at its head passes the body on as the next request, while the coordinator, which
+  honours `Content-Length`, would read the start of the *next* request (maybe someone else's,
+  with their token) as this one's body. Now any method but POST, PUT and PATCH that declares a
+  body (a `Content-Length` other than 0, or any `Transfer-Encoding`) gets **400 ambiguous
+  request** with `Connection: close`, right after `plain-head-v1` and before the path check,
+  browser guard, rate limiter, routes and token checks. `Content-Length: 0` is still fine.
+- **The trailing-slash redirect.** The framework answered `/v1/jobs/` with a 307 whose address
+  it built from the request's `Host` (and, from 127.0.0.1, `X-Forwarded-Proto`). `curl -L`
+  followed it and **sent `X-Submitter-Token` again** (curl resends custom headers on every
+  redirect). Behind an https proxy that sets no `X-Forwarded-Proto`, the address was plain
+  `http://`. The app is now built with `redirect_slashes=False`: a trailing slash is a plain 404,
+  and no coordinator reply ever sends a client somewhere else. `plain-path-v1` still lets one
+  trailing `/` through to the router, which now answers 404.
+
+Honest use is unchanged: the worker, the operator tools and every command in the docs send GETs
+without a body and never use a trailing slash or `-L`.
+
+Tests: 48 in `tests/test_no_get_body.py`; **17 fail on 0.5.263** (the GET-with-body cases
+through the app and on the real server with both parsers, the connection closing before a second
+request is read, the ordering before the rate limiter and token check, every route with a
+trailing slash, and `curl -L` sending the token once). The other 31 are the rule on its own,
+honest use, and the standing tests above. Eight deliberate breaks (the rule switched off, GET
+allowed a body, `Content-Length: 0` refused, `Transfer-Encoding` not looked at, the method echoed
+raw, header names matched case-sensitively, redirects back on, no `Connection: close`): **8 of 8
+caught**.
+
+Honest limits: no real proxy that ignores a GET's `Content-Length` was tried (nginx, the one
+installed here, passes the body on correctly), so the risk is the RFC's and the shape is closed
+before anyone finds out the hard way. POST routes that read no body (`/v1/jobs/next`,
+`/v1/workers/{id}/revoke`) still take one and throw it away; every reader agrees on where a
+POST's body ends, so nothing there to fix.
+
+## Slow clients cut off (0.5.265, `slow-client-v1`)
+
+Code audit, hundred-and-fifty-eighth pass. The last passes asked what the coordinator does with
+a request; this one asks what happens **before there is one**: a connection that opens and then
+sends nothing, or sends a request one byte at a time ("slowloris"). Shown on 0.5.264 with the
+Quick start's own command until then,
+
+    uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers --http h11
+
+with raw sockets from one address and no token:
+
+    connection                                       after 30 s on 0.5.264
+    connected, sent nothing                          still open
+    half a request head, then one byte every 5 s     still open
+    a head with Content-Length: 1000, then one       still open, the coordinator waiting
+      body byte every 5 s                              for the body
+    ~300 idle connections (open-file limit 256)      next honest GET /health: connection reset
+    Ctrl-C with the dribbled body still open         the server never stopped
+
+Why: uvicorn arms its keep-alive timer (5 s) only after it has sent a reply, never when a
+connection opens, and any byte that arrives cancels it. No request ever finished, so nothing
+reached the app and the rate limiter never saw any of it. Every open connection uses one of
+the process's open files, which the ledger, its lock and the signing key share (systemd gives a
+service 1024 unless told otherwise). One machine, no token, a few hundred connections: nobody
+else gets in.
+
+Fixed: **`python -m app.serve --host 127.0.0.1 --port 8000`** is now the Quick start's command.
+It runs uvicorn with the same options as before (h11 reader, no access log, uvicorn's proxy
+headers off) and its h11 connection with three limits added (`GuardedH11Protocol`,
+`app/slow_client.py`). uvicorn's own command can't take a connection class, which is why it
+needed a launcher:
+
+- **One whole request in time.** From the moment a connection opens, or the moment the last
+  reply finished, the client has `REQUEST_DEADLINE_SECONDS` (default 30, 2 to 3600) to send a
+  complete request, head and body. Too slow gets `408 Request Timeout` (when no reply is on its
+  way) and the connection is closed. Bytes arriving don't restart the clock; the time the
+  coordinator spends answering doesn't count.
+- **Connections per address.** At most `MAX_CONNECTIONS_PER_ADDRESS` (default 32) open at once
+  from one address, IPv6 per `IPV6_CLIENT_PREFIX` block as for the rate limiter. An address in
+  `TRUSTED_PROXIES` is left out of this count, because all of a proxy's clients arrive from it:
+  the proxy must keep its own per-client limits.
+- **Connections in all.** At most `MAX_CONNECTIONS` (default 512), lowered by itself so that 64
+  of the process's open files are always left for the coordinator's own (it first raises its
+  soft limit up to the hard one, and says so if it still had to lower the cap). One over gets
+  `503` with `Retry-After: 5` and is closed at once.
+
+Ctrl-C now waits at most `REQUEST_DEADLINE_SECONDS` for requests still running. Refusals happen
+before any byte of a request is read, and their log lines (`bnh.slow_client`, rule
+`slow-client-v1`) carry only the kind and a count, never an address, path or header. Operator
+health's `slow_clients` shows the limits and how many connections each one cut. The old
+`uvicorn` command still works, but the coordinator then logs a warning at start-up and operator
+health lists it among its warnings.
+
+Same probe after the fix: the three slow connections got `408` and were closed; the honest
+request from a second address (`127.0.0.2`) got `200` while the first address held its 32
+connections (a 33rd from it got `503`); Ctrl-C stopped the server; no "too many open files".
+
+Honest use is unchanged: the worker and every tool send a whole request at once, and a rig
+polling on one kept-alive connection gets a fresh 30 s after each reply.
+
+Tests: 23 in `tests/test_slow_client.py`, with real uvicorn servers, the real `python -m
+app.serve` and `python -m uvicorn` commands end to end, and the Quick start (which CI runs word
+for word) on the new command. One test keeps the finding on record (plain uvicorn's h11 leaves a
+silent connection open). 13 deliberate breaks (every byte restarting the clock, no clock at
+connect, no clock after a reply, no per-address cap, no total cap, proxies counted, no 408, no
+408 on a kept-alive connection, the launcher without the guard, no start-up note, Ctrl-C without
+a limit, an address in the log, the cap not fitted to the open-file limit): **13 of 13 caught**.
+
+Honest limits: a client that sends its request fast and then reads a big reply very slowly was
+not cut yet (fixed in 0.5.266, `slow-reader-v1`, below); the per-address cap means people
+behind one shared address (a school, a carrier's NAT) share 32 connections, which is plenty for
+rigs that open one each; a flood from many addresses still needs a firewall or proxy in front
+(threat model #17). Only the h11 reader is guarded, which is the only one the docs start.
+
+## Slow readers cut off (0.5.266, `slow-reader-v1`)
+
+Code audit, hundred-and-fifty-ninth pass: the gap `slow-client-v1` left, a client that sends its
+request quickly and then **reads the reply slowly, or not at all**.
+
+Shown on 0.5.265 with `GuardedH11Protocol` (request deadline 2 s) and raw sockets, no token:
+
+- A client that pipelined 20,000 `GET /health` requests in one write and never read a byte was
+  **still connected 20 s later**, with 64 KiB of replies in the server's buffer and one
+  coordinator task stuck waiting to write the next reply. uvicorn waits for "the client has
+  room again" with no time limit, and the request deadline never saw it (the client had
+  finished sending). Stopping the server then waited out the whole grace period and cancelled
+  the task.
+- One reply bigger than the socket buffers (an 8 MiB stand-in), never read, held its
+  connection the same way: uvicorn's keep-alive close, and our own 408 close, wait for the
+  buffer to empty before the socket really closes.
+
+Each such connection keeps an open file, a connection slot (one of an address's 32) and the
+unsent bytes in memory, for as long as the client likes.
+
+Fixed (`app/slow_client.py`, in force under `python -m app.serve`):
+
+- **Replies taken in time.** Once more than 64 KiB of replies wait unsent on a connection
+  (uvicorn pauses writing there), or a reply finishes with bytes still unsent, a clock of
+  `REPLY_DEADLINE_SECONDS` (default 30, 2 to 3600) starts. When it runs out, the client must
+  have taken at least 64 KiB of what was waiting (all of it, if less was waiting), and a new
+  clock starts from what is left; too little and the connection is **dropped** (abort, not
+  close, since close waits for the buffer). Dropping it also frees the coordinator task that
+  was waiting to write. At the default that asks for about 2 KB/s.
+- **"Taken" means acknowledged by the client's machine.** The kernel's own send buffer sits in
+  front of ours and can hold megabytes, so counting only our buffer missed an honest reader's
+  first megabytes. The first version of this fix cut a 4 MB/s reader of one 8 MiB reply after
+  1.6 MB, with our buffer not yet moved. On Linux the coordinator now reads the connection's
+  acknowledged byte count (`tcp_info.bytes_acked`); elsewhere it falls back to our buffer.
+- **No 408 behind a reply still being read.** The request clock (`slow-client-v1`) starts when
+  a reply is handed over, so a client still reading a big reply when it ran out got a 408
+  tacked on after the reply and the connection closed. Now, while a reply is still waiting
+  (ours or the kernel's) and the client keeps taking steps as above, the clock starts again.
+
+Operator health's `slow_clients` now shows `reply_deadline_seconds` and the count
+`cut.reply_not_taken`, and log lines for this cut carry `"rule": "slow-reader-v1"` (no address,
+path or header). Ctrl-C waits at most the longer of the two deadlines.
+
+Same probes after: the pipelined flood and the unread 8 MiB reply were dropped about 2 s after
+their backlog built up (in the real `python -m app.serve`, once the flood had backed up), the
+stuck task was freed, and stopping took 0.1 s instead of the grace period; an honest reader
+taking 8 MiB at about 2.5 MB/s over more than the deadline got every byte and reused the
+connection, with no cut of either kind.
+
+Tests: 21 in `tests/test_slow_reader.py` (real uvicorn servers with the real coordinator
+and a stand-in app for big and streamed replies, the progress rule on its own, the settings and
+launcher, and the real `python -m app.serve` end to end, checked through operator health).
+**18 of the 21 fail on 0.5.265**; the 3 that pass on both are the honest-use tests. 12 deliberate
+breaks (close instead of abort, no clock on pause, no clock after a reply, a fresh clock on every
+write, counting only our buffer, the wrong `tcp_info` field, the 408 behind a reply, a step too
+big, no counter, the shutdown wait, the setting not read, not stopping the clock when the backlog
+clears): **11 caught**; the 12th changes nothing observable, because a running clock re-checks
+progress when it fires.
+
+Honest limits: a client can still hold a connection by taking about 2 KB/s, so one address
+holds its 32 slots at that cost (the cap, not this rule, bounds it); the reply in memory is at
+most one reply plus 64 KiB per connection, and the largest coordinator reply is one ledger page
+(1,000 entries); off Linux, progress is counted from our buffer only, which is stricter for big
+replies. Only the h11 reader is guarded, as before.
+
+## No protocol switching (0.5.267, `no-upgrade-v1`)
+
+Code audit, hundred-and-sixtieth pass. The last two passes put limits on every connection
+`python -m app.serve` accepts. This one asks whether a client can take its connection **out**
+of the guarded class. HTTP/1.1 lets a request ask to switch protocols (`Connection: Upgrade`
+plus `Upgrade: websocket` or `h2c`, RFC 9110 7.8). The coordinator has no WebSocket route and
+speaks only HTTP/1, but `uvicorn[standard]` installs the `websockets` library, and uvicorn uses
+it unless told not to.
+
+Shown on 0.5.266 with the real `python -m app.serve` (request deadline 3 s, 4 connections per
+address) and raw sockets from one address, no token:
+
+    request                                         answer on 0.5.266
+    GET /health + WebSocket upgrade headers         403 from uvicorn's WebSocket class; none of
+                                                    the coordinator's checks ran, no no-store
+    200 of those with an 8 KB query                 1.6 MB of log, each line with the client's
+                                                    address:port and the whole query
+    20 upgrades with an unsent body, cap 4          all 20 held; a 21st plain request got 200
+    GET /health + Upgrade: h2c                      uvicorn logged "Unsupported upgrade
+                                                    request." for each, then passed it on
+
+The upgraded connections had left the per-address count, and only the request deadline's
+leftover timer closed them (writing a 408 into what was by then a WebSocket connection). The
+log lines came from uvicorn's WebSocket class, at info level, with the access log off; the
+coordinator's own lines never carry an address or a query, and the rate limiter never saw them.
+
+Fixed (new `app/no_upgrade.py`, standard library only):
+
+- `python -m app.serve` starts uvicorn with `ws="none"`, and `GuardedH11Protocol` never hands a
+  connection to another protocol class and logs nothing about the request, so every request on
+  every connection stays under the connection limits and reaches the coordinator's checks.
+- Any request with an `Upgrade` header, or `upgrade` named in any `Connection` header, gets
+  **400 ambiguous request** with `Connection: close`, right after `plain-head-v1` and before the
+  body, path and query checks, browser guard, rate limiter, routes and token checks. A reader in
+  front that thinks the connection switched would otherwise pass on what follows unread, while
+  the coordinator reads it as HTTP.
+
+Same probes after: every upgrade request got the coordinator's 400 and was closed at once (0 of
+20 held); 200 WebSocket attempts with an 8 KB query wrote 72 KB of log (path only, no address,
+no query) instead of 1.6 MB; no "Unsupported upgrade" lines.
+
+Honest use is unchanged: the worker, the operator tools, the test client and every command in
+the docs send plain HTTP/1.1 and never ask to switch.
+
+Tests: 33 in `tests/test_no_upgrade.py`; **24 fail on 0.5.266** (given only the rule's name, with
+no behaviour behind it). The 9 that pass on both are honest headers, honest requests, a missing
+header list, and the record of what uvicorn's own h11 connection does. Ten deliberate breaks
+(`ws="none"` dropped, the guarded class upgrading again, it logging the warning again, the check
+switched off, the `Upgrade` header not looked at, `Connection` not looked at, tokens compared
+case-sensitively, spaces not trimmed, the whole `Connection` value compared as one token, no
+`Connection: close`): **10 of 10 caught**.
+
+Honest limits: started with uvicorn's own command instead (no `ws="none"`), WebSocket requests
+still go to uvicorn's WebSocket class, are rejected there with 403 and are logged with the
+client's address, like the other limits that command lacks (it warns at start-up). Only the h11
+reader is guarded, as before.
+
+## No pages the coordinator didn't write (0.5.268, `no-framework-pages-v1`)
+
+Code audit, hundred-and-sixty-first pass. The last passes looked at what a client sends; this
+one asks what the coordinator serves that **we never wrote**. FastAPI adds four routes of its
+own unless told not to, and the coordinator never told it: `GET /docs` (Swagger UI, an
+interactive page with a form field for `X-Operator-Token` on every operator route and for a
+rig's `Authorization` key on the worker routes), `GET /docs/oauth2-redirect`, `GET /redoc` and
+`GET /openapi.json` (a map of every route and parameter). This README even sent you to the
+`/docs` page on your own coordinator.
+
+The two pages load their code from outside: `swagger-ui-dist@5` and `redoc@2` from
+cdn.jsdelivr.net (a floating major version, no integrity check), plus Google fonts and an icon
+from fastapi.tiangolo.com, each told the coordinator's address in the `Referer`. That code runs
+**as the coordinator's own page**, so `browser-guard-v1` sees its requests as the coordinator's
+(`Sec-Fetch-Site: same-origin`) and lets them through, and it can read every reply.
+
+Shown on 0.5.267 with a real Chromium against the real `python -m app.serve`, the CDN file
+swapped for a stand-in (what a hijacked package release or CDN would serve):
+
+    what the stand-in did, from /docs                  result on 0.5.267
+    read GET /v1/ledger                                the reply, in full
+    read GET /openapi.json                             all 18 routes and their headers
+    the page sends the operator token ("Try it out")   200, and the stand-in had a copy
+
+Fixed (new `app/no_framework_pages.py`, standard library only):
+
+- The app is built with all four pages switched off, so those paths are a plain **404** like
+  any unknown path. Nothing in the project used them.
+- `ROUTES` lists every route the coordinator serves (18). `create_app` stops with an error if
+  the app has any other route, so a FastAPI upgrade that adds a page, or a new route nobody
+  listed, fails the tests instead of going live.
+- Every reply also carries `Content-Security-Policy: default-src 'none'; frame-ancestors
+  'none'; base-uri 'none'; form-action 'none'` and `Referrer-Policy: no-referrer`, next to
+  `no-store-v1`'s two headers: if a browser ever shows a coordinator reply as a page, it may
+  load, run, frame or send nothing from it.
+- `python -m app.no_framework_pages` prints the route list and who may call each route, with
+  no server, no browser and none of the project's packages. It replaces the docs page.
+
+Same probe after: `/docs`, `/redoc` and `/openapi.json` got 404, the browser asked no outside
+host for anything, and a script added to a coordinator reply shown as a page was blocked.
+
+Tests: 36 in `tests/test_no_framework_pages.py` (one with a real Chromium, skipped where
+Playwright isn't installed, as in CI); **20 fail on 0.5.267** with the new file present but not
+wired in. The 16 that pass on both test the new file on its own, honest use and the route
+table. 10 deliberate breaks of the fix: **10 of 10 caught**.
+
+Honest limits: this covers pages the coordinator serves. A web page elsewhere can still send
+requests to it (that is `browser-guard-v1`), and a program already on the machine can send
+anything. The JSON replies were never run as code by a browser (`nosniff` and a JSON type), so
+the two new headers are a second lock, not the fix.
 
 ## Tests
 
@@ -1257,15 +2936,17 @@ A GitHub Actions workflow runs these tests on pushes and pull requests affecting
 
 ## GPU diagnostic
 
+This probe and the four rig tools below (`hw_inventory`, `gpu_sensors`, `gpu_run`, `phase3_check`) need **nothing installed**: Ubuntu's own `python3`, straight after `git clone` (`bare-python-v1`, see below). The probe, `hw_inventory`, `gpu_sensors` and `phase3_check` also run on Python 3.8 to 3.10 (Ubuntu 20.04/22.04, Debian 11); `gpu_run` needs 3.11 or newer and says so in one line on older ones.
+
 From the prototype directory:
 
-    python -m app.gpu_probe_cli
+    python3 -m app.gpu_probe_cli
 
 This checks whether `vulkaninfo --summary` can run. Device enumeration is not proof that AI inference works. Since 0.5.77 (`probe-redact-v1`) it runs `vulkaninfo` like the inventory tool below (allow-listed, no shell, a bare environment, so layers from your home folder aren't loaded) and replaces your host name, user name (and the sudo caller's), home-folder names and device UUIDs with `[host]`, `[user]` and `[uuid]` before printing, because people paste this output into the public tester form.
 
 For the full rig inventory (Phase 3 step one), run on the Ubuntu machine with the cards:
 
-    python -m app.hw_inventory --out inventory.json
+    python3 -m app.hw_inventory --out inventory.json
 
 It reads `/etc/os-release`, runs only `uname -r`, `lspci -nnk` and `vulkaninfo --summary` (an allowlist, no shell, no sudo, nothing installed), lists `/dev/dri`, and writes a versioned JSON report (`bnh-hw-inventory/1`; host name, user name, home-folder names and UUIDs redacted) with plain-language findings:
 
@@ -1279,8 +2960,8 @@ Hostname, username and UUIDs are replaced with `[host]`, `[user]` and `[uuid]`. 
 
 While a test runs on one card, record how hot, busy and full it gets:
 
-    python -m app.gpu_sensors                                   # one snapshot of every card
-    python -m app.gpu_sensors --card card1 --samples 120 --interval 1 --out gpu1-run1-sensors.json
+    python3 -m app.gpu_sensors                                   # one snapshot of every card
+    python3 -m app.gpu_sensors --card card1 --samples 120 --interval 1 --out gpu1-run1-sensors.json
 
 It only **reads** the files the amdgpu driver already publishes under `/sys/class/drm/cardN/device` (`mem_info_vram_*`, `gpu_busy_percent`, `pp_dpm_sclk`/`pp_dpm_mclk`) and its `hwmon` folder (`temp1_*`, `power1_average` or `power1_input`, `power1_cap`, `fan1_input`). No commands, no sudo, never writes to sysfs (no overclocking, fan or power changes), never reads serial numbers or `unique_id`. Connectors (`card0-DP-1`) and render nodes are skipped.
 
@@ -1290,7 +2971,7 @@ The JSON report (`bnh-gpu-sensors/1`) has each card's PCI slot (to match the inv
 
 When you're ready for the first smoke test, run it through the run recorder instead of on its own:
 
-    python -m app.gpu_run --card card1 --label "smoke test 1, gpu1" --out gpu1-run1.json \
+    python3 -m app.gpu_run --card card1 --label "smoke test 1, gpu1" --out gpu1-run1.json \
         --expect-file expected.txt -- ./llama-cli -m models/tiny.gguf -p "Hello" -n 16 --seed 1
 
 It refuses to start if `--out` already exists, if the command is `sudo`/`su`/`doas`/`pkexec`/`runuser`, if an `--env NAME=value` name looks like a secret (`TOKEN`, `SECRET`, `PASS`, `KEY`, `CODE`, ...; every `--env` value is saved in the report), or if `LD_PRELOAD` or `LD_AUDIT` is set (`run-env-v1`, 0.5.168: they load code the report can't hash; `unset` them first). Since 0.5.185 it also refuses when another account on the machine could change the program, a file an argument names, or the GPU driver files, Vulkan layers, loader settings, `.drirc` or shader cache the program would load: the worker's own checks (`record-files-v1`, see below). Since 0.5.186 the Mesa debugging settings only a recording passes (dump, log and trace files, shader replacement folders) are checked too: the folder or file each one names must be safe from other accounts (`record-paths-v1`, see below). Since 0.5.187, settings that make Mesa write in `/tmp` under a fixed or worked-out name (`RADV_DEBUG=pso_history`, `MESA_VK_TRACE`, ...) need the kernel's link protections on when `/tmp` is shared (`record-tmp-v1`, see below). Your shell's secret-looking variables (`OPERATOR_TOKEN`, `BNH_ENROLLMENT_CODE`, `HF_TOKEN`, ...) are held back from the test, and inherited settings that change what runs (`LD_LIBRARY_PATH`, `VK_*`, `GGML_*`, `RADV_*`, `PYTHON*`, ...) are recorded in `command.inherited_settings`. It then hashes the program and every argument that names an existing file (the model, a prompt file), takes one sensor reading of every card, runs your command (no shell, stdin closed, its own process group), reads every card again every `--interval` seconds (0.5-60, default 1) until it ends, stops it and anything it started after `--timeout` seconds (default 900) or on Ctrl-C, and takes one last reading.
@@ -1303,9 +2984,9 @@ It always says `"proves_inference": false`: one report is a record, and becomes 
 
 ## Phase 3 evidence check (`bnh-phase3-check/1`)
 
-Once the inventory and one `gpu_run` report per card exist, `python -m app.phase3_check` reads them (files only, no commands, no GPU needed) and walks the ten Track B items in `docs/ROADMAP.md`:
+Once the inventory and one `gpu_run` report per card exist, `python3 -m app.phase3_check` reads them (files only, no commands, no GPU needed) and walks the ten Track B items in `docs/ROADMAP.md`:
 
-    python -m app.phase3_check --inventory inventory.json gpu0-run1.json gpu1-run1.json --out phase3-check.json
+    python3 -m app.phase3_check --inventory inventory.json gpu0-run1.json gpu1-run1.json --out phase3-check.json
 
 Each item gets `evidenced`, `partial`, `missing` or `problem` with a one-line reason (wrong driver, CPU-only Vulkan, a render node your user can't open, counts that disagree between lspci, Vulkan and `/dev/dri`, cards that aren't PCI device `1002:67df`). A run only counts as a smoke test if it exited cleanly, matched a known-good answer (`--expect-file`/`--expect-sha256`), kept the card it was aimed at busy and no other card, the card is on `amdgpu`, and its PCI slot is one the inventory saw. Cards are matched by PCI slot, not by `cardN`, because names can change after a reboot. "Repeat on GPU 1" needs the same test (same program hash, same argument-file hashes, same expected answer) passing in a second slot; the command line itself may differ, since device flags do. Sensors and versions are never more than `partial`: stability and the runtime's own version (for llama.cpp, the commit) are yours to judge and write down.
 
@@ -1329,6 +3010,44 @@ Phase 4 asks for "nondeterministic-output tolerance rules". The coordinator alre
 - **Refuses (exit 2):** folders for different jobs or made with different model files, two folders with the same label, an answer file that doesn't match its recorded sha256 (edited or swapped), a record that says `proves_inference` isn't `false`, file names other than `run-NNN.txt`, and anything the safe JSON reader refuses (pipes, huge files, keys written twice). Exit 0 = at least two answers, all agreeing under the current rule, no failed runs; 1 = not yet.
 - **What it can't tell:** whether the card did the work (that is what `gpu_run` records), or whether an answer is *right*. Agreement on one machine says nothing about another machine's runtime build. `proves_inference` is always false.
 - **Tested with a fake llama-cli only** (`tests/test_repeat_check.py`, 54 tests); never run with a real model or on a GPU.
+
+## Did llama-cli really use the GPU? (0.5.213, `llm-device-v1`)
+
+llama.cpp doesn't stop when its GPU backend can't start. If the driver is too old for the CUDA version llama-cli was built with, or its library isn't found, it prints one line (`ggml_cuda_init: failed to initialize CUDA: ...`), registers no GPU, runs the whole model on the CPU and exits 0. The worker throws llama-cli's log away (it can repeat a hidden test's prompt), so an AI job, the repeat check and the Kaggle notebook would all "pass" on the CPU with nothing saying so.
+
+    python -m app.llm_device_check --llama-cli ./llama.cpp/build/bin/llama-cli \
+        --model ./models/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf --out device-check.json
+
+- Runs llama-cli **once, exactly as the worker does**: the same short environment (`llm_runner.child_env`), the same flags (`llm_runner.build_command`: `-ngl` from `LLM_GPU_LAYERS`, card from `LLM_VK_DEVICE`, context 2048, temperature 0), with a fixed harmless prompt (`Name one part of a boat.`, 8 tokens). This one time it keeps the log, in a private folder that is deleted afterwards.
+- Reads what llama.cpp itself says: `found N CUDA devices` or `failed to initialize CUDA: ...`, `offloaded 25/25 layers to GPU` (printed only when a GPU was registered), and which buffers hold the weights (`CUDA0` / `Vulkan0` are on a card; `CPU_Mapped`, `CUDA_Host`, `Vulkan_Host` are not).
+- Verdict: `gpu` (every layer offloaded and weights in a GPU buffer), `partial`, or `cpu`, with a plain reason and at most 24 matching log lines as evidence (never the whole log). Exit 0 = `gpu`; 1 = anything else or llama-cli failed; 2 = refused before running.
+- Refuses (exit 2), before anything runs: code other accounts can change (`code-before-rig-v1`), a llama-cli or model file they can change (`run-files-v1`), GPU driver files they can change (`gpu-files-v1`), a bad `LLM_*` setting, a missing file, an `--out` that already exists.
+- `hint`: the worker doesn't pass `LD_LIBRARY_PATH` to llama-cli (`llm-run-v1`, unchanged). On some cloud GPU containers the NVIDIA driver library is only found through it; when the verdict isn't `gpu` and `LD_LIBRARY_PATH` is set, the report says so. Running llama-cli by hand with your own shell would hide this, which is why the check uses the worker's environment.
+- Since 0.5.216 (`card-lock-v3`) it takes the **card lock** like a worker: `LLM_VK_DEVICE=N` locks card N, unset locks every card, `LLM_GPU_LAYERS=0` locks nothing. If a worker, a repeat check or a `gpu_run` recording is using the card, it stops with exit 2, naming the card and the process, and runs nothing. Stop the worker (or wait for its job) before checking that card. The report's `card_lock` says what was held.
+- **What it can't tell:** speed, whether answers are right, or anything about a card it wasn't run on. Tested with a stand-in llama-cli and log lines shaped like the pinned llama.cpp's (`tests/test_llm_device_check.py`, 22 tests, 10 of 10 deliberate breaks caught); never run with a real model or on a GPU.
+
+## Reading a Kaggle results block (0.5.214, `kaggle-results-v1`; v2 0.5.217; v3 0.5.219)
+
+The Kaggle notebook ends with one JSON block to copy and send back. Read by eye it is easy to over-read: a `FAILED` line sits among the `ok` ones, and `llama_bench` can show CUDA speeds even when `device_check` says the worker's own run fell back to the CPU (llama-bench runs with Kaggle's full environment; the worker doesn't).
+
+    python -m app.kaggle_results results.txt          # the copied text, saved to a file
+    python -m app.kaggle_results results-summary.json # or the file from Kaggle's Output panel
+    python -m app.kaggle_results results.txt --json   # the same verdict as JSON
+
+- Gives each of the notebook's 15 steps `ok`, `failed`, `missing` (the cell didn't run) or `problem` (the line contradicts what it should say: a llama.cpp commit other than the pinned `4762ad7316dc`, a CUDA toolkit newer than the driver tried first, `device_check` saying `cpu` or `partial`, a repeat check that ran anywhere but the GPU, an older notebook version).
+- Then four claims, each ticked only from the steps that back it: the test suite passes on Kaggle's Python; llama.cpp (pinned commit) builds with CUDA; the worker's own llama-cli used the GPU (`device_check` = `gpu`); the same AI job repeats on that GPU (repeat check ok **and** tagged `gpu` **and** the device check says `gpu`). A last line, never ticked: anything about the RX 470s, AMD drivers or Vulkan.
+- A block with the `copy from here` line but not `copy to here` was cut short while copying and is refused (exit 2) instead of being judged on half its steps. When the device check failed because the code from `main` doesn't have it yet, it says to merge the drafts pull request.
+- Read like other files from outside (`json-file-v1`): at most 1 MiB, strict UTF-8, no `NaN`, no key twice, depth 32; every field type-checked (a wrong shape is a `problem`, never a crash, and `false` is not `0`); every value printed through `say`. The code check comes first (`code-before-rig-v1`). Exit 0 = every step ok, 1 = not yet, 2 = can't read it.
+- **What it can't tell:** the block is pasted text; this finds failed steps, gaps and contradictions, not an edited block. 53 tests in `tests/test_kaggle_results.py` (two keep its constants and step list equal to the notebook's, so a new notebook step can't go unchecked); 12 of 14 deliberate breaks caught, the other 2 change nothing (a second guard behind the first).
+- **v2 (0.5.217, notebook v8):** `driver_cuda` is judged on the toolkit that really built llama-cli (`llama_built_with`), not the first one tried (when the first fails and one newer than the driver builds it, that's a `problem`; a build that doesn't name its toolkit, or names one not in the list, is too); `commit` must look like `git log --oneline` (an error from a failed clone is a `problem`); a model file kept from an earlier Run All and hash-checked again (`already here, hash matched, pinned`) is ok. The notebook side (`kaggle-rerun-v1`, `tests/test_kaggle_notebook.py`): a second Run All in the same Kaggle session no longer reads the previous run's repeat-check report, keeps an old copy of the project code, or fails on the old hardware report; see `kaggle/README.md`.
+- **v3 (0.5.219, `paste-repair-v1`): a block damaged on its way back.** The notebook prints plain ASCII (`json.dumps` escapes everything else), so any other character got in while copying. These map back to exactly one ASCII character and are undone, counted, and named at the top of the report: non-breaking and other unusual spaces, invisible characters (zero-width, soft hyphen, byte-order mark), curly double and single quotes, Unicode line breaks, an email reply's `> ` on every line, and a file saved as UTF-16 with its byte-order mark (Windows PowerShell's `>`). Anything else (an em dash for `--`, one-character `...`, French quotes with their added spaces, an accented letter) is refused with its line, column and character name; a value split over two lines (a chat app wrapping long lines) is refused as that. Both point to `results-summary.json` in Kaggle's Output panel, which never goes through a clipboard. Repairs happen before the steps are judged, so they can't change a verdict. 37 tests in `tests/test_kaggle_paste.py`, one of which checks the notebook still prints with `ensure_ascii` on.
+- **v4 (0.5.222, notebook v9, `kaggle-timeouts-v1`):** expects notebook v9, whose time limits are real. Every program runs in its own process group, so a step over its limit (or a manual Stop) ends everything it started, not just the shell (on v8 a hung `cmake --build` kept compiling through later cells, and the other side of `pytest | tail` or an orphaned llama-cli kept running); the step reads `FAILED: TimeoutError: stopped after N s, its time limit, with everything it started: ...`. Output that isn't UTF-8 no longer fails a step. `nvidia-smi` and `nvcc` in the build cell get 60 s each (none before; a stuck driver could hold Run All until Kaggle's session limit), and no card is a plain how-to instead of `IndexError`. The internet check and the Hugging Face file list must arrive whole within 30 and 60 s (urllib's timeout only limits each read), the list is read up to 2 MB and type-checked, and its sha256 is used only as exactly 64 lowercase hex characters because it goes into a shell command. 32 tests in `tests/test_kaggle_timeouts.py` run the real cells with stand-ins (real process groups, a dripping answer, a hung nvidia-smi); 27 fail on v8, and the 5 that pass guard what must stay the same.
+
+```
+Fixed copy damage before reading (the notebook prints plain ASCII, so each maps back to one character): 342 non-breaking or other unusual spaces, 114 curly double quotes, 45 email quote marks (>) at line starts
+
+Can't read it: line 12, column 21 of the JSON (counting from the line after 'copy from here') has U+2014 EM DASH; the notebook prints plain ASCII, so it was changed while copying and can't be undone safely. Copy the block again straight from Kaggle, or download results-summary.json from the notebook's Output panel and read that file instead
+```
 
 ## Tolerance rules have names (0.5.113, `agree-rule-v1`)
 
@@ -1932,6 +3651,18 @@ Now:
 **Proof:** `tests/test_card_lock_tools.py`, 19 tests; **16 fail on 0.5.149** (the other 3 check things that were already true: another card still runs, a CPU-only check takes no card, a stopped check leaves no lock). The fakes take the lock from their own process while they run, so the tests see what another program on the machine would. 14 deliberate breaks of the new code (unset locks nothing, CPU-only still locks, lock dropped before running, always card 0, busy card as a traceback, unsafe folder ignored, repeat-check record missing the lock, `gpu_run` locking only its own sysfs number, no lock, lock dropped before the test, `gpu_run` report missing the lock, the two old wordings): **14 of 14 caught.**
 
 **Limits:** the same as the card lock above (advisory, same machine and Linux account, no Windows). Nothing ran on a GPU.
+
+## The device check takes the card lock too (0.5.216, `card-lock-v3`)
+
+`python -m app.llm_device_check` (0.5.213) runs llama-cli once exactly like a worker, on the same card, but took no card lock. Shown on 0.5.215 by the new tests: with another process holding card 0, the device check started llama-cli on card 0 anyway, and a stand-in llama-cli that tried both cards from its own process found **both free**. On a 4 GB RX 470 that is a second copy of the model on a card a worker is using: the worker's AI job (maybe a hidden test, where a failure is a strike against an honest rig) or the check itself fails to load or crawls, and the check can report `cpu` or `partial` for a card that works.
+
+Now it follows the **worker's rule**, like `repeat_check collect`: `LLM_VK_DEVICE=N` locks card N, unset locks every card, `LLM_GPU_LAYERS=0` (CPU only) locks nothing. Taken after the file checks and before the private folder is made or llama-cli starts; held until llama-cli has ended (also after a timeout or Ctrl-C); its report says `"card_lock": {"rule": "card-lock-v3", "cards": "card 0"}` (or `"every card"`, or `"none (CPU only)"`). A busy card means `Refusing: another worker or rig tool (gpu_run, repeat_check collect, llm_device_check) on this machine is already using card 0 (process N, started ...). ... Nothing was run.` and exit **2**. The rule name in every tool's busy message and record is now `card-lock-v3`; nothing else about the lock changed.
+
+**What to do on the rig:** stop the worker on a card (or wait for its job to end) before running the device check on that card. The Kaggle notebook runs the device check and the repeat check one after the other, never together, so it is unaffected.
+
+**Proof:** `tests/test_card_lock_device.py`, 17 tests; **15 fail on 0.5.215** (the other 2 check that a hanging or interrupted check leaves no lock, already true when nothing was locked). 11 deliberate breaks of the new code (no lock, CPU-only still locks, unset locks only card 0, always card 0, lock dropped before llama-cli starts, busy card as a traceback, unsafe lock folder ignored, report missing the lock, lock freed only on success, old busy wording; and the lock taken after the private folder is made): **10 of 11 caught**; the 11th changes nothing anyone can see, because the private folder is removed on refusal either way.
+
+**Limits:** the same as the card lock above (advisory, same machine and Linux account, no Windows). Stand-in llama-cli only; nothing ran on a GPU.
 
 ## Busy messages name the right process (0.5.151, `holder-note-v1`)
 
@@ -2726,6 +4457,112 @@ Now only absolute PATH entries are searched, and a copy is used only when `run-f
 
 **Limits:** this guards against other accounts and the folder you're standing in, not against root or anything already running as you. A copy in your own folder that you made writable only to yourself is trusted. Linux only, like the inventory. Nothing ran on a GPU.
 
+## How the rig tools run `lspci`, `vulkaninfo` and `uname` (0.5.223, `rig-commands-v1`)
+
+Code audit, hundred-and-twenty-seventh pass. 0.5.222 fixed "a time limit that stops only the shell" in the Kaggle notebook; this pass looked for the same mistake in the project's own code. The worker's llama-cli, `gpu_run` and the GPU-or-CPU device check already ran their programs in their own process group. `app.hw_inventory.run_command`, which the rig inventory (the first thing you run on the RX 470 rig) and the volunteer probe on /contribute use, did not: it was `subprocess.run(capture_output=True, text=True, timeout=20)`. Shown on 0.5.222 with honest-but-odd stand-ins for the three programs:
+
+- **One byte that isn't UTF-8 crashed the inventory.** A device or driver name with such a byte gave `UnicodeDecodeError` and no report at all.
+- **At the time limit only the program itself was stopped.** Anything it started kept running, and everything it had printed was thrown away (the report said `TimeoutExpired`).
+- **A program that finished was reported as timed out** when a child it left in the background still held its output: 20 s of waiting, output lost, the child left running.
+- **All output was held in memory before being cut.** A stand-in printing 400 MB took the tool to 1.1 GB to keep 20,000 characters.
+- **The cut kept the end of `lspci -nnk`.** The graphics cards are usually listed first (`01:00.0`), so on a board with many PCI devices (about 90 or more) the inventory would have said "lspci sees no AMD graphics card": false Phase 3 evidence.
+- **The program could read your terminal** (stdin wasn't closed), and **a program stuck in the kernel** after being killed (a hung GPU driver can do this) would have held the tool forever, because Python then waits with no limit.
+
+Now each command runs in its own process group with stdin closed. Each output stream is read as it arrives, up to 1 MiB (more stops the program: `printed more than 1024 KiB, so it was stopped`). When the program ends, or at its time limit, the whole group is stopped, and every wait after that is limited to 5 s, so nothing can hold the tool. Bytes that aren't UTF-8 become `�`. The whole stdout is parsed; the saved report still keeps 20,000 characters, now from the start, and a finding says when it trimmed. Anything that didn't finish cleanly has no exit code, so it never counts as a working command, and its finding reads `` `vulkaninfo --summary` didn't finish: stopped after 20 s, its time limit, with everything it started `` instead of `failed (exit None, TimeoutExpired)`. What it printed before being stopped is kept.
+
+**Proof:** `tests/test_rig_commands.py`, 18 tests with stand-in programs, checking through `/proc` that nothing they started is left running. **16 fail on 0.5.222** (6 of those because they lower the new limits, which don't exist there; the 400 MB flood was shown separately above). The 2 that pass guard what must stay the same: a normal command, and a failing one keeping its exit code and error text. Broke the fix on purpose 20 ways (strict decoding, no process group, killing only the program, no stop after a normal exit, unlimited waits, no cap, cap off by one, stdin left open, the tail kept again, Ctrl-C skipping the stop, ...): the first round caught 19; the miss (stdin left open) passed because pytest's own stdin is empty, so that test now puts typed text on stdin first. **20 of 20 caught.**
+
+**Limits:** a process that moves itself out of the group (`setsid`) and keeps the output open isn't stopped; the tool stops waiting for it after 5 s and marks the command as not finished. A program stuck in the kernel can't be stopped by anyone; the tool says so and moves on. `release make`'s `git` calls now run the same way (0.5.224, `release-git-run-v1`, next section). Linux only, like the inventory. Nothing ran on a GPU.
+
+## How `release make` runs git, and what it says when git fails (0.5.224, `release-git-run-v1`)
+
+Code audit, hundred-and-twenty-eighth pass. 0.5.223 ended with one place left where the project's own code started a program with plain `subprocess.run`: the `git` calls in `python -m app.release make`, the step a release signer runs before signing. Shown on 0.5.223:
+
+- **A hung git ended `make` with a traceback,** `subprocess.TimeoutExpired`, after 60 s, and only git itself was stopped: a stand-in git that left a child in the background left it running.
+- **A committed file whose name isn't UTF-8** (for example `caf\xe9.txt`, made on a machine set to Latin-1) **crashed `make`** with `UnicodeDecodeError` and a traceback.
+- **Every git failure read "is not inside a git checkout".** Also for a checkout that has no commits yet (fresh `git init`), and for a damaged one (a broken object file), so the signer was sent looking in the wrong place.
+- Smaller: git's output was held in memory with no limit, and the commit id git printed was only checked for length (40 characters), not that it is hex.
+
+Now git runs the `rig-commands-v1` way (same code, `hw_inventory._run_capped`, which gained a per-call output limit): its own process group, stdin closed, at most 64 MiB per output stream (this repo's `ls-tree -r` prints about 0.1 MB), 60 s per call, and the whole group stopped at the end. Each failure is one line:
+
+```
+/path: this checkout has no commits yet; commit the files first, then make the release from that commit
+release-git-run-v1: `git ls-tree` failed in /path (exit 128): fatal: ... The checkout may be damaged or unfinished; `git fsck` checks it
+release-git-run-v1: `git rev-parse` didn't finish: stopped after 60 s, its time limit, with everything it started. Nothing was written; ...
+`caf\xe9.txt`: this committed file name isn't UTF-8 text (release-git-run-v1); release.json lists names as UTF-8, so rename it (`git mv`), commit, and make the release again
+```
+
+What git said is cut to 200 characters, prefers its `fatal:` line, and has control characters replaced by `?` (a file name in git's message could otherwise carry terminal escape codes). "Not inside a git checkout" and "another account owns this folder" read as before. The commit id must be 40 hex characters before it is handed back to git; a 64-character one still gets the "only SHA-1" message.
+
+**Proof:** `tests/test_release_git_run.py`, 16 tests with the real git and stand-ins, checking through `/proc` that nothing a hung stand-in started is left running. **11 fail on 0.5.223** (honest note: 3 of those fail because they set the new limits, which don't exist there; the hang itself was shown separately, 60 s then a traceback). The 5 that pass guard what must stay the same: outside a checkout, the SHA-1-only message, no terminal input, an honest release, UTF-8 names. Broke the fix on purpose 16 ways (each message branch removed, the stderr pick, the escape cleaning, the 200-character cut, no output limit, no time limit, length-only commit check, non-ASCII fields accepted, names decoded loosely, stdin left open, no group stop, a timeout read as empty output, ...): the first round caught 15; the miss was stdin left open, the same reason as 0.5.223 (pytest's own stdin is empty), so that test now puts typed text on stdin first. **16 of 16 caught.**
+
+**Limits:** git itself is trusted once `release-git-v1` has found a safe copy; this is about a git that hangs, floods or fails, not a hostile one. POSIX only (the tests skip elsewhere). Nothing ran on a GPU.
+
+## How `challenge_pool add` reads your file of new hidden tests (0.5.225, `test-file-v1`)
+
+Code audit, hundred-and-twenty-ninth pass. `python -m app.challenge_pool add --pool ~/bnh-private/tests.json --file new-tests.jsonl` is where every hidden-test answer comes from, and an answer stored wrong marks honest rigs as cheaters. It read the file with `read_text().splitlines()` and a plain `json.loads` per line. Shown on 0.5.224 with the real command:
+
+- **A key written twice was stored as the last copy.** `{"payload": "y", "payload": "x", ...}` was added as `x`; the same goes for `"expected_result": "old answer", ..., "expected_result": "new answer"`, and an `llm:generate` answer passes its verifier whatever it says (only an empty or too-long one fails), so nothing caught it. Python keeps the last copy, other tools (and your eye) often the first.
+- **A test was cut in two at U+2028, U+2029 or U+0085.** JSON allows those characters as they are inside text, and `json.dumps(..., ensure_ascii=False)`, `jq` and JavaScript write them that way, but `splitlines()` splits there. A prompt pasted from a web page with one of them was lost as "skipped line 1: not a JSON object / skipped line 2: not a JSON object", and every line number after it was one off from your editor.
+- **A traceback** for a file saved as Latin-1 or Windows-1252 (`UnicodeDecodeError`), a number with 5,000 digits (`ValueError: Exceeds the limit (4300 digits)`) or a line nested 100,000 brackets deep (`RecursionError`).
+- Smaller: a file saved with a byte-order mark (old Windows Notepad) lost its first test as "not a JSON object", so did any line with a typo (no hint where), a named pipe was reported as a file that "doesn't exist", and the file had no size limit. The pool file itself, if edited by hand, gave a traceback for the same numbers and nesting, and took a key written twice as the last one.
+
+Now the file must be a regular file of at most 64 MiB (`MAX_TEST_FILE_BYTES`), read once; it is split at newlines only (a `\r` before one is dropped, so Windows files work); a leading byte-order mark is ignored; and each line is read with the same rules as `json_file` (no key twice, no `NaN`/`Infinity`, no number that turns into infinity or has 4,300+ digits, at most 32 levels deep). A line that breaks a rule is skipped with the reason, never its contents, and the rest of the file is still added:
+
+```
+Added 1 test(s); 4 ready in the pool.
+  skipped line 2: key expected_result appears twice in one object; keep only the one you mean
+  skipped line 3: broken JSON at column 41 (Expecting ':' delimiter)
+  skipped line 5: not UTF-8 text (byte 42 of the line); save the file as UTF-8
+  skipped line 6: a number with 4,300 or more digits
+```
+
+A missing file, a pipe or folder, or a file over the limit stops with one `Refusing:` line before anything is added. A hand-edited pool file that breaks the same rules gets `<pool> isn't a readable pool file: ...` instead of a traceback.
+
+**Proof:** `tests/test_test_file.py`, 26 tests through the real `add` command (plus `status` for the pool file), each also checking that nothing printed contains the test's prompt or answer. **22 fail on 0.5.224** (honest note: 4 of those fail on the wording only, because the old code already skipped those lines for another reason: `1e400`, `NaN` and `-Infinity` in `answer_model_sha256`, and a line nested 33 deep; 1 more only because it switches off a depth check the old code didn't have). The 4 that pass guard what must stay the same (an ordinary file, Windows line endings, a missing file, a folder). Broke the fix on purpose 16 ways (text `splitlines()` back, no duplicate-key check, no BOM handling, no depth check, `NaN` or `1e400` let through, bad lines handled as before, a plain read (pipe), no size cap, the pool read with `json.loads`, no `RecursionError` catch, and each reason's wording): the first round caught 14. The plain-read break made the pipe test hang instead of fail, so that test now runs in a thread with a 5 s limit; and the `RecursionError` catch sits behind the depth check, so a new test switches the depth check off to reach it. **16 of 16 caught** after that. (A 17th break, splitting the *bytes* with `splitlines()`, isn't caught and isn't a gap: bytes split only at `\n` and `\r`, and a raw `\r` can't be inside JSON text.)
+
+**Limits:** this is about reading the file correctly. Whether an answer is *right* is still yours to make sure of (make answers with the pinned model file, `answer-model-v1`). POSIX for the pipe test. Nothing ran on a GPU.
+
+## The files CI trusts from the repo are read strictly (0.5.226, `repo-json-v1`)
+
+Code audit, hundred-and-thirtieth pass. `licenses.json` (the allowed licenses and each locked package's license) and `vuln-exceptions.json` (known security problems a person accepted) decide whether CI passes, and CI runs on pull requests from anyone. `deps_check` and `vuln_check` read them with a plain `json.loads(path.read_text())`, so **the person reviewing a pull request and the checker could read the same file differently**. Shown on 0.5.225 with the real commands:
+
+- **A second list at the bottom won.** A `licenses.json` with a second `"allowed"` list at the end (the same list plus `AGPL-3.0-only`) was checked against the second one. A `vuln-exceptions.json` that reads `"exceptions": []` at the top and has a second `"exceptions"` list at the bottom used the bottom one: an exception nobody reviewed. The same goes for a key written twice inside one entry (`"license"`, `"expires"`).
+- **One package under two spellings.** `Annotated_Doc` and `annotated-doc` are the same package to pip; the checker quietly kept whichever came last, so a refused license could sit next to an allowed one.
+- `NaN` was taken as a value; a file nested 100,000 brackets deep ended in a `RecursionError` traceback; a named pipe given as `--licenses`, `--exceptions` or `--lock` hung forever; and there was no size limit.
+
+Now both files go through the same strict reader as reports from strangers (`json_file`): a regular file of at most 4 MiB (`MAX_REPO_FILE_BYTES`), strict UTF-8, no key twice, no `NaN`/`Infinity` or huge numbers, at most 32 levels deep. `licenses.json` listing one package under two spellings is refused with both names. `requirements.lock` and `requirements.txt` are read the same bounded way (a pipe is refused, bad UTF-8 is one line). Every refusal is exit 2 with one `error:` line, before anything is checked or any PyPI lookup is made:
+
+```
+error: licenses.json .../licenses.json is not plain JSON (key allowed appears twice in one object)
+error: licenses.json lists annotated-doc twice (as Annotated_Doc and annotated-doc); keep one entry
+```
+
+A missing `vuln-exceptions.json` still means "no exceptions"; a folder or anything else that isn't a readable file stops the check instead. The coordinator's own key history (`<key>.history.json`) is read the same way, and a broken one is a plain `RotationError` instead of a traceback (it was already signature-checked, so this is about crashing and hanging, not forging).
+
+**Proof:** `tests/test_repo_json.py`, 27 tests through the real `deps_check lock` and `vuln_check` commands (with a stand-in PyPI that counts lookups: a refused file must make none) and the real history loader. **24 fail on 0.5.225** (honest note: 6 of those fail on wording only, because a byte-order mark, bad UTF-8 or a folder already gave a one-line error there, just without the file's name or the fix; 1 more only because it pins the new limit. The other 17 are real: a wrong value used, `NaN` taken, a traceback, a hang, no size limit). The 3 that pass there guard what must stay the same: the real `licenses.json` passes, and a missing exceptions or history file means none. Broke the fix on purpose 14 ways (each file back to a plain `json.loads`, the strict parse dropped, the spelling check off or without pip's name rules, the lock and requirements read without limits or as Latin-1, the size limit raised, a history error left as a raw error, ...): the first round caught 12. The raised size limit wasn't caught because the too-big test builds its file from the limit itself, so a new test pins the limit. The other miss, "any OS error means no exceptions", is not a gap: the strict reader already turns every other OS error into a refusal before that line, and a new test checks that a folder stops the check. **13 of 14 caught; the 14th can't change behaviour.**
+
+**Limits:** this makes the two files read the same way by people and by the checker. Whether an exception or a license entry is *right* is still for the reviewer. POSIX for the pipe tests. Nothing ran on a GPU.
+
+## Vulkan manifests read the way the loader reads them (0.5.227, `loader-json-v1`)
+
+Code audit, hundred-and-thirty-first pass. `gpu-files-v1`, `gpu-home-v1` and `gpu-settings-v1` check every Vulkan driver manifest, layer manifest and loader settings file llama-cli's loader would open, and the library each one names. They read those files with Python's `json.loads`, but **the Vulkan loader reads them with its own JSON reader (cJSON), and the two disagree**:
+
+- **A key written twice.** Python keeps the last copy; the loader keeps the first. Shown on 0.5.226 on this machine with the real loader (libvulkan 1.3.275) and a stand-in llama-cli: a driver manifest of the owner's own, in a safe folder, with `"library_path": "/tmp/.../shared/libvk_fast.so"` above `"library_path": "libvulkan_radeon.so"` (a new line pasted above the old one instead of replacing it). `gpu_files.problems` said `[]`; `llm_runner.run` started llama-cli; the loader opened the first library, planted by another account in the shared folder, and its code wrote the hidden-test prompt to a file.
+- **Case.** Since 2024 the loader (from its source) matches keys without regard to ASCII case, so `"Path"` is `"path"` and `"Layers"` is `"layers"`. A settings file entry written `"Path": "/tmp/shared/layer.json"` was skipped by the check (it looked for `"path"`) and would be loaded by a newer loader. (1.3.275 still matched case exactly, so this part is from the source, not a run.)
+- **`\u0000`.** 1.3.275 drops it; newer loaders end the text there. Either way `"library_path\u0000old"` is not the key Python sees.
+- **Keys after a lone `"layer"`.** In a manifest with one `"layer"` (no `"layers"` list), the loader reads `"layer"` *and every key after it* as layers, whatever their names. The check looked only at `"layer"`.
+
+Now every one of those files goes through one reader: a key that appears twice in one object, with ASCII letters compared without regard to case, is refused; a `\u0000` or a lone `\ud800`-`\udfff` escape in any key or text is refused; keys are then looked up without regard to case; and in a single-`"layer"` manifest every object after `"layer"` that names a `library_path` is checked as a layer too. Letters outside A-Z are not folded (the loader's `tolower` doesn't either). The message names the file and the key, cleaned and cut to 40 characters:
+
+```
+gpu-files-v1: the Vulkan driver manifest (.../icd/radeon_icd.json): the key "library_path" appears twice in one object; the Vulkan loader uses the first copy and this check would read the last, so keep only the one you mean (loader-json-v1)
+```
+
+**Proof:** `tests/test_loader_json.py`, 24 tests through the real `gpu_files.problems`, `home_problems`, `settings_problems` and `llm_runner.run`, 2 of them with the real Vulkan loader and a compiled planted library (skipped without libvulkan and a C compiler): one shows the loader really opens the first copy, the other that the run is now refused before llama-cli starts and nothing is written. **18 fail on 0.5.226** (honest note: 2 of those fail on wording only, a `\u0000` inside a library path and a lower-case `"icd"` section, which 0.5.226 already refused with a vaguer reason). The 6 that pass guard what must stay the same. 15 deliberate breaks of the fix (no case folding, Python's full `lower()`, last copy kept, keys or values or `\u0000` or half characters let through, keys kept as written, no followers of `"layer"`, followers read even beside `"layers"`, followers without a library, names not cleaned or not cut, either file type back on plain `json.loads`): **15 of 15 caught** on the first round.
+
+**Limits:** this makes the check and the loader read the same file the same way; it doesn't re-check root's own system manifests (see `gpu-files-v1`). The case rule follows the loader's current source; only 1.3.275 ran here. Nothing ran on a GPU.
+
 ## Relative paths to llama-cli and the model (0.5.163, `run-paths-v1`)
 
 Code audit, eighty-ninth pass. llama-cli is started inside a private temporary folder (so the prompt file can be private, `llm-run-v1`), but the worker handed it `LLAMA_CLI` and `MODEL_DIR/<file>` exactly as they were set. A relative path is read from the folder a program runs in, so inside the temporary folder it pointed at nothing. Shown on 0.5.162 with a fake llama-cli that, like the real one, has to open the model it is given:
@@ -2805,7 +4642,7 @@ Code audit, eightieth pass, closing the last gap 0.5.153 listed under its limits
 Now a ledger says what it is for:
 
     python -m app.practice_ledger make --db ./data/practice.sqlite3     # a NEW file only
-    DATABASE_PATH=./data/practice.sqlite3 uvicorn app.main:app --port 8001
+    DATABASE_PATH=./data/practice.sqlite3 python -m app.serve --port 8001
     OPERATOR_TOKEN=... python -m app.rehearsal --url http://127.0.0.1:8001 --allow-writes --out rehearsal.json
     python -m app.practice_ledger status --db ./data/practice.sqlite3   # exit 0 practice, 1 not
 
@@ -2892,7 +4729,7 @@ Track F asks to show dispatch to two workers, accepted and rejected receipts, an
     # (it enrolls workers and queues jobs that earn simulated points; since 0.5.154 only on
     # a practice ledger, whose points are never signed or published)
     python -m app.practice_ledger make --db ./data/practice.sqlite3
-    DATABASE_PATH=./data/practice.sqlite3 uvicorn app.main:app --port 8001
+    DATABASE_PATH=./data/practice.sqlite3 python -m app.serve --port 8001
     OPERATOR_TOKEN=... python -m app.rehearsal --url http://127.0.0.1:8001 --allow-writes --out rehearsal.json
 
 It runs 29 checks (28 before 0.5.153) with tiny `demo:sha256` jobs, one job at a time: both workers' honest answers accepted; a tampered and an expired job refused by the worker's own check; a duplicate accepted as a replay and paid once (`200`); a changed answer or another worker's answer after acceptance (`409`); a job leased to someone else (`403`); a bad result hash, a missing field, a body that isn't JSON, impossible timestamps, an unknown receipt version (`422`); no key or a made-up key (`401`); an unknown job (`404`); a valid receipt from job 3 replayed onto job 4 (`422`, job 4 still leased); a wrong answer (`422`, job requeued, then done by the other worker); answering before claiming (`409`); answering after a 10 s deadline (`410`); then the ledger's own consistency checks, no rehearsal job left open, both workers revoked, and (0.5.153) no other rig registered and no code made while it ran. Each check records what it sent, the expected and actual status, and the coordinator's message.

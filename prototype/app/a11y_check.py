@@ -22,9 +22,44 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
     background when it sets none, is at least 4.5:1 (WCAG AA for normal text; we use it
     for large text too); a background with no text colour is checked against the body text
     colour; the focus outline is at least 3:1 against the page; `outline: none` is only
-    allowed in a `:focus` rule that draws a replacement (box-shadow, border, background);
+    allowed in a `:focus` rule that draws a replacement (box-shadow, border, background),
+    and (`focus-forced-v1`) one that Windows' contrast themes keep: forced colours drop
+    box-shadow and paint borders and backgrounds in system colours, so the replacement must be
+    a border thicker than the element's own at every screen size, an underline on text that
+    has none, `forced-color-adjust: none`, or an `@media (forced-colors: active)` rule for
+    each selector that draws an outline, border or underline; a ring drawn only with
+    box-shadow must be 3:1 against the page; a transparent outline (shown only in forced
+    colours) needs something else drawn for normal colours;
     any transition, animation or smooth scrolling comes with a `prefers-reduced-motion`
     rule. Colours it can't read (hsl(), images, `currentColor`) are noted, not passed.
+  * scripts (`motion-js-v1`, local `<script src>` files and inline `<script>` blocks): a
+    script that scrolls with `behavior: 'smooth'` (or sets `scrollBehavior = 'smooth'`)
+    overrides the stylesheet's reduced-motion rule, so the same statement must check
+    `prefers-reduced-motion` itself (`matchMedia('(prefers-reduced-motion: reduce)')`),
+    and not the wrong way round (`.matches ? 'smooth' : 'auto'`).
+    Read as text, one line at a time: a check kept in a variable, or a call split over
+    lines, isn't seen and fails, on purpose (the simple one-line form always passes).
+  * menus (`menu-keys-v1`): a button with `aria-expanded` that a page script opens (the
+    script names its id, or the id its `aria-controls` points at) needs some script on the
+    page that handles the Escape key; comments don't count. `/assets/nav.js` does it.
+  * pastes (`paste-fit-v1`): a `<textarea>` or text, search, url or tel `<input>` with
+    `maxlength` keeps only what fits when someone pastes and drops the rest silently, so
+    some script on the page must listen for `paste` (comments don't count).
+    `/assets/nav.js` does it: it says under the field how much was left out.
+  * scroll boxes (`scroll-keys-v1`): an element a stylesheet, `<style>` block or `style=""`
+    gives `overflow`, `overflow-x` or `overflow-y` of `auto` or `scroll` (print-only rules,
+    pseudo-elements and the page itself left out) must hold something Tab can reach, or
+    itself have `tabindex="0"`, `role="region"` and a name (`aria-label`, or
+    `aria-labelledby` its caption), so keyboard users can scroll what's cut off. A selector
+    this checker can't match is a note.
+  * long words (`long-words-v1`, WCAG 1.4.10 reflow): a run of 30 or more characters with no
+    place a browser breaks a line (a space, or after `-`, an en or em dash, `?`, a soft
+    hyphen, a zero-width space or `<wbr>`; not after `/` or `.`, so web addresses count) is
+    too wide for a 320px screen, so a style on it or above it must set
+    `overflow-wrap:anywhere|break-word` or `word-break:break-all|break-word`, or it must sit
+    in a box that scrolls. `white-space:nowrap`/`pre` makes its spaces part of the run.
+    Hidden text (`hidden`, `display:none`, a 1px clipped `.sr-only` box) is left out. It
+    counts characters, not pixels: big headings can overflow with fewer.
 
 Pages listed with `--owner-page` (default: `index.html`, the owner-approved homepage) are
 checked the same way, but their findings are `note`s, not failures: they're for the owner
@@ -96,7 +131,10 @@ class _TreeBuilder(HTMLParser):
         self.cur = self.root
         self.styles: list[str] = []
         self.stylesheets: list[str] = []
+        self.scripts: list[str] = []         # `src` of each <script src=...>
+        self.inline_scripts: list[str] = []  # text of each inline <script>
         self._in_style = False
+        self._in_script = False
 
     def handle_starttag(self, tag, attrs):
         a = {k.lower(): (v if v is not None else "") for k, v in attrs}
@@ -107,6 +145,12 @@ class _TreeBuilder(HTMLParser):
         if tag == "style":
             self._in_style = True
             self.styles.append("")
+        if tag == "script":
+            if a.get("src"):
+                self.scripts.append(a["src"])
+            else:
+                self._in_script = True
+                self.inline_scripts.append("")
         if tag not in VOID:
             self.cur = node
 
@@ -118,6 +162,8 @@ class _TreeBuilder(HTMLParser):
     def handle_endtag(self, tag):
         if tag == "style":
             self._in_style = False
+        if tag == "script":
+            self._in_script = False
         node = self.cur
         while node is not None and node.tag != tag:
             node = node.parent
@@ -127,6 +173,9 @@ class _TreeBuilder(HTMLParser):
     def handle_data(self, data):
         if self._in_style:
             self.styles[-1] += data
+        elif self._in_script:
+            self.inline_scripts[-1] += data
+            self.cur.children.append(data)
         else:
             self.cur.children.append(data)
 
@@ -513,6 +562,139 @@ class Finding:
     detail: str
 
 
+# ------------------------------------------------------------------ focus rings in forced colours
+
+FORCED_RULE = "focus-forced-v1"
+_FOCUS_PSEUDO = re.compile(r":focus(?:-visible)?(?![\w-])")
+_BORDER_KEYS = ("border", "border-width", "border-top", "border-right", "border-bottom", "border-left",
+                "border-top-width", "border-right-width", "border-bottom-width", "border-left-width",
+                "border-block", "border-inline", "border-block-width", "border-inline-width",
+                "border-block-start", "border-block-end", "border-inline-start", "border-inline-end")
+_BORDER_WORDS = {"thin": 1.0, "medium": 3.0, "thick": 5.0}
+_REPLACE_KEYS = ("box-shadow", "border-color", "background", "background-color", "text-decoration",
+                 "text-decoration-line") + _BORDER_KEYS + ("border-style",)
+
+
+def _forced_media(media: str) -> bool:
+    """True for a rule inside `@media (forced-colors: active)`."""
+    return "forced-colors:active" in re.sub(r"\s+", "", media.lower())
+
+
+def _sel_parts(selector: str) -> list[str]:
+    return [" ".join(p.split()) for p in selector.split(",") if p.strip()]
+
+
+def _border_px(decls: dict[str, str], props: dict[str, str]) -> float | None:
+    """The widest border these declarations give, in px (None when they don't say)."""
+    widths: list[float] = []
+    for k, v in decls.items():
+        if k not in _BORDER_KEYS:
+            continue
+        words = _resolve(v, props).lower().replace(",", " ").split()
+        if any(w in ("none", "hidden") for w in words) and k in ("border", "border-top", "border-right",
+                                                               "border-bottom", "border-left"):
+            widths.append(0.0)
+        for w in words:
+            m = re.fullmatch(r"(\d*\.?\d+)px", w)
+            if m:
+                widths.append(float(m.group(1)))
+            elif w == "0":
+                widths.append(0.0)
+            elif w in _BORDER_WORDS:
+                widths.append(_BORDER_WORDS[w])
+    return max(widths) if widths else None
+
+
+def _underlines(decls: dict[str, str], props: dict[str, str]) -> bool:
+    return any("underline" in _resolve(decls.get(k, ""), props).lower()
+               for k in ("text-decoration", "text-decoration-line"))
+
+
+def _base_values(rules: list[Rule], base: str, test) -> list:
+    """What the element's own (unfocused) rules say, screen-size rules included (print-only and
+    forced-colours rules left out); rules that don't say are skipped."""
+    found = []
+    for r in rules:
+        media = re.sub(r"\s+", "", r.media.lower())
+        if "print" in media or _forced_media(r.media) or base not in _sel_parts(r.selector):
+            continue
+        v = test(r.decls)
+        if v is not None:
+            found.append(v)
+    return found
+
+
+def _draws_in_forced(decls: dict[str, str], props: dict[str, str]) -> bool:
+    outline = _resolve(decls.get("outline", ""), props).strip().lower()
+    style = _resolve(decls.get("outline-style", ""), props).strip().lower()
+    width = _resolve(decls.get("outline-width", ""), props).strip().lower()
+    if outline and outline not in ("none", "0", "0px", "0 none") and "none" not in outline.split():
+        return True
+    if style and style != "none" and width not in ("0", "0px"):
+        return True
+    return bool(_border_px(decls, props)) or _underlines(decls, props)
+
+
+def _shadow_contrast(r: Rule, props: dict[str, str], label: str, page_bg) -> list[Finding]:
+    """A ring drawn only with box-shadow must reach 3:1 against the page (WCAG 1.4.11)."""
+    others = [k for k in _REPLACE_KEYS if k != "box-shadow" and k in r.decls]
+    if "box-shadow" not in r.decls or others:
+        return []
+    shadow = _resolve(r.decls["box-shadow"], props)
+    cols = [parse_color(t) for t in COLOR_TOKEN.findall(shadow)] + \
+           [parse_color(w) for w in shadow.lower().split() if w in NAMED_COLORS]
+    out = []
+    for c in [c for c in cols if c]:
+        seen = _blend(c, page_bg)
+        ratio = contrast_ratio(seen, page_bg)
+        if ratio < NON_TEXT_RATIO:
+            out.append(Finding("fail", "focus", f"{label}: the focus ring is drawn only with box-shadow "
+                               f"{_hex(seen)}, {ratio}:1 against the page, needs {NON_TEXT_RATIO}:1 "
+                               "(WCAG 1.4.11), so it's too faint to find"))
+    return out
+
+
+def _focus_forced(r: Rule, rules: list[Rule], props: dict[str, str], label: str, page_bg) -> list[Finding]:
+    """`focus-forced-v1`: a `:focus` rule removed the outline and drew a replacement. Windows'
+    contrast themes (forced colours) drop box-shadow and paint every border, background and
+    text in a few system colours, so only some replacements survive there: a border thicker
+    than the element's own, an underline on text that had none, `forced-color-adjust: none`,
+    or an `@media (forced-colors: active)` rule for each selector that draws an outline,
+    border or underline. Anything else leaves keyboard users there with no visible focus."""
+    out = _shadow_contrast(r, props, label, page_bg)
+    if _resolve(r.decls.get("forced-color-adjust", ""), props).strip().lower() == "none":
+        return out
+    forced = [fr for fr in rules if _forced_media(fr.media) and _draws_in_forced(fr.decls, props)]
+    missing = []
+    for part in _sel_parts(r.selector):
+        if any(part in _sel_parts(fr.selector) for fr in forced):
+            continue
+        base = " ".join(_FOCUS_PSEUDO.sub("", part).split()) or "*"
+        width = _border_px(r.decls, props)
+        if width is not None:
+            before = _base_values(rules, base, lambda d: _border_px(d, props))
+            if before and width > max(before):
+                continue  # thicker than the element's own border at every screen size
+        if _underlines(r.decls, props):
+            plain = _base_values(rules, base, lambda d: (
+                "none" in _resolve(d.get("text-decoration", d.get("text-decoration-line", "")), props).lower()
+                if ("text-decoration" in d or "text-decoration-line" in d) else None))
+            if plain and all(plain):
+                continue  # underlined only when focused
+        missing.append(part)
+    if missing:
+        drawn = [k for k in ("box-shadow", "border-color", "background", "background-color", "border",
+                             "border-width", "text-decoration") if k in r.decls]
+        out.append(Finding(
+            "fail", "focus",
+            f"{label}: removes the focus outline and draws its replacement with {', '.join(drawn) or 'a style'}, "
+            "which Windows' contrast themes (forced colours) take away or paint the same as before, so keyboard "
+            f"users there see no focus at all on {', '.join(f'`{m}`' for m in missing)}; keep an outline "
+            "(`outline:2px solid transparent` is invisible normally and shows in forced colours) or put one back "
+            f"in an `@media (forced-colors: active)` rule for the same selector ({FORCED_RULE})"))
+    return out
+
+
 def check_css(rules: list[Rule], where: str, doc: "_TreeBuilder | None" = None) -> list[Finding]:
     out: list[Finding] = []
     props = _custom_props(rules)
@@ -620,14 +802,26 @@ def check_css(rules: list[Rule], where: str, doc: "_TreeBuilder | None" = None) 
         removes = outline in ("none", "0", "0px", "0 none") or style == "none" \
             or _resolve(r.decls.get("outline-width", ""), props).strip() in ("0", "0px")
         if removes:
-            replaced = any(k in r.decls for k in ("box-shadow", "border", "border-color", "border-bottom",
-                                                  "background", "background-color", "text-decoration"))
+            if _forced_media(r.media):
+                continue  # forced colours' own rule: what it draws there is checked by eye, not here
+            replaced = any(k in r.decls for k in _REPLACE_KEYS)
             if ":focus" not in sel:
                 out.append(Finding("fail", "focus", f"{label}: removes the focus outline outside a :focus "
                                    "rule, so keyboard users can't see where they are"))
             elif not replaced:
                 out.append(Finding("fail", "focus", f"{label}: removes the focus outline and draws "
                                    "nothing in its place"))
+            else:
+                out.extend(_focus_forced(r, rules, props, label, page_bg))
+            continue
+        if ":focus" in sel and not _forced_media(r.media) and "transparent" in (
+                outline.split() + [_resolve(r.decls.get("outline-color", ""), props).strip().lower()]):
+            # invisible in normal colours (forced colours paint it): something else must show focus
+            if not any(k in r.decls for k in _REPLACE_KEYS):
+                out.append(Finding("fail", "focus", f"{label}: a transparent outline only shows in forced "
+                                   "colours and nothing else is drawn, so with normal colours keyboard users "
+                                   "can't see where they are"))
+            out.extend(_shadow_contrast(r, props, label, page_bg))
             continue
         if ":focus" in sel and outline:
             cols = [parse_color(t) for t in COLOR_TOKEN.findall(outline)] + \
@@ -811,6 +1005,391 @@ def _field_named(n: Node, nodes: list[Node], ids: dict[str, Node]) -> bool:
     return False
 
 
+# ------------------------------------------------------------------ scripts
+
+# `motion-js-v1`: smooth scrolling started by a script. `scrollIntoView`, `scrollTo` and
+# `scrollBy` with `behavior: 'smooth'` animate whatever the stylesheet says, so the
+# stylesheet's `@media (prefers-reduced-motion: reduce)` rule can't stop them. Before 0.5.228
+# the GPU page's "Add to the form" button glided down the page for a visitor who had asked
+# their system for less motion (shown in Chromium with reduced motion switched on).
+_SMOOTH_JS = re.compile(r"""\bbehavior\s*:|\bscrollBehavior\s*=""")
+_SMOOTH_WORD = re.compile(r"""(['"`])smooth\1""")
+# `matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : ...`: the question
+# asked, and the answer used the wrong way round.
+_BACKWARDS = re.compile(r"""prefers-reduced-motion\s*:\s*reduce[^?]*\?\s*(['"`])smooth\1""")
+
+
+def _statement(text: str, at: int) -> str:
+    """The statement around offset `at`, read as text: on the same line, from the `;` before
+    it (or the line's start) to the `;` after it (or the line's end). The site's scripts keep
+    one scroll call on one line; a call split over lines fails the check, on purpose, and
+    asks for the simple form rather than a parser."""
+    line_start = text.rfind("\n", 0, at) + 1
+    line_end = text.find("\n", at)
+    if line_end == -1:
+        line_end = len(text)
+    seg_start = max(line_start, text.rfind(";", line_start, at) + 1)
+    seg_end = text.find(";", at, line_end)
+    return text[seg_start:seg_end if seg_end != -1 else line_end]
+
+
+def check_script(text: str, where: str) -> list[Finding]:
+    """Smooth scrolling in `text` that doesn't check `prefers-reduced-motion` in the same
+    statement (`motion-js-v1`)."""
+    out = []
+    for m in _SMOOTH_JS.finditer(text):
+        line_text = text[text.rfind("\n", 0, m.start()) + 1:m.start()].lstrip()
+        if line_text.startswith(("//", "/*", "*")):
+            continue  # a comment line, like the one explaining this rule
+        statement = _statement(text, m.start())
+        if not _SMOOTH_WORD.search(statement[statement.find(m.group(0)):]):
+            continue  # `behavior: 'auto'`, or a setting that isn't about scrolling
+        line = text.count("\n", 0, m.start()) + 1
+        if _BACKWARDS.search(statement):
+            out.append(Finding("fail", "motion", f"{where} line {line}: scrolls smoothly "
+                               "exactly when the visitor asked for reduced motion (the "
+                               "`? 'smooth' : 'auto'` answers are the wrong way round)"))
+        elif "prefers-reduced-motion" not in statement:
+            out.append(Finding("fail", "motion", f"{where} line {line}: scrolls smoothly "
+                               "(behavior: 'smooth') without checking prefers-reduced-motion; "
+                               "use matchMedia('(prefers-reduced-motion: reduce)').matches ? "
+                               "'auto' : 'smooth' in the same statement"))
+    return out
+
+
+# `menu-keys-v1` (0.5.229): a menu button a script opens must let Escape close it. Before
+# 0.5.229 the phone menu on every subpage stayed open on Escape (shown in Chromium at 390 px
+# on /mine, /contribute and /reports/). Read as text, like `motion-js-v1`: comments are
+# dropped first, so a comment that only mentions Escape doesn't count.
+_BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+_ESCAPE_KEY = re.compile(r"""(['"`])Escape\1""")
+
+
+def _code_only(text: str) -> str:
+    text = _BLOCK_COMMENT.sub(" ", text)
+    return "\n".join("" if line.lstrip().startswith("//") else line for line in text.split("\n"))
+
+
+def check_menu_keys(doc: _TreeBuilder, scripts: list[tuple[str, str]]) -> list[Finding]:
+    """Menu buttons (`aria-expanded`, with or without `aria-controls`) that a page script
+    opens, on a page
+    where no script handles the Escape key (`menu-keys-v1`)."""
+    code = [(where, _code_only(text)) for where, text in scripts]
+    if any(_ESCAPE_KEY.search(text) for _, text in code):
+        return []
+    out = []
+    for n in list(doc.root.walk())[1:]:
+        bid, target = n.get("id") or "", (n.get("aria-controls") or "").strip()
+        if n.get("aria-expanded") is None or not (bid or target):
+            continue
+        names = [x for x in (bid, target) if x]
+        users = [where for where, text in code
+                 if any(re.search(r"""['"`#]""" + re.escape(x) + r"""['"`\]\s]""", text) for x in names)]
+        if users:
+            what = f"#{target}" if target else "a menu"
+            out.append(Finding("fail", "menu-keys", f"<{n.tag}{_ident(n)}> opens {what} "
+                               f"(from {users[0]}), but no script on the page lets Escape close "
+                               "it; load /assets/nav.js, which closes it on Escape and when "
+                               "focus leaves it"))
+    return out
+
+
+# `paste-fit-v1` (0.5.232): a text field with `maxlength` keeps only what fits when someone
+# pastes and drops the rest without a word. Shown on 0.5.231 in Chromium: 14,147 characters
+# pasted into the GPU page's report field kept 12,000, the project probe's JSON at the end was
+# gone, nothing was said and the form would send the rest. Such a field needs some script on
+# the page that listens for `paste` (comments don't count). `/assets/nav.js` does it.
+_PASTE_LISTENER = re.compile(r"""addEventListener\(\s*(['"`])paste\1""")
+_CUT_TYPES = ("text", "search", "url", "tel")
+
+
+def check_paste_fit(doc: _TreeBuilder, scripts: list[tuple[str, str]]) -> list[Finding]:
+    """Text fields with `maxlength` on a page where no script listens for `paste`
+    (`paste-fit-v1`)."""
+    if any(_PASTE_LISTENER.search(_code_only(text)) for _, text in scripts):
+        return []
+    out = []
+    for n in list(doc.root.walk())[1:]:
+        if n.get("maxlength") is None:
+            continue
+        if n.tag != "textarea" and not (
+                n.tag == "input" and (n.get("type") or "text").strip().lower() in _CUT_TYPES):
+            continue
+        out.append(Finding("fail", "paste-fit", f"<{n.tag}{_ident(n)}> has maxlength="
+                           f"{n.get('maxlength')!r}, so a longer paste is cut without a word; "
+                           "load /assets/nav.js, which says how much was left out"))
+    return out
+
+
+# `scroll-keys-v1` (0.5.247): a box that scrolls must be reachable by keyboard. Found with
+# axe-core in Chromium at 390 px on 0.5.246: the wide tables (`.tablewrap`) on /tokenomics,
+# /litepaper and /meme-lab and the /litepaper diagram (`.prose pre`) scroll sideways on a
+# phone, hold nothing focusable, and so a keyboard or switch user could never scroll them.
+_SCROLL_PROPS = ("overflow", "overflow-x", "overflow-y")
+_SCROLL_VALUE = re.compile(r"\b(auto|scroll)\b", re.I)
+
+
+def _region_name(n: Node, ids: dict[str, Node]) -> str:
+    """The name a screen reader reads for a scroll region: aria-labelledby, else aria-label."""
+    if n.get("aria-labelledby"):
+        return " ".join(_text(ids[i], ids) for i in n.get("aria-labelledby").split()
+                        if i in ids).strip()
+    return (n.get("aria-label") or "").strip()
+
+
+def _scroll_ok(n: Node, ids: dict[str, Node]) -> bool:
+    if any(_focusable(d) and d.get("tabindex", "").strip() != "-1"
+           for d in list(n.walk())[1:]):
+        return True  # Tab lands inside it, and the browser scrolls what it lands on into view
+    return ((n.get("tabindex") or "").strip() == "0"
+            and (n.get("role") or "").strip().lower() == "region"
+            and bool(_region_name(n, ids)))
+
+
+def check_scroll_keys(doc: _TreeBuilder, rules: list[Rule]) -> list[Finding]:
+    """Boxes a style makes scroll (`overflow*: auto|scroll`) that a keyboard can't reach or a
+    screen reader can't name (`scroll-keys-v1`)."""
+    props = _custom_props(rules)
+    ids = {n.get("id"): n for n in doc.root.walk() if n.get("id")}
+    why: dict[int, tuple[Node, str]] = {}
+    out: list[Finding] = []
+
+    def scrolls(decls: dict[str, str]) -> str | None:
+        for p in _SCROLL_PROPS:
+            if p in decls:
+                v = _resolve(decls[p], props)
+                if _SCROLL_VALUE.search(v):
+                    return f"{p}:{' '.join(v.split()).lower()}"
+        return None
+
+    for r in rules:
+        media = r.media.lower()
+        if "print" in media and "screen" not in media:
+            continue
+        setting = scrolls(r.decls)
+        if setting is None:
+            continue
+        if "::" in r.selector or re.search(r":(before|after)\b", r.selector):
+            continue
+        found = _matched_elements(doc, r)
+        if found is None:
+            out.append(Finding("note", "scroll-keys", f"`{r.selector}` sets {setting}, but this "
+                               "checker can't tell which elements it matches; check by hand that "
+                               "a keyboard can reach and scroll them"))
+            continue
+        for n in found:
+            why.setdefault(id(n), (n, f"{setting} from `{r.selector}`"))
+    for n in list(doc.root.walk())[1:]:
+        setting = scrolls(_inline(n))
+        if setting is not None:
+            why.setdefault(id(n), (n, f'{setting} from its style=""'))
+    for n, reason in why.values():
+        if n.tag in ("html", "body"):
+            continue  # the page itself scrolls with the arrow keys
+        if _hidden(n) or any(a.get("hidden") is not None for a in [n, *n.ancestors()]):
+            continue
+        if _scroll_ok(n, ids):
+            continue
+        label = n.tag + (f"#{n.get('id')}" if n.get("id") else
+                         "".join(f".{c}" for c in (n.get("class") or "").split()[:1]))
+        out.append(Finding("fail", "scroll-keys", f"<{label}> scrolls ({reason}) "
+                           "but a keyboard can't reach it or a screen reader can't name it, so "
+                           "keyboard users never see what's cut off; give it tabindex=\"0\", "
+                           "role=\"region\" and aria-label (or aria-labelledby its caption)"))
+    return out
+
+
+# `long-words-v1` (0.5.248): text must reflow on a 320 CSS px screen (WCAG 1.4.10). Found in
+# Chromium at 320 px on 0.5.247: the GitHub address on /stay-safe
+# ("github.com/turnflockoff/Boatsnhoes.meme", 39 characters, no place a browser breaks a
+# line) ran 284 px wide in a 230 px card, and because `body` has `overflow-x:hidden` its last
+# letters were cut off with no way to scroll to them. With WCAG's text-spacing override the
+# same happened to "received." on /meme-thanks. A browser only breaks a line at a space or
+# after `-`, an en or em dash, `?`, a soft hyphen or a zero-width space (measured in
+# Chromium; not after `/`, `.`, `_`, `=` or `&`), unless a style lets it break inside words.
+LONG_RUN = 30  # about 230 px of 14-16 px text: the narrowest text column at 320 px
+_BREAK_AFTER = set("-\u00ad\u2013\u2014?")
+_SPACE = set(" \t\n\r\f\u200b")
+_INLINE_TAGS = {"a", "abbr", "b", "bdi", "bdo", "cite", "code", "data", "dfn", "em", "i", "kbd",
+                "label", "mark", "q", "s", "samp", "small", "span", "strong", "sub", "sup",
+                "time", "u", "var"}
+_SKIP_TAGS = {"script", "style", "template", "noscript", "textarea", "select", "option",
+              "head", "title", "svg"}
+_BLOCKY = re.compile(r"\b(block|flex|grid|table|list-item|inline-block|inline-flex|inline-grid)\b")
+
+
+def _scroll_boxes(doc: _TreeBuilder, rules: list[Rule], props: dict[str, str]) -> set[int]:
+    """ids of elements a screen style makes scroll (the same reading as `scroll-keys-v1`)."""
+    boxes: set[int] = set()
+
+    def scrolls(decls: dict[str, str]) -> bool:
+        return any(p in decls and _SCROLL_VALUE.search(_resolve(decls[p], props))
+                   for p in _SCROLL_PROPS)
+
+    for r in rules:
+        media = r.media.lower()
+        if ("print" in media and "screen" not in media) or not scrolls(r.decls):
+            continue
+        if "::" in r.selector or re.search(r":(before|after)\b", r.selector):
+            continue
+        boxes.update(id(n) for n in (_matched_elements(doc, r) or []))
+    boxes.update(id(n) for n in list(doc.root.walk())[1:] if scrolls(_inline(n)))
+    return boxes
+
+
+def check_long_words(doc: _TreeBuilder, rules: list[Rule]) -> list[Finding]:
+    """Words or addresses too long to fit a 320 px screen that no style lets wrap
+    (`long-words-v1`)."""
+    props = _custom_props(rules)
+    cascade = _Cascade(rules, props)
+    boxes = _scroll_boxes(doc, rules, props)
+    memo: dict[tuple[int, tuple[str, ...]], tuple[str, str]] = {}
+
+    def inherited(n: Node, names: tuple[str, ...]) -> tuple[str, str]:
+        """(value, where) of the nearest rule on n or an ancestor that sets one of `names`."""
+        key = (id(n), names)
+        if key not in memo:
+            r = cascade._winner(n, names)
+            if r is not None:
+                raw = next(r.decls[p] for p in names if p in r.decls)
+                value = " ".join(_resolve(raw, props).lower().split())
+                if value in ("inherit", "unset"):
+                    memo[key] = inherited(n.parent, names) if n.parent else ("", "")
+                else:
+                    memo[key] = (value, f"{names[0]}:{value} from `{r.selector}`")
+            elif n.parent is not None and n.parent.tag != "#document":
+                memo[key] = inherited(n.parent, names)
+            else:
+                memo[key] = ("", "")
+        return memo[key]
+
+    owned: dict[tuple[int, str], str] = {}
+
+    def own(n: Node, prop: str) -> str:
+        if (id(n), prop) not in owned:
+            r = cascade._winner(n, (prop,))
+            owned[(id(n), prop)] = " ".join(_resolve(r.decls[prop], props).lower().split()) \
+                if r else ""
+        return owned[(id(n), prop)]
+
+    hid: dict[int, bool] = {}
+
+    def unseen(n: Node) -> bool:
+        if id(n) not in hid:
+            if n.tag == "#document":
+                hid[id(n)] = False
+            elif n.get("hidden") is not None or own(n, "display") == "none":
+                hid[id(n)] = True
+            elif (own(n, "clip") or own(n, "clip-path")) and \
+                    re.fullmatch(r"[01](px)?", own(n, "width")):  # the `.sr-only` 1px box
+                hid[id(n)] = True
+            else:
+                hid[id(n)] = unseen(n.parent) if n.parent is not None else False
+        return hid[id(n)]
+
+    def wraps(n: Node) -> bool:
+        ow = inherited(n, ("overflow-wrap", "word-wrap"))[0]
+        wb = inherited(n, ("word-break",))[0]
+        return ow in ("anywhere", "break-word") or wb in ("break-all", "break-word")
+
+    def nowrap(n: Node) -> str:
+        ws, where = inherited(n, ("white-space",))
+        if ws.split()[:1] and ws.split()[0] in ("nowrap", "pre"):
+            return where
+        tw, where = inherited(n, ("text-wrap-mode", "text-wrap"))
+        return where if tw.split()[:1] == ["nowrap"] else ""
+
+    out: list[Finding] = []
+    seen: set[str] = set()
+    run: list[tuple[str, Node]] = []
+
+    def flush():
+        stretch: list[tuple[str, Node]] = []
+        longest: list[tuple[str, Node]] = []
+        for ch, n in run + [("", doc.root)]:
+            ok = ch == "" or wraps(n) or any(id(a) in boxes for a in [n, *n.ancestors()])
+            if ok:
+                if len(stretch) > len(longest):
+                    longest = stretch
+                stretch = []
+            else:
+                stretch.append((ch, n))
+        run.clear()
+        if len(longest) < LONG_RUN:
+            return
+        word = "".join(c for c, _ in longest).strip()
+        if word in seen:
+            return
+        seen.add(word)
+        n = longest[0][1]
+        label = n.tag + (f"#{n.get('id')}" if n.get("id") else
+                         "".join(f".{c}" for c in (n.get("class") or "").split()[:1]))
+        shown = word if len(word) <= 60 else word[:57] + "..."
+        why = nowrap(n)
+        extra = f" ({why}, so its spaces don't break the line either)" if why else ""
+        out.append(Finding("fail", "long-words", f"<{label}> holds {shown!r}{extra}: "
+                           f"{len(longest)} characters with nowhere a browser may break the "
+                           "line, and no style lets it break inside words, so on a 320px-wide "
+                           "screen (WCAG 1.4.10, reflow) it runs past the edge and is cut off; "
+                           "give the page overflow-wrap:break-word, or put <wbr> where it may "
+                           "break"))
+
+    def visit(n: Node):
+        for c in n.children:
+            if isinstance(c, str):
+                if unseen(n):
+                    continue
+                nw = bool(nowrap(n))
+                for ch in c:
+                    if ch in _SPACE and not nw:
+                        flush()
+                    elif ch in _BREAK_AFTER:
+                        run.append((ch, n))
+                        flush()
+                    else:
+                        run.append((ch, n))
+                continue
+            if c.tag in _SKIP_TAGS:
+                continue
+            # <br>, <wbr> and blocks end a run; so does a child of a flex or grid box (each
+            # is a box of its own: the nav's links)
+            boundary = (c.tag not in _INLINE_TAGS or bool(_BLOCKY.search(own(c, "display")))
+                        or bool(re.search(r"\b(inline-)?(flex|grid)\b", own(n, "display"))))
+            if boundary:
+                flush()
+            visit(c)
+            if boundary:
+                flush()
+
+    body = next((n for n in doc.root.walk() if n.tag == "body"), doc.root)
+    visit(body)
+    flush()
+    return out
+
+
+def _check_scripts(root: Path, page: str, doc: _TreeBuilder,
+                   origin: str = "https://site.invalid") -> list[Finding]:
+    out: list[Finding] = []
+    texts: list[tuple[str, str]] = []
+    base = origin + "/" + page
+    for src in doc.scripts:
+        url = urllib.parse.urljoin(base, src)
+        path = resolve_local(root, urllib.parse.urlsplit(url).path) \
+            if url.startswith(origin + "/") else None
+        if path is None:
+            out.append(Finding("note", "script", f"script {src!r} isn't a local file, not checked"))
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        texts.append((src, text))
+        out.extend(check_script(text, src))
+    for i, text in enumerate(doc.inline_scripts, start=1):
+        texts.append((f"inline script {i}", text))
+        out.extend(check_script(text, f"inline script {i}"))
+    out.extend(check_menu_keys(doc, texts))
+    out.extend(check_paste_fit(doc, texts))
+    return out
+
+
 # ------------------------------------------------------------------ site
 
 def _load_css(root: Path, page: str, doc: _TreeBuilder, origin: str = "https://site.invalid") -> tuple[list[Rule], list[str]]:
@@ -847,6 +1426,9 @@ def check_site(root: Path = DEFAULT_ROOT, owner_pages=DEFAULT_OWNER_PAGES) -> di
         for href in missing:
             findings.append(Finding("note", "css", f"stylesheet {href!r} isn't a local file, not checked"))
         findings.extend(check_css(rules, "CSS", doc))
+        findings.extend(check_scroll_keys(doc, rules))
+        findings.extend(check_long_words(doc, rules))
+        findings.extend(_check_scripts(root, page, doc))
         is_owner = page in owner
         failed = False
         for f in findings:

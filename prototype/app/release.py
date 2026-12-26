@@ -20,7 +20,15 @@ Commands (run from `prototype/`):
     python -m app.release keygen --out ~/bnh-private/release-signer.key --name alice
     python -m app.release make --root . --version 0.5.49 --out ../release/release.json
     python -m app.release sign --key ~/bnh-private/release-signer.key --name alice ../release/release.json
-    python -m app.release verify --signers release-signers.json ../release/release.json --root .
+    python -m app.release verify --signers ../release-signers.json ../release/release.json --root .
+
+`verify` (since `signers-place-v1`, 0.5.235) fails when the signer list sits inside the folder
+it checks or next to the manifest: a list that came with the release could name the release's
+own keys. The repo keeps `release-signers.json` at its top level, outside `prototype/`, so no
+release carries it. To check a download, run `verify` from your own copy of the repo with
+that list and `--root` pointing at the download, never the download's own checker (a fake copy
+can bring one that prints OK for anything); a note says so when the checker runs from inside
+the folder it checks.
 
 `verify` exits 0 only when the manifest is well formed, enough distinct pinned signers
 signed exactly this manifest, every signature present is valid, and (with `--root`) every
@@ -60,7 +68,6 @@ import marshal
 import os
 import re
 import stat
-import subprocess
 import sys
 import time
 from pathlib import Path, PurePosixPath
@@ -84,6 +91,10 @@ SUMS_NAME = "SHA256SUMS"
 # release-files-v1 (code audit seventieth pass): `make` checks every name first and writes
 # release.json + SHA256SUMS whole or not at all; `verify` checks SHA256SUMS is the signed list.
 FILES_RULE = "release-files-v1"
+# signers-place-v1 (code audit hundred-and-thirty-second pass): the signer list must not come
+# with the release it vouches for, and the checker should not be the release's own.
+PLACE_RULE = "signers-place-v1"
+SIGNERS_HOME = "release-signers.json"  # at the repo's top level, outside any release root
 MADE_NOTHING = "Nothing was hashed or written."
 MIN_THRESHOLD = 2
 MAX_FILES = 5000
@@ -311,6 +322,19 @@ def git_environment(ambient: dict[str, str] | None = None) -> dict[str, str]:
 _GIT_FILE_MODES = {"100644", "100755"}
 _MAX_PROBLEMS_SHOWN = 5
 
+# `release-git-run-v1` (code audit hundred-and-twenty-eighth pass, 0.5.224). Before, git ran
+# through `subprocess.run(capture_output=True, timeout=60)`. Shown on 0.5.223: a git that hung
+# ended `make` with a TimeoutExpired traceback after 60 s and only git itself was stopped
+# (anything it started kept running); a committed file whose name isn't UTF-8 crashed it with
+# UnicodeDecodeError; and every git failure read "is not inside a git checkout", also for a
+# checkout with no commits yet and a damaged one. Now git runs the `rig-commands-v1` way (own
+# process group, stdin closed, output capped, every wait limited), and each failure says
+# what git said, in one line.
+GIT_RUN_RULE = "release-git-run-v1"
+GIT_TIMEOUT = 60.0  # seconds per git call; the real ones take well under a second
+GIT_MAX_READ = 64 << 20  # bytes per stream; `ls-tree -r` of this repo prints about 0.1 MB
+_GIT_SAID_MAX = 200
+
 
 def find_git() -> tuple[str | None, list[str]]:
     """The first safe `git` on PATH (`tool-path-v1` rules) and every copy passed over."""
@@ -329,20 +353,44 @@ def _git_runner(root: Path):
     env = git_environment()
 
     def git(*args: str) -> bytes:
-        try:
-            return subprocess.run([exe, "--no-replace-objects", "-c", "core.fsmonitor=false",
-                                   "-C", str(root), *args],
-                                  check=True, capture_output=True, stdin=subprocess.DEVNULL,
-                                  env=env, timeout=60).stdout
-        except FileNotFoundError as exc:
-            raise ReleaseError("git is not installed") from exc
-        except subprocess.CalledProcessError as exc:
-            if b"dubious ownership" in (exc.stderr or b""):
-                raise ReleaseError(f"{root}: git refuses a folder another account owns "
-                                   "(safe.directory); make the release from your own "
-                                   "checkout") from exc
-            raise ReleaseError(f"{root} is not inside a git checkout") from exc
+        from app.hw_inventory import _run_capped  # standard library only
+
+        code, out, err, error = _run_capped(
+            [exe, "--no-replace-objects", "-c", "core.fsmonitor=false", "-C", str(root),
+             *args], env, GIT_TIMEOUT, GIT_MAX_READ)
+        if error is not None:
+            if error.startswith("could not start it"):
+                raise ReleaseError(f"git is not installed or can't be started: {error}")
+            raise ReleaseError(f"{GIT_RUN_RULE}: `git {args[0]}` didn't finish: {error}. "
+                               "Nothing was written; try again, and if it happens again "
+                               "check the disk and the checkout (`git fsck`)")
+        if code == 0:
+            return out
+        if b"dubious ownership" in err:
+            raise ReleaseError(f"{root}: git refuses a folder another account owns "
+                               "(safe.directory); make the release from your own "
+                               "checkout")
+        if b"not a git repository" in err:
+            raise ReleaseError(f"{root} is not inside a git checkout")
+        if args[:1] == ("rev-parse",) and code == 1 and not err.strip():
+            # `--verify --quiet HEAD^{commit}` in a checkout whose branch has no commit yet
+            raise ReleaseError(f"{root}: this checkout has no commits yet; commit the files "
+                               "first, then make the release from that commit")
+        raise ReleaseError(f"{GIT_RUN_RULE}: `git {args[0]}` failed in {root} (exit {code}): "
+                           f"{_git_said(err)}. The checkout may be damaged or unfinished; "
+                           "`git fsck` checks it")
     return git
+
+
+def _git_said(err: bytes) -> str:
+    """git's most telling stderr line, shortened and with control characters (a file name
+    could hold terminal escapes) replaced by '?'."""
+    lines = [ln.strip() for ln in err.decode("utf-8", "replace").splitlines() if ln.strip()]
+    pick = next((ln for ln in lines if ln.startswith("fatal:")),
+                next((ln for ln in lines if ln.startswith("error:")),
+                     lines[0] if lines else "git said nothing"))
+    pick = "".join(ch if ch.isprintable() else "?" for ch in pick)
+    return pick if len(pick) <= _GIT_SAID_MAX else pick[:_GIT_SAID_MAX - 3] + "..."
 
 
 def replacements(root: Path) -> list[str]:
@@ -373,10 +421,19 @@ def _tree_entries(raw: bytes, fields: int) -> dict[str, list[str]]:
         if not record:
             continue
         head, _, path = record.partition(b"\t")
-        parts = head.decode("ascii").split(" ")
-        if len(parts) != fields or not path:
+        parts = head.decode("ascii", "replace").split(" ")
+        if len(parts) != fields or not path or not head.isascii():
             raise ReleaseError(f"git printed an entry this tool can't read: {record[:80]!r}")
-        out[path.decode("utf-8")] = parts
+        try:
+            name = path.decode("utf-8")
+        except UnicodeDecodeError:
+            shown = "".join(ch if ch.isprintable() else "?"
+                            for ch in path[:200].decode("utf-8", "backslashreplace"))
+            raise ReleaseError(
+                f"`{shown}`: this committed file name isn't UTF-8 text ({GIT_RUN_RULE}); "
+                "release.json lists names as UTF-8, so rename it (`git mv`), commit, and "
+                "make the release again") from None
+        out[name] = parts
     return out
 
 
@@ -384,10 +441,13 @@ def _committed(root: Path) -> tuple[str, dict[str, tuple[str, str]], list[str]]:
     """The commit, its files under `root` (`path -> (mode, blob id)`), and every path where
     git's index differs from that commit (staged but not committed)."""
     git = _git_runner(root)
-    commit = git("rev-parse", "--verify", "--quiet", "HEAD^{commit}").decode().strip()
-    if len(commit) != 40:
+    commit = git("rev-parse", "--verify", "--quiet", "HEAD^{commit}").decode(
+        "ascii", "replace").strip()
+    if re.fullmatch(r"[0-9a-f]{64}", commit):
         raise ReleaseError(f"{root}: only SHA-1 git repositories are supported (the release "
                            "format records a 40-character commit id)")
+    if not _HEX40.match(commit):
+        raise ReleaseError(f"git printed a commit id this tool can't read: {commit[:80]!r}")
     tree = {p: (e[0], e[2]) for p, e in
             _tree_entries(git("ls-tree", "-r", "-z", commit, "--", "."), 3).items()}
     # `ls-files -s`: mode, blob id, merge stage (not 0 while a merge conflict is open).
@@ -1045,6 +1105,49 @@ def check_sums(manifest: dict[str, Any], sums_path: Path) -> tuple[str, list[str
     return "differs", [problem], []
 
 
+def _under(path: str, folder: str) -> bool:
+    """True when `path` is `folder` or inside it (folders compared, not text prefixes)."""
+    try:
+        return os.path.commonpath([path, folder]) == folder
+    except ValueError:  # different drives
+        return False
+
+
+def place_findings(manifest_path: Path, signers_path: Path, *,
+                   root: Path | None = None) -> tuple[list[str], list[str]]:
+    """(problems, notes) about *where* the signer list and the checker are (`signers-place-v1`).
+
+    A signer list inside `root` or in the manifest's folder came with the release: a fake
+    release can bring a list naming its own keys and pass with it. Both the path as given and
+    where its links lead count, so a link either way doesn't hide it. The checker running from
+    inside `root` is only a note: that's normal in your own checkout, and a fake checker
+    wouldn't print it anyway; it's there to nudge an honest reader to use their own copy."""
+    problems: list[str] = []
+    notes: list[str] = []
+    given = os.path.abspath(signers_path)
+    places = {given, os.path.realpath(signers_path)}
+    homes = {os.path.dirname(os.path.abspath(manifest_path)),
+             os.path.dirname(os.path.realpath(manifest_path))}
+    folders = set()
+    if root is not None:
+        folders = {os.path.abspath(root), os.path.realpath(root)}
+    came = any(_under(p, f) for p in places for f in folders) \
+        or any(os.path.dirname(p) in homes for p in places)
+    if came:
+        problems.append(
+            f"the signer list {say(str(signers_path), 200)} came with the release (it is "
+            "inside the folder being checked or next to release.json). A fake release brings "
+            f"its own list naming its own keys. Use {SIGNERS_HOME} from your own copy of the "
+            "GitHub repo (its top folder), never one from the download")
+    checker = os.path.realpath(__file__)
+    if any(_under(checker, f) for f in folders):
+        notes.append(
+            "this check is running from inside the folder it checks. That's fine for your own "
+            "checkout; for a download, run it from your own copy of the GitHub repo, because a "
+            "fake copy's checker can say OK to anything")
+    return problems, notes
+
+
 def verify_release(manifest_path: Path, signers_path: Path, *, sigs_path: Path | None = None,
                    root: Path | None = None, not_older_than: str | None = None,
                    sums_path: Path | None = None) -> dict[str, Any]:
@@ -1111,6 +1214,10 @@ def verify_release(manifest_path: Path, signers_path: Path, *, sigs_path: Path |
         if Version(manifest["version"]) < floor:
             problems.append(f"version {manifest['version']} is older than {not_older_than} "
                             "(an old signed release could bring back a fixed bug)")
+    place_problems, place_notes = place_findings(manifest_path, signers_path, root=root)
+    problems += place_problems
+    notes += place_notes
+    report["place_rule"] = PLACE_RULE
     sums_path = Path(sums_path) if sums_path else Path(manifest_path).with_name(SUMS_NAME)
     sums_status, sums_problems, sums_notes = check_sums(manifest, sums_path)
     problems += sums_problems

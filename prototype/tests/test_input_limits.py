@@ -129,8 +129,38 @@ def test_a_streamed_body_without_a_length_is_cut_off_at_the_limit(tmp_path: Path
             yield b" " * 1024
 
     r = client.post("/v1/jobs", content=chunks(), headers=JSON | OP)
-    assert r.status_code == 413, r.text
+    # The test client sends a streamed body as `Transfer-Encoding: chunked`. Since 0.5.258
+    # (`length-only-v1`) that is refused with 411 before any of it is read (it was 413 once
+    # the limit was passed); the size cut-off itself is checked directly below.
+    assert r.status_code == 411, r.text
+    assert sent["chunks"] < 100
     assert job_count(client) == 0
+
+
+def test_the_body_limit_still_cuts_off_a_body_that_keeps_coming() -> None:
+    """Defence in depth: should a body ever reach BodyLimit without a length (another server
+    in front, a future parser), reading still stops at the limit with 413."""
+    import anyio
+
+    pieces = [{"type": "http.request", "body": b"{" + b" " * 1023, "more_body": True}
+              for _ in range(100)]
+    reached: list[bool] = []
+    sent: list[dict[str, Any]] = []
+
+    async def inner(scope: Any, receive: Any, send: Any) -> None:
+        reached.append(True)
+
+    async def receive() -> dict[str, Any]:
+        return pieces.pop(0)
+
+    async def send(message: dict[str, Any]) -> None:
+        sent.append(message)
+
+    guard = input_limits.BodyLimit(inner, max_bytes=16 * 1024)
+    anyio.run(guard, {"type": "http", "headers": [], "query_string": b""}, receive, send)
+    assert not reached
+    assert sent[0]["status"] == 413
+    assert len(pieces) > 80  # stopped after about 17 of the 100 pieces
 
 
 def test_the_largest_honest_body_fits_under_the_default_limit(tmp_path: Path) -> None:
@@ -217,11 +247,16 @@ def test_json_depth_counts_brackets_outside_strings(raw: bytes, depth: int) -> N
 
 # -- validation errors -----------------------------------------------------------------------
 
-@pytest.mark.parametrize("raw", [b"1e999", b'{"reason": 1e999}', b"-Infinity", b"NaN"])
-def test_infinite_numbers_get_a_422_not_a_crash(tmp_path: Path, raw: bytes) -> None:
+@pytest.mark.parametrize("raw, status", [
+    (b"1e999", 422), (b'{"reason": 1e999}', 422),
+    # `strict-body-v1` (0.5.254): not JSON at all, refused before the route with 400.
+    (b"-Infinity", 400), (b"NaN", 400),
+])
+def test_infinite_numbers_get_a_422_not_a_crash(tmp_path: Path, raw: bytes,
+                                                status: int) -> None:
     client = make(tmp_path)
     r = client.post("/v1/operator/pause", content=raw, headers=JSON | OP)
-    assert r.status_code == 422, r.text
+    assert r.status_code == status, r.text
 
 
 def test_validation_errors_do_not_echo_what_was_sent(tmp_path: Path) -> None:
@@ -236,7 +271,10 @@ def test_validation_errors_do_not_echo_what_was_sent(tmp_path: Path) -> None:
     errors = r.json()["detail"]
     assert {tuple(e["loc"]) for e in errors} >= {("body", "worker_id"),
                                                   ("body", "capabilities")}
-    assert all(set(e) == {"type", "loc", "msg"} for e in errors)
+    # `plain-fields-v1` (0.5.262) adds its rule name (and, for a plain unknown key, a hint);
+    # still never the value sent.
+    assert all({"type", "loc", "msg"} <= set(e) <= {"type", "loc", "msg", "rule", "hint"}
+               for e in errors)
     big = client.post("/v1/jobs", json={"payload": "a" * 100_000}, headers=OP)
     assert big.status_code == 422 and len(big.text) < 1000
 

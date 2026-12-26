@@ -19,7 +19,22 @@ and the rules in `netlify.toml`. This tool checks two things:
     the image is on this site, exists, and matches any width/height the page states.
     Pages without a card, or without a canonical URL, are only noted;
   * every form is wired the way Netlify Forms needs, and no page script adds a field
-    Netlify never saw (`netlify-forms-v1`, app/netlify_forms.py).
+    Netlify never saw (`netlify-forms-v1`, app/netlify_forms.py);
+  * every page's footer carries the lawyer-approved disclaimer word for word, as written in
+    docs/plan/COMPLIANCE-DRAFTS.md, and no stylesheet the page uses hides it
+    (`disclaimer-v1`, `disclaimer-v2`, `disclaimer-v3`, `disclaimer-v4`, `disclaimer-v5`,
+    `disclaimer-v6`, `disclaimer-v7`, `disclaimer-v8`, `disclaimer-v9`, app/disclaimer_check.py), nor paints it too faint to
+    read against what's behind it, nor makes it too small to read (under 9px once sizes and
+    scales are worked out), nor piles its letters up or pulls them apart (`letter-spacing`
+    under -0.1em or over 1em, `word-spacing` under -0.1em), nor tilts, skews, turns or
+    pushes it away in 3D until it is too small, behind the viewer, or showing its back, nor
+    draws another box over it (a fixed bar, a `::before`/`::after` in the footer) or under it
+    in a colour it can't be read on;
+  * every link to another site (`outbound-links-v1`) uses https://, a link opening a new
+    tab has rel="noopener" (or "noreferrer"), and a link into this project's GitHub repo
+    (`.../blob/main/<file>`, `.../tree/main/<folder>`) names a file or folder that exists
+    in the repo, so moving a doc can't quietly break a link on the live site. Links a
+    page's script builds at run time are not seen.
 
 `live` asks the deployed site, without following redirects:
   * each page answers 200 with exactly the headers `_headers` says (names and spacing may
@@ -27,8 +42,19 @@ and the rules in `netlify.toml`. This tool checks two things:
   * `http://` redirects to `https://` on the same host, and `www.` redirects to the bare
     domain (HTTPS certificates are checked by the request itself);
   * a real file in each folder `netlify.toml` hides answers 404 (not 200);
-  * the homepage's share image loads as an image.
+  * the homepage's share image loads as an image;
+  * with `--outbound`, each other-site address the pages link to is asked once: 2xx or a
+    redirect passes, 404/410 fails (the page it names is gone), anything else (403, 429,
+    5xx, no answer) is only a note, since other sites block robots and have bad days.
 It sends only plain GET requests, like a browser; it changes nothing anywhere.
+
+Every request has a whole-answer deadline (`fetch-deadline-v1`, `WHOLE_ANSWER_SECONDS`, 30 s):
+urllib's own timeout only limits each single read, so a site sending one byte every few
+seconds could keep the weekly run going for hours. An answer that isn't HTTP, has too many
+or too long headers, or stops before its stated length is one "no answer" line, never a
+crash. The outbound pass as a whole stops asking after `OUTBOUND_BUDGET_SECONDS` (600 s) and
+notes the rest. Name lookup (DNS) happens before the deadline's watch starts and follows the
+system's own limits.
 
 Both write a `bnh-site-check/1` JSON report with `--out` and exit 0 when nothing failed,
 1 when something did, 2 on a usage error.
@@ -36,10 +62,13 @@ Both write a `bnh-site-check/1` JSON report with `--out` and exit 0 when nothing
 from __future__ import annotations
 
 import argparse
+import http.client
 import ipaddress
 import json
 import re
+import socket
 import sys
+import threading
 import time
 import tomllib
 import urllib.error
@@ -50,7 +79,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
 
-from app import netlify_forms, out_file
+from app import disclaimer_check, netlify_forms, out_file
 from app.screen import say_lines
 
 RULE = "site-check-v1"
@@ -61,6 +90,15 @@ DEFAULT_LIVE_PAGES = ["/", "/contribute", "/stay-safe", "/mine", "/tokenomics", 
 MIN_HSTS_SECONDS = 15_552_000  # 180 days
 MAX_BODY = 2_000_000
 REDIRECT_CODES = {301, 302, 307, 308}
+OUTBOUND_RULE = "outbound-links-v1"
+REPO_SLUG = "turnflockoff/boatsnhoes.meme"  # this project's GitHub repo; GitHub ignores case
+REPO_BRANCH = "main"  # the branch the live site deploys from, and the one its links name
+GONE_CODES = {404, 410}
+MAX_OUTBOUND = 60  # addresses asked per live run; more is a sign something is wrong
+DEADLINE_RULE = "fetch-deadline-v1"
+WHOLE_ANSWER_SECONDS = 30.0  # one request, from connecting to the last byte
+OUTBOUND_BUDGET_SECONDS = 600.0  # the whole outbound pass; later addresses are noted, not asked
+_clock = time.monotonic  # tests swap it
 
 # Which CSP directive applies when one is missing (CSP Level 3). Directives not listed here
 # (form-action, frame-ancestors, base-uri) never fall back: if missing, anything is allowed.
@@ -241,6 +279,7 @@ class _PageParser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.refs: list[tuple[str, str, str]] = []  # (directive or "link", url, tag)
+        self.anchors: list[tuple[str, str, str]] = []  # (href, target, rel) of each <a>
         self.meta: dict[str, str] = {}
         self.canonical = False
         self.inline_scripts = 0
@@ -283,6 +322,7 @@ class _PageParser(HTMLParser):
             self.refs.append(("form-action", a.get("action", ""), tag))
         elif tag == "a" and a.get("href"):
             self.refs.append(("link", a["href"], tag))
+            self.anchors.append((a["href"], a.get("target", ""), a.get("rel", "")))
         elif tag == "meta":
             key = (a.get("property") or a.get("name") or "").lower()
             if key.startswith(("og:", "twitter:")) and key not in self.meta:
@@ -426,7 +466,89 @@ def _check_card(report: Report, root: Path, origin: str, page: str, parser: _Pag
     report.add("pass", "share-card", f"{page}: share card complete ({parsed.path})", page=page)
 
 
-def static_check(root: Path = DEFAULT_ROOT, origin: str = DEFAULT_ORIGIN) -> dict:
+def _outbound_url(origin: str, base_url: str, href: str) -> str | None:
+    """The full address an <a href> points at, if it is on another site (http or https)."""
+    href = href.strip()
+    if not href or href.startswith("#"):
+        return None
+    url = urllib.parse.urljoin(base_url, href)
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return None
+    if f"{parsed.scheme}://{parsed.netloc}".lower() == origin.lower():
+        return None  # this site (a link to this site over plain http is checked like the rest)
+    return url
+
+
+def _repo_target(url: str, repo: str) -> tuple[str, str, str] | None:
+    """(kind, branch, path) for github.com/<repo>/blob|tree|raw/<branch>/<path>, else None."""
+    parsed = urllib.parse.urlsplit(url)
+    if (parsed.hostname or "").lower() not in ("github.com", "www.github.com"):
+        return None
+    parts = [urllib.parse.unquote(p) for p in parsed.path.split("/") if p]
+    if len(parts) < 4 or "/".join(parts[:2]).lower() != repo.lower():
+        return None
+    if parts[2] not in ("blob", "tree", "raw"):
+        return None
+    return parts[2], parts[3], "/".join(parts[4:])
+
+
+def _repo_path_exists(root: Path, kind: str, path: str) -> bool:
+    if not path:
+        return kind == "tree"  # tree/main with no path is the repo's front page
+    if any(p in ("", ".", "..") for p in path.split("/")) or "\\" in path or "\x00" in path:
+        return False
+    target = root / path
+    try:
+        target.resolve().relative_to(Path(root).resolve())
+    except ValueError:
+        return False
+    return target.is_dir() if kind == "tree" else target.is_file()
+
+
+def _check_outbound(report: Report, root: Path, origin: str, page: str, base_url: str,
+                    parser: _PageParser, repo: str, seen: dict[str, list[str]]) -> None:
+    for href, target, rel in parser.anchors:
+        url = _outbound_url(origin, base_url, href)
+        if url is None:
+            continue
+        seen.setdefault(url, [])
+        if page not in seen[url]:
+            seen[url].append(page)
+        if urllib.parse.urlsplit(url).scheme != "https":
+            report.add("fail", "outbound", f"{page}: link {url} is plain http://; use https:// "
+                       "(visitors would leave over an unencrypted connection)", page=page, url=url)
+        if target.strip().lower() == "_blank" and not ({"noopener", "noreferrer"} & set(rel.lower().split())):
+            report.add("fail", "outbound", f"{page}: link {url} opens a new tab without "
+                       'rel="noopener" (in older browsers the other site could redirect this tab)',
+                       page=page, url=url)
+        found = _repo_target(url, repo)
+        if found is None:
+            continue
+        kind, branch, path = found
+        if branch != REPO_BRANCH:
+            report.add("note", "outbound", f"{page}: link {url} names branch {branch!r}, not "
+                       f"{REPO_BRANCH!r}; it may break once that branch is gone", page=page, url=url)
+        elif not _repo_path_exists(root, kind, path):
+            what = "folder" if kind == "tree" else "file"
+            report.add("fail", "outbound", f"{page}: link {url} names {what} {path or '/'} which is "
+                       "not in the repo (moved or renamed?), so it is a 404 on GitHub", page=page, url=url)
+
+
+def outbound_links(root: Path = DEFAULT_ROOT, origin: str = DEFAULT_ORIGIN) -> dict[str, list[str]]:
+    """Every other-site address the repo's pages link to, with the pages that link to it."""
+    root = Path(root)
+    origin = origin.rstrip("/")
+    seen: dict[str, list[str]] = {}
+    scratch = Report("outbound")
+    for page in _list_pages(root, hidden_prefixes(root)):
+        parser = _PageParser()
+        parser.feed((root / page).read_text(encoding="utf-8", errors="replace"))
+        _check_outbound(scratch, root, origin, page, origin + _page_url(page), parser, REPO_SLUG, seen)
+    return dict(sorted(seen.items()))
+
+
+def static_check(root: Path = DEFAULT_ROOT, origin: str = DEFAULT_ORIGIN, repo: str = REPO_SLUG) -> dict:
     root = Path(root)
     origin = origin.rstrip("/")
     report = Report("static", root=str(root), origin=origin)
@@ -437,13 +559,29 @@ def static_check(root: Path = DEFAULT_ROOT, origin: str = DEFAULT_ORIGIN) -> dic
     hidden = hidden_prefixes(root)
     scanned_assets: set[Path] = set()
     form_fields: dict[str, tuple[str, tuple[str, ...]]] = {}  # form name -> (first page, fields)
-    for page in _list_pages(root, hidden):
+    outbound: dict[str, list[str]] = {}  # other-site address -> pages linking to it
+    try:
+        approved = disclaimer_check.approved_text(root)
+    except ValueError as exc:
+        approved = None
+        report.add("fail", "disclaimer", f"{exc}, so no page's disclaimer can be checked "
+                   f"({disclaimer_check.RULE})")
+    else:
+        if approved is None:
+            report.add("note", "disclaimer", f"{disclaimer_check.DOC.as_posix()} isn't here, so "
+                       f"footers weren't checked for the approved disclaimer ({disclaimer_check.RULE})")
+    pages = _list_pages(root, hidden)
+    for page in pages:
         base_url = origin + _page_url(page)
         parser = _PageParser()
         html = (root / page).read_text(encoding="utf-8", errors="replace")
         parser.feed(html)
         before = sum(1 for c in report.data["checks"] if c["status"] == "fail")
         _check_forms(report, root, origin, page, base_url, html, parser, form_fields)
+        if approved:
+            carries, why = disclaimer_check.check_page(page, html, approved, root)
+            if not carries:
+                report.add("fail", "disclaimer", why, page=page)
         if parser.inline_scripts and csp and not csp_allows_inline(csp, "script-src"):
             report.add("fail", "csp", f"{page}: inline script is blocked by script-src "
                        "(no 'unsafe-inline')", page=page)
@@ -460,9 +598,19 @@ def static_check(root: Path = DEFAULT_ROOT, origin: str = DEFAULT_ORIGIN) -> dic
                         scanned_assets.add(asset)
                         _check_asset(report, root, origin, csp, hidden, page, url, asset, directive)
         _check_card(report, root, origin, page, parser)
+        _check_outbound(report, root, origin, page, base_url, parser, repo, outbound)
         after = sum(1 for c in report.data["checks"] if c["status"] == "fail")
         if after == before:
             report.add("pass", "page", f"{page}: every resource and link checks out", page=page)
+    if approved and not any(c["name"] == "disclaimer" and c["status"] == "fail"
+                            for c in report.data["checks"]):
+        report.add("pass", "disclaimer", f"all {len(pages)} pages carry the approved disclaimer "
+                   f"in their footer ({disclaimer_check.RULE})")
+    bad = any(c["name"] == "outbound" and c["status"] == "fail" for c in report.data["checks"])
+    in_repo = sum(1 for url in outbound if _repo_target(url, repo))
+    if outbound and not bad:
+        report.add("pass", "outbound", f"{len(outbound)} other-site addresses ({in_repo} into this repo): "
+                   f"all https, new tabs safe, repo files exist ({OUTBOUND_RULE})")
     return report.summary()
 
 
@@ -539,19 +687,128 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def fetch_url(url: str, timeout: float = 15.0) -> Response:
-    """One GET, redirects NOT followed, HTTPS certificates verified, body capped at 2 MB."""
-    opener = urllib.request.build_opener(_NoRedirect())
-    req = urllib.request.Request(url, headers={"User-Agent": f"{FORMAT} (+{RULE})"})
+class _Watchdog:
+    """Shuts a request's connection once the whole answer has taken `seconds` (`fetch-deadline-v1`).
+
+    urllib's `timeout` limits each single read, not the answer: shown on 0.5.217, a server
+    sending its headers one byte every 0.5 s held a fetch with `timeout=2` for 18.5 s, and
+    at the real 15 s and 2 MB a dripping site could hold the weekly run for hours (GitHub
+    lets a job run 6). The timer shuts the socket down from outside, which ends whatever
+    read is waiting. It keeps a duplicate of the connected socket, because the TLS wrap
+    detaches the original object; shutting the duplicate shuts the one connection."""
+
+    def __init__(self, seconds: float):
+        self.fired = False
+        self._lock = threading.Lock()
+        self._socks: list[socket.socket] = []
+        self._timer = threading.Timer(seconds, self._fire)
+        self._timer.daemon = True
+
+    @staticmethod
+    def _shut(sock: socket.socket) -> None:
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+
+    def start(self) -> None:
+        self._timer.start()
+
+    def attach(self, sock: socket.socket) -> None:
+        dup = sock.dup()
+        with self._lock:
+            self._socks.append(dup)
+            fired = self.fired
+        if fired:  # the deadline passed while connecting
+            self._shut(dup)
+
+    def _fire(self) -> None:
+        with self._lock:
+            self.fired = True
+            socks = list(self._socks)
+        for sock in socks:
+            self._shut(sock)
+
+    def stop(self) -> None:
+        self._timer.cancel()
+        self._timer.join()  # no thread is left running after a fetch (`test-leftovers-v1`)
+        with self._lock:
+            socks, self._socks = self._socks, []
+        for sock in socks:
+            sock.close()
+
+
+def _watched(http_class, watch: _Watchdog):
+    class Watched(http_class):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            make = self._create_connection
+
+            def create(*cargs, **ckwargs):
+                sock = make(*cargs, **ckwargs)
+                watch.attach(sock)
+                return sock
+            self._create_connection = create
+    return Watched
+
+
+def _opener(watch: _Watchdog) -> urllib.request.OpenerDirector:
+    class HTTP(urllib.request.HTTPHandler):
+        def do_open(self, http_class, req, **kwargs):
+            return super().do_open(_watched(http_class, watch), req, **kwargs)
+
+    class HTTPS(urllib.request.HTTPSHandler):
+        def do_open(self, http_class, req, **kwargs):
+            return super().do_open(_watched(http_class, watch), req, **kwargs)
+    return urllib.request.build_opener(_NoRedirect(), HTTP(), HTTPS())
+
+
+def _stated_length(headers) -> int | None:
+    value = (headers.get("content-length") or "").strip()
+    return int(value) if value.isdigit() and len(value) <= 18 else None
+
+
+def fetch_url(url: str, timeout: float = 15.0, deadline: float | None = None,
+              max_body: int | None = None, user_agent: str | None = None) -> Response:
+    """One GET, redirects NOT followed, HTTPS certificates verified, body capped at
+    `max_body` bytes (MAX_BODY, 2 MB, unless a caller asks otherwise; `app.vuln_check` asks for one byte
+    over its own cap, so it can tell "too big" from "exactly the cap").
+
+    The whole answer must arrive within `deadline` seconds (default `WHOLE_ANSWER_SECONDS`),
+    and anything that isn't a whole HTTP answer is a `FetchError` (`fetch-deadline-v1`).
+    Non-2xx answers are judged by status and headers only, so their body is never read."""
+    limit = WHOLE_ANSWER_SECONDS if deadline is None else deadline
+    if max_body is None:  # read MAX_BODY now, not when the module loaded
+        max_body = MAX_BODY
+    watch = _Watchdog(limit)
+    req = urllib.request.Request(url, headers={"User-Agent": user_agent or f"{FORMAT} (+{RULE})"})
+    watch.start()
     try:
-        with opener.open(req, timeout=timeout) as resp:
-            return Response(resp.status, {k.lower(): v for k, v in resp.headers.items()},
-                            resp.read(MAX_BODY))
-    except urllib.error.HTTPError as e:  # 3xx (not followed), 4xx, 5xx
-        body = e.read(MAX_BODY) if e.fp else b""
-        return Response(e.code, {k.lower(): v for k, v in (e.headers or {}).items()}, body)
-    except (urllib.error.URLError, OSError, ValueError) as e:
-        raise FetchError(str(getattr(e, "reason", e))) from None
+        try:
+            with _opener(watch).open(req, timeout=min(timeout, limit)) as resp:
+                headers = {k.lower(): v for k, v in resp.headers.items()}
+                body = resp.read(max_body)
+                status = resp.status
+        except urllib.error.HTTPError as e:  # 3xx (not followed), 4xx, 5xx
+            headers = {k.lower(): v for k, v in (e.headers or {}).items()}
+            e.close()
+            status, body = e.code, b""
+        except http.client.HTTPException as e:  # not HTTP, >100 headers, a 64 KiB line, cut short
+            if watch.fired:
+                raise FetchError(f"no whole answer within {limit:g} s") from None
+            raise FetchError(f"not a proper HTTP answer ({type(e).__name__}: {str(e)[:200]})") from None
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            if watch.fired:
+                raise FetchError(f"no whole answer within {limit:g} s") from None
+            raise FetchError(str(getattr(e, "reason", e))) from None
+    finally:
+        watch.stop()
+    if watch.fired:
+        raise FetchError(f"no whole answer within {limit:g} s")
+    stated = _stated_length(headers)
+    if stated is not None and len(body) < min(stated, max_body) and 200 <= status < 300:
+        raise FetchError(f"answer cut short: {len(body)} of {stated} bytes")
+    return Response(status, headers, body)
 
 
 def _norm(value: str) -> str:
@@ -582,7 +839,8 @@ def _og_image(body: bytes) -> str | None:
 
 
 def live_check(base_url: str, root: Path = DEFAULT_ROOT, fetch: Callable[[str], Response] = fetch_url,
-               pages: list[str] | None = None, check_www: bool = True, share_image: bool = True) -> dict:
+               pages: list[str] | None = None, check_www: bool = True, share_image: bool = True,
+               outbound: bool = False) -> dict:
     parsed = urllib.parse.urlsplit(base_url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ValueError("--url must start with https:// (or http:// for a local test server)")
@@ -684,6 +942,41 @@ def live_check(base_url: str, root: Path = DEFAULT_ROOT, fetch: Callable[[str], 
                 else:
                     report.add("fail", "share-image", f"{image}: answered {r.status} {ctype or '(no type)'}, "
                                "expected an image", url=image)
+
+    # 6. Other sites the pages link to still answer (`outbound-links-v1`), each asked once.
+    if not outbound:
+        report.add("skip", "outbound", "not asked (add --outbound)")
+    else:
+        links = outbound_links(root, base)
+        if len(links) > MAX_OUTBOUND:
+            report.add("note", "outbound", f"{len(links)} other-site addresses; only the first "
+                       f"{MAX_OUTBOUND} were asked")
+        started = _clock()
+        asking = list(links.items())[:MAX_OUTBOUND]
+        for n, (url, on_pages) in enumerate(asking):
+            where = ", ".join(on_pages)
+            if _clock() - started >= OUTBOUND_BUDGET_SECONDS:  # `fetch-deadline-v1`
+                left = [u for u, _ in asking[n:]]
+                report.add("note", "outbound", f"{len(left)} other-site addresses not asked: the "
+                           f"outbound check's {OUTBOUND_BUDGET_SECONDS:g} s were used up (slow sites?); "
+                           f"first not asked: {left[0]}", not_asked=left)
+                break
+            try:
+                r = fetch(url)
+            except FetchError as e:
+                report.add("note", "outbound", f"{url}: no answer ({e}); couldn't confirm (on {where})", url=url)
+                continue
+            if 200 <= r.status < 300:
+                report.add("pass", "outbound", f"{url}: {r.status} (on {where})", url=url)
+            elif r.status in REDIRECT_CODES or r.status == 303:
+                loc = r.headers.get("location", "") or "(no Location)"
+                report.add("pass", "outbound", f"{url}: {r.status} -> {loc} (on {where})", url=url)
+            elif r.status in GONE_CODES:
+                report.add("fail", "outbound", f"{url}: {r.status}, the page is gone; fix or remove the "
+                           f"link on {where}", url=url)
+            else:
+                report.add("note", "outbound", f"{url}: {r.status}; couldn't confirm (sites often turn "
+                           f"robots away; open it in a browser) (on {where})", url=url)
     return report.summary()
 
 
@@ -712,6 +1005,8 @@ def main(argv: list[str] | None = None) -> int:
     lv.add_argument("--page", action="append", help="path to check (repeatable); default: main pages")
     lv.add_argument("--no-www", action="store_true", help="skip the www. -> bare domain check")
     lv.add_argument("--no-share-image", action="store_true", help="skip loading the share image")
+    lv.add_argument("--outbound", action="store_true",
+                    help="also ask each other site the pages link to (404/410 fails; other answers are notes)")
     lv.add_argument("--out", type=Path)
     try:
         args = ap.parse_args(argv)
@@ -728,7 +1023,7 @@ def main(argv: list[str] | None = None) -> int:
             result = static_check(args.root, args.origin)
         else:
             result = live_check(args.url, root=args.root, pages=args.page, check_www=not args.no_www,
-                                share_image=not args.no_share_image)
+                                share_image=not args.no_share_image, outbound=args.outbound)
     except (ValueError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2

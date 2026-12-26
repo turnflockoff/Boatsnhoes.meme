@@ -60,7 +60,7 @@ from typing import Any
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from . import durable, key_lock, secret_file
+from . import durable, json_file, key_lock, secret_file
 from .signing import ManifestSigner, SigningKeyError, check_code_before_key, fingerprint, \
     parse_public_key, verify_manifest
 
@@ -93,11 +93,13 @@ def pending_path(key_path: Path) -> Path:
 def load_history(path: Path) -> list[dict[str, Any]]:
     """The list of handovers in `path` (empty if the file doesn't exist)."""
     path = Path(path)
-    if not path.exists():
+    try:  # strict JSON, a regular file only (`repo-json-v1`)
+        data = json_file.load(path, "key history")
+    except FileNotFoundError:
         return []
-    try:
-        data = json.loads(path.read_text())
-    except (OSError, ValueError) as exc:
+    except json_file.UnsafeJSONError as exc:
+        raise RotationError(str(exc)) from None
+    except OSError as exc:
         raise RotationError(f"{path} is not readable JSON") from exc
     if not isinstance(data, dict) or data.get("format") != HISTORY_FORMAT \
             or not isinstance(data.get("rotations"), list):

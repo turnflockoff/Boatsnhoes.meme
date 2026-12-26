@@ -38,9 +38,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping
 
-from dotenv import dotenv_values
-from dotenv.parser import parse_stream
-
 from . import env_file
 
 RULE = "settings-names-v1"
@@ -61,6 +58,8 @@ COORDINATOR_SETTINGS = frozenset({
     "DISK_RESERVE_MB", "DISK_WARN_MB", "RATE_LIMIT_PER_MINUTE", "AUTH_FAILURE_LIMIT",
     "AUTH_FAILURE_WINDOW_SECONDS", "IPV6_CLIENT_PREFIX", "RATE_LIMIT_MAX_CLIENTS",
     "TRUSTED_PROXIES", "ALLOWED_HOSTS",
+    "REQUEST_DEADLINE_SECONDS", "MAX_CONNECTIONS", "MAX_CONNECTIONS_PER_ADDRESS",
+    "REPLY_DEADLINE_SECONDS",
 })
 WORKER_SETTINGS = frozenset({
     "LLAMA_CLI", "MODEL_DIR", "MODEL_REGISTRY", "LLM_VK_DEVICE", "LLM_GPU_LAYERS",
@@ -142,6 +141,11 @@ def _plain(text: str, limit: int = 60) -> str:
 def check(dotenv_path: str | Path | None, environ: Mapping[str, str]) -> Findings:
     """Look at `.env` (if there is one) and the environment. Never raises for a missing or
     unreadable file: a missing `.env` is normal, and python-dotenv would read nothing."""
+    # bare-python-v1: imported here, not at the top, so `gpu_run` (which only needs
+    # `looks_secret` and the name lists) runs on a rig's plain `python3`.
+    from dotenv import dotenv_values
+    from dotenv.parser import parse_stream
+
     found = Findings()
     text = None
     opened = None

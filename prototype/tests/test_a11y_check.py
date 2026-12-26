@@ -293,8 +293,11 @@ def test_removing_the_focus_ring_without_a_replacement_fails(tmp_path):
     for css in ("a{outline:none}", "button:focus{outline:0}"):
         root = make_site(tmp_path / str(len(css)), {"p.html": page()}, css=GOOD_CSS + css)
         assert "focus" in names(fails(root, owner_pages=())), css
+    # since 0.5.249 (`focus-forced-v1`) a box-shadow alone isn't enough: forced colours drop it,
+    # so the replacement needs a forced-colours outline too (tests/test_focus_forced.py)
     ok = make_site(tmp_path / "ok", {"p.html": page()},
-                   css=GOOD_CSS + "input:focus{outline:none;box-shadow:0 0 0 3px #ff9c22}")
+                   css=GOOD_CSS + "input:focus{outline:none;box-shadow:0 0 0 3px #ff9c22}"
+                   "@media (forced-colors: active){input:focus{outline:2px solid}}")
     assert not fails(ok, owner_pages=())
 
 

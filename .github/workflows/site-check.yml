@@ -2,7 +2,9 @@ name: site-check
 
 # Runs every Monday, and by hand from GitHub: Actions > site-check > Run workflow.
 # Checks the live site's security headers, HTTPS and www redirects, hidden folders and
-# share image against _headers and netlify.toml (python -m app.site_check live).
+# share image against _headers and netlify.toml (python -m app.site_check live), and asks
+# each other site the pages link to once (--outbound: a 404/410 fails; a site that turns
+# robots away is only a note).
 # Plain GET requests only; it changes nothing. No secrets needed.
 on:
   workflow_dispatch:
@@ -20,6 +22,9 @@ permissions:
 jobs:
   live:
     runs-on: ubuntu-latest
+    # Backstop (`fetch-deadline-v1`): each request has 30 s and the outbound pass 600 s, so a
+    # run never needs this long; without it GitHub would let a stuck run go for 6 hours.
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: prototype
@@ -33,7 +38,7 @@ jobs:
       - name: Check the live site
         env:
           SITE_URL: ${{ inputs.url || 'https://boatsnhoes.meme' }}
-        run: python -m app.site_check live --url "$SITE_URL" --out site-check.json
+        run: python -m app.site_check live --url "$SITE_URL" --outbound --out site-check.json
       - name: Show the report on the run's summary page
         if: always()
         run: |
