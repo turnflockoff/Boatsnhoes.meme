@@ -129,8 +129,38 @@ def test_a_streamed_body_without_a_length_is_cut_off_at_the_limit(tmp_path: Path
             yield b" " * 1024
 
     r = client.post("/v1/jobs", content=chunks(), headers=JSON | OP)
-    assert r.status_code == 413, r.text
+    # The test client sends a streamed body as `Transfer-Encoding: chunked`. Since 0.5.258
+    # (`length-only-v1`) that is refused with 411 before any of it is read (it was 413 once
+    # the limit was passed); the size cut-off itself is checked directly below.
+    assert r.status_code == 411, r.text
+    assert sent["chunks"] < 100
     assert job_count(client) == 0
+
+
+def test_the_body_limit_still_cuts_off_a_body_that_keeps_coming() -> None:
+    """Defence in depth: should a body ever reach BodyLimit without a length (another server
+    in front, a future parser), reading still stops at the limit with 413."""
+    import anyio
+
+    pieces = [{"type": "http.request", "body": b"{" + b" " * 1023, "more_body": True}
+              for _ in range(100)]
+    reached: list[bool] = []
+    sent: list[dict[str, Any]] = []
+
+    async def inner(scope: Any, receive: Any, send: Any) -> None:
+        reached.append(True)
+
+    async def receive() -> dict[str, Any]:
+        return pieces.pop(0)
+
+    async def send(message: dict[str, Any]) -> None:
+        sent.append(message)
+
+    guard = input_limits.BodyLimit(inner, max_bytes=16 * 1024)
+    anyio.run(guard, {"type": "http", "headers": [], "query_string": b""}, receive, send)
+    assert not reached
+    assert sent[0]["status"] == 413
+    assert len(pieces) > 80  # stopped after about 17 of the 100 pieces
 
 
 def test_the_largest_honest_body_fits_under_the_default_limit(tmp_path: Path) -> None:

@@ -2174,7 +2174,8 @@ twice, and `Transfer-Encoding` on HTTP/1.0 (RFC 9112 section 6.1 calls that fram
 strange value is shown cut and in printable ASCII. `/health` is not exempt. A refusal uses no
 rate-limit bucket and is never counted as a failed login, like the browser guard's (the closed
 connection means each try costs a new one). The worker and the operator tools always send a
-`Content-Length`, so nothing changes for them; a plain `chunked` body still works.
+`Content-Length`, so nothing changes for them. (A plain `chunked` body still worked here until
+0.5.258; `length-only-v1`, below, now refuses it with 411.)
 
 **Tests:** `tests/test_body_framing.py`, 31 tests (both headers in any case and order, nine
 codings that aren't plain `chunked`, plain `chunked` with spaces and capitals, the header twice,
@@ -2243,6 +2244,63 @@ allowed, empty names allowed, `#` allowed, `;` and space allowed, a strange targ
 the note ignoring `--http h11`, the note never given, 422 instead of 400): **13 of 13 caught**.
 Not checked: a real reverse proxy in front of uvicorn (none set up yet), and a coordinator
 started by a program that runs uvicorn itself with httptools (no warning can see that).
+
+## A request body only with a Content-Length (0.5.258, `length-only-v1`)
+
+Code audit, hundred-and-fifty-first pass. The last five passes asked "do two readers of the
+same request see the same request?" of the body, the query string and headers, where the body
+ends and the path. This one asks it of **what can come after the body**.
+
+A chunked body (`Transfer-Encoding: chunked`) may end with a *trailer*: more header lines sent
+after the last piece of the body. Shown on 0.5.257 with a real uvicorn server and the real
+coordinator, raw bytes over a socket:
+
+    POST /v1/jobs                      (no X-Submitter-Token among the headers)
+    Transfer-Encoding: chunked
+    ...body...
+    0
+    X-Submitter-Token: <token>         <- sent after the body
+
+    h11 parser:       403 (h11 drops trailer lines)
+    httptools parser: 200, job queued  (the trailer line was added to the request's headers)
+
+A proxy in front that checks or strips `X-Submitter-Token` / `X-Operator-Token` among the
+headers never sees a token sent this way. With a wrong token among the headers and the right
+one after the body, httptools gave 400 (`one-value-v1` saw two copies), so that rule had been
+covering half the shape by luck.
+
+httptools reads the whole packet, trailer included, before any coordinator code runs, so the
+trailer lines reach the app looking exactly like ordinary headers: nothing inside the app can
+tell them apart. Only a chunked body can carry a trailer, and no client of ours sends one.
+
+Fixed (`length-only-v1`, new `app/length_only.py`, standard library only). Right after
+`one-frame-v1` (which still answers 400 first to a body whose length is given two ways), before
+`plain-path-v1`, the browser guard, the rate limiter, any route or token check, a request with
+any `Transfer-Encoding` now gets `411 length required: send the body with a Content-Length
+header; ...` with `Connection: close`, so the body is never read and nothing after it on the
+connection is read as a request (RFC 9110 15.5.12 lets a server require a length). `/health` is
+not exempt; a refusal uses no rate-limit bucket and never counts as a failed login; the line is
+still logged. The worker, the operator tools, browsers' ordinary `fetch` and `curl -d` all send a
+`Content-Length`; a request with no body needs neither header. `curl -T -` or a script streaming
+a body of unknown length now gets 411: save it to a file first.
+
+Tests: 24 in `tests/test_length_only.py` (plain `chunked` in any case, the header name in any
+case, other codings, no body / a length / `TE: trailers` passing, a short plain reason; through
+the app: nothing queued, 411 with the connection closed, refused before the rate limiter and the
+token check, `/health` not exempt, honest requests still working; a real uvicorn server with
+both parsers: a token sent only after the body, a second token after the body, a request
+pipelined after a chunked one never read, a `Content-Length` request still answered). 9 fail
+on 0.5.257 (the 6 real-server ones with both parsers, and the 3 app ones), among them the
+httptools trailer test (200, job queued). Two older tests changed: `test_body_framing.py` said
+a plain `chunked` body still works (now 411, and a `Content-Length` request after it still
+200); `test_input_limits.py` streamed a body past the size limit through the test client, which
+sends it chunked (now 411 before any of it is read; a new test calls the size guard directly
+so the 413 cut-off for a body that keeps coming is still covered). Seven deliberate breaks
+(guard off, header name not lower-cased, only the exact value `chunked` refused, connection
+kept open, 400 instead of 411, the reason dropped from the reply, `/health` exempted):
+**7 of 7 caught**. Not checked: a real reverse proxy in front of uvicorn (none set up yet), and
+trailers under h11 (uvicorn drops them before the app, which is safe, and with this rule no
+chunked body gets that far anyway).
 
 ## Tests
 

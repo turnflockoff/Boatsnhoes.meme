@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
 from . import (audit_policy, body_framing, browser_guard, client_address, code_files, coordinator_lock,
-               input_limits, key_lock, key_rotation, model_registry, observability, owners, plain_path, points,
+               input_limits, key_lock, key_rotation, length_only, model_registry, observability, owners, plain_path, points,
                public_counts,
                rate_limit, review, rewards, schemas, secret_file, storage, tasks, vouches,
                workers)
@@ -340,6 +340,22 @@ def create_app(settings: Settings | None = None,
             log.warning("ambiguous body framing refused", extra={"rule": body_framing.RULE})
             response = JSONResponse(status_code=400,
                                     content={"detail": f"ambiguous request: {framing}"},
+                                    headers={"Connection": "close"})
+            response.headers["X-Request-ID"] = request_id
+            access_log.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `length-only-v1`: a chunked body can end with header lines sent after it (a
+        # trailer). httptools adds them to the request's own headers before any of our code
+        # runs, so a token sent after the body got in while a proxy checking the headers
+        # never saw it. No client of ours sends one, so any Transfer-Encoding gets 411 and
+        # the connection is closed, before it is counted or any token is looked at.
+        unframed = length_only.problem(request.scope)
+        if unframed is not None:
+            log.warning("chunked body refused", extra={"rule": length_only.RULE})
+            response = JSONResponse(status_code=411,
+                                    content={"detail": f"length required: {unframed}"},
                                     headers={"Connection": "close"})
             response.headers["X-Request-ID"] = request_id
             access_log.info("request", extra=fields | {

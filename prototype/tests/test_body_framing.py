@@ -221,8 +221,13 @@ def test_a_real_server_refuses_a_coding_it_does_not_apply(server) -> None:
     assert job_count(client) == 0
 
 
-def test_a_real_server_still_takes_plain_chunked_and_content_length(server) -> None:
+def test_a_real_server_refuses_plain_chunked_and_still_takes_content_length(server) -> None:
+    """Plain chunked was taken here until 0.5.258; `length-only-v1` (tests/test_length_only.py)
+    now answers it 411 and hangs up, because a chunked body can carry header lines after it
+    that httptools adds to the request's headers. A Content-Length request still works."""
     port, client = server
     raw = send_raw(port, post(b"Transfer-Encoding: chunked\r\n", CHUNKED) + SECOND)
-    assert statuses(raw) == [200, 200], raw[:300]
-    assert job_count(client) == 2
+    assert statuses(raw) == [411], raw[:300]
+    assert job_count(client) == 0
+    assert statuses(send_raw(port, SECOND)) == [200]
+    assert job_count(client) == 1
