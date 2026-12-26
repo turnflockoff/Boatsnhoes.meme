@@ -70,7 +70,9 @@ def test_a_route_with_no_method_list_counts_as_unexpected() -> None:
 
 
 def test_the_route_list_has_no_repeats() -> None:
-    assert len(nfp.ROUTES) == len(nfp.ALLOWED) == 18
+    # Since 0.5.273 (`head-v1`) ALLOWED also has HEAD for each of the 10 GET routes.
+    assert len(nfp.ROUTES) == len({(m, p) for m, p, _ in nfp.ROUTES}) == 18
+    assert len(nfp.ALLOWED) == 18 + 10
 
 
 # -- the coordinator app ----------------------------------------------------------------------

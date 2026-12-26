@@ -3124,6 +3124,46 @@ Honest limits: a request with a *wrong* credential still sends its body before b
 (checking it early would add a second place that counts failed logins). A proxy in front that
 answers `100 Continue` itself is outside what the coordinator can see.
 
+## Every page you can GET you can also HEAD (0.5.273, `head-v1`)
+
+Code audit, hundred-and-sixty-sixth pass. The last passes asked how the coordinator reads odd
+requests; this one asks about the most ordinary request after `GET`: `HEAD`, "send me the
+head of this page, not the body". RFC 9110 9.1 says a general-purpose server MUST support
+`GET` and `HEAD`. It's what `curl -I`, link checkers and many uptime monitors send.
+
+Shown on 0.5.272 with raw sockets and real curl against the real coordinator, with all three
+of uvicorn's readers (`GuardedH11Protocol`, as `python -m app.serve` runs it, plain h11 and
+httptools): all ten GET routes, `/health` included, answered `HEAD` with **405 Method Not
+Allowed** and `Allow: GET`. `curl -I http://127.0.0.1:8000/health` said 405, so a monitor
+that checks with HEAD would call a healthy coordinator broken. FastAPI's routes, unlike plain
+Starlette ones, don't add HEAD by themselves.
+
+Fixed (`head-v1`, new `app/head_too.py`, standard library only): just before the app is
+wrapped and its routes checked, every route that answers GET answers HEAD too. A HEAD runs
+the very same code as the GET (every guard, the rate limit, the token check and the
+failed-login count), gets the same status and headers (`Content-Length` included), and
+uvicorn sends no body after it, under all three readers. POST routes never answer HEAD:
+`HEAD /v1/jobs` is 405 naming only POST, and `HEAD /v1/jobs/next` is the read-only job page
+for an id "next" (404), exactly what GET gets, so a HEAD can never claim a job.
+`app/no_framework_pages.py` lists the HEAD routes beside the GET ones, so HEAD on any other
+route stops the app from starting. Now:
+
+    curl -I http://127.0.0.1:8000/health                    # HTTP/1.1 200 OK, no body
+    curl -I http://127.0.0.1:8000/v1/operator/health        # 403 without the token, as GET
+
+Tests: 54 in `tests/test_head_too.py` (the rule on its own; HEAD exactly where GET is served
+and an app with HEAD on a POST route refused; each GET route with and without the operator
+token: same status, type, length and safety headers as GET, no body; POST routes never answer
+HEAD and nothing in the ledger changes; a GET route's 405 names HEAD too; the token, the
+failed-login lock-out, the rate limit, the browser guard and the no-body rule apply to HEAD
+as to GET; on real servers with all three readers, a HEAD then a GET on one connection get
+two whole replies with nothing in between, and real `curl -I`), plus one count in
+`tests/test_no_framework_pages.py`.
+
+Honest limits: `OPTIONS` still gets 405 (the RFC doesn't require it, and no client of ours
+sends it). A proxy in front that turns HEAD into GET, or answers HEAD itself, is outside what
+the coordinator can see.
+
 ## Tests
 
     cd prototype

@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
 from . import (audit_policy, body_framing, browser_guard, client_address, code_files, coordinator_lock,
-               expect_auth, expect_close, input_limits, key_lock, key_rotation, length_only, model_registry, no_framework_pages, no_get_body, no_upgrade, observability, owners, plain_coding, plain_head, plain_path, plain_query, plain_type, points,
+               expect_auth, expect_close, head_too, input_limits, key_lock, key_rotation, length_only, model_registry, no_framework_pages, no_get_body, no_upgrade, observability, owners, plain_coding, plain_head, plain_path, plain_query, plain_type, points,
                public_counts,
                rate_limit, reply_headers, review, rewards, schemas, secret_file, slow_client, storage,
                tasks, vouches,
@@ -1725,6 +1725,10 @@ def create_app(settings: Settings | None = None,
                 **counts,
                 "notice": "Simulated points only; not tokens or money."}
 
+    # `head-v1` (app/head_too.py): every GET route answers HEAD too, as RFC 9110 9.1 asks of
+    # a general-purpose server (`curl -I`, uptime monitors); the same code runs, uvicorn
+    # sends no body. POST routes never answer HEAD.
+    head_too.add_head(app)
     # `expect-close-v1` (app/expect_close.py): a request with `Expect: 100-continue` that is
     # answered before anything asked for its body gets `Connection: close`, so a client that
     # leaves the body out (as the RFC allows) can't have its next request read as that body.

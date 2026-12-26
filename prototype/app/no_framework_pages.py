@@ -35,6 +35,9 @@ Now:
   base-uri 'none'; form-action 'none'` and `Referrer-Policy: no-referrer` (added to
   `reply_headers.HEADERS`): if a browser ever does show a coordinator reply as a page, it may
   load, run, frame or send nothing from it.
+- Since 0.5.273 (`head-v1`, app/head_too.py) each GET route also answers HEAD (the same
+  code, no body); `ALLOWED` lists those beside `ROUTES`, and HEAD anywhere else stops
+  the app from starting.
 - `python -m app.no_framework_pages` prints the route list, with who may call each one,
   with no server and no browser. It replaces the docs page.
 
@@ -85,7 +88,10 @@ ROUTES: tuple[tuple[str, str, str], ...] = (
     ("GET", "/v1/rewards/report", "operator token"),
 )
 
-ALLOWED: frozenset[tuple[str, str]] = frozenset((m, p) for m, p, _ in ROUTES)
+# `head-v1` (app/head_too.py, 0.5.273): every GET route answers HEAD too (the same code, no
+# body), and no other route does.
+ALLOWED: frozenset[tuple[str, str]] = frozenset(
+    [(m, p) for m, p, _ in ROUTES] + [("HEAD", p) for m, p, _ in ROUTES if m == "GET"])
 
 # Added to every reply by `reply_headers` (names lower-case, as ASGI carries them).
 CSP = b"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
