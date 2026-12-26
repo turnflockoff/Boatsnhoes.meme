@@ -2542,6 +2542,54 @@ plain-key pattern without its end anchor, a non-plain key repeated, no hint, a h
 no rule tag, the rule tag on every 422): **13 of 13 caught**. Not checked: a real reverse proxy or
 filter in front of uvicorn (none set up yet).
 
+## Every reply says "don't keep a copy" (0.5.263, `no-store-v1`)
+
+Code audit, hundred-and-fifty-sixth pass. The last ten passes asked whether a reader in front of
+the coordinator sees the same *request*; this one asks what such a reader does with the *reply*.
+A caching proxy (nginx, Varnish, a CDN) keeps a reply when nothing says not to, and hands it to
+the next request for the same address.
+
+Shown on 0.5.262 with a real nginx 1.24 caching proxy in front of the real uvicorn coordinator
+(both of uvicorn's parsers), set up with the common `proxy_cache_valid 200 1m;` line:
+
+    request through nginx                          answer
+    GET /v1/operator/health  with the token        200, X-Cache: MISS
+    GET /v1/operator/health  NO token              200, X-Cache: HIT, the operator's bytes
+      (the same stranger straight to uvicorn:      403)
+    GET /v1/ledger           with the token        200, the live operator view
+    GET /v1/ledger           NO token              200, X-Cache: HIT, the operator's bytes
+      (the same stranger straight to uvicorn:      the delayed public view)
+
+The operator token travels in `X-Operator-Token`, a header no cache knows is a password, and no
+coordinator reply said anything about caching. The live ledger is exactly what `public-delay-v1`
+holds back (a rig could spot a hidden test or a re-check from it), and the review queue, vouch
+check, a rig's own replies and the one-time replies (`worker_key`, enrollment codes) were in the
+same position.
+
+Fixed (`no-store-v1`, `app/reply_headers.py`). Every reply, whatever made it (a route, a refusal
+by one of the guards, a 404 for an unknown path, 405, 413, 415, 422, 429, the 503 while paused,
+even the framework's own 500), now carries
+
+    Cache-Control: no-store
+    X-Content-Type-Options: nosniff
+
+exactly once: the wrapper sits outside the whole middleware stack, and a header of the same name
+set anywhere inside is replaced, never doubled. Nothing else about a reply changes; the worker,
+the operator tools and the site never used a cached reply. Same nginx after: the stranger gets
+403 and the public view, and nothing is stored.
+
+Tests: 39 in `tests/test_no_store.py`; **33 fail on 0.5.262** (every route with and without the
+token, the one-time replies, each kind of refusal, the 500, real uvicorn with both parsers, and
+the nginx case itself, which runs where nginx is installed and is skipped otherwise). Twelve
+deliberate breaks (header names matched case-sensitively, inside headers never removed or always
+kept, `nosniff` dropped, `no-cache` instead of `no-store`, the wrapper on the wrong scope type,
+only on 200s, not wrapped, unwrapped again, added as an inner middleware so the 500 misses it,
+not called at all, one header cut off): **12 of 12 caught**.
+
+Honest limit: a cache told to ignore what the server says (nginx `proxy_ignore_headers
+Cache-Control`, a CDN rule that caches everything for a fixed time) still can. Don't set one up
+in front of the coordinator.
+
 ## Tests
 
     cd prototype
