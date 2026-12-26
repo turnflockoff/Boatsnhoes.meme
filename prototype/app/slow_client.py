@@ -295,6 +295,13 @@ class GuardedH11Protocol(H11Protocol):
                 return
         self._arm(limits)
 
+    def _should_upgrade(self) -> bool:
+        # `no-upgrade-v1`: never hand the connection to another protocol class (uvicorn's
+        # WebSocket class logged the client's address and the whole query, skipped every
+        # check and dropped out of the per-address count), and log nothing here: the
+        # request goes on as HTTP, and the coordinator refuses it with a 400.
+        return False
+
     def _refuse(self, kind: str, msg: str) -> None:
         _cut(kind, msg)
         self.transport.write(_REFUSED)

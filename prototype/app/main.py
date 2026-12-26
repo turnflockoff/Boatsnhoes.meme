@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
 from . import (audit_policy, body_framing, browser_guard, client_address, code_files, coordinator_lock,
-               input_limits, key_lock, key_rotation, length_only, model_registry, no_get_body, observability, owners, plain_head, plain_path, plain_query, plain_type, points,
+               input_limits, key_lock, key_rotation, length_only, model_registry, no_get_body, no_upgrade, observability, owners, plain_head, plain_path, plain_query, plain_type, points,
                public_counts,
                rate_limit, reply_headers, review, rewards, schemas, secret_file, slow_client, storage,
                tasks, vouches,
@@ -384,6 +384,21 @@ def create_app(settings: Settings | None = None,
             prefix = "http version not supported" if status == 505 else "ambiguous request"
             response = JSONResponse(status_code=status,
                                     content={"detail": f"{prefix}: {why}"},
+                                    headers={"Connection": "close"})
+            response.headers["X-Request-ID"] = request_id
+            access_log.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `no-upgrade-v1`: a request asking to switch protocols (an `Upgrade` header, or
+        # `upgrade` in `Connection`) is refused next, with the connection closed: the
+        # coordinator speaks only HTTP/1, and a reader in front that thinks the connection
+        # switched would pass on what follows unread while the coordinator reads it as HTTP.
+        switch = no_upgrade.problem(request.scope)
+        if switch is not None:
+            log.warning("protocol switch refused", extra={"rule": no_upgrade.RULE})
+            response = JSONResponse(status_code=400,
+                                    content={"detail": f"ambiguous request: {switch}"},
                                     headers={"Connection": "close"})
             response.headers["X-Request-ID"] = request_id
             access_log.info("request", extra=fields | {

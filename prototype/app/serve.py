@@ -15,6 +15,10 @@ with a start-up warning that they are off.
 Since 0.5.266 (`slow-reader-v1`) a client also has `REPLY_DEADLINE_SECONDS` to take its
 replies once they back up past 64 KiB, or the connection is dropped.
 
+Since 0.5.267 (`no-upgrade-v1`) no connection switches protocols: uvicorn runs with
+`ws="none"` and the guarded connection never upgrades, so a WebSocket or h2c request stays
+an HTTP request, under the limits above, and the coordinator refuses it with a 400.
+
 Stopping (Ctrl-C) waits at most the longer of `REQUEST_DEADLINE_SECONDS` and
 `REPLY_DEADLINE_SECONDS` for requests still running.
 """
@@ -62,8 +66,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"WARNING: {note} ({slow_client.RULE})", file=sys.stderr)
     slow_client.install(limits)
     uvicorn.run("app.main:app", host=args.host, port=args.port,
-                http=slow_client.GuardedH11Protocol, access_log=False, proxy_headers=False,
-                lifespan="on", timeout_graceful_shutdown=int(max(limits.request_seconds,
+                http=slow_client.GuardedH11Protocol, ws="none", access_log=False,
+                proxy_headers=False, lifespan="on", timeout_graceful_shutdown=int(max(limits.request_seconds,
                                                       limits.reply_seconds)))
     return 0
 

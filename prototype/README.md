@@ -2782,6 +2782,63 @@ most one reply plus 64 KiB per connection, and the largest coordinator reply is 
 (1,000 entries); off Linux, progress is counted from our buffer only, which is stricter for big
 replies. Only the h11 reader is guarded, as before.
 
+## No protocol switching (0.5.267, `no-upgrade-v1`)
+
+Code audit, hundred-and-sixtieth pass. The last two passes put limits on every connection
+`python -m app.serve` accepts. This one asks whether a client can take its connection **out**
+of the guarded class. HTTP/1.1 lets a request ask to switch protocols (`Connection: Upgrade`
+plus `Upgrade: websocket` or `h2c`, RFC 9110 7.8). The coordinator has no WebSocket route and
+speaks only HTTP/1, but `uvicorn[standard]` installs the `websockets` library, and uvicorn uses
+it unless told not to.
+
+Shown on 0.5.266 with the real `python -m app.serve` (request deadline 3 s, 4 connections per
+address) and raw sockets from one address, no token:
+
+    request                                         answer on 0.5.266
+    GET /health + WebSocket upgrade headers         403 from uvicorn's WebSocket class; none of
+                                                    the coordinator's checks ran, no no-store
+    200 of those with an 8 KB query                 1.6 MB of log, each line with the client's
+                                                    address:port and the whole query
+    20 upgrades with an unsent body, cap 4          all 20 held; a 21st plain request got 200
+    GET /health + Upgrade: h2c                      uvicorn logged "Unsupported upgrade
+                                                    request." for each, then passed it on
+
+The upgraded connections had left the per-address count, and only the request deadline's
+leftover timer closed them (writing a 408 into what was by then a WebSocket connection). The
+log lines came from uvicorn's WebSocket class, at info level, with the access log off; the
+coordinator's own lines never carry an address or a query, and the rate limiter never saw them.
+
+Fixed (new `app/no_upgrade.py`, standard library only):
+
+- `python -m app.serve` starts uvicorn with `ws="none"`, and `GuardedH11Protocol` never hands a
+  connection to another protocol class and logs nothing about the request, so every request on
+  every connection stays under the connection limits and reaches the coordinator's checks.
+- Any request with an `Upgrade` header, or `upgrade` named in any `Connection` header, gets
+  **400 ambiguous request** with `Connection: close`, right after `plain-head-v1` and before the
+  body, path and query checks, browser guard, rate limiter, routes and token checks. A reader in
+  front that thinks the connection switched would otherwise pass on what follows unread, while
+  the coordinator reads it as HTTP.
+
+Same probes after: every upgrade request got the coordinator's 400 and was closed at once (0 of
+20 held); 200 WebSocket attempts with an 8 KB query wrote 72 KB of log (path only, no address,
+no query) instead of 1.6 MB; no "Unsupported upgrade" lines.
+
+Honest use is unchanged: the worker, the operator tools, the test client and every command in
+the docs send plain HTTP/1.1 and never ask to switch.
+
+Tests: 33 in `tests/test_no_upgrade.py`; **24 fail on 0.5.266** (given only the rule's name, with
+no behaviour behind it). The 9 that pass on both are honest headers, honest requests, a missing
+header list, and the record of what uvicorn's own h11 connection does. Ten deliberate breaks
+(`ws="none"` dropped, the guarded class upgrading again, it logging the warning again, the check
+switched off, the `Upgrade` header not looked at, `Connection` not looked at, tokens compared
+case-sensitively, spaces not trimmed, the whole `Connection` value compared as one token, no
+`Connection: close`): **10 of 10 caught**.
+
+Honest limits: started with uvicorn's own command instead (no `ws="none"`), WebSocket requests
+still go to uvicorn's WebSocket class, are rejected there with 403 and are logged with the
+client's address, like the other limits that command lacks (it warns at start-up). Only the h11
+reader is guarded, as before.
+
 ## Tests
 
     cd prototype
