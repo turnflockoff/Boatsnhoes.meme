@@ -77,7 +77,7 @@ from typing import Any
 import h11
 from uvicorn.protocols.http.h11_impl import H11Protocol
 
-from . import head_size
+from . import head_size, plain_lines
 from .client_address import parse_trusted_proxies
 from .rate_limit import client_key
 
@@ -104,6 +104,16 @@ _HEAD_TOO_LARGE = (b"HTTP/1.1 431 Request Header Fields Too Large\r\n"
                    b"Content-Type: text/plain; charset=utf-8\r\n"
                    b"Content-Length: " + str(len(_HEAD_BODY)).encode("ascii") + b"\r\n"
                    b"Connection: close\r\nCache-Control: no-store\r\n\r\n" + _HEAD_BODY)
+
+
+def _lines_refusal(why: str) -> bytes:
+    """plain-lines-v1: the 400 for a head whose lines end more than one way."""
+    body = f"bad request: {why} ({plain_lines.RULE})\n".encode("ascii")
+    return (b"HTTP/1.1 400 Bad Request\r\nContent-Type: text/plain; charset=utf-8\r\n"
+            b"Content-Length: " + str(len(body)).encode("ascii") + b"\r\n"
+            b"Connection: close\r\nCache-Control: no-store\r\n\r\n" + body)
+
+
 # h11 states in which the client has nothing more to send for this request.
 _CLIENT_FINISHED = (h11.DONE, h11.MUST_CLOSE, h11.CLOSED, h11.ERROR)
 
@@ -121,7 +131,7 @@ class Limits:
 _state: dict[str, Any] = {"limits": None}
 _counts: dict[str, int] = {"too_slow": 0, "too_many_from_one_address": 0,
                            "too_many_in_all": 0, "reply_not_taken": 0,
-                           "head_too_large": 0}
+                           "head_too_large": 0, "lines_not_plain": 0}
 
 
 def install(limits: Limits) -> None:
@@ -299,6 +309,30 @@ class GuardedH11Protocol(H11Protocol):
                 self._refusal_hint = exc.error_status_hint
                 raise
         self.conn.next_event = next_event  # type: ignore[method-assign]
+        # `plain-lines-v1`: look at each head's raw bytes as h11 takes it from its buffer
+        # (h11 splits lines at a bare LF and joins folded ones, so the app can't tell).
+        self._lines_why: str | None = None
+        self._watch_heads(self.conn._receive_buffer)
+
+    def _watch_heads(self, buf: Any) -> None:
+        extract = buf.maybe_extract_lines
+
+        def maybe_extract_lines() -> Any:
+            before = len(buf)
+            raw = bytes(buf._data[:plain_lines.SCAN_LIMIT])
+            lines = extract()
+            if lines is None:
+                return None
+            used = before - len(buf)
+            if used > len(raw):
+                raise h11.LocalProtocolError("head too large to check",
+                                             error_status_hint=431)
+            why = plain_lines.problem(raw[:used])
+            if why is not None:
+                self._lines_why = why
+                raise h11.LocalProtocolError(why, error_status_hint=400)
+            return lines
+        buf.maybe_extract_lines = maybe_extract_lines
 
     # -- connection opens -----------------------------------------------------------------
     def connection_made(self, transport: Any) -> None:  # type: ignore[override]
@@ -325,6 +359,13 @@ class GuardedH11Protocol(H11Protocol):
         return False
 
     def send_400_response(self, msg: str) -> None:  # type: ignore[override]
+        if self._lines_why is not None:
+            _cut("lines_not_plain", "request refused: its lines end more than one way",
+                 plain_lines.RULE)
+            self._disarm()
+            self.transport.write(_lines_refusal(self._lines_why))
+            self.transport.close()
+            return
         if self._refusal_hint != 431:
             super().send_400_response(msg)
             return

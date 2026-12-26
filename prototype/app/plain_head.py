@@ -39,6 +39,8 @@ What the app can't see (left for a later pass, written down in prototype/README.
 takes bare line feeds and folded header lines (a line starting with a space, joined to
 the one before) and httptools takes two spaces in the request line. Each parser hands the
 app a tidy result, so nothing here can tell those from honest requests.
+(0.5.277, `plain-lines-v1`: `python -m app.serve`'s connection now reads the raw head
+and refuses h11's bare line feeds and folded lines; see app/plain_lines.py.)
 
 Standard library only, like app/length_only.py.
 """

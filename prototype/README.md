@@ -2350,7 +2350,8 @@ Not fixed, because the app can't see them (candidates for a later pass): h11 tak
 feeds (`\n` without `\r`) and folded header lines (a line starting with a space, joined to the
 one before); httptools takes two spaces between the method and the path. Each parser hands the
 app a tidy result, so nothing in the coordinator can tell these from honest requests. A fix would
-have to read the raw bytes before the parser does.
+have to read the raw bytes before the parser does. *(0.5.277: `python -m app.serve` now does, for h11's bare
+line feeds and folded lines; see `plain-lines-v1` below.)*
 
 Tests: 77 in `tests/test_plain_head.py` (HTTP/1.0 and 1.1 pass and nine other versions get 505;
 no Host and two Hosts; eight control characters in a value and one in the Host; tab, UTF-8,
@@ -3286,6 +3287,53 @@ unfinished past 16 KB gets uvicorn's own 400 (the app's 431 still covers 8-16 KB
 already read the whole head before the app can refuse it, so the limit saves the guards'
 work, not h11's; that work is bounded by h11's 16 KB limit or one network read. A proxy in
 front has its own head limits, usually 8 KB a line.
+
+## Request lines that end one way only (0.5.277, `plain-lines-v1`)
+
+Code audit, hundred-and-seventieth pass. 0.5.259 (`plain-head-v1`) left two shapes "for a
+later pass" because the app only ever sees h11's tidied result: bare line feeds (`\n` without
+`\r`) and folded header lines (a line starting with a space or tab, which h11 joins to the
+line before). `python -m app.serve`'s own connection sits right in front of h11, so it can
+read the raw bytes. Shown on 0.5.276 with the real `python -m app.serve`, raw sockets:
+
+* `GET /health` with every line ended by a bare `\n`, or a head ended by `\n\n` or `\n\r\n`:
+  **200**; a job queued (`POST /v1/jobs`) with every line ended by `\n`: **200**;
+* `X-Note: hi\nX-Operator-Token: <token>`, sent as one CRLF line: h11 split it at the `\n`
+  and **opened operator health**. A proxy in front that splits lines only at CRLF sees one
+  `X-Note` header and no token, so a rule there like "strip X-Operator-Token from outside
+  requests" never fires;
+* `X-Note: hi`, then ` X-Operator-Token: wrong` folded under it, then the right token: h11
+  folded the wrong one into `X-Note` and opened operator health, while a reader that doesn't
+  fold (RFC 9112 5.2 deprecates folding) sees two tokens;
+* `Host: 127.0.0.1` with ` evil.example` folded under it: h11 made the Host
+  `127.0.0.1 evil.example` and answered 200.
+
+Fixed (`plain-lines-v1`, new `app/plain_lines.py`, standard library only): as h11 takes each
+head (and chunked trailers) from its buffer, `python -m app.serve`'s connection checks the raw
+bytes: every `\r` followed by `\n`, every `\n` after a `\r`, no line starting with a space or
+tab. A head that breaks the rule gets **400** with a short text body naming which part (never
+what was sent), the connection closed, counted in operator health as
+`slow_clients.cut.lines_not_plain`. A whole head over 16 KB arriving in one piece gets 431
+there (it can't be checked cheaply, and `head-size-v1` refuses any head over 8 KB anyway). The
+body is not part of the head: a JSON body with raw line feeds is still taken.
+
+Already refused by h11 and now standing tests: a `\r` inside a line (now refused by this rule
+first), two spaces in the request line, a space before a header's colon, an empty line before
+the request line.
+
+    python -m app.plain_lines      # prints the rule
+
+Tests: `tests/test_plain_lines.py` (the rule on its own; a test that fails if a newer h11
+renames the buffer the guard watches; raw sockets against guarded h11 with eleven refused
+shapes, five honest ones and h11's own refusals; a CRLF cut between two reads still passes;
+one byte at a time; kept-alive requests; plain h11 still taking them, kept as a record; the
+real command end to end).
+
+Honest limits: started with plain `uvicorn app.main:app ...` instead of `python -m app.serve`,
+none of this is in place, and uvicorn's httptools reader also takes bare line feeds (that
+command already warns it lacks `python -m app.serve`'s limits). The guard wraps a private
+part of h11 (its receive buffer); the hash-pinned h11 0.16.0 is the one tested, and a test
+fails if a newer one changes it. A proxy in front has its own rules.
 
 ## Tests
 
