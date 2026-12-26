@@ -285,7 +285,8 @@ def test_a_rig_polling_on_one_connection_is_never_cut(
             assert read_reply(conn).startswith(b"HTTP/1.1 200")
             time.sleep(0.1)
     assert slow_client.snapshot()["cut"] == {"too_slow": 0, "too_many_from_one_address": 0,
-                                             "too_many_in_all": 0, "reply_not_taken": 0}
+                                             "too_many_in_all": 0, "reply_not_taken": 0,
+                                             "head_too_large": 0}
 
 
 def test_the_clock_does_nothing_once_the_buffer_is_empty() -> None:

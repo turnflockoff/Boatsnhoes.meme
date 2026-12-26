@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
 from . import (audit_policy, body_framing, browser_guard, client_address, code_files, coordinator_lock,
-               expect_auth, expect_close, head_too, input_limits, key_lock, key_rotation, length_only, model_registry, no_framework_pages, no_get_body, no_upgrade, observability, owners, plain_coding, plain_head, plain_path, plain_query, plain_type, points,
+               expect_auth, expect_close, head_size, head_too, input_limits, key_lock, key_rotation, length_only, model_registry, no_framework_pages, no_get_body, no_upgrade, observability, owners, plain_coding, plain_head, plain_path, plain_query, plain_type, points,
                public_counts,
                rate_limit, reply_headers, request_line, review, rewards, schemas, secret_file, slow_client, storage,
                tasks, vouches,
@@ -348,6 +348,21 @@ def create_app(settings: Settings | None = None,
                   "method": request_line.logged_method(request.method),
                   "path": request_line.logged_path(request.url.path)}
         started = time.perf_counter()
+        # `head-size-v1`: more header lines or a bigger head than any client of ours sends
+        # (100 lines, 8,192 bytes) is refused first of all, before any other guard reads the
+        # header list, with the connection closed: 431, whichever reader took it in.
+        oversize = head_size.problem(request.scope)
+        if oversize is not None:
+            log.warning("request head too large", extra={"rule": head_size.RULE})
+            response = JSONResponse(status_code=431,
+                                    content={"detail": f"request header fields too large: "
+                                                       f"{oversize[1]}"},
+                                    headers={"Connection": "close"})
+            response.headers["X-Request-ID"] = request_id
+            access_log.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
         # `one-frame-v1`: a body whose length is given two ways (Content-Length and
         # Transfer-Encoding, or a coding we don't apply) is refused first, before it is
         # counted or any token is looked at, and the connection is closed, so bytes a proxy

@@ -77,6 +77,7 @@ from typing import Any
 import h11
 from uvicorn.protocols.http.h11_impl import H11Protocol
 
+from . import head_size
 from .client_address import parse_trusted_proxies
 from .rate_limit import client_key
 
@@ -95,6 +96,14 @@ _REFUSED = (b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnectio
             b"Cache-Control: no-store\r\nRetry-After: 5\r\n\r\n")
 _TOO_SLOW = (b"HTTP/1.1 408 Request Timeout\r\nContent-Length: 0\r\nConnection: close\r\n"
              b"Cache-Control: no-store\r\n\r\n")
+# head-size-v1: a head h11 refused as still unfinished past its limit (h11's own hint).
+_HEAD_BODY = (f"request header fields too large: the request head is over "
+              f"{head_size.H11_INCOMPLETE_LIMIT} bytes; at most {head_size.MAX_HEAD_BYTES} "
+              f"are accepted\n").encode("ascii")
+_HEAD_TOO_LARGE = (b"HTTP/1.1 431 Request Header Fields Too Large\r\n"
+                   b"Content-Type: text/plain; charset=utf-8\r\n"
+                   b"Content-Length: " + str(len(_HEAD_BODY)).encode("ascii") + b"\r\n"
+                   b"Connection: close\r\nCache-Control: no-store\r\n\r\n" + _HEAD_BODY)
 # h11 states in which the client has nothing more to send for this request.
 _CLIENT_FINISHED = (h11.DONE, h11.MUST_CLOSE, h11.CLOSED, h11.ERROR)
 
@@ -111,7 +120,8 @@ class Limits:
 
 _state: dict[str, Any] = {"limits": None}
 _counts: dict[str, int] = {"too_slow": 0, "too_many_from_one_address": 0,
-                           "too_many_in_all": 0, "reply_not_taken": 0}
+                           "too_many_in_all": 0, "reply_not_taken": 0,
+                           "head_too_large": 0}
 
 
 def install(limits: Limits) -> None:
@@ -277,6 +287,18 @@ class GuardedH11Protocol(H11Protocol):
         self._request_acked: int | None = None  # acknowledged bytes when the request clock started
         self._request_waiting = 0  # our + the kernel's unsent bytes then
         self._address_key: str | None = None
+        # `head-size-v1`: remember why h11 refused a request, so a head still unfinished past
+        # its limit gets the 431 h11 marks it with, not uvicorn's plain 400.
+        self._refusal_hint = 400
+        read = self.conn.next_event
+
+        def next_event() -> Any:
+            try:
+                return read()
+            except h11.RemoteProtocolError as exc:
+                self._refusal_hint = exc.error_status_hint
+                raise
+        self.conn.next_event = next_event  # type: ignore[method-assign]
 
     # -- connection opens -----------------------------------------------------------------
     def connection_made(self, transport: Any) -> None:  # type: ignore[override]
@@ -301,6 +323,16 @@ class GuardedH11Protocol(H11Protocol):
         # check and dropped out of the per-address count), and log nothing here: the
         # request goes on as HTTP, and the coordinator refuses it with a 400.
         return False
+
+    def send_400_response(self, msg: str) -> None:  # type: ignore[override]
+        if self._refusal_hint != 431:
+            super().send_400_response(msg)
+            return
+        _cut("head_too_large", "request refused: head still unfinished past h11's limit",
+             head_size.RULE)
+        self._disarm()
+        self.transport.write(_HEAD_TOO_LARGE)
+        self.transport.close()
 
     def _refuse(self, kind: str, msg: str) -> None:
         _cut(kind, msg)

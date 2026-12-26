@@ -414,7 +414,8 @@ def test_operator_health_shows_the_guard(tmp_path: Path) -> None:
                                   "max_connections_per_address": 32,
                                   "proxies_left_out_of_per_address_count": 0,
                                   "cut": {"too_slow": 0, "too_many_from_one_address": 0,
-                                          "too_many_in_all": 0, "reply_not_taken": 0}}
+                                          "too_many_in_all": 0, "reply_not_taken": 0,
+                                          "head_too_large": 0}}
 
 
 def test_health_warns_when_started_with_uvicorns_own_command(

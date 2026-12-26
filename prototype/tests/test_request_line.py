@@ -177,7 +177,7 @@ def test_honest_requests_are_unchanged(client) -> None:
 def test_refusals_are_logged_short(client, caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.INFO, logger="bnh")
     client.request("X" * 5000, "/health")
-    client.get("/" + "a" * 14000)
+    client.get("/" + "a" * 7000)  # under head-size-v1's 8,192-byte head
     client.get("/" + "b" * 200 + "%2F")  # short enough: refused by plain-path-v1 instead
     fmt = observability.JsonFormatter()
     lines = [fmt.format(r) for r in caplog.records if r.name == "bnh.access"]
@@ -186,7 +186,7 @@ def test_refusals_are_logged_short(client, caplog: pytest.LogCaptureFixture) -> 
     assert all(len(line) < 600 for line in lines), [len(line) for line in lines]
     seen = [json.loads(line) for line in lines]
     assert [s["status"] for s in seen] == [501, 414, 400]
-    assert "5000 chars" in seen[0]["method"] and "14001 chars" in seen[1]["path"]
+    assert "5000 chars" in seen[0]["method"] and "7001 chars" in seen[1]["path"]
 
 
 # -- real servers, raw sockets ----------------------------------------------------------------
@@ -218,8 +218,9 @@ H11_CASES = {
     "lower-case get": (line(b"get", b"/health"), 501),
     "mixed-case Get": (line(b"Get", b"/health"), 501),
     "made-up method": (line(b"FOO", b"/health"), 501),
-    "14,000-character method": (line(b"X" * 14000, b"/health"), 501),
-    "14,000-letter path": (line(b"GET", b"/" + b"a" * 14000), 414),
+    # 7,000, not 0.5.274's 14,000: a head over 8,192 bytes now gets 431 first (head-size-v1).
+    "7,000-character method": (line(b"X" * 7000, b"/health"), 501),
+    "7,000-letter path": (line(b"GET", b"/" + b"a" * 7000), 414),
     "3,000-byte query": (line(b"GET", b"/health?a=" + b"b" * 3000), 414),
     "PUT (known, not served)": (line(b"PUT", b"/health", close=True), 405),
     "GET /health": (line(b"GET", b"/health", close=True), 200),
@@ -254,7 +255,7 @@ def test_httptools_refuses_unknown_methods_itself_and_we_refuse_long_targets(
         assert code(raw(port, line(b"get", b"/health"))) == 400
         assert code(raw(port, line(b"FOO", b"/health"))) == 400
         assert code(raw(port, line(b"PROPFIND", b"/health"))) == 501  # known to httptools
-        assert code(raw(port, line(b"GET", b"/" + b"a" * 14000))) == 414
+        assert code(raw(port, line(b"GET", b"/" + b"a" * 7000))) == 414
         assert code(raw(port, line(b"GET", b"/health?a=" + b"b" * 3000))) == 414
         assert code(raw(port, line(b"GET", b"/health", close=True))) == 200
     finally:

@@ -3245,6 +3245,48 @@ Quick start uses h11. A proxy in front keeps its own logs and limits. The rate l
 doesn't count early refusals, so the log still grows by one short line per refused request;
 keep the log on a disk with room, or rotate it.
 
+## A request head no bigger than any client of ours sends (0.5.276, `head-size-v1`)
+
+Code audit, hundred-and-sixty-ninth pass. 0.5.275 limited the request *line*; this one looks
+at the header lines after it. Shown on 0.5.275 with the real `python -m app.serve` and raw
+sockets, no token:
+
+* whether a big head was taken depended on how the network cut it up, not on what it said:
+  the same `GET /health` with 2,000 header lines (21 KB) got **200** sent in one piece and
+  **400** sent in 4 KB pieces, and one 100,000-byte header line got 200 in one piece.
+  uvicorn's h11 reader only refuses a head that is still *unfinished* past 16 KB, so
+  whatever arrives in one read goes through whole;
+* so thousands of header lines reached the app, where every guard before the rate limiter
+  reads the header list (a request with 5,000 of them took about three times as long);
+* the refusal, when it came, was uvicorn's plain-text `400 Invalid HTTP request received.`
+  with no `Date`, though h11 itself marks the case 431 (RFC 6585 5).
+
+Fixed (`head-size-v1`, new `app/head_size.py`, standard library only):
+
+* checked first of all in the app, before every other guard, the rate limiter and any
+  token check, under every reader, with the connection closed: more than 100 header lines,
+  or a head over 8,192 bytes, gets **431 Request Header Fields Too Large**. Those are
+  Apache's defaults; the worker sends 7 lines, and its biggest head (an 80-character id,
+  16 pinned models and its key) is about 1,430 bytes;
+* `python -m app.serve`'s connection answers a head h11 refuses as unfinished past 16 KB
+  with 431 too, instead of uvicorn's 400; operator health counts these under
+  `slow_clients.cut.head_too_large`.
+
+So every head over 8 KB gets the same 431 however it arrives.
+
+    python -m app.head_size      # prints the limits
+
+Tests: 49 in `tests/test_head_size.py` (the rule on its own; the worker's real request fits
+well inside; through the app; raw sockets on guarded h11, plain h11 and httptools, in one
+piece and in 4 KB pieces; the real command end to end). 23 fail on 0.5.275 with the new file
+present but not wired in; 8 deliberate breaks of the fix, 8 caught.
+
+Honest limits: started with plain `uvicorn` instead of `python -m app.serve`, a head still
+unfinished past 16 KB gets uvicorn's own 400 (the app's 431 still covers 8-16 KB). h11 has
+already read the whole head before the app can refuse it, so the limit saves the guards'
+work, not h11's; that work is bounded by h11's 16 KB limit or one network read. A proxy in
+front has its own head limits, usually 8 KB a line.
+
 ## Tests
 
     cd prototype
