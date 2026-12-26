@@ -150,7 +150,7 @@
       <p>At the end of a period the coordinator signs a report with its key. Anyone can verify the signature offline. The operator can also export a <b>redacted ledger copy</b> (no keys, prompts, answers or real names) that lets anyone re-run the report and every consistency check; a later copy can be compared with an earlier one to prove history wasn't edited, deleted or back-dated. Reports and copies go in the <a href="/reports/">public logbook</a> after a 7-day wait, never replaced.</p>
 
       <h2 id="ops">10. Running it safely</h2>
-      <p>The prototype has been through 131 rounds of an internal code audit, each one shown failing on the old code before the fix. Highlights:</p>
+      <p>The prototype has been through 165 rounds of an internal code audit, each one shown failing on the old code before the fix. Highlights:</p>
       <ul>
         <li><b>Hostile input:</b> request size, nesting and number limits; one-line refusals instead of crashes.</li>
         <li><b>Guessing and flooding:</b> per-client request limits and a lock-out after 10 wrong keys, tokens or codes, also when they arrive at the same moment; one IPv6 network counts as one client.</li>

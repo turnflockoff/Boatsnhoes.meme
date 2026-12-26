@@ -2937,10 +2937,10 @@ pass on both test the file on its own and honest use. 8 deliberate breaks of the
 caught**; the 8th (dropping the "only HTTP requests" check) changes nothing observable, because
 the other ASGI messages carry no headers.
 
-Honest limits: the coordinator still says `100 Continue` to a stranger before checking a token
-on a route that reads its body (the body is read, up to `MAX_BODY_BYTES`, then refused 401 or
-403), as it did before; that costs one capped body, the same as a stranger who sends the body
-without asking. A proxy in front that answers `100 Continue` itself and then drops the body is
+Honest limits: the coordinator still said `100 Continue` to a stranger before checking a token
+on a route that reads its body (the body was read, up to `MAX_BODY_BYTES`, then refused 401 or
+403); the hundred-and-sixty-fifth pass (0.5.272, `expect-auth-v1`, below) stops that for a
+request with no credential at all. A proxy in front that answers `100 Continue` itself and then drops the body is
 outside what the coordinator can see.
 
 ## A request body sent as it is, never coded (0.5.270, `plain-coding-v1`)
@@ -3057,6 +3057,72 @@ refused too, no reason given, the wrong reason for `Digest`, not wired in): **11
 Honest limits: the coordinator still doesn't *verify* checksums; it refuses them, because a
 check it doesn't do is worse than none a sender can rely on. A proxy in front that strips these
 headers before passing the request on is outside what the coordinator can see.
+
+## No `100 Continue` for a request that has no credential at all (0.5.272, `expect-auth-v1`)
+
+Code audit, hundred-and-sixty-fifth pass. `expect-close-v1` (0.5.269) wrote down that the
+coordinator still said `100 Continue` to a stranger before looking for a token. `Expect:
+100-continue` (RFC 9110 10.1.1) is there so a server can read the head and refuse *before* the
+client sends the body; saying "go ahead" to a request that is certain to be refused wastes it.
+
+Shown on 0.5.271 with raw sockets against the real coordinator (`GuardedH11Protocol`, as
+`python -m app.serve` runs it, and uvicorn's httptools reader), one address, a 4 KB job body
+held back behind `Expect: 100-continue`:
+
+    POST route                     credential sent           answer on 0.5.271
+    /v1/jobs                       none                      100 Continue, then 403
+    /v1/operator/pause             none                      100 Continue, then 403
+    /v1/enrollments                none                      100 Continue, then 403
+    /v1/challenges                 none                      100 Continue, then 403
+    /v1/workers/{id}/revoke        none                      100 Continue, then 403
+    /v1/jobs/next                  none                      100 Continue, then 401
+    /v1/jobs/{id}/submit           none                      100 Continue, then 401
+    /v1/jobs/next                  Authorization: Basic ...  100 Continue, then 401
+
+Each time the client sent the whole body (up to `MAX_BODY_BYTES`, 64 KiB by default), and the
+coordinator read it, checked its size, parsed and validated it, and only then said "token
+required" or "worker key required".
+
+Fixed (`expect-auth-v1`, new `app/expect_auth.py`, standard library only). In the request
+middleware, after the browser guard and the rate limiter and before the route runs: for a POST
+carrying any `Expect` header to one of those seven routes, if the head has no usable credential
+(operator routes: a non-empty `X-Operator-Token`; `POST /v1/jobs`: a non-empty operator or
+submitter token; worker routes: `Authorization: Bearer <key>`, scheme in any case), the reply is
+the route's own missing-credential answer, produced by calling the route's own check
+(`require_operator`, `require_job_creator`, `authenticate_worker`) with nothing, so the words,
+status and `WWW-Authenticate` can't drift from what the route says. Nothing asked for the body,
+so no `100 Continue` goes out and `expect-close-v1` closes the connection. As before, a missing
+credential is not a failed login, and an empty token gives its guess slot back.
+`python -m app.expect_auth` prints the routes and the header each needs, with no server.
+
+Left alone on purpose: a request that carries a credential, right or wrong, still gets
+`100 Continue` and is checked after the body, so a wrong token is counted toward the lock-out
+in the one place that counts them; `POST /v1/workers/register` (its enrollment code is in the
+body); every request without `Expect` (its client sends the body anyway). A test fails if a new
+POST route is added without saying which kind it is.
+
+Honest use is unchanged: the worker and the operator tools never send `Expect` (a test keeps it
+that way), and curl with a long body and a token still gets `100 Continue`. Without a token,
+real curl now gets its 403 with 0 bytes uploaded.
+
+Tests: 100 in `tests/test_expect_auth.py` (each route and its credential; other paths, other
+methods and requests without `Expect` left alone; any `Expect` value; tokens right or wrong let
+the body come, empty ones don't; Bearer in any case, Basic and blank keys don't count; the first
+header value is the one read; every POST route listed one way or the other; the reference
+command; through the app: the route's own words before the body for all seven, the same words
+after the body without `Expect`, the "disabled" messages, not a failed login, guess slots given
+back, a wrong token still read and counted, honest clients and registration unchanged, our
+clients never send `Expect`; real servers with all three uvicorn readers: no `100 Continue`,
+connection closed, nothing answered after; a wrong token still gets `100 Continue`; real curl).
+**33 fail on 0.5.271** with the new file present but not wired in. Twelve deliberate breaks (not
+wired in, only the lower-case `100-continue` value, any `Authorization` counted, the Bearer
+scheme's case, registration checked too, an empty token counted, the early reply's own words,
+no `WWW-Authenticate`, applied without `Expect`, any method, the submitter token forgotten, the
+last header value read): **12 of 12 caught**.
+
+Honest limits: a request with a *wrong* credential still sends its body before being refused
+(checking it early would add a second place that counts failed logins). A proxy in front that
+answers `100 Continue` itself is outside what the coordinator can see.
 
 ## Tests
 

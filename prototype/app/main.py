@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
 from . import (audit_policy, body_framing, browser_guard, client_address, code_files, coordinator_lock,
-               expect_close, input_limits, key_lock, key_rotation, length_only, model_registry, no_framework_pages, no_get_body, no_upgrade, observability, owners, plain_coding, plain_head, plain_path, plain_query, plain_type, points,
+               expect_auth, expect_close, input_limits, key_lock, key_rotation, length_only, model_registry, no_framework_pages, no_get_body, no_upgrade, observability, owners, plain_coding, plain_head, plain_path, plain_query, plain_type, points,
                public_counts,
                rate_limit, reply_headers, review, rewards, schemas, secret_file, slow_client, storage,
                tasks, vouches,
@@ -533,6 +533,12 @@ def create_app(settings: Settings | None = None,
                 detail = LIMITED_DETAIL.get(reason, "too many requests; slow down")
                 response = JSONResponse(status_code=429, content={"detail": detail},
                                         headers={"Retry-After": str(retry_after)})
+            elif (early := expect_auth.problem(request.scope)) is not None:
+                # `expect-auth-v1`: the body is held back behind `Expect` and the route needs
+                # a credential the head doesn't carry, so the route's own "missing" answer
+                # goes out before anything asks for the body: no `100 Continue`, no body
+                # sent, and `expect-close-v1` closes the connection. Not a failed login.
+                response = missing_credential_reply(early)
             else:
                 response = await call_next(request)
         except Exception:
@@ -547,6 +553,23 @@ def create_app(settings: Settings | None = None,
         access_log.log(level, "request", extra=fields | {"status": response.status_code,
                                                           "duration_ms": duration_ms})
         return response
+
+    def missing_credential_reply(kind: str) -> JSONResponse:
+        """`expect-auth-v1`: what the route itself answers when its credential is missing,
+        made by the route's own check so the early and the late answer can't differ."""
+        check: dict[str, Callable[[], object]] = {
+            expect_auth.OPERATOR: lambda: require_operator(None),
+            expect_auth.JOB_CREATOR: lambda: require_job_creator(None, None),
+            expect_auth.WORKER: lambda: authenticate_worker(None, None),
+        }
+        try:
+            check[kind]()
+        except AuthRefused:  # pragma: no cover - nothing was sent, so nothing can be wrong
+            raise
+        except HTTPException as exc:
+            return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail},
+                                headers=exc.headers)
+        raise AssertionError(f"{expect_auth.RULE}: {kind} check let a missing credential in")
 
     @app.exception_handler(AuthRefused)
     async def count_auth_failure(request: Request, exc: AuthRefused) -> JSONResponse:
