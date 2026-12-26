@@ -3164,6 +3164,41 @@ Honest limits: `OPTIONS` still gets 405 (the RFC doesn't require it, and no clie
 sends it). A proxy in front that turns HEAD into GET, or answers HEAD itself, is outside what
 the coordinator can see.
 
+## No software name in replies (0.5.274, `no-banner-v1`)
+
+Code audit, hundred-and-sixty-seventh pass. The last passes asked what the coordinator
+*reads*; this one asks what every reply *says about the coordinator itself* that nobody asked
+for. Shown on 0.5.273 with the real `python -m app.serve` and `curl -I`, no token: every reply
+(`/health`, a 404, a 403 "token required", a 422, a guard's 400, and uvicorn's own 400 for a
+line it can't read when the httptools reader is used) carried
+
+    server: uvicorn
+
+uvicorn adds that line by default, *after* the app has built the reply, so the reply wrapper
+(`no-store-v1`) could never see it. It tells any stranger which web server software runs the
+coordinator, which is the first thing an automated scanner looks for when it picks attacks.
+Nothing of ours reads it, and RFC 9110 10.2.4 makes it optional.
+
+Fixed (`no-banner-v1`, new `app/no_banner.py`, standard library only): `python -m app.serve`
+starts uvicorn with `server_header=False`. No reply names the software any more; `Date` stays
+(RFC 9110 6.6.1 asks a server with a clock to send it) and nothing else about a reply changes:
+
+    curl -I http://127.0.0.1:8000/health      # no "server:" line
+
+Tests: 32 in `tests/test_no_banner.py` (the option on its own; `python -m app.serve` passes it
+to uvicorn; the finding kept as a record, uvicorn's default naming itself under both readers;
+with the option, seven kinds of reply under both readers carry no `Server` line and still a
+`Date`; the real `python -m app.serve` end to end, where the app's own `Cache-Control:
+no-store` is still on every reply it makes). 2 fail on 0.5.273; turning the option back on
+fails 16.
+
+Honest limits: started with uvicorn's own command instead, replies still say `server:
+uvicorn` unless you add `--no-server-header` (that command already warns it lacks
+`python -m app.serve`'s limits). Hiding the name is a small extra, not a defence on its own:
+how a server answers can still give it away, so keeping the locked packages up to date (the
+weekly vulnerability check) is what really counts. A proxy in front may add its own `Server`
+line; that's outside what the coordinator can see.
+
 ## Tests
 
     cd prototype

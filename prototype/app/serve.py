@@ -19,6 +19,9 @@ Since 0.5.267 (`no-upgrade-v1`) no connection switches protocols: uvicorn runs w
 `ws="none"` and the guarded connection never upgrades, so a WebSocket or h2c request stays
 an HTTP request, under the limits above, and the coordinator refuses it with a 400.
 
+Since 0.5.274 (`no-banner-v1`) no reply names the software: uvicorn runs with
+`server_header=False`, so the `server: uvicorn` line it adds to every reply is gone.
+
 Stopping (Ctrl-C) waits at most the longer of `REQUEST_DEADLINE_SECONDS` and
 `REPLY_DEADLINE_SECONDS` for requests still running.
 """
@@ -51,7 +54,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     import uvicorn
 
-    from . import slow_client
+    from . import no_banner, slow_client
 
     try:
         limits = slow_client.limits_from_env()
@@ -68,7 +71,8 @@ def main(argv: list[str] | None = None) -> int:
     uvicorn.run("app.main:app", host=args.host, port=args.port,
                 http=slow_client.GuardedH11Protocol, ws="none", access_log=False,
                 proxy_headers=False, lifespan="on", timeout_graceful_shutdown=int(max(limits.request_seconds,
-                                                      limits.reply_seconds)))
+                                                      limits.reply_seconds)),
+                **no_banner.UVICORN_OPTIONS)
     return 0
 
 
