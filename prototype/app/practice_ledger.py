@@ -32,7 +32,7 @@ The rule: a ledger says what it is for. A practice ledger carries one record
 
 Start the practice coordinator with its own `DATABASE_PATH` (and port), for example:
 
-    DATABASE_PATH=./data/practice.sqlite3 uvicorn app.main:app --port 8001
+    DATABASE_PATH=./data/practice.sqlite3 uvicorn app.main:app --port 8001 --http h11
 
 Honest limits: the mark lives in the ledger file, so a coordinator that lies about its
 health page (or a ledger edited by hand) can still fool the rehearsal; this stops a slip,

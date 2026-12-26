@@ -6,6 +6,7 @@ import logging
 import random
 import re
 import sqlite3
+import sys
 import threading
 import time
 import uuid
@@ -19,7 +20,8 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
 from . import (audit_policy, body_framing, browser_guard, client_address, code_files, coordinator_lock,
-               input_limits, key_lock, key_rotation, model_registry, observability, owners, points, public_counts,
+               input_limits, key_lock, key_rotation, model_registry, observability, owners, plain_path, points,
+               public_counts,
                rate_limit, review, rewards, schemas, secret_file, storage, tasks, vouches,
                workers)
 from .ledger import (MAX_JOB_EVENTS, MAX_PAGE, PAUSE_VERSION, PUBLIC_EVENTS_RULE,
@@ -192,6 +194,12 @@ def create_app(settings: Settings | None = None,
             log.error("coordinator not started", extra={"reason": str(exc),
                                                         "rule": code_files.RULE})
             raise
+        # `plain-path-v1`: httptools drops an `http://host` part and a `#` fragment before
+        # the app sees the path, so say so when uvicorn was started without --http h11.
+        note = plain_path.parser_note(sys.argv, plain_path.httptools_installed())
+        if note is not None:
+            log.warning("request parser hides part of the target",
+                        extra={"reason": note, "rule": plain_path.RULE})
         try:
             held = coordinator_lock.take(settings.database_path)
         except (coordinator_lock.CoordinatorRunning, secret_file.UnsafeFileError) as exc:
@@ -333,6 +341,19 @@ def create_app(settings: Settings | None = None,
             response = JSONResponse(status_code=400,
                                     content={"detail": f"ambiguous request: {framing}"},
                                     headers={"Connection": "close"})
+            response.headers["X-Request-ID"] = request_id
+            access_log.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `plain-path-v1`: a path two readers could route differently (`%2F` that uvicorn
+        # decodes and a proxy may not, `http://host/...`, a fragment, `..`) is refused next,
+        # before it is counted or any token is looked at.
+        target = plain_path.problem(request.scope)
+        if target is not None:
+            log.warning("ambiguous request path refused", extra={"rule": plain_path.RULE})
+            response = JSONResponse(status_code=400,
+                                    content={"detail": f"ambiguous request: {target}"})
             response.headers["X-Request-ID"] = request_id
             access_log.info("request", extra=fields | {
                 "status": response.status_code,

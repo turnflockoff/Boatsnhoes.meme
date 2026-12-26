@@ -13,7 +13,7 @@ coordinator half of that list from the outside, over HTTP, exactly like real wor
     # and queues jobs that earn simulated points; on a practice ledger those points can
     # never be signed or published (`practice-ledger-v1`, app/practice_ledger.py).
     python -m app.practice_ledger make --db ./data/practice.sqlite3
-    DATABASE_PATH=./data/practice.sqlite3 uvicorn app.main:app --port 8001
+    DATABASE_PATH=./data/practice.sqlite3 uvicorn app.main:app --port 8001 --http h11
     OPERATOR_TOKEN=... python -m app.rehearsal --url http://127.0.0.1:8001 \\
         --allow-writes --out rehearsal.json
 

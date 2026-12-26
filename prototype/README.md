@@ -1031,9 +1031,9 @@ Terminal 1, the coordinator (from the repository folder):
     install -m 600 .env.example .env   # a copy only you can read (env-file-v1)
     echo "OPERATOR_TOKEN=$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" >> .env
     python -m app.signing   # creates the signing key; note the public_key line it prints
-    uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers
+    uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers --http h11
 
-The `echo` line makes a fresh random operator token and saves it in `.env` without showing it. Without a token nobody can queue jobs (`403`). `.env` is in `.gitignore`: never commit it or paste the token anywhere. `install -m 600` is `cp` plus "only you can read or change it": since 0.5.136 the coordinator and the worker refuse to start when other accounts on the machine can read a `.env` holding a token or code, can change it, or put it there (see `env-file-v1` below).
+`--http h11` picks uvicorn's h11 request reader: the other one (httptools) drops an `http://host` part and a `#` fragment from the request line before the coordinator can check them (`plain-path-v1`, 0.5.257). The `echo` line makes a fresh random operator token and saves it in `.env` without showing it. Without a token nobody can queue jobs (`403`). `.env` is in `.gitignore`: never commit it or paste the token anywhere. `install -m 600` is `cp` plus "only you can read or change it": since 0.5.136 the coordinator and the worker refuse to start when other accounts on the machine can read a `.env` holding a token or code, can change it, or put it there (see `env-file-v1` below).
 
 Terminal 2: queue a demo job, then make a one-time code for the rig and start the worker with it. Put the `public_key` from terminal 1 where it says so:
 
@@ -2190,6 +2190,59 @@ strange value shown raw, the repeat rule dropped, the check moved behind the rat
 **10 of 10 caught**. Not checked: a real reverse proxy in front of uvicorn (none set up yet;
 the fix makes the coordinator refuse the shape whatever is in front), HTTP/2 (uvicorn doesn't
 speak it).
+
+## A request path two readers can't route differently (0.5.257, `plain-path-v1`)
+
+Code audit, hundred-and-fiftieth pass. The last four passes asked "do two readers of the same
+request see the same request?" of the body, the query string and headers, and where the body
+ends. This one asks it of the first line: **the request target, the path a request is for.**
+
+Shown on 0.5.256 with a real uvicorn server and the real coordinator, raw bytes over a socket:
+
+- **Both parsers:** `GET /v1%2Foperator%2Fhealth` reached the operator route (200 with the
+  token), because uvicorn decodes `%2F` to `/` before the app sees the path. A proxy in front
+  that matches the raw path (Envoy keeps `%2F` as it is by default; any "don't pass
+  `/v1/operator/` on from the internet" rule written against the raw path) sees a different
+  path from the one served. `/v1/%6Fperator/...` (`%6F` is `o`), `POST /v1/%6Aobs` (queued a
+  job) and `/heal%74h` the same.
+- **httptools** (uvicorn's default when installed): `POST http://evil.example/v1/jobs` with
+  `Host: 127.0.0.1` queued a job. RFC 9112 3.2.2 says that when the target names a host, that
+  host is the one meant and the Host header is ignored; uvicorn dropped the `http://evil.example`
+  part, so the browser guard checked `127.0.0.1` while a proxy following the RFC saw
+  `evil.example`. `/v1/jobs#frag` was taken as `/v1/jobs`. **h11** answered 404 to both.
+- Already harmless (404 on both): `..` and `.` names, `//`, `;x=1`, `\`, `%00`.
+
+Fixed (`plain-path-v1`, new `app/plain_path.py`, standard library only). Every path the
+coordinator serves is plain: `/`-separated names of letters, digits and `-._~:` (worker and job
+ids come from those characters), so no client of ours ever needs anything else. Right after
+`one-frame-v1`, before the browser guard, the rate limiter, any route or token check, the
+coordinator now answers `400 ambiguous request: ...` to a target that isn't a path starting
+with `/`, any `%` escape, a `#` fragment, any other character outside that set, and an empty,
+`.` or `..` name (one trailing `/` is still fine). `/health` is not exempt; a refusal uses no
+rate-limit bucket and never counts as a failed login; the line is still logged.
+
+httptools drops the `http://host` part and the fragment before the app sees anything, so under
+httptools those two can't be caught by the app. **The quick start now starts uvicorn with
+`--http h11`** (and the practice-ledger commands too), and the coordinator logs a start-up
+warning (`request parser hides part of the target`) when it was started from the `uvicorn`
+command without `--http h11` while httptools is installed. With h11 the app sees the whole
+target and refuses both.
+
+Tests: 62 in `tests/test_plain_path.py` (plain paths passing, `%` escapes, non-path targets,
+fragments, odd characters, empty and dot names, dots inside a name fine, the decoded path used
+when a server gives no raw path, a strange target shown safely and cut; the start-up note with
+and without `--http h11`, outside the uvicorn command, without httptools; through the app: the
+escaped operator path refused, nothing queued, `/health` not exempt, refused before the rate
+limiter and the token check, honest requests still working; a real uvicorn server with both
+parsers, and with h11 the absolute target, fragment and `//` refused; the quick start naming
+`--http h11`). 8 fail on 0.5.256. One older test changed: `test_log_screen.py` sent a hostile
+`%`-escaped path and expected 404; it now gets 400 and the line it checks is still logged and
+still clean. Thirteen deliberate breaks (guard off, check moved behind the rate limiter, `%`
+allowed, the decoded path checked instead of the raw one, the absolute form allowed, dot names
+allowed, empty names allowed, `#` allowed, `;` and space allowed, a strange target shown raw,
+the note ignoring `--http h11`, the note never given, 422 instead of 400): **13 of 13 caught**.
+Not checked: a real reverse proxy in front of uvicorn (none set up yet), and a coordinator
+started by a program that runs uvicorn itself with httptools (no warning can see that).
 
 ## Tests
 
@@ -3943,7 +3996,7 @@ Code audit, eightieth pass, closing the last gap 0.5.153 listed under its limits
 Now a ledger says what it is for:
 
     python -m app.practice_ledger make --db ./data/practice.sqlite3     # a NEW file only
-    DATABASE_PATH=./data/practice.sqlite3 uvicorn app.main:app --port 8001
+    DATABASE_PATH=./data/practice.sqlite3 uvicorn app.main:app --port 8001 --http h11
     OPERATOR_TOKEN=... python -m app.rehearsal --url http://127.0.0.1:8001 --allow-writes --out rehearsal.json
     python -m app.practice_ledger status --db ./data/practice.sqlite3   # exit 0 practice, 1 not
 
@@ -4030,7 +4083,7 @@ Track F asks to show dispatch to two workers, accepted and rejected receipts, an
     # (it enrolls workers and queues jobs that earn simulated points; since 0.5.154 only on
     # a practice ledger, whose points are never signed or published)
     python -m app.practice_ledger make --db ./data/practice.sqlite3
-    DATABASE_PATH=./data/practice.sqlite3 uvicorn app.main:app --port 8001
+    DATABASE_PATH=./data/practice.sqlite3 uvicorn app.main:app --port 8001 --http h11
     OPERATOR_TOKEN=... python -m app.rehearsal --url http://127.0.0.1:8001 --allow-writes --out rehearsal.json
 
 It runs 29 checks (28 before 0.5.153) with tiny `demo:sha256` jobs, one job at a time: both workers' honest answers accepted; a tampered and an expired job refused by the worker's own check; a duplicate accepted as a replay and paid once (`200`); a changed answer or another worker's answer after acceptance (`409`); a job leased to someone else (`403`); a bad result hash, a missing field, a body that isn't JSON, impossible timestamps, an unknown receipt version (`422`); no key or a made-up key (`401`); an unknown job (`404`); a valid receipt from job 3 replayed onto job 4 (`422`, job 4 still leased); a wrong answer (`422`, job requeued, then done by the other worker); answering before claiming (`409`); answering after a 10 s deadline (`410`); then the ledger's own consistency checks, no rehearsal job left open, both workers revoked, and (0.5.153) no other rig registered and no code made while it ran. Each check records what it sent, the expected and actual status, and the coordinator's message.
