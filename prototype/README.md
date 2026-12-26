@@ -2890,6 +2890,59 @@ requests to it (that is `browser-guard-v1`), and a program already on the machin
 anything. The JSON replies were never run as code by a browser (`nosniff` and a JSON type), so
 the two new headers are a second lock, not the fix.
 
+## A refusal sent before the body was asked for closes the connection (0.5.269, `expect-close-v1`)
+
+Code audit, hundred-and-sixty-second pass. The last passes asked where one request ends and the
+next begins when a reader in front and the coordinator might disagree. This one asks about the
+one header that lets the **client** decide whether a body follows at all: `Expect:
+100-continue` (RFC 9110 10.1.1). A client that sends it sends the head, waits for the server's
+`100 Continue`, and only then sends the body. If the server answers with a final status
+instead, the client may leave the body out and send its next request on the same connection.
+The RFC asks a server that answers early to say whether it will close or keep reading the body;
+the coordinator said neither. curl adds this header by itself for long bodies (over 1 KB in
+curl 7.x, as on Ubuntu 22.04; over 1 MB in curl 8), so an honest job submission can carry it.
+
+Shown on 0.5.268 with raw sockets against the real coordinator (`GuardedH11Protocol`, as
+`python -m app.serve` runs it, uvicorn's plain h11 reader and its httptools reader), one
+address, no token. Each request had `Expect: 100-continue`; after the final reply the client
+left the body out and sent two `GET /health`:
+
+    refused before the body was read              reply     Connection: close   GETs answered
+    ambiguous query (plain-query-v1)              400       no                  1 of 2
+    request from a web page (browser-guard-v1)    403       no                  1 of 2
+    too many requests (rate limit)                429       no                  1 of 2
+
+The missing answer is the first GET: the coordinator had read it as the refused request's body
+and thrown it away. Behind a proxy that shares its connections between visitors, the next
+visitor's request is the one that disappears or is cut in two. Requests whose body *was* asked
+for (any route that reads its body; a 404 or 405, because a guard reads every POST body to
+check its size) got `100 Continue` first, so client and server agreed.
+
+Fixed (new `app/expect_close.py`, standard library only): `ExpectClose` sits outside the whole
+app, just inside `no-store-v1`, and watches each request that carries an `Expect` header. If the
+reply starts before anything asked for the body (so no `100 Continue` went out), the reply says
+`Connection: close` (replacing any other Connection header) and uvicorn closes the connection
+after it, with either reader. A request without `Expect`, or one whose body was asked for, is
+untouched: its client sends the body whatever the reply, and the server already throws a
+refused body away correctly (`no-get-body-v1`). The worker and operator tools (httpx) never
+send `Expect`.
+
+Same probe after: all three refusals say `Connection: close` and the connection closes, so
+nothing is read as a body and nothing is answered out of turn; real curl with a 4 KB body and
+`Expect: 100-continue` still gets its job accepted, and a refused one gets its 400 at once.
+
+Tests: 38 in `tests/test_expect_close.py` (real servers with all three readers, real curl
+where installed); **11 fail on 0.5.268** with the new file present but not wired in. The 27 that
+pass on both test the file on its own and honest use. 8 deliberate breaks of the fix: **7
+caught**; the 8th (dropping the "only HTTP requests" check) changes nothing observable, because
+the other ASGI messages carry no headers.
+
+Honest limits: the coordinator still says `100 Continue` to a stranger before checking a token
+on a route that reads its body (the body is read, up to `MAX_BODY_BYTES`, then refused 401 or
+403), as it did before; that costs one capped body, the same as a stranger who sends the body
+without asking. A proxy in front that answers `100 Continue` itself and then drops the body is
+outside what the coordinator can see.
+
 ## Tests
 
     cd prototype

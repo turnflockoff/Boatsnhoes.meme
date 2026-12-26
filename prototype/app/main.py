@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
 from . import (audit_policy, body_framing, browser_guard, client_address, code_files, coordinator_lock,
-               input_limits, key_lock, key_rotation, length_only, model_registry, no_framework_pages, no_get_body, no_upgrade, observability, owners, plain_head, plain_path, plain_query, plain_type, points,
+               expect_close, input_limits, key_lock, key_rotation, length_only, model_registry, no_framework_pages, no_get_body, no_upgrade, observability, owners, plain_head, plain_path, plain_query, plain_type, points,
                public_counts,
                rate_limit, reply_headers, review, rewards, schemas, secret_file, slow_client, storage,
                tasks, vouches,
@@ -1671,6 +1671,11 @@ def create_app(settings: Settings | None = None,
                 **counts,
                 "notice": "Simulated points only; not tokens or money."}
 
+    # `expect-close-v1` (app/expect_close.py): a request with `Expect: 100-continue` that is
+    # answered before anything asked for its body gets `Connection: close`, so a client that
+    # leaves the body out (as the RFC allows) can't have its next request read as that body.
+    # Wrapped first, so no-store-v1 below stays the outermost layer.
+    expect_close.wrap(app)
     # `no-store-v1` (app/reply_headers.py): every reply, from any route, guard or error
     # handler (the framework's own 500 included), says `Cache-Control: no-store`, so a
     # cache in front never keeps an operator's or a rig's reply and hands it to a stranger.
