@@ -2302,6 +2302,68 @@ kept open, 400 instead of 411, the reason dropped from the reply, `/health` exem
 trailers under h11 (uvicorn drops them before the app, which is safe, and with this rule no
 chunked body gets that far anyway).
 
+## A request head both parsers read the same way (0.5.259, `plain-head-v1`)
+
+Code audit, hundred-and-fifty-second pass. The last six passes asked "do two readers of the
+same request see the same request?" of the body, the query string and headers, where the body
+ends, the path and what comes after the body. This one asks it of **the rest of the request's
+head**: the HTTP version, the Host header, control characters in header values and how
+`Content-Length` is spelled (0.5.258 noted the first and third as leads).
+
+A probe sent 31 odd-but-possible request heads to a real uvicorn server with the real
+coordinator, raw bytes over a socket, once per parser. Where it mattered (0.5.258):
+
+    request                              h11              httptools
+    POST /v1/jobs HTTP/0.9  (+ token)    200, job queued  200, job queued
+    POST /v1/jobs HTTP/2.0  (+ token)    200, job queued  200, job queued
+    HTTP/1.2, HTTP/3.0                   200, job queued  400
+    no Host header                       400              200, job queued
+    X-A: a<0x01>b  or  a<0x7f>b          200, job queued  400
+    Content-Length: 042                  200, job queued  200, job queued
+
+An HTTP/0.9 request has no headers at all, so a reader that believes the version sees the
+token, the length and the body as something else entirely; `HTTP/2.0` isn't HTTP/1 framing.
+HTTP/1.1 requires exactly one Host (RFC 9112 3.2), but the browser guard only checked a Host
+that was there. Control characters are where readers disagree about where a value ends. A
+leading zero is a second way to write the same number.
+
+Fixed (`plain-head-v1`, new `app/plain_head.py`, standard library only). Right after
+`length-only-v1`, before `plain-path-v1`, the browser guard, the rate limiter, any route or token
+check, with `Connection: close`:
+
+- any version but HTTP/1.0 and 1.1 gets `505 http version not supported: ...`;
+- no `Host` or two of them, a header name that isn't an HTTP token, a header value with a
+  control character other than tab, and a `Content-Length` that isn't plain digits (no sign,
+  list, space inside, or leading zero) get `400 ambiguous request: ...`.
+
+`/health` is not exempt; a refusal uses no rate-limit bucket and never counts as a failed login;
+the line is still logged. The worker, the operator tools, browsers and curl all send HTTP/1.1
+with one Host and a plain length, so nothing honest changes. Tabs and bytes above 127 (both
+parsers agree on them) still pass.
+
+Seen and left alone: `Content-Length: 42, 42` and `Content-Length:  42 ` are taken by h11 and
+refused by httptools, but h11 tidies them to a plain `42` before the app sees them, so every
+reader that takes them agrees on the length.
+
+Not fixed, because the app can't see them (candidates for a later pass): h11 takes bare line
+feeds (`\n` without `\r`) and folded header lines (a line starting with a space, joined to the
+one before); httptools takes two spaces between the method and the path. Each parser hands the
+app a tidy result, so nothing in the coordinator can tell these from honest requests. A fix would
+have to read the raw bytes before the parser does.
+
+Tests: 77 in `tests/test_plain_head.py` (HTTP/1.0 and 1.1 pass and nine other versions get 505;
+no Host and two Hosts; eight control characters in a value and one in the Host; tab, UTF-8,
+a byte above 127, an empty value pass; seven names that aren't tokens; six plain lengths pass
+and twelve other spellings are refused; strange values never shown raw; short plain reasons;
+through the app: nothing queued, the connection closed, refused before the rate limiter and the
+token check, `/health` not exempt, HTTP/1.0 and 1.1 still working; a real uvicorn server with both
+parsers: HTTP/0.9 and 2.0, no Host, `0x01` and `0x7f`, a leading zero, and honest HTTP/1.0 and 1.1
+requests). **15 fail on 0.5.258**, among them every finding in the table above. Thirteen
+deliberate breaks (guard off, connection kept open, `2.0` allowed, the version check dropped,
+505 sent as 400, a missing Host allowed, DEL allowed, tab refused, a leading zero allowed, the
+length check off, the name check off, a strange value shown raw, header names not lower-cased):
+**13 of 13 caught**. Not checked: a real reverse proxy in front of uvicorn (none set up yet).
+
 ## Tests
 
     cd prototype

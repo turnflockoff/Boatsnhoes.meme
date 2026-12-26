@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
 from . import (audit_policy, body_framing, browser_guard, client_address, code_files, coordinator_lock,
-               input_limits, key_lock, key_rotation, length_only, model_registry, observability, owners, plain_path, points,
+               input_limits, key_lock, key_rotation, length_only, model_registry, observability, owners, plain_head, plain_path, points,
                public_counts,
                rate_limit, review, rewards, schemas, secret_file, storage, tasks, vouches,
                workers)
@@ -356,6 +356,23 @@ def create_app(settings: Settings | None = None,
             log.warning("chunked body refused", extra={"rule": length_only.RULE})
             response = JSONResponse(status_code=411,
                                     content={"detail": f"length required: {unframed}"},
+                                    headers={"Connection": "close"})
+            response.headers["X-Request-ID"] = request_id
+            access_log.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `plain-head-v1`: a request head uvicorn's two parsers read differently (a version
+        # but HTTP/1.0 or 1.1, no Host or two, a control character in a header value, a
+        # Content-Length not written one plain way) is refused next, with the connection
+        # closed, before it is counted or any token is looked at.
+        head = plain_head.problem(request.scope)
+        if head is not None:
+            status, why = head
+            log.warning("ambiguous request head refused", extra={"rule": plain_head.RULE})
+            prefix = "http version not supported" if status == 505 else "ambiguous request"
+            response = JSONResponse(status_code=status,
+                                    content={"detail": f"{prefix}: {why}"},
                                     headers={"Connection": "close"})
             response.headers["X-Request-ID"] = request_id
             access_log.info("request", extra=fields | {
