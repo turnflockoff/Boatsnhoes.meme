@@ -408,12 +408,13 @@ def test_operator_health_shows_the_guard(tmp_path: Path) -> None:
     slow_client.install(Limits(request_seconds=9.0))
     with client:
         on = client.get("/v1/operator/health", headers={"X-Operator-Token": OPERATOR}).json()
-    assert on["slow_clients"] == {"rule": "slow-client-v1", "on": True,
-                                  "request_deadline_seconds": 9.0, "max_connections": 512,
+    assert on["slow_clients"] == {"rule": "slow-client-v1", "reply_rule": "slow-reader-v1",
+                                  "on": True, "request_deadline_seconds": 9.0,
+                                  "reply_deadline_seconds": 30.0, "max_connections": 512,
                                   "max_connections_per_address": 32,
                                   "proxies_left_out_of_per_address_count": 0,
                                   "cut": {"too_slow": 0, "too_many_from_one_address": 0,
-                                          "too_many_in_all": 0}}
+                                          "too_many_in_all": 0, "reply_not_taken": 0}}
 
 
 def test_health_warns_when_started_with_uvicorns_own_command(
@@ -454,7 +455,8 @@ def _start(cmd: list[str], tmp_path: Path, **env: str) -> tuple[subprocess.Popen
     data = tmp_path / "data"
     data.mkdir(mode=0o700)
     log = tmp_path / "log.txt"
-    full = {k: v for k, v in os.environ.items() if not k.startswith(("MAX_", "REQUEST_DEADLINE"))}
+    full = {k: v for k, v in os.environ.items() if not k.startswith(("MAX_", "REQUEST_DEADLINE",
+                                                                         "REPLY_DEADLINE"))}
     full.update(DATABASE_PATH=str(data / "db.sqlite3"), OPERATOR_TOKEN=OPERATOR, **env)
     proc = subprocess.Popen([sys.executable, *[c.format(port=port) for c in cmd]], cwd=PROTO,
                             env=full, stdout=log.open("wb"), stderr=subprocess.STDOUT,

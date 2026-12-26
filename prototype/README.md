@@ -349,7 +349,7 @@ Tested in software only. First pass of the "code audit" item: every API route wa
 - **The fuzz** (`tests/test_input_limits.py`): every API route, with valid operator, submitter and worker credentials, gets odd path segments, odd query values, 11 broken bodies and 19 hostile values in each field of a valid example (about 1,000 requests). A request may be refused, never crash (`5xx`) or show a stack trace. A new route or request type without an example makes the test fail, so it stays complete.
 - 38 new tests (1,063 in total). Each fix was switched off once on purpose (13 changes); all were caught, two only after a sharper test was added (see BUILD-LOG 0.5.52).
 
-**Limits:** this checks crashes and resource use from single requests, not slow-sending clients (since 0.5.265 `python -m app.serve` cuts those off, see `slow-client-v1`) and not a flood from many addresses (threat model #17). A fuzz finds what it tries; it is not a full audit.
+**Limits:** this checks crashes and resource use from single requests, not slow-sending or slow-reading clients (since 0.5.265 and 0.5.266 `python -m app.serve` cuts those off, see `slow-client-v1` and `slow-reader-v1`) and not a flood from many addresses (threat model #17). A fuzz finds what it tries; it is not a full audit.
 
 ## Implemented: worker-side guards against a hostile coordinator (0.5.53, `worker-input-v1`)
 
@@ -2711,11 +2711,76 @@ connect, no clock after a reply, no per-address cap, no total cap, proxies count
 408 on a kept-alive connection, the launcher without the guard, no start-up note, Ctrl-C without
 a limit, an address in the log, the cap not fitted to the open-file limit): **13 of 13 caught**.
 
-Honest limits: a client that sends its request fast and then reads a big reply very slowly is
-not cut yet (uvicorn holds the reply in memory meanwhile); the per-address cap means people
+Honest limits: a client that sends its request fast and then reads a big reply very slowly was
+not cut yet (fixed in 0.5.266, `slow-reader-v1`, below); the per-address cap means people
 behind one shared address (a school, a carrier's NAT) share 32 connections, which is plenty for
 rigs that open one each; a flood from many addresses still needs a firewall or proxy in front
 (threat model #17). Only the h11 reader is guarded, which is the only one the docs start.
+
+## Slow readers cut off (0.5.266, `slow-reader-v1`)
+
+Code audit, hundred-and-fifty-ninth pass: the gap `slow-client-v1` left, a client that sends its
+request quickly and then **reads the reply slowly, or not at all**.
+
+Shown on 0.5.265 with `GuardedH11Protocol` (request deadline 2 s) and raw sockets, no token:
+
+- A client that pipelined 20,000 `GET /health` requests in one write and never read a byte was
+  **still connected 20 s later**, with 64 KiB of replies in the server's buffer and one
+  coordinator task stuck waiting to write the next reply. uvicorn waits for "the client has
+  room again" with no time limit, and the request deadline never saw it (the client had
+  finished sending). Stopping the server then waited out the whole grace period and cancelled
+  the task.
+- One reply bigger than the socket buffers (an 8 MiB stand-in), never read, held its
+  connection the same way: uvicorn's keep-alive close, and our own 408 close, wait for the
+  buffer to empty before the socket really closes.
+
+Each such connection keeps an open file, a connection slot (one of an address's 32) and the
+unsent bytes in memory, for as long as the client likes.
+
+Fixed (`app/slow_client.py`, in force under `python -m app.serve`):
+
+- **Replies taken in time.** Once more than 64 KiB of replies wait unsent on a connection
+  (uvicorn pauses writing there), or a reply finishes with bytes still unsent, a clock of
+  `REPLY_DEADLINE_SECONDS` (default 30, 2 to 3600) starts. When it runs out, the client must
+  have taken at least 64 KiB of what was waiting (all of it, if less was waiting), and a new
+  clock starts from what is left; too little and the connection is **dropped** (abort, not
+  close, since close waits for the buffer). Dropping it also frees the coordinator task that
+  was waiting to write. At the default that asks for about 2 KB/s.
+- **"Taken" means acknowledged by the client's machine.** The kernel's own send buffer sits in
+  front of ours and can hold megabytes, so counting only our buffer missed an honest reader's
+  first megabytes. The first version of this fix cut a 4 MB/s reader of one 8 MiB reply after
+  1.6 MB, with our buffer not yet moved. On Linux the coordinator now reads the connection's
+  acknowledged byte count (`tcp_info.bytes_acked`); elsewhere it falls back to our buffer.
+- **No 408 behind a reply still being read.** The request clock (`slow-client-v1`) starts when
+  a reply is handed over, so a client still reading a big reply when it ran out got a 408
+  tacked on after the reply and the connection closed. Now, while a reply is still waiting
+  (ours or the kernel's) and the client keeps taking steps as above, the clock starts again.
+
+Operator health's `slow_clients` now shows `reply_deadline_seconds` and the count
+`cut.reply_not_taken`, and log lines for this cut carry `"rule": "slow-reader-v1"` (no address,
+path or header). Ctrl-C waits at most the longer of the two deadlines.
+
+Same probes after: the pipelined flood and the unread 8 MiB reply were dropped about 2 s after
+their backlog built up (in the real `python -m app.serve`, once the flood had backed up), the
+stuck task was freed, and stopping took 0.1 s instead of the grace period; an honest reader
+taking 8 MiB at about 2.5 MB/s over more than the deadline got every byte and reused the
+connection, with no cut of either kind.
+
+Tests: 21 in `tests/test_slow_reader.py` (real uvicorn servers with the real coordinator
+and a stand-in app for big and streamed replies, the progress rule on its own, the settings and
+launcher, and the real `python -m app.serve` end to end, checked through operator health).
+**18 of the 21 fail on 0.5.265**; the 3 that pass on both are the honest-use tests. 12 deliberate
+breaks (close instead of abort, no clock on pause, no clock after a reply, a fresh clock on every
+write, counting only our buffer, the wrong `tcp_info` field, the 408 behind a reply, a step too
+big, no counter, the shutdown wait, the setting not read, not stopping the clock when the backlog
+clears): **11 caught**; the 12th changes nothing observable, because a running clock re-checks
+progress when it fires.
+
+Honest limits: a client can still hold a connection by taking about 2 KB/s, so one address
+holds its 32 slots at that cost (the cap, not this rule, bounds it); the reply in memory is at
+most one reply plus 64 KiB per connection, and the largest coordinator reply is one ledger page
+(1,000 entries); off Linux, progress is counted from our buffer only, which is stricter for big
+replies. Only the h11 reader is guarded, as before.
 
 ## Tests
 

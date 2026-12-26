@@ -12,7 +12,11 @@ The same as the Quick start's old command,
 own command can't take a connection class, so it can't add them; that command still works,
 with a start-up warning that they are off.
 
-Stopping (Ctrl-C) waits at most `REQUEST_DEADLINE_SECONDS` for requests still running.
+Since 0.5.266 (`slow-reader-v1`) a client also has `REPLY_DEADLINE_SECONDS` to take its
+replies once they back up past 64 KiB, or the connection is dropped.
+
+Stopping (Ctrl-C) waits at most the longer of `REQUEST_DEADLINE_SECONDS` and
+`REPLY_DEADLINE_SECONDS` for requests still running.
 """
 from __future__ import annotations
 
@@ -28,8 +32,8 @@ def build_parser() -> argparse.ArgumentParser:
         prog="python -m app.serve",
         description=("Start the coordinator (uvicorn, h11 reader, no access log, no proxy "
                      "headers) with slow clients cut off (slow-client-v1). Limits come from "
-                     "REQUEST_DEADLINE_SECONDS, MAX_CONNECTIONS_PER_ADDRESS and "
-                     "MAX_CONNECTIONS in .env."))
+                     "REQUEST_DEADLINE_SECONDS, REPLY_DEADLINE_SECONDS, "
+                     "MAX_CONNECTIONS_PER_ADDRESS and MAX_CONNECTIONS in .env."))
     parser.add_argument("--host", default="127.0.0.1",
                         help="address to listen on (default 127.0.0.1: this machine only)")
     parser.add_argument("--port", type=int, default=8000, help="port (default 8000)")
@@ -59,7 +63,8 @@ def main(argv: list[str] | None = None) -> int:
     slow_client.install(limits)
     uvicorn.run("app.main:app", host=args.host, port=args.port,
                 http=slow_client.GuardedH11Protocol, access_log=False, proxy_headers=False,
-                lifespan="on", timeout_graceful_shutdown=int(limits.request_seconds))
+                lifespan="on", timeout_graceful_shutdown=int(max(limits.request_seconds,
+                                                      limits.reply_seconds)))
     return 0
 
 

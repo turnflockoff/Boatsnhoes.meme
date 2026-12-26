@@ -31,6 +31,31 @@ and raw sockets from one address, no token:
     fewer than 64 open files are left for the coordinator's own files. One over gets `503`
     and is closed at once.
 
+Added in 0.5.266 (`slow-reader-v1`, code audit 159th pass), the other direction. Shown on
+0.5.265 with `GuardedH11Protocol` (request deadline 2 s) and a raw socket that pipelined
+20,000 `GET /health` requests in one write and never read a reply: 20 s later the connection
+was still open, 64 KiB of replies sat in the server's buffer and one coordinator task was
+stuck waiting to write the next reply (uvicorn awaits "the client has room" with no time
+limit); stopping the server then had to wait out the whole grace period and cancel it. A
+single reply bigger than the socket buffers, never read, held its connection the same way:
+uvicorn's keep-alive close (and our own 408 close) waits for the buffer to empty first.
+The request deadline never saw any of it, because the client had finished sending.
+
+  * **replies taken in time:** once a connection's unsent replies pass the 64 KiB mark
+    (writing pauses), or a reply finishes with bytes still unsent, a clock of
+    `REPLY_DEADLINE_SECONDS` (default 30) starts. When it runs out the client must have
+    taken at least 64 KiB of what was waiting (`READ_STEP`), or all of it if less was
+    waiting; then a new clock starts from what is left. Too little and the connection is
+    dropped (abort, not close: close waits for the buffer), which also frees the task
+    waiting to write. That asks for about 2 KB/s at the default. "Taken" is what the
+    client's machine acknowledged (Linux `tcp_info.bytes_acked`): the kernel's own send
+    buffer holds up to megabytes in front of ours, so counting only our buffer missed an
+    honest reader's first megabytes (shown: a reader of one 8 MiB reply was cut after
+    1.6 MB with our buffer unchanged). Where the kernel doesn't say, our buffer is counted;
+  * **the request clock waits for the last reply:** a client still taking its last reply
+    when the request clock runs out isn't sent a 408 behind it: the clock starts again, as
+    long as it took a step (as above) of what was waiting, ours and the kernel's.
+
 Nothing here reads a request: refusals happen before any byte of it is looked at, so no
 address, path or header reaches the log. Operator health's `slow_clients` shows the limits
 and how many connections each one cut. Started with plain `uvicorn ...` instead, none of
@@ -38,10 +63,14 @@ this is in place; the coordinator says so at start-up and in operator health.
 """
 from __future__ import annotations
 
+import fcntl
 import ipaddress
 import logging
 import os
 import resource
+import socket
+import struct
+import termios
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -52,9 +81,13 @@ from .client_address import parse_trusted_proxies
 from .rate_limit import client_key
 
 RULE = "slow-client-v1"
+READER_RULE = "slow-reader-v1"
 # Open files kept back for the coordinator itself: the ledger and its journal, the locks,
 # the signing key, log files, the listening socket, a backup being made.
 FILE_RESERVE = 64
+# slow-reader-v1: what a client must take of its waiting replies in each REPLY_DEADLINE
+# window (or all of them, if less was waiting). Equal to uvicorn's own high-water mark.
+READ_STEP = 65536
 
 log = logging.getLogger("bnh.slow_client")
 
@@ -71,13 +104,14 @@ class Limits:
     request_seconds: float = 30.0
     max_connections: int = 512
     max_per_address: int = 32
+    reply_seconds: float = 30.0
     ipv6_prefix: int = 64
     exempt: tuple[str, ...] = ()  # networks (TRUSTED_PROXIES) left out of the per-address count
 
 
 _state: dict[str, Any] = {"limits": None}
 _counts: dict[str, int] = {"too_slow": 0, "too_many_from_one_address": 0,
-                           "too_many_in_all": 0}
+                           "too_many_in_all": 0, "reply_not_taken": 0}
 
 
 def install(limits: Limits) -> None:
@@ -104,6 +138,7 @@ def limits_from_env() -> Limits:
         request_seconds=float(config._int_env("REQUEST_DEADLINE_SECONDS", 30, 2, 3600)),
         max_connections=config._int_env("MAX_CONNECTIONS", 512, 16, 1_000_000),
         max_per_address=config._int_env("MAX_CONNECTIONS_PER_ADDRESS", 32, 1, 1_000_000),
+        reply_seconds=float(config._int_env("REPLY_DEADLINE_SECONDS", 30, 2, 3600)),
         ipv6_prefix=config._int_env("IPV6_CLIENT_PREFIX", 64, 32, 128),
         exempt=tuple(str(n) for n in proxies),
     )
@@ -129,6 +164,51 @@ def fit_open_files(limits: Limits) -> tuple[Limits, str | None]:
             f"may open only {soft} files and {FILE_RESERVE} are kept for the coordinator's "
             f"own (raise the limit with `ulimit -n` or systemd's LimitNOFILE)")
     return replace(limits, max_connections=room), note
+
+
+_BYTES_ACKED = 120  # offset of tcpi_bytes_acked (u64) in Linux's struct tcp_info, 4.1 and later
+
+
+def _sock(transport: Any) -> Any:
+    try:
+        return transport.get_extra_info("socket")
+    except (AttributeError, RuntimeError):
+        return None
+
+
+def acked(transport: Any) -> int | None:
+    """Bytes the client's machine has acknowledged on this connection, or None where the
+    kernel doesn't say (not Linux, not TCP, socket gone)."""
+    sock = _sock(transport)
+    try:
+        raw = sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_INFO, 256)
+    except (AttributeError, OSError, ValueError):
+        return None
+    if len(raw) < _BYTES_ACKED + 8:
+        return None
+    return int(struct.unpack_from("=Q", raw, _BYTES_ACKED)[0])
+
+
+def kernel_waiting(transport: Any) -> int:
+    """Bytes in the kernel's send queue not yet acknowledged (0 where it doesn't say)."""
+    sock = _sock(transport)
+    try:
+        raw = fcntl.ioctl(sock.fileno(), termios.TIOCOUTQ, b"\0\0\0\0")
+    except (AttributeError, OSError, ValueError):
+        return 0
+    return max(0, int(struct.unpack("=i", raw)[0]))
+
+
+def took_step(waiting_then: int, acked_then: int | None, acked_now: int | None,
+              left_now: int) -> bool:
+    """Did the client take at least READ_STEP of what was waiting (or all of it, if less)?
+    Measured by acknowledged bytes where the kernel says, else by what left our buffer."""
+    if waiting_then <= 0:
+        return left_now <= 0  # nothing was waiting then: a step of 0 proves nothing
+    needed = min(READ_STEP, waiting_then)
+    if acked_then is not None and acked_now is not None:
+        return acked_now - acked_then >= needed
+    return waiting_then - left_now >= needed
 
 
 def _exempt(host: str, networks: tuple[str, ...]) -> bool:
@@ -171,17 +251,18 @@ def snapshot() -> dict[str, Any]:
                             "with `python -m app.serve`, so a connection that sends nothing, "
                             "or one byte at a time, stays open for ever and enough of them "
                             "lock everyone out")}
-    return {"rule": RULE, "on": True,
+    return {"rule": RULE, "reply_rule": READER_RULE, "on": True,
             "request_deadline_seconds": limits.request_seconds,
+            "reply_deadline_seconds": limits.reply_seconds,
             "max_connections": limits.max_connections,
             "max_connections_per_address": limits.max_per_address,
             "proxies_left_out_of_per_address_count": len(limits.exempt),
             "cut": dict(_counts)}
 
 
-def _cut(kind: str, msg: str) -> None:
+def _cut(kind: str, msg: str, rule: str = RULE) -> None:
     _counts[kind] += 1
-    log.warning(msg, extra={"rule": RULE, "reason": kind, "count": _counts[kind]})
+    log.warning(msg, extra={"rule": rule, "reason": kind, "count": _counts[kind]})
 
 
 class GuardedH11Protocol(H11Protocol):
@@ -190,6 +271,11 @@ class GuardedH11Protocol(H11Protocol):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._deadline: Any = None
+        self._reply_deadline: Any = None
+        self._reply_waiting = 0  # unsent bytes when the reply clock started
+        self._reply_acked: int | None = None  # acknowledged bytes then
+        self._request_acked: int | None = None  # acknowledged bytes when the request clock started
+        self._request_waiting = 0  # our + the kernel's unsent bytes then
         self._address_key: str | None = None
 
     # -- connection opens -----------------------------------------------------------------
@@ -218,6 +304,8 @@ class GuardedH11Protocol(H11Protocol):
     def _arm(self, limits: Limits | None = None) -> None:
         self._disarm()
         seconds = (limits or active() or Limits()).request_seconds
+        self._request_acked = acked(self.transport)
+        self._request_waiting = self._unsent() + kernel_waiting(self.transport)
         self._deadline = self.loop.call_later(seconds, self._too_slow)
 
     def _disarm(self) -> None:
@@ -235,6 +323,8 @@ class GuardedH11Protocol(H11Protocol):
 
     def on_response_complete(self) -> None:
         super().on_response_complete()
+        if self._unsent():
+            self._arm_reply()
         if self.transport.is_closing():
             self._disarm()
         elif not self._client_finished():
@@ -245,6 +335,14 @@ class GuardedH11Protocol(H11Protocol):
         self._deadline = None
         if self.transport.is_closing() or self._client_finished():
             return
+        if self._unsent() or kernel_waiting(self.transport):
+            # Still taking the last reply: no 408 behind it while it keeps taking steps
+            # (slow-reader-v1). A client that took nothing is cut as before.
+            left = self._unsent() + kernel_waiting(self.transport)
+            if took_step(self._request_waiting, self._request_acked, acked(self.transport),
+                         left):
+                self._arm()
+                return
         _cut("too_slow", "connection closed: a whole request didn't arrive in time")
         if (self.cycle is None or self.cycle.response_complete
                 or not self.cycle.response_started):
@@ -252,6 +350,56 @@ class GuardedH11Protocol(H11Protocol):
             self.transport.write(_TOO_SLOW)
         self.transport.close()
 
+    # -- the reply deadline (slow-reader-v1) ---------------------------------------------
+    def _unsent(self) -> int:
+        try:
+            return int(self.transport.get_write_buffer_size())
+        except (AttributeError, RuntimeError):
+            return 0
+
+    def _arm_reply(self) -> None:
+        """Start the reply clock unless it is already running (a backlog never gets a fresh
+        clock just because more was written to it)."""
+        if self._reply_deadline is None:
+            self._reply_waiting = self._unsent()
+            self._reply_acked = acked(self.transport)
+            seconds = (active() or Limits()).reply_seconds
+            self._reply_deadline = self.loop.call_later(seconds, self._reply_too_slow)
+
+    def _disarm_reply(self) -> None:
+        if self._reply_deadline is not None:
+            self._reply_deadline.cancel()
+            self._reply_deadline = None
+
+    def _reply_finished(self) -> bool:
+        return self.cycle is None or self.cycle.response_complete
+
+    def pause_writing(self) -> None:
+        # The transport's buffer passed its high mark (64 KiB): the client isn't keeping up.
+        super().pause_writing()
+        self._arm_reply()
+
+    def resume_writing(self) -> None:
+        # Back under the low mark (16 KiB): the client took the backlog in time.
+        super().resume_writing()
+        self._disarm_reply()
+        if self._unsent() and self._reply_finished():
+            self._arm_reply()  # the last bytes of a finished reply get a clock of their own
+
+    def _reply_too_slow(self) -> None:
+        self._reply_deadline = None
+        left = self._unsent()
+        if left == 0:
+            return
+        if took_step(self._reply_waiting, self._reply_acked, acked(self.transport), left):
+            self._arm_reply()  # took its step in time: a new clock for what is left
+            return
+        _cut("reply_not_taken", "connection dropped: the client didn't take its reply in time",
+             READER_RULE)
+        # abort, not close: close() waits for the buffer to empty, which is the problem.
+        self.transport.abort()
+
     def connection_lost(self, exc: Exception | None) -> None:
         self._disarm()
+        self._disarm_reply()
         super().connection_lost(exc)
