@@ -2140,6 +2140,57 @@ lower-cased, query names not decoded, blank values dropped, query or headers not
 `X-Forwarded-For` treated as single, a strange name shown raw, 422 instead of 400): **9 of 9
 caught**. Not checked: a reverse proxy in front of uvicorn (none set up yet).
 
+## A body whose length is given two ways, refused (0.5.256, `one-frame-v1`)
+
+Code audit, hundred-and-forty-ninth pass: the same question as the last two passes, **do two
+readers of the same bytes see the same request?**, asked of a request's *edges*: where its body
+ends and the next request on the same connection begins. HTTP/1.1 gives a body's length in one
+of two ways, `Content-Length: 43` or `Transfer-Encoding: chunked` (pieces, each with its own
+length, then a zero-length piece). A request carrying both is the classic "request smuggling"
+shape: a proxy in front that trusts `Content-Length` and a server behind it that trusts
+`Transfer-Encoding` cut the same bytes into different requests, so bytes the proxy passed on as
+body turn into a second request the proxy never checked.
+
+**Found (0.5.255), with a real uvicorn server and raw sockets:**
+
+    h11 parser:       Content-Length: 4 + Transfer-Encoding: chunked   -> 200, read as chunked,
+                      connection kept open; a request pipelined after it was answered too
+    httptools parser: Transfer-Encoding: gzip, chunked                  -> 200, read as plain JSON
+                      (never unzipped)
+
+httptools already refused both headers together, and both parsers already refused
+`Transfer-Encoding` twice, `chunked, chunked`, `identity`, a list in `Content-Length` with two
+different numbers, and a space before the colon. uvicorn uses httptools when it is installed
+(`uvicorn[standard]`, as in `requirements.txt`) and h11 otherwise, so which parser a coordinator
+got depended on the machine.
+
+**Fixed:** `app/body_framing.py` (standard library only) names the problem, and the request
+middleware in `app/main.py` checks it **first**, before the browser guard, the rate limiter, any
+route, token check or ledger write. It answers `400 ambiguous request: both Content-Length and
+Transfer-Encoding are set; send only one of them` with `Connection: close`, so uvicorn closes the
+connection and nothing after the refused request is read as a request. Also refused: any
+`Transfer-Encoding` but plain `chunked` (in any case, spaces around it allowed), the header
+twice, and `Transfer-Encoding` on HTTP/1.0 (RFC 9112 section 6.1 calls that framing faulty). A
+strange value is shown cut and in printable ASCII. `/health` is not exempt. A refusal uses no
+rate-limit bucket and is never counted as a failed login, like the browser guard's (the closed
+connection means each try costs a new one). The worker and the operator tools always send a
+`Content-Length`, so nothing changes for them; a plain `chunked` body still works.
+
+**Tests:** `tests/test_body_framing.py`, 31 tests (both headers in any case and order, nine
+codings that aren't plain `chunked`, plain `chunked` with spaces and capitals, the header twice,
+HTTP/1.0, one length or none passing, a strange value shown safely; through the app: nothing
+queued and the connection closed, refused before the rate limiter and the token check, `/health`
+not exempt, honest requests still working; a real uvicorn server with h11 and with httptools:
+the smuggling shape answered once with 400 and the pipelined job request never read,
+`gzip, chunked` refused, plain `chunked` and `Content-Length` requests still answered). 19 fail
+on 0.5.255, among them the h11 smuggling test and the httptools `gzip` test. Ten deliberate
+breaks (guard off, connection kept open, the both-headers rule dropped, names not lower-cased,
+any value containing `chunked` accepted, spaces not trimmed, the HTTP/1.0 rule dropped, a
+strange value shown raw, the repeat rule dropped, the check moved behind the rate limiter):
+**10 of 10 caught**. Not checked: a real reverse proxy in front of uvicorn (none set up yet;
+the fix makes the coordinator refuse the shape whatever is in front), HTTP/2 (uvicorn doesn't
+speak it).
+
 ## Tests
 
     cd prototype

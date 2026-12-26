@@ -18,7 +18,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
-from . import (audit_policy, browser_guard, client_address, code_files, coordinator_lock,
+from . import (audit_policy, body_framing, browser_guard, client_address, code_files, coordinator_lock,
                input_limits, key_lock, key_rotation, model_registry, observability, owners, points, public_counts,
                rate_limit, review, rewards, schemas, secret_file, storage, tasks, vouches,
                workers)
@@ -323,6 +323,21 @@ def create_app(settings: Settings | None = None,
         fields = {"request_id": request_id, "method": request.method,
                   "path": request.url.path}
         started = time.perf_counter()
+        # `one-frame-v1`: a body whose length is given two ways (Content-Length and
+        # Transfer-Encoding, or a coding we don't apply) is refused first, before it is
+        # counted or any token is looked at, and the connection is closed, so bytes a proxy
+        # in front passed on as body can never be read here as a second request.
+        framing = body_framing.problem(request.scope)
+        if framing is not None:
+            log.warning("ambiguous body framing refused", extra={"rule": body_framing.RULE})
+            response = JSONResponse(status_code=400,
+                                    content={"detail": f"ambiguous request: {framing}"},
+                                    headers={"Connection": "close"})
+            response.headers["X-Request-ID"] = request_id
+            access_log.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
         # `browser-guard-v1`: a request from a web page (address trick or another site) is
         # refused before it is counted, so a page can't use up or lock out this address.
         refused = browser_guard.check(request.headers, request.url.path, settings.allowed_hosts)
