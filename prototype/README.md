@@ -3000,8 +3000,63 @@ refused, the check moved after the browser guard, no reason given): **10 of 10 c
 
 Honest limits: a proxy in front that unzips a body itself and strips the header before passing
 it on is outside what the coordinator can see (it then gets plain JSON, which is fine). Other
-body-describing request headers (`Content-Range`, `Content-MD5`, `Digest`) are still ignored, as
-before; a later pass can ask the same question of them.
+body-describing request headers (`Content-Range`, `Content-MD5`, `Digest`) were still ignored;
+the next pass (0.5.271, `whole-body-v1`, below) refuses them.
+
+## A request body sent whole, with no checksum we would ignore (0.5.271, `whole-body-v1`)
+
+Code audit, hundred-and-sixty-fourth pass. `plain-coding-v1` named the request headers that
+describe a body and that the coordinator still ignored. This pass asks the same question of them.
+
+Shown on 0.5.270 (FastAPI 0.163.1; `POST /v1/jobs` with a valid submitter token,
+`Content-Type: application/json` and the same plain JSON body each time):
+
+    extra header                                      result on 0.5.270
+    Content-Range: bytes 0-43/100                     200, job queued
+    Content-Range: bytes 10-53/*                      200, job queued
+    Content-MD5: <checksum of a different body>       200, job queued
+    Digest: SHA-256=<checksum of a different body>    200, job queued
+    Content-Digest: sha-256=:<different body>:        200, job queued
+    Repr-Digest: sha-256=:<different body>:           200, job queued
+    Content-Digest: x (not a checksum at all)         200, job queued
+
+`Content-Range` on a request says "this body is only bytes 0-43 of a 100-byte whole". The
+coordinator took the part as the whole request; RFC 9110 14.5 says a server sent a partial body
+it doesn't support must answer 400. The checksum headers say "check the body against this
+fingerprint"; the coordinator never checked, so a body changed on the way was taken as if it
+matched. A reader in front that joins parts or checks sums would see a different request, or
+refuse one the coordinator took: two readers, two answers, the same family as the last passes.
+
+Fixed (`whole-body-v1`, new `app/whole_body.py`, standard library only). Right after
+`plain-coding-v1`, before the browser guard, the rate limiter, any route or token check, a
+request that carries `Content-Range`, `Content-MD5`, `Digest`, `Content-Digest` or `Repr-Digest`
+(any value, even a correct checksum, with or without a body, any case) gets
+`400 ambiguous request: ...` with `Connection: close`. The body is never read, no rate-limit
+bucket is used, it never counts as a failed login, and the line is logged. Left alone on
+purpose: `Want-Content-Digest` and `Want-Repr-Digest` (they ask for a checksum on the *reply*,
+which a server may ignore) and `Range` (asks for part of a reply; the coordinator always sends
+all of it). `python -m app.whole_body` prints the refused headers, with no server.
+
+Honest use is unchanged: httpx and requests (the worker, the operator tools, `submit`,
+`challenge_pool`, the rehearsal), the test client and the docs' curl lines never send these
+headers; two tests keep it that way.
+
+Tests: 79 in `tests/test_whole_body.py` (no such header is fine; the seven findings and eight
+other values refused with the right reason; with or without a body; names in any case; the
+refused list; `Want-*`, `Range` and look-alike names left alone; short plain reasons; through the
+app: each finding queues nothing, honest JSON and `json=` still work, asking about the reply is
+still fine, a GET is refused too, the operator pause is guarded, refused before the rate limiter,
+the token check and the browser guard, `plain-coding-v1`'s 415 comes first for a coded body,
+logged; our clients and docs; a real uvicorn server with both parsers: the seven findings,
+nothing read after a refusal on a kept-open connection, honest JSON still taken; the reference
+command), plus one line in `tests/test_no_store.py`. **29 fail on 0.5.270** with the new file present but not wired in.
+Eleven deliberate breaks (connection kept open, 415 instead of 400, only `Content-Range`, only the
+checksums, the name's case, an empty value allowed, only bodies checked, `Want-Content-Digest`
+refused too, no reason given, the wrong reason for `Digest`, not wired in): **11 of 11 caught**.
+
+Honest limits: the coordinator still doesn't *verify* checksums; it refuses them, because a
+check it doesn't do is worse than none a sender can rely on. A proxy in front that strips these
+headers before passing the request on is outside what the coordinator can see.
 
 ## Tests
 

@@ -24,7 +24,7 @@ from . import (audit_policy, body_framing, browser_guard, client_address, code_f
                public_counts,
                rate_limit, reply_headers, review, rewards, schemas, secret_file, slow_client, storage,
                tasks, vouches,
-               workers)
+               whole_body, workers)
 from .ledger import (MAX_JOB_EVENTS, MAX_PAGE, PAUSE_VERSION, PUBLIC_EVENTS_RULE,
                      MAX_PINS, RELEASE_OVERDUE_SECONDS, SIBLING_SHARE_RULE, SIBLING_SPOT_NOTE,
                      STALE_MODEL_RULE, TEST_POINTS_RULE, WITHDRAWN_EVENTS, TEST_SPREAD_RULE, TEST_WINDOW_RULE,
@@ -476,6 +476,22 @@ def create_app(settings: Settings | None = None,
                                     content={"detail": f"unsupported media type: {coded}"},
                                     headers={"Connection": "close",
                                              "Accept-Encoding": plain_coding.ACCEPTED})
+            response.headers["X-Request-ID"] = request_id
+            access_log.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `whole-body-v1`: a request that says its body is only part of something bigger
+        # (`Content-Range`) or carries a body checksum the coordinator never checks
+        # (`Content-MD5`, `Digest`, `Content-Digest`, `Repr-Digest`) is refused next, with the
+        # connection closed and the body unread: a reader in front may join the parts or
+        # check the sum, the coordinator would take the body as whole and unchanged.
+        unwhole = whole_body.problem(request.scope)
+        if unwhole is not None:
+            log.warning("partial or checksummed body refused", extra={"rule": whole_body.RULE})
+            response = JSONResponse(status_code=400,
+                                    content={"detail": f"ambiguous request: {unwhole}"},
+                                    headers={"Connection": "close"})
             response.headers["X-Request-ID"] = request_id
             access_log.info("request", extra=fields | {
                 "status": response.status_code,
