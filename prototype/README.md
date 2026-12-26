@@ -2420,6 +2420,75 @@ type allowed, duplicates answered here, the length header's name case, the `;` o
 allowed after, the refusal not logged): **12 of 12 caught**. Not checked: a real reverse proxy or
 filter in front of uvicorn (none set up yet).
 
+## A query string written one plain way (0.5.261, `plain-query-v1`)
+
+Code audit, hundred-and-fifty-fourth pass. The last eight passes asked "do two readers of the same
+request see the same request?" of the body, headers named twice, where the body ends, the path,
+what comes after the body, the rest of the head and `Content-Type`. This one asks it of the query
+string, the part after `?` that carries `sign`, `until`, `limit`, `worker_id` and `pins`.
+
+Shown on 0.5.260 (FastAPI 0.163.1, Pydantic 2.14.3; `GET /v1/rewards/report` with the operator
+token; the test client and a real uvicorn server with both parsers):
+
+    query                                 result on 0.5.260
+    until=10&sign=1                       200, report SIGNED
+    until=10&sign=on / yes / YES / y / t  200, report SIGNED
+    until=10&sign=True / TRUE / On        200, report SIGNED
+    until=10&si%67n=true                  200, report SIGNED (%67 is g)
+    until=10&sign=%74rue                  200, report SIGNED (%74 is t)
+    until=1_0&sign=true                   200, period ending at 10 SIGNED
+    until=010 / +10 / %2B10 / 10.0        200, period ending at 10 SIGNED
+    until=%2010 / 10%20 (a space)         200, period ending at 10 SIGNED
+
+Pydantic reads all of those switches as true and all of those numbers as 10, and the framework
+decodes `%` escapes in names and values. A rule in front written as "never pass `sign=true` from
+outside", a log search for signed reports, or a reader that parses `1_0` as 1 or `010` as 8 sees a
+different request from the one the coordinator signed. The same on `/v1/ledger?limit=5.0`,
+`limit=%35`, `order=newes%74` and `/v1/operator/review?needs_person_only=on`, and on
+`/v1/jobs/next?worker_id=wk%2Da` (served as rig `wk-a`).
+
+Fixed (`plain-query-v1`, new `app/plain_query.py`, standard library only). Right after
+`plain-path-v1`, before `plain-type-v1`, the browser guard, the rate limiter, any route or token
+check, a query that isn't written the one plain way is refused: `400 ambiguous request: ...` for a
+shape or character that could be read two ways, `422 invalid query: ...` for a number or switch
+not written plainly (the code FastAPI already gave `limit=lots`). The reason never repeats a value
+from the query, as `ledger-pages-v1` never did:
+
+* pieces split by `&` only, none empty, each exactly one `name=value`;
+* names of lowercase letters and `_` only (no `%`, no `+`);
+* values of letters, digits and `-._~:,` only; `,` and `:` may also come as `%2C` and `%3A` (any
+  case), because httpx writes them that way in `pins` and `after`. No other `%` escape, no `+`
+  (a space to the framework, a plus to other readers), no `;`, nothing outside ASCII;
+* `since`, `until` and `limit` in plain decimal (`0`, or digits with no leading zero);
+* `sign` and `needs_person_only` exactly `true` or `false`.
+
+A name the coordinator doesn't read is held to the character rules and otherwise ignored, as
+before. A name written twice is left to `one-value-v1`, which says so more clearly. `/health` is
+not exempt; a refusal uses no rate-limit bucket and never counts as a failed login; the line is
+logged without the query. A test reads every route and fails if a number or switch is added to the
+query without being listed in the rule.
+
+Honest use is unchanged: the worker's `worker_id` and `pins`, the rehearsal's and operator tools'
+`params=` (httpx writes `true` for True and escapes `,` and `:`), and every query in the docs
+(`?sign=true`, `?limit=1&order=newest`, `?needs_person_only=true`) are already plain.
+
+Tests: 249 in `tests/test_plain_query.py` (19 plain queries pass and 73 other spellings are
+refused, each with a short printable reason that says what to send and never repeats a value;
+numbers and switches get 422, the rest 400; the route list matches the
+rule's lists; through the app: each finding signs nothing and records no signed period, the ledger
+and review findings are refused, `true` and `false` still work, httpx `params=` and the worker's way
+of asking still lease, a rig named another way leases nothing, a name written twice still gets
+`one-value-v1`'s reason, refused before the rate limiter, the token check and the browser guard,
+`/health` guarded, logged without the query; a real uvicorn server with both parsers: all 19
+findings refused, the plain way still signs). **71 fail on 0.5.260**, among them every finding in
+the table above on both parsers. Two older tests changed wording only: `test_ledger_pages.py`'s
+bad-page test and `test_rig_fit.py`'s bad-pins test now also accept the earlier 400 for a space,
+`;`, line feed or non-ASCII letter (still refused, still never echoed). Twelve deliberate breaks
+(any `%` escape allowed, `sign=1` allowed, a leading zero allowed, escapes in names, empty pieces,
+`+`, `;`, two `=` in a piece, switches in any case, the whole query lowercased, 400 for
+everything, a value repeated in the reason): **12 of 12 caught**. Not checked: a real reverse
+proxy or filter in front of uvicorn (none set up yet).
+
 ## Tests
 
     cd prototype

@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
 from . import (audit_policy, body_framing, browser_guard, client_address, code_files, coordinator_lock,
-               input_limits, key_lock, key_rotation, length_only, model_registry, observability, owners, plain_head, plain_path, plain_type, points,
+               input_limits, key_lock, key_rotation, length_only, model_registry, observability, owners, plain_head, plain_path, plain_query, plain_type, points,
                public_counts,
                rate_limit, review, rewards, schemas, secret_file, storage, tasks, vouches,
                workers)
@@ -387,6 +387,21 @@ def create_app(settings: Settings | None = None,
             log.warning("ambiguous request path refused", extra={"rule": plain_path.RULE})
             response = JSONResponse(status_code=400,
                                     content={"detail": f"ambiguous request: {target}"})
+            response.headers["X-Request-ID"] = request_id
+            access_log.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `plain-query-v1`: a query string written any way but the one plain way (`sign=1` or
+        # `sign=on` for `sign=true`, `si%67n`, `until=1_0` or `+10` or `010`, `+`, `;`) is
+        # refused next, before it is counted or any token is looked at: the framework reads
+        # all of those as the plain spelling, a reader in front may not.
+        unplain = plain_query.problem(request.scope)
+        if unplain is not None:
+            status, why = unplain
+            log.warning("ambiguous query refused", extra={"rule": plain_query.RULE})
+            prefix = "ambiguous request" if status == 400 else "invalid query"
+            response = JSONResponse(status_code=status, content={"detail": f"{prefix}: {why}"})
             response.headers["X-Request-ID"] = request_id
             access_log.info("request", extra=fields | {
                 "status": response.status_code,
