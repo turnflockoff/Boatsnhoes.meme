@@ -3335,6 +3335,55 @@ command already warns it lacks `python -m app.serve`'s limits). The guard wraps 
 part of h11 (its receive buffer); the hash-pinned h11 0.16.0 is the one tested, and a test
 fails if a newer one changes it. A proxy in front has its own rules.
 
+## A log a stranger can't fill without end (0.5.278, `log-budget-v1`)
+
+Code audit, hundred-and-seventy-first pass. 0.5.275 made each log line short; this pass
+counts how many lines a stranger can make. Every request leaves an access line, and every
+early refusal a second line with the reason. The log goes to standard error, which you usually
+send to a file on the same disk as the ledger. Shown on 0.5.277 with the real
+`python -m app.serve`, raw sockets from one address, no token, 8 kept-alive connections for
+10 s:
+
+    requests sent                     replies   log written in 10 s
+    GET /health (never rate-limited)    5,200     1.1 MB
+    GET /v1/ledger/public              22,200     9.0 MB (most were 429, two lines each)
+    GET /nope                          19,000     7.5 MB (most were 429, two lines each)
+
+The rate limiter refused the flood, but each refusal still wrote about 400 bytes, and
+`/health` is never limited. About 0.9 MB a second from one machine on a two-core test box:
+some 3 GB an hour. A full disk then stops the ledger taking results too.
+
+Fixed (`log-budget-v1`, new `app/log_budget.py`, standard library only): each request's lines
+come out of two budgets that refill at a steady rate, one per client
+(`LOG_LINES_PER_CLIENT_PER_MINUTE`, default 480, twice the default rate limit; 0 = off) and one
+for all clients together (`LOG_LINES_PER_MINUTE`, default 6,000, at least the per-client
+number). A client is grouped the way the rate limiter groups it (one IPv6 /64 is one client).
+A client already over its own budget uses none of the shared one, so one noisy machine can't
+push everyone else's lines out. A request with no budget left is answered exactly as before
+(same status, headers and rate limiting); only its lines are left out. At most once a minute a
+`log lines skipped` warning says how many requests weren't logged and from how many clients;
+operator health shows the totals under `log_budget` and warns. A 5xx reply or an exception is
+always logged.
+
+Same probe after: the three floods wrote 122 KB, 33 KB and 32 KB (from 17.7 MB in all), every
+request still got its reply, and one `log lines skipped` warning counted the 61,574 requests
+left out.
+
+Tests: 22 in `tests/test_log_budget.py` (the budgets on their own: refill, one noisy client
+vs. the rest, many clients vs. the shared budget, off, one summary a minute, a bounded client
+table, the settings; through the app: honest traffic all logged, a `/health` flood, a
+rate-limited flood keeping its 429s and `Retry-After`, early refusals keeping their 501 and
+414, a 503 and an exception always logged; a real server with two source addresses; the real
+command end to end). 9 fail on 0.5.277; 7 of 7 deliberate breaks caught.
+
+Honest limits: lines the routes write themselves (`job created`, `worker enrolled`, a wrong
+token) need a credential or are capped by the lock-out, so they aren't counted. With many
+addresses at once, honest clients' lines can be left out too once the shared budget is empty
+(the warning says so; their requests are unaffected). The summary line is written with the next
+request after a minute, not on a timer. This limits how fast the log grows, not how big it
+gets over months: rotate or cap the log file all the same (`logrotate`, or journald's
+`SystemMaxUse`). A proxy in front keeps its own logs.
+
 ## Tests
 
     cd prototype

@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
 from . import (audit_policy, body_framing, browser_guard, client_address, code_files, coordinator_lock,
-               expect_auth, expect_close, head_size, head_too, input_limits, key_lock, key_rotation, length_only, model_registry, no_framework_pages, no_get_body, no_upgrade, observability, owners, plain_coding, plain_head, plain_path, plain_query, plain_type, points,
+               expect_auth, expect_close, head_size, head_too, input_limits, key_lock, key_rotation, length_only, log_budget, model_registry, no_framework_pages, no_get_body, no_upgrade, observability, owners, plain_coding, plain_head, plain_path, plain_query, plain_type, points,
                public_counts,
                rate_limit, reply_headers, request_line, review, rewards, schemas, secret_file, slow_client, storage,
                tasks, vouches,
@@ -284,6 +284,12 @@ def create_app(settings: Settings | None = None,
     app.state.limiter = limiter
     browser_refusals = browser_guard.Refusals()
     app.state.browser_refusals = browser_refusals
+    # `log-budget-v1` (app/log_budget.py): request log lines per client and in all, so a
+    # flood (refused or not, `/health` included) can't fill the disk through the log.
+    line_budget = log_budget.LogBudget(settings.log_lines_per_client_per_minute,
+                                       settings.log_lines_per_minute, limiter_clock,
+                                       max_clients=settings.rate_limit_max_clients)
+    app.state.line_budget = line_budget
     # `input-limits-v1` (app/input_limits.py): body size and nesting limits. Added before the
     # request logger below, so it runs inside it: refused bodies are still logged and counted.
     app.add_middleware(input_limits.BodyLimit, max_bytes=settings.max_body_bytes)
@@ -352,14 +358,27 @@ def create_app(settings: Settings | None = None,
         # (100 lines, 8,192 bytes) is refused first of all, before any other guard reads the
         # header list, with the connection closed: 431, whichever reader took it in.
         oversize = head_size.problem(request.scope)
+        # `log-budget-v1`: this request's log lines are paid for out of its client's budget
+        # and the shared one; with none left it is answered as usual but not logged (a 5xx
+        # or an exception always is). A head too large is counted under the address that
+        # connected, so its thousands of header lines are never walked for X-Forwarded-For.
+        budget_key = (limiter.key(request.client.host if request.client else "unknown")
+                      if oversize is not None else limiter.key(client_of(request)))
+        if line_budget.allow(budget_key):
+            req_log, req_access = log, access_log
+        else:
+            req_log = req_access = log_budget.SILENT
+        skipped = line_budget.summary_due()
+        if skipped is not None:
+            log.warning("log lines skipped", extra=skipped | {"rule": log_budget.RULE})
         if oversize is not None:
-            log.warning("request head too large", extra={"rule": head_size.RULE})
+            req_log.warning("request head too large", extra={"rule": head_size.RULE})
             response = JSONResponse(status_code=431,
                                     content={"detail": f"request header fields too large: "
                                                        f"{oversize[1]}"},
                                     headers={"Connection": "close"})
             response.headers["X-Request-ID"] = request_id
-            access_log.info("request", extra=fields | {
+            req_access.info("request", extra=fields | {
                 "status": response.status_code,
                 "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
             return response
@@ -369,12 +388,12 @@ def create_app(settings: Settings | None = None,
         # in front passed on as body can never be read here as a second request.
         framing = body_framing.problem(request.scope)
         if framing is not None:
-            log.warning("ambiguous body framing refused", extra={"rule": body_framing.RULE})
+            req_log.warning("ambiguous body framing refused", extra={"rule": body_framing.RULE})
             response = JSONResponse(status_code=400,
                                     content={"detail": f"ambiguous request: {framing}"},
                                     headers={"Connection": "close"})
             response.headers["X-Request-ID"] = request_id
-            access_log.info("request", extra=fields | {
+            req_access.info("request", extra=fields | {
                 "status": response.status_code,
                 "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
             return response
@@ -385,12 +404,12 @@ def create_app(settings: Settings | None = None,
         # the connection is closed, before it is counted or any token is looked at.
         unframed = length_only.problem(request.scope)
         if unframed is not None:
-            log.warning("chunked body refused", extra={"rule": length_only.RULE})
+            req_log.warning("chunked body refused", extra={"rule": length_only.RULE})
             response = JSONResponse(status_code=411,
                                     content={"detail": f"length required: {unframed}"},
                                     headers={"Connection": "close"})
             response.headers["X-Request-ID"] = request_id
-            access_log.info("request", extra=fields | {
+            req_access.info("request", extra=fields | {
                 "status": response.status_code,
                 "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
             return response
@@ -401,13 +420,13 @@ def create_app(settings: Settings | None = None,
         head = plain_head.problem(request.scope)
         if head is not None:
             status, why = head
-            log.warning("ambiguous request head refused", extra={"rule": plain_head.RULE})
+            req_log.warning("ambiguous request head refused", extra={"rule": plain_head.RULE})
             prefix = "http version not supported" if status == 505 else "ambiguous request"
             response = JSONResponse(status_code=status,
                                     content={"detail": f"{prefix}: {why}"},
                                     headers={"Connection": "close"})
             response.headers["X-Request-ID"] = request_id
-            access_log.info("request", extra=fields | {
+            req_access.info("request", extra=fields | {
                 "status": response.status_code,
                 "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
             return response
@@ -418,14 +437,14 @@ def create_app(settings: Settings | None = None,
         line = request_line.problem(request.scope)
         if line is not None:
             status, why = line
-            log.warning("request line refused", extra={"rule": request_line.RULE,
+            req_log.warning("request line refused", extra={"rule": request_line.RULE,
                                                        "status": status})
             prefix = "not implemented" if status == 501 else "uri too long"
             response = JSONResponse(status_code=status,
                                     content={"detail": f"{prefix}: {why}"},
                                     headers={"Connection": "close"})
             response.headers["X-Request-ID"] = request_id
-            access_log.info("request", extra=fields | {
+            req_access.info("request", extra=fields | {
                 "status": response.status_code,
                 "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
             return response
@@ -435,12 +454,12 @@ def create_app(settings: Settings | None = None,
         # switched would pass on what follows unread while the coordinator reads it as HTTP.
         switch = no_upgrade.problem(request.scope)
         if switch is not None:
-            log.warning("protocol switch refused", extra={"rule": no_upgrade.RULE})
+            req_log.warning("protocol switch refused", extra={"rule": no_upgrade.RULE})
             response = JSONResponse(status_code=400,
                                     content={"detail": f"ambiguous request: {switch}"},
                                     headers={"Connection": "close"})
             response.headers["X-Request-ID"] = request_id
-            access_log.info("request", extra=fields | {
+            req_access.info("request", extra=fields | {
                 "status": response.status_code,
                 "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
             return response
@@ -450,12 +469,12 @@ def create_app(settings: Settings | None = None,
         # would read the start of the next request as this one's body (RFC 9110 9.3.1).
         bodiless = no_get_body.problem(request.scope)
         if bodiless is not None:
-            log.warning("body on a bodiless request refused", extra={"rule": no_get_body.RULE})
+            req_log.warning("body on a bodiless request refused", extra={"rule": no_get_body.RULE})
             response = JSONResponse(status_code=400,
                                     content={"detail": f"ambiguous request: {bodiless}"},
                                     headers={"Connection": "close"})
             response.headers["X-Request-ID"] = request_id
-            access_log.info("request", extra=fields | {
+            req_access.info("request", extra=fields | {
                 "status": response.status_code,
                 "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
             return response
@@ -464,11 +483,11 @@ def create_app(settings: Settings | None = None,
         # before it is counted or any token is looked at.
         target = plain_path.problem(request.scope)
         if target is not None:
-            log.warning("ambiguous request path refused", extra={"rule": plain_path.RULE})
+            req_log.warning("ambiguous request path refused", extra={"rule": plain_path.RULE})
             response = JSONResponse(status_code=400,
                                     content={"detail": f"ambiguous request: {target}"})
             response.headers["X-Request-ID"] = request_id
-            access_log.info("request", extra=fields | {
+            req_access.info("request", extra=fields | {
                 "status": response.status_code,
                 "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
             return response
@@ -479,11 +498,11 @@ def create_app(settings: Settings | None = None,
         unplain = plain_query.problem(request.scope)
         if unplain is not None:
             status, why = unplain
-            log.warning("ambiguous query refused", extra={"rule": plain_query.RULE})
+            req_log.warning("ambiguous query refused", extra={"rule": plain_query.RULE})
             prefix = "ambiguous request" if status == 400 else "invalid query"
             response = JSONResponse(status_code=status, content={"detail": f"{prefix}: {why}"})
             response.headers["X-Request-ID"] = request_id
-            access_log.info("request", extra=fields | {
+            req_access.info("request", extra=fields | {
                 "status": response.status_code,
                 "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
             return response
@@ -493,12 +512,12 @@ def create_app(settings: Settings | None = None,
         # looked at: the coordinator reads every body as UTF-8 JSON, a reader in front may not.
         mistyped = plain_type.problem(request.scope)
         if mistyped is not None:
-            log.warning("body type refused", extra={"rule": plain_type.RULE})
+            req_log.warning("body type refused", extra={"rule": plain_type.RULE})
             response = JSONResponse(status_code=415,
                                     content={"detail": f"unsupported media type: {mistyped}"},
                                     headers={"Connection": "close"})
             response.headers["X-Request-ID"] = request_id
-            access_log.info("request", extra=fields | {
+            req_access.info("request", extra=fields | {
                 "status": response.status_code,
                 "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
             return response
@@ -507,13 +526,13 @@ def create_app(settings: Settings | None = None,
         # and the body unread: the coordinator never unpacks a body, a reader in front may.
         coded = plain_coding.problem(request.scope)
         if coded is not None:
-            log.warning("body coding refused", extra={"rule": plain_coding.RULE})
+            req_log.warning("body coding refused", extra={"rule": plain_coding.RULE})
             response = JSONResponse(status_code=415,
                                     content={"detail": f"unsupported media type: {coded}"},
                                     headers={"Connection": "close",
                                              "Accept-Encoding": plain_coding.ACCEPTED})
             response.headers["X-Request-ID"] = request_id
-            access_log.info("request", extra=fields | {
+            req_access.info("request", extra=fields | {
                 "status": response.status_code,
                 "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
             return response
@@ -524,12 +543,12 @@ def create_app(settings: Settings | None = None,
         # check the sum, the coordinator would take the body as whole and unchanged.
         unwhole = whole_body.problem(request.scope)
         if unwhole is not None:
-            log.warning("partial or checksummed body refused", extra={"rule": whole_body.RULE})
+            req_log.warning("partial or checksummed body refused", extra={"rule": whole_body.RULE})
             response = JSONResponse(status_code=400,
                                     content={"detail": f"ambiguous request: {unwhole}"},
                                     headers={"Connection": "close"})
             response.headers["X-Request-ID"] = request_id
-            access_log.info("request", extra=fields | {
+            req_access.info("request", extra=fields | {
                 "status": response.status_code,
                 "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
             return response
@@ -538,12 +557,12 @@ def create_app(settings: Settings | None = None,
         refused = browser_guard.check(request.headers, request.url.path, settings.allowed_hosts)
         if refused:
             browser_refusals.record(refused)
-            log.warning("browser request refused", extra={
+            req_log.warning("browser request refused", extra={
                 "reason": refused, "rule": browser_guard.RULE,
                 "host": browser_guard.shown_host(request.headers)})
             response = browser_guard.refusal(refused)
             response.headers["X-Request-ID"] = request_id
-            access_log.info("request", extra=fields | {
+            req_access.info("request", extra=fields | {
                 "status": response.status_code,
                 "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
             return response
@@ -563,7 +582,7 @@ def create_app(settings: Settings | None = None,
             if blocked:
                 reason, retry_after = blocked
                 # The client's address is never logged, only a tag that groups its lines.
-                log.warning("request limited", extra={
+                req_log.warning("request limited", extra={
                     "reason": reason, "retry_after": retry_after,
                     "client_tag": limiter.tag(client_of(request))})
                 detail = LIMITED_DETAIL.get(reason, "too many requests; slow down")
@@ -586,8 +605,10 @@ def create_app(settings: Settings | None = None,
         duration_ms = round((time.perf_counter() - started) * 1000, 2)
         response.headers["X-Request-ID"] = request_id
         level = logging.WARNING if response.status_code >= 500 else logging.INFO
-        access_log.log(level, "request", extra=fields | {"status": response.status_code,
-                                                          "duration_ms": duration_ms})
+        # `log-budget-v1`: a fault in the coordinator (5xx) is always logged.
+        writer = access_log if response.status_code >= 500 else req_access
+        writer.log(level, "request", extra=fields | {"status": response.status_code,
+                                                     "duration_ms": duration_ms})
         return response
 
     def missing_credential_reply(kind: str) -> JSONResponse:
@@ -1026,6 +1047,7 @@ def create_app(settings: Settings | None = None,
         limits = limiter.snapshot() | {"proxies": resolver.snapshot()}
         warnings.extend(resolver.warnings())
         warnings.extend(browser_guard.warnings(browser_refusals))  # `browser-guard-v1`
+        warnings.extend(line_budget.warnings())  # `log-budget-v1`
         if limits["locked_out_clients"]:
             warnings.append(f"{len(limits['locked_out_clients'])} client address(es) locked out "
                             "after repeated wrong keys, tokens or enrollment codes: see "
@@ -1252,6 +1274,9 @@ def create_app(settings: Settings | None = None,
                                     else coordinator_lock.not_started()),
                 # `slow-client-v1`: connection limits (on with `python -m app.serve`).
                 "slow_clients": slow_client.snapshot(),
+                # `log-budget-v1`: requests answered but not logged, so a flood can't fill
+                # the disk through the log.
+                "log_budget": line_budget.snapshot(),
                 "signing_key_lock": (app.state.signing_key_lock.describe()
                                      if getattr(app.state, "signing_key_lock", None)
                                      else key_lock.not_started()),
