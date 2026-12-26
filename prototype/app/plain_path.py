@@ -32,7 +32,8 @@ client of ours ever needs anything else. Refused:
   * a `#` fragment (clients never send one; some parsers drop it, some keep it);
   * any other character outside the plain set (`;`, `\\`, spaces, non-ASCII, ...);
   * an empty name (`//`) or a `.` or `..` name (proxies merge or resolve these; uvicorn
-    doesn't). One trailing `/` is still allowed (the framework redirects it).
+    doesn't). One trailing `/` passes this check; since 0.5.264 the router answers it
+    404 instead of redirecting (`no-get-body-v1`).
 
 httptools drops the `http://host` part and the fragment before the app sees anything, so
 under httptools those two can't be caught here. The quick start therefore starts uvicorn
@@ -87,7 +88,7 @@ def problem(scope: dict[str, Any]) -> str | None:
         return None
     names = raw[1:].split(b"/")
     if len(names) > 1 and names[-1] == b"":
-        names = names[:-1]  # one trailing slash: the framework redirects it, nothing more
+        names = names[:-1]  # one trailing slash: the router answers 404 (no-get-body-v1)
     for name in names:
         if name in (b"", b".", b".."):
             return (f"the path {shown(raw)!r} has an empty, '.' or '..' segment; "

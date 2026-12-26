@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
 from . import (audit_policy, body_framing, browser_guard, client_address, code_files, coordinator_lock,
-               input_limits, key_lock, key_rotation, length_only, model_registry, observability, owners, plain_head, plain_path, plain_query, plain_type, points,
+               input_limits, key_lock, key_rotation, length_only, model_registry, no_get_body, observability, owners, plain_head, plain_path, plain_query, plain_type, points,
                public_counts,
                rate_limit, reply_headers, review, rewards, schemas, secret_file, storage, tasks, vouches,
                workers)
@@ -258,7 +258,11 @@ def create_app(settings: Settings | None = None,
             key_held.release()
             held.release()
 
-    app = FastAPI(title="Boats N Hoes Useful-Compute MVP", version="0.5.0", lifespan=lifespan)
+    # `no-get-body-v1`: no trailing-slash redirect. A 307 built from the request's Host (and
+    # X-Forwarded-Proto) was followed by `curl -L`, which sent the token again, over http
+    # behind an https proxy that sets no X-Forwarded-Proto. A trailing slash is a plain 404.
+    app = FastAPI(title="Boats N Hoes Useful-Compute MVP", version="0.5.0", lifespan=lifespan,
+                  redirect_slashes=False)
     app.state.ledger = ledger
     app.state.storage = disk
     app.state.settings = settings
@@ -373,6 +377,21 @@ def create_app(settings: Settings | None = None,
             prefix = "http version not supported" if status == 505 else "ambiguous request"
             response = JSONResponse(status_code=status,
                                     content={"detail": f"{prefix}: {why}"},
+                                    headers={"Connection": "close"})
+            response.headers["X-Request-ID"] = request_id
+            access_log.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `no-get-body-v1`: a GET (or any method but POST, PUT and PATCH) that declares a body
+        # is refused next, with the connection closed: a reader in front may take the request
+        # to end at its head and pass the body on as the next request, while the coordinator
+        # would read the start of the next request as this one's body (RFC 9110 9.3.1).
+        bodiless = no_get_body.problem(request.scope)
+        if bodiless is not None:
+            log.warning("body on a bodiless request refused", extra={"rule": no_get_body.RULE})
+            response = JSONResponse(status_code=400,
+                                    content={"detail": f"ambiguous request: {bodiless}"},
                                     headers={"Connection": "close"})
             response.headers["X-Request-ID"] = request_id
             access_log.info("request", extra=fields | {

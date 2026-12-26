@@ -2219,7 +2219,8 @@ ids come from those characters), so no client of ours ever needs anything else. 
 `one-frame-v1`, before the browser guard, the rate limiter, any route or token check, the
 coordinator now answers `400 ambiguous request: ...` to a target that isn't a path starting
 with `/`, any `%` escape, a `#` fragment, any other character outside that set, and an empty,
-`.` or `..` name (one trailing `/` is still fine). `/health` is not exempt; a refusal uses no
+`.` or `..` name (one trailing `/` passes this check; since 0.5.264 the router answers it 404
+instead of redirecting, see `no-get-body-v1`). `/health` is not exempt; a refusal uses no
 rate-limit bucket and never counts as a failed login; the line is still logged.
 
 httptools drops the `http://host` part and the fragment before the app sees anything, so under
@@ -2589,6 +2590,58 @@ not called at all, one header cut off): **12 of 12 caught**.
 Honest limit: a cache told to ignore what the server says (nginx `proxy_ignore_headers
 Cache-Control`, a CDN rule that caches everything for a fixed time) still can. Don't set one up
 in front of the coordinator.
+
+## A body only where it means something; no redirects (0.5.264, `no-get-body-v1`)
+
+Code audit, hundred-and-fifty-seventh pass. It asks what happens to the part of a request the
+coordinator answers *without reading*: the body of a request refused early (bad path or query,
+the browser guard, the rate limiter, an unknown route) or sent to a route that takes none (every
+GET). Shown on 0.5.263 with a real uvicorn server, both parsers, raw bytes on one connection,
+each body being a whole second `POST /v1/jobs` with a valid submitter token:
+
+    request (body = a hidden second request)       answer on 0.5.263
+    POST /nope, POST /health, POST /v1/jobs?a=%20,  one reply (404, 405, 400, 403, 422);
+      POST /v1/jobs with a foreign Origin             body thrown away, no job queued
+    GET /health, GET /v1/ledger with a body         200, body ignored
+    POST /v1/jobs/  (one trailing slash)            307 to http://<Host>/v1/jobs
+
+The first line is good news: the coordinator agrees with itself on where a request ends, and a
+body it never read is never run as a request. That is now a standing test. The other two lines
+were fixed:
+
+- **A GET with a body.** RFC 9110 9.3.1 says content in a GET "has no generally defined
+  semantics" and warns that it can be used for request smuggling. A reader in front that takes a
+  GET to end at its head passes the body on as the next request, while the coordinator, which
+  honours `Content-Length`, would read the start of the *next* request (maybe someone else's,
+  with their token) as this one's body. Now any method but POST, PUT and PATCH that declares a
+  body (a `Content-Length` other than 0, or any `Transfer-Encoding`) gets **400 ambiguous
+  request** with `Connection: close`, right after `plain-head-v1` and before the path check,
+  browser guard, rate limiter, routes and token checks. `Content-Length: 0` is still fine.
+- **The trailing-slash redirect.** The framework answered `/v1/jobs/` with a 307 whose address
+  it built from the request's `Host` (and, from 127.0.0.1, `X-Forwarded-Proto`). `curl -L`
+  followed it and **sent `X-Submitter-Token` again** (curl resends custom headers on every
+  redirect). Behind an https proxy that sets no `X-Forwarded-Proto`, the address was plain
+  `http://`. The app is now built with `redirect_slashes=False`: a trailing slash is a plain 404,
+  and no coordinator reply ever sends a client somewhere else. `plain-path-v1` still lets one
+  trailing `/` through to the router, which now answers 404.
+
+Honest use is unchanged: the worker, the operator tools and every command in the docs send GETs
+without a body and never use a trailing slash or `-L`.
+
+Tests: 48 in `tests/test_no_get_body.py`; **17 fail on 0.5.263** (the GET-with-body cases
+through the app and on the real server with both parsers, the connection closing before a second
+request is read, the ordering before the rate limiter and token check, every route with a
+trailing slash, and `curl -L` sending the token once). The other 31 are the rule on its own,
+honest use, and the standing tests above. Eight deliberate breaks (the rule switched off, GET
+allowed a body, `Content-Length: 0` refused, `Transfer-Encoding` not looked at, the method echoed
+raw, header names matched case-sensitively, redirects back on, no `Connection: close`): **8 of 8
+caught**.
+
+Honest limits: no real proxy that ignores a GET's `Content-Length` was tried (nginx, the one
+installed here, passes the body on correctly), so the risk is the RFC's and the shape is closed
+before anyone finds out the hard way. POST routes that read no body (`/v1/jobs/next`,
+`/v1/workers/{id}/revoke`) still take one and throw it away; every reader agrees on where a
+POST's body ends, so nothing there to fix.
 
 ## Tests
 
