@@ -271,7 +271,10 @@ def test_validation_errors_do_not_echo_what_was_sent(tmp_path: Path) -> None:
     errors = r.json()["detail"]
     assert {tuple(e["loc"]) for e in errors} >= {("body", "worker_id"),
                                                   ("body", "capabilities")}
-    assert all(set(e) == {"type", "loc", "msg"} for e in errors)
+    # `plain-fields-v1` (0.5.262) adds its rule name (and, for a plain unknown key, a hint);
+    # still never the value sent.
+    assert all({"type", "loc", "msg"} <= set(e) <= {"type", "loc", "msg", "rule", "hint"}
+               for e in errors)
     big = client.post("/v1/jobs", json={"payload": "a" * 100_000}, headers=OP)
     assert big.status_code == 422 and len(big.text) < 1000
 

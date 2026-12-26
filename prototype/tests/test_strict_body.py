@@ -200,7 +200,10 @@ def test_a_utf8_byte_order_mark_is_still_fine(tmp_path: Path) -> None:
 def test_the_same_key_in_two_objects_is_fine(tmp_path: Path) -> None:
     client = make(tmp_path)
     r = post(client, "/v1/jobs", b'{"payload":"x","a":{"k":1},"b":{"k":2}}', OP)
-    assert r.status_code == 200, r.text
+    # Not this rule's 400. Since 0.5.262 `plain-fields-v1` refuses the unknown keys `a` and
+    # `b` themselves (422); the same key in two different objects is still no problem here.
+    assert r.status_code == 422, r.text
+    assert {e["type"] for e in r.json()["detail"]} == {"extra_forbidden"}
 
 
 def test_broken_json_still_gets_the_frameworks_answer(tmp_path: Path) -> None:

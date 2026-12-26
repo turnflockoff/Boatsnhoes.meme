@@ -2489,6 +2489,59 @@ bad-page test and `test_rig_fit.py`'s bad-pins test now also accept the earlier 
 everything, a value repeated in the reason): **12 of 12 caught**. Not checked: a real reverse
 proxy or filter in front of uvicorn (none set up yet).
 
+## Request body fields read as written (0.5.262, `plain-fields-v1`)
+
+Code audit, hundred-and-fifty-fifth pass. The last nine passes asked "do two readers of the same
+request see the same request?" of the body's bytes, the query string, headers named twice, where
+the body ends, the path, trailers, the rest of the head, `Content-Type` and the query's spelling.
+This one asks it of the body's *fields*: the keys and values inside the JSON.
+
+Shown on 0.5.261 (FastAPI 0.163.1, Pydantic 2.14.3; the test client and a real uvicorn server
+with both parsers), each answered 200:
+
+    body                                               what the coordinator did
+    POST /v1/challenges  "target_wroker": "wk-a"       key dropped: hidden test for ANY rig
+    POST /v1/challenges  "blend_chek": true            key dropped: no blend check
+    POST /v1/challenges  "answer_model_sha25": "..."   key dropped: no model-file check
+    POST /v1/jobs        "reward_point": 500           key dropped: default points paid
+    POST /v1/jobs        "expected_result": "..."      key dropped: a test sent as normal work
+    POST /v1/jobs        "reward_points": "10" / "1_0" / " 10 " / 10.0     read as 10
+    POST /v1/jobs        "reward_points": true         read as 1 point
+    POST /v1/challenges  "blend_check": "yes" / "on" / 1   read as true; "off" as false
+    POST /v1/enrollments "practise": true              key dropped
+    POST /v1/workers/register "capabilites": [...]     key dropped: rig registered demo-only
+    POST /v1/jobs/{id}/submit "started_at": "1", "completed_at": 2.0   read as numbers
+    POST /v1/operator/pause "resume_at": ...           key dropped
+
+Pydantic's defaults ignore a key the model doesn't have and turn other JSON types into the one
+the field wants. So a reader in front that checks `typeof reward_points === "number"`, or treats
+"no `target_worker`" as first-come, saw a different request from the one the coordinator acted
+on, and an operator's typo silently did something else than what was typed.
+
+Fixed (`plain-fields-v1`). Every request body model now derives from `PlainBody` in
+`app/models.py` (`extra="forbid"`, `strict=True`): a key the route doesn't have, or a value of
+another JSON type (a string or `true` for a number, a number or string for `true`/`false`, a
+decimal for a whole number), is **422** and nothing is queued, registered, paused or accepted
+(a refused registration doesn't use up the code; a refused result leaves the job with the rig).
+The 422 keeps `input-limits-v1`'s rule of never repeating what was sent: an unknown key is named
+only when it is plain (lowercase ASCII letters, digits and `_`, at most 64), with
+`"hint": "did you mean target_worker?"` when it is close to a real field; any other key shows as
+`(not a plain field name)`. Each such problem carries `"rule": "plain-fields-v1"`; older 422s
+(ranges, patterns) are unchanged.
+
+Honest use is unchanged: the worker's registration and results, `challenge_pool issue`, `submit
+send` (which already refused unknown keys; a test keeps its field list equal to the coordinator's),
+the rehearsal and every curl body in the docs send only known keys with plain JSON types. A test
+reads every route and fails if a body model isn't a `PlainBody`, and another validates each
+documented curl body against its route.
+
+Tests: 87 in `tests/test_plain_fields.py`. **63 fail on 0.5.261**, among them the findings above
+through the app and on a real uvicorn server with both parsers. Thirteen deliberate breaks
+(unknown keys ignored, strict off, one model each left forgiving, uppercase keys called plain, the
+plain-key pattern without its end anchor, a non-plain key repeated, no hint, a hint for anything,
+no rule tag, the rule tag on every 422): **13 of 13 caught**. Not checked: a real reverse proxy or
+filter in front of uvicorn (none set up yet).
+
 ## Tests
 
     cd prototype

@@ -28,13 +28,19 @@ This module adds three small guards:
                       last query copy and the first header copy.
   json_depth          how deeply brackets nest outside strings, without parsing the JSON.
   validation_error    422 handler that sends back only type, location and message for each
-                      problem, never the value that was sent.
+                      problem, never the value that was sent. Since 0.5.262
+                      (`plain-fields-v1`, app/models.py) an unknown key is named only when
+                      it is plain (lowercase ASCII letters, digits, `_`, at most 64), with
+                      the field it is closest to as a `hint`; any other key is shown as
+                      `(not a plain field name)`, so a stranger's text never comes back.
 
 The middleware sits inside the request logger and rate limiter (see app/main.py), so
 refused requests are still logged (path and status only, never the body) and counted.
 """
 from __future__ import annotations
 
+import difflib
+import re
 from typing import Any, Awaitable, Callable
 
 from fastapi.exceptions import RequestValidationError
@@ -144,8 +150,42 @@ def _replay(body: bytes, pending: dict[str, Any] | None, receive: Receive) -> Re
     return replay
 
 
+# `plain-fields-v1`: a key name the 422 may repeat, and what it says instead of any other.
+PLAIN_KEY = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
+NOT_PLAIN_KEY = "(not a plain field name)"
+# Error types `plain-fields-v1` added (a key nobody reads, a value of another JSON type).
+PLAIN_FIELDS_ERRORS = {"extra_forbidden", "int_type", "bool_type", "string_type", "list_type"}
+
+
+def _body_fields() -> list[str]:
+    """Every field name any request body has, for the "did you mean" hint."""
+    from app import models  # here, not at the top: models is only needed on a 422
+    names: set[str] = set()
+    todo = list(models.PlainBody.__subclasses__())
+    while todo:
+        cls = todo.pop()
+        names.update(cls.model_fields)
+        todo.extend(cls.__subclasses__())
+    return sorted(names)
+
+
+def _problem(e: dict[str, Any]) -> dict[str, Any]:
+    loc = list(e.get("loc", ()))
+    out: dict[str, Any] = {"type": e.get("type"), "loc": loc, "msg": e.get("msg")}
+    if e.get("type") in PLAIN_FIELDS_ERRORS:
+        from app.models import PLAIN_FIELDS_RULE
+        out["rule"] = PLAIN_FIELDS_RULE
+    if e.get("type") == "extra_forbidden" and loc and isinstance(loc[-1], str):
+        if PLAIN_KEY.match(loc[-1]):
+            close = difflib.get_close_matches(loc[-1], _body_fields(), n=1, cutoff=0.75)
+            if close:
+                out["hint"] = f"did you mean {close[0]}?"
+        else:
+            loc[-1] = NOT_PLAIN_KEY
+    return out
+
+
 async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
     """422 with what was wrong and where, never what was sent."""
-    errors = [{"type": e.get("type"), "loc": list(e.get("loc", ())), "msg": e.get("msg")}
-              for e in exc.errors()]
+    errors = [_problem(e) for e in exc.errors()]
     return JSONResponse(status_code=422, content={"detail": errors})
