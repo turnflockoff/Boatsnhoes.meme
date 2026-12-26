@@ -349,7 +349,7 @@ Tested in software only. First pass of the "code audit" item: every API route wa
 - **The fuzz** (`tests/test_input_limits.py`): every API route, with valid operator, submitter and worker credentials, gets odd path segments, odd query values, 11 broken bodies and 19 hostile values in each field of a valid example (about 1,000 requests). A request may be refused, never crash (`5xx`) or show a stack trace. A new route or request type without an example makes the test fail, so it stays complete.
 - 38 new tests (1,063 in total). Each fix was switched off once on purpose (13 changes); all were caught, two only after a sharper test was added (see BUILD-LOG 0.5.52).
 
-**Limits:** this checks crashes and resource use from single requests, not slow-sending clients (that's the web server's job: run uvicorn with `--timeout-keep-alive` and behind a proxy with its own limits) and not a flood from many addresses (threat model #17). A fuzz finds what it tries; it is not a full audit.
+**Limits:** this checks crashes and resource use from single requests, not slow-sending clients (since 0.5.265 `python -m app.serve` cuts those off, see `slow-client-v1`) and not a flood from many addresses (threat model #17). A fuzz finds what it tries; it is not a full audit.
 
 ## Implemented: worker-side guards against a hostile coordinator (0.5.53, `worker-input-v1`)
 
@@ -1031,9 +1031,9 @@ Terminal 1, the coordinator (from the repository folder):
     install -m 600 .env.example .env   # a copy only you can read (env-file-v1)
     echo "OPERATOR_TOKEN=$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" >> .env
     python -m app.signing   # creates the signing key; note the public_key line it prints
-    uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers --http h11
+    python -m app.serve --host 127.0.0.1 --port 8000
 
-`--http h11` picks uvicorn's h11 request reader: the other one (httptools) drops an `http://host` part and a `#` fragment from the request line before the coordinator can check them (`plain-path-v1`, 0.5.257). The `echo` line makes a fresh random operator token and saves it in `.env` without showing it. Without a token nobody can queue jobs (`403`). `.env` is in `.gitignore`: never commit it or paste the token anywhere. `install -m 600` is `cp` plus "only you can read or change it": since 0.5.136 the coordinator and the worker refuse to start when other accounts on the machine can read a `.env` holding a token or code, can change it, or put it there (see `env-file-v1` below).
+`python -m app.serve` (since 0.5.265, `slow-client-v1`) runs uvicorn the way the old command did, `uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers --http h11`, and adds what that command can't: a connection that doesn't send one whole request within 30 s is closed (`408`), and one address can hold at most 32 connections open at once (512 in all). Before, a connection that sent nothing, or one byte every few seconds, stayed open for ever, and about 300 of them from one machine locked everyone out (see `slow-client-v1` below). The old command still works, with a warning in the log and in operator health. Both use uvicorn's h11 request reader: the other one (httptools) drops an `http://host` part and a `#` fragment from the request line before the coordinator can check them (`plain-path-v1`, 0.5.257). The `echo` line makes a fresh random operator token and saves it in `.env` without showing it. Without a token nobody can queue jobs (`403`). `.env` is in `.gitignore`: never commit it or paste the token anywhere. `install -m 600` is `cp` plus "only you can read or change it": since 0.5.136 the coordinator and the worker refuse to start when other accounts on the machine can read a `.env` holding a token or code, can change it, or put it there (see `env-file-v1` below).
 
 Terminal 2: queue a demo job, then make a one-time code for the rig and start the worker with it. Put the `public_key` from terminal 1 where it says so:
 
@@ -2642,6 +2642,80 @@ installed here, passes the body on correctly), so the risk is the RFC's and the 
 before anyone finds out the hard way. POST routes that read no body (`/v1/jobs/next`,
 `/v1/workers/{id}/revoke`) still take one and throw it away; every reader agrees on where a
 POST's body ends, so nothing there to fix.
+
+## Slow clients cut off (0.5.265, `slow-client-v1`)
+
+Code audit, hundred-and-fifty-eighth pass. The last passes asked what the coordinator does with
+a request; this one asks what happens **before there is one**: a connection that opens and then
+sends nothing, or sends a request one byte at a time ("slowloris"). Shown on 0.5.264 with the
+Quick start's own command until then,
+
+    uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers --http h11
+
+with raw sockets from one address and no token:
+
+    connection                                       after 30 s on 0.5.264
+    connected, sent nothing                          still open
+    half a request head, then one byte every 5 s     still open
+    a head with Content-Length: 1000, then one       still open, the coordinator waiting
+      body byte every 5 s                              for the body
+    ~300 idle connections (open-file limit 256)      next honest GET /health: connection reset
+    Ctrl-C with the dribbled body still open         the server never stopped
+
+Why: uvicorn arms its keep-alive timer (5 s) only after it has sent a reply, never when a
+connection opens, and any byte that arrives cancels it. No request ever finished, so nothing
+reached the app and the rate limiter never saw any of it. Every open connection uses one of
+the process's open files, which the ledger, its lock and the signing key share (systemd gives a
+service 1024 unless told otherwise). One machine, no token, a few hundred connections: nobody
+else gets in.
+
+Fixed: **`python -m app.serve --host 127.0.0.1 --port 8000`** is now the Quick start's command.
+It runs uvicorn with the same options as before (h11 reader, no access log, uvicorn's proxy
+headers off) and its h11 connection with three limits added (`GuardedH11Protocol`,
+`app/slow_client.py`). uvicorn's own command can't take a connection class, which is why it
+needed a launcher:
+
+- **One whole request in time.** From the moment a connection opens, or the moment the last
+  reply finished, the client has `REQUEST_DEADLINE_SECONDS` (default 30, 2 to 3600) to send a
+  complete request, head and body. Too slow gets `408 Request Timeout` (when no reply is on its
+  way) and the connection is closed. Bytes arriving don't restart the clock; the time the
+  coordinator spends answering doesn't count.
+- **Connections per address.** At most `MAX_CONNECTIONS_PER_ADDRESS` (default 32) open at once
+  from one address, IPv6 per `IPV6_CLIENT_PREFIX` block as for the rate limiter. An address in
+  `TRUSTED_PROXIES` is left out of this count, because all of a proxy's clients arrive from it:
+  the proxy must keep its own per-client limits.
+- **Connections in all.** At most `MAX_CONNECTIONS` (default 512), lowered by itself so that 64
+  of the process's open files are always left for the coordinator's own (it first raises its
+  soft limit up to the hard one, and says so if it still had to lower the cap). One over gets
+  `503` with `Retry-After: 5` and is closed at once.
+
+Ctrl-C now waits at most `REQUEST_DEADLINE_SECONDS` for requests still running. Refusals happen
+before any byte of a request is read, and their log lines (`bnh.slow_client`, rule
+`slow-client-v1`) carry only the kind and a count, never an address, path or header. Operator
+health's `slow_clients` shows the limits and how many connections each one cut. The old
+`uvicorn` command still works, but the coordinator then logs a warning at start-up and operator
+health lists it among its warnings.
+
+Same probe after the fix: the three slow connections got `408` and were closed; the honest
+request from a second address (`127.0.0.2`) got `200` while the first address held its 32
+connections (a 33rd from it got `503`); Ctrl-C stopped the server; no "too many open files".
+
+Honest use is unchanged: the worker and every tool send a whole request at once, and a rig
+polling on one kept-alive connection gets a fresh 30 s after each reply.
+
+Tests: 23 in `tests/test_slow_client.py`, with real uvicorn servers, the real `python -m
+app.serve` and `python -m uvicorn` commands end to end, and the Quick start (which CI runs word
+for word) on the new command. One test keeps the finding on record (plain uvicorn's h11 leaves a
+silent connection open). 13 deliberate breaks (every byte restarting the clock, no clock at
+connect, no clock after a reply, no per-address cap, no total cap, proxies counted, no 408, no
+408 on a kept-alive connection, the launcher without the guard, no start-up note, Ctrl-C without
+a limit, an address in the log, the cap not fitted to the open-file limit): **13 of 13 caught**.
+
+Honest limits: a client that sends its request fast and then reads a big reply very slowly is
+not cut yet (uvicorn holds the reply in memory meanwhile); the per-address cap means people
+behind one shared address (a school, a carrier's NAT) share 32 connections, which is plenty for
+rigs that open one each; a flood from many addresses still needs a firewall or proxy in front
+(threat model #17). Only the h11 reader is guarded, which is the only one the docs start.
 
 ## Tests
 
@@ -4395,7 +4469,7 @@ Code audit, eightieth pass, closing the last gap 0.5.153 listed under its limits
 Now a ledger says what it is for:
 
     python -m app.practice_ledger make --db ./data/practice.sqlite3     # a NEW file only
-    DATABASE_PATH=./data/practice.sqlite3 uvicorn app.main:app --port 8001 --http h11
+    DATABASE_PATH=./data/practice.sqlite3 python -m app.serve --port 8001
     OPERATOR_TOKEN=... python -m app.rehearsal --url http://127.0.0.1:8001 --allow-writes --out rehearsal.json
     python -m app.practice_ledger status --db ./data/practice.sqlite3   # exit 0 practice, 1 not
 
@@ -4482,7 +4556,7 @@ Track F asks to show dispatch to two workers, accepted and rejected receipts, an
     # (it enrolls workers and queues jobs that earn simulated points; since 0.5.154 only on
     # a practice ledger, whose points are never signed or published)
     python -m app.practice_ledger make --db ./data/practice.sqlite3
-    DATABASE_PATH=./data/practice.sqlite3 uvicorn app.main:app --port 8001 --http h11
+    DATABASE_PATH=./data/practice.sqlite3 python -m app.serve --port 8001
     OPERATOR_TOKEN=... python -m app.rehearsal --url http://127.0.0.1:8001 --allow-writes --out rehearsal.json
 
 It runs 29 checks (28 before 0.5.153) with tiny `demo:sha256` jobs, one job at a time: both workers' honest answers accepted; a tampered and an expired job refused by the worker's own check; a duplicate accepted as a replay and paid once (`200`); a changed answer or another worker's answer after acceptance (`409`); a job leased to someone else (`403`); a bad result hash, a missing field, a body that isn't JSON, impossible timestamps, an unknown receipt version (`422`); no key or a made-up key (`401`); an unknown job (`404`); a valid receipt from job 3 replayed onto job 4 (`422`, job 4 still leased); a wrong answer (`422`, job requeued, then done by the other worker); answering before claiming (`409`); answering after a 10 s deadline (`410`); then the ledger's own consistency checks, no rehearsal job left open, both workers revoked, and (0.5.153) no other rig registered and no code made while it ran. Each check records what it sent, the expected and actual status, and the coordinator's message.

@@ -22,7 +22,8 @@ from .config import Settings, get_settings
 from . import (audit_policy, body_framing, browser_guard, client_address, code_files, coordinator_lock,
                input_limits, key_lock, key_rotation, length_only, model_registry, no_get_body, observability, owners, plain_head, plain_path, plain_query, plain_type, points,
                public_counts,
-               rate_limit, reply_headers, review, rewards, schemas, secret_file, storage, tasks, vouches,
+               rate_limit, reply_headers, review, rewards, schemas, secret_file, slow_client, storage,
+               tasks, vouches,
                workers)
 from .ledger import (MAX_JOB_EVENTS, MAX_PAGE, PAUSE_VERSION, PUBLIC_EVENTS_RULE,
                      MAX_PINS, RELEASE_OVERDUE_SECONDS, SIBLING_SHARE_RULE, SIBLING_SPOT_NOTE,
@@ -200,6 +201,12 @@ def create_app(settings: Settings | None = None,
         if note is not None:
             log.warning("request parser hides part of the target",
                         extra={"reason": note, "rule": plain_path.RULE})
+        # `slow-client-v1`: uvicorn's own command can't add the connection limits.
+        app.state.slow_client_note = slow_client.start_note(sys.argv)
+        if app.state.slow_client_note is not None:
+            log.warning("slow clients aren't cut off",
+                        extra={"reason": app.state.slow_client_note,
+                               "rule": slow_client.RULE})
         try:
             held = coordinator_lock.take(settings.database_path)
         except (coordinator_lock.CoordinatorRunning, secret_file.UnsafeFileError) as exc:
@@ -824,6 +831,8 @@ def create_app(settings: Settings | None = None,
         snap = ledger.health_snapshot(t)
         problems = ledger.check_consistency()
         warnings: list[str] = []
+        if getattr(app.state, "slow_client_note", None):
+            warnings.append(app.state.slow_client_note)
         pause = ledger.pause_state()
         if pause:
             warnings.append(f"coordinator PAUSED since {pause['since']} ({t - pause['since']} s, "
@@ -1133,6 +1142,8 @@ def create_app(settings: Settings | None = None,
                 "one_coordinator": (app.state.coordinator_lock.describe()
                                     if getattr(app.state, "coordinator_lock", None)
                                     else coordinator_lock.not_started()),
+                # `slow-client-v1`: connection limits (on with `python -m app.serve`).
+                "slow_clients": slow_client.snapshot(),
                 "signing_key_lock": (app.state.signing_key_lock.describe()
                                      if getattr(app.state, "signing_key_lock", None)
                                      else key_lock.not_started()),

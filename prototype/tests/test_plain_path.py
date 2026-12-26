@@ -255,8 +255,15 @@ def test_a_real_h11_server_refuses_an_absolute_target_and_a_fragment(server) -> 
 
 
 def test_the_quick_start_names_the_h11_parser() -> None:
+    """Since 0.5.265 the quick start runs `python -m app.serve`, which uses uvicorn's h11
+    connection (`slow-client-v1`); any uvicorn command the README still shows names h11."""
+    from uvicorn.protocols.http.h11_impl import H11Protocol
+
+    from app.slow_client import GuardedH11Protocol
     readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+    assert "    python -m app.serve --host 127.0.0.1 --port 8000" in readme
+    assert issubclass(GuardedH11Protocol, H11Protocol)
     starts = [line for line in readme.splitlines()
-              if line.strip().startswith("uvicorn app.main:app --host 127.0.0.1 --port 8000")]
-    assert starts, "quick start line not found"
+              if "uvicorn app.main:app --host 127.0.0.1 --port 8000" in line]
+    assert starts, "the old command is still named for comparison"
     assert all("--http h11" in line for line in starts), starts
