@@ -3384,6 +3384,56 @@ request after a minute, not on a timer. This limits how fast the log grows, not 
 gets over months: rotate or cap the log file all the same (`logrotate`, or journald's
 `SystemMaxUse`). A proxy in front keeps its own logs.
 
+## One expectation the coordinator knows, sent one plain way (0.5.279, `plain-expect-v1`)
+
+Code audit, hundred-and-seventy-second pass. `Expect: 100-continue` (RFC 9110 10.1.1) lets a
+client send a request's head, wait for the server to say `100 Continue`, and only then send
+the body. `expect-close-v1` (0.5.269) and `expect-auth-v1` (0.5.272) looked at what the
+coordinator does with it; both took for granted that the header says `100-continue`. Shown on
+0.5.278 with raw sockets against the real coordinator (`python -m app.serve`, and uvicorn's
+httptools reader), `POST /v1/jobs` with a valid submitter token and the body held back:
+
+    Expect header(s)                 python -m app.serve     httptools
+    foo, empty, 100-continue;x=1     no 100, job queued      no 100, job queued
+    100-continue, foo                100 Continue, queued    no 100, job queued
+    foo, 100-continue                100 Continue, queued    no 100, job queued
+    two headers: foo, 100-continue   100 Continue, queued    100 Continue, queued
+
+An expectation nobody knows was ignored, where Apache httpd in front answers 417
+Expectation Failed: two readers, two answers. A list got `100 Continue` from one reader and
+nothing from the other, so whether the client was told to send its body depended on which
+reader was running. And a reader in front that keeps only the first of two `Expect` headers
+saw only `foo`.
+
+Fixed (`plain-expect-v1`, new `app/plain_expect.py`, standard library only): right after
+`whole-body-v1`, before the browser guard, rate limiter, any route, token check or ledger
+write, a request may carry no `Expect` header, or exactly one saying `100-continue` (letters
+in any case, spaces or tabs around it ignored). Anything else (another value, an empty one, a
+list, parameters, the header twice) gets **417 Expectation Failed** with `Connection: close`
+and a short reason. No `100 Continue` goes out, the body is never read, and it never counts as
+a failed login. `python -m app.plain_expect` prints the rule, with no server.
+
+Same probe after: all six shapes get 417 before any body is sent, with both readers, and no
+job is queued; plain `Expect: 100-continue` still gets `100 Continue` and the job.
+
+Tests: 79 in `tests/test_plain_expect.py` (the rule on its own; through the app: each shape
+refused and nothing queued, honest spellings still queue, GET, operator pause and worker
+routes, before the rate limiter, the token check and the browser guard, logged; our clients
+and documented curl lines; a real server with `python -m app.serve`'s connection and with
+httptools: refused before the body is asked for, the connection closed so a next request is
+never read, `100 Continue` for the plain one; the reference command on the standard library
+alone; the real command end to end) and one line in `tests/test_no_store.py`. 36 fail on
+0.5.278 with the new file present but not wired in. 9 of 10 deliberate breaks caught; the one
+missed (the refusal without its own `Connection: close`) changes nothing a client sees,
+because `expect-close-v1` already closes every early reply to a request that carries `Expect`.
+
+Honest limits: `Expect: 100-continue` on a request with no body (a GET, or a POST with
+`Content-Length: 0`) is still taken: RFC 9110 says a client must not send it there, but nothing
+waits for a body that isn't coming. Under httptools, a plain `100-continue` with spaces after it
+gets no `100 Continue` (httptools compares the raw value); the coordinator takes it and the
+client sends its body after its own short wait (curl waits 1 s). A proxy in front has its own
+rules.
+
 ## Tests
 
     cd prototype

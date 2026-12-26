@@ -170,6 +170,9 @@ def test_a_rigs_own_replies(tmp_path: Path) -> None:
     ("POST", "/v1/jobs", {"content": b"{}",
                           "headers": {"Content-Type": "application/json",
                                       "Content-Range": "bytes 0-1/9"}}, 400),  # whole-body-v1
+    ("POST", "/v1/jobs", {"content": b"{}",
+                          "headers": {"Content-Type": "application/json",
+                                      "Expect": "foo"}}, 417),  # plain-expect-v1
     ("GET", "/no/such/page", {}, 404),
     ("DELETE", "/v1/ledger", {}, 405),
     ("POST", "/v1/jobs", {"json": {"task_type": "demo:sha256", "payload": "x",

@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
 from . import (audit_policy, body_framing, browser_guard, client_address, code_files, coordinator_lock,
-               expect_auth, expect_close, head_size, head_too, input_limits, key_lock, key_rotation, length_only, log_budget, model_registry, no_framework_pages, no_get_body, no_upgrade, observability, owners, plain_coding, plain_head, plain_path, plain_query, plain_type, points,
+               expect_auth, expect_close, head_size, head_too, input_limits, key_lock, key_rotation, length_only, log_budget, model_registry, no_framework_pages, no_get_body, no_upgrade, observability, owners, plain_coding, plain_expect, plain_head, plain_path, plain_query, plain_type, points,
                public_counts,
                rate_limit, reply_headers, request_line, review, rewards, schemas, secret_file, slow_client, storage,
                tasks, vouches,
@@ -546,6 +546,21 @@ def create_app(settings: Settings | None = None,
             req_log.warning("partial or checksummed body refused", extra={"rule": whole_body.RULE})
             response = JSONResponse(status_code=400,
                                     content={"detail": f"ambiguous request: {unwhole}"},
+                                    headers={"Connection": "close"})
+            response.headers["X-Request-ID"] = request_id
+            req_access.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `plain-expect-v1`: an `Expect` header other than one plain `100-continue` (an
+        # unknown expectation, an empty value, a list, the header twice) gets 417 next, with
+        # the connection closed and the body unread: uvicorn's two readers act on those
+        # differently, a proxy in front may refuse them, and the coordinator used to ignore them.
+        unmet = plain_expect.problem(request.scope)
+        if unmet is not None:
+            req_log.warning("expectation refused", extra={"rule": plain_expect.RULE})
+            response = JSONResponse(status_code=417,
+                                    content={"detail": f"expectation failed: {unmet}"},
                                     headers={"Connection": "close"})
             response.headers["X-Request-ID"] = request_id
             req_access.info("request", extra=fields | {
