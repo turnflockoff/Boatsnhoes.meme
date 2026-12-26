@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
 from . import (audit_policy, body_framing, browser_guard, client_address, code_files, coordinator_lock,
-               input_limits, key_lock, key_rotation, length_only, model_registry, observability, owners, plain_head, plain_path, points,
+               input_limits, key_lock, key_rotation, length_only, model_registry, observability, owners, plain_head, plain_path, plain_type, points,
                public_counts,
                rate_limit, review, rewards, schemas, secret_file, storage, tasks, vouches,
                workers)
@@ -387,6 +387,21 @@ def create_app(settings: Settings | None = None,
             log.warning("ambiguous request path refused", extra={"rule": plain_path.RULE})
             response = JSONResponse(status_code=400,
                                     content={"detail": f"ambiguous request: {target}"})
+            response.headers["X-Request-ID"] = request_id
+            access_log.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `plain-type-v1`: a body not declared as plain `application/json` (another charset,
+        # a `+json` type, an extra parameter, another spelling) is refused next, with the
+        # connection closed and the body unread, before it is counted or any token is
+        # looked at: the coordinator reads every body as UTF-8 JSON, a reader in front may not.
+        mistyped = plain_type.problem(request.scope)
+        if mistyped is not None:
+            log.warning("body type refused", extra={"rule": plain_type.RULE})
+            response = JSONResponse(status_code=415,
+                                    content={"detail": f"unsupported media type: {mistyped}"},
+                                    headers={"Connection": "close"})
             response.headers["X-Request-ID"] = request_id
             access_log.info("request", extra=fields | {
                 "status": response.status_code,

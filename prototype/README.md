@@ -2364,6 +2364,62 @@ deliberate breaks (guard off, connection kept open, `2.0` allowed, the version c
 length check off, the name check off, a strange value shown raw, header names not lower-cased):
 **13 of 13 caught**. Not checked: a real reverse proxy in front of uvicorn (none set up yet).
 
+## A request body said to be JSON one plain way (0.5.260, `plain-type-v1`)
+
+Code audit, hundred-and-fifty-third pass. The last seven passes asked "do two readers of the same
+request see the same request?" of the body, the query string, headers named twice, where the body
+ends, the path, what comes after the body and the rest of the head. This one asks it of
+`Content-Type`, the header that tells a reader *how* to decode the body.
+
+Shown on 0.5.259 (FastAPI 0.163.1; `POST /v1/jobs` with a valid submitter token and the same
+plain UTF-8 JSON body each time; the test client and a real uvicorn server with both parsers):
+
+    Content-Type                          result on 0.5.259
+    application/json; charset=latin-1     200, job queued
+    application/json; charset=utf-16      200, job queued
+    application/vnd.evil+json             200, job queued
+    application/json; foo=bar             200, job queued
+    application/json;                     200, job queued
+    Application/JSON                      200, job queued
+
+The coordinator read the bytes as UTF-8 JSON whatever the header said. A filter or proxy in front
+that follows the header reads something else: as Latin-1, the two bytes of an accented `é` are two
+other letters; as UTF-16 the whole body is noise a JSON-checking filter can't parse and may pass
+unchecked; a filter that only inspects `application/json` skips a `+json` type entirely; an
+exact-match rule misses the other spellings. Already refused (422 from FastAPI): no type at all,
+`text/plain`, form types, `text/json`, `application/jsonx`, two types in one value.
+
+Fixed (`plain-type-v1`, new `app/plain_type.py`, standard library only). Right after
+`plain-path-v1`, before the browser guard, the rate limiter, any route or token check, a request
+that carries a body (a `Content-Length` other than 0; since `length-only-v1` there is no other way
+to send one) whose `Content-Type` isn't exactly `application/json`, optionally followed by
+`;charset=utf-8` (no space or one before `charset`; `utf-8` in any case), gets
+`415 unsupported media type: ...` with `Connection: close`. The body is never read. Two
+`Content-Type` headers are left to `one-value-v1`, which answers 400 "'content-type' appears twice"
+before any route. A request with no body is never asked for a type. `/health` is not exempt; a
+refusal uses no rate-limit bucket and never counts as a failed login; the line is still logged.
+
+Honest use is unchanged: httpx's and requests' `json=` (the worker, the operator tools, `submit`,
+`challenge_pool`, the rehearsal) and the test client send `application/json`, and the docs' curl
+lines say `-H "Content-Type: application/json"` (a test now checks every documented curl line that
+sends a body says so). A script that sent JSON as `text/plain` or with no type was already refused
+with 422; it now gets 415 and a reason that says what to send.
+
+Tests: 88 in `tests/test_plain_type.py` (six plain spellings pass and 33 others are refused; a body
+with no type; no body never asked; header names in any case; two types left to `one-value-v1`; a
+short plain reason; through the app: each finding queues nothing, the connection is closed, types
+FastAPI already refused now get 415, honest JSON and `json=` still work, a bodyless POST needs no
+type, the operator pause is guarded, refused before the rate limiter, the token check and the
+browser guard, and logged; the docs' curl lines; a real uvicorn server with both parsers: the six
+findings, nothing read after a refusal on a kept-open connection, honest JSON still taken).
+**27 fail on 0.5.259**, among them every finding in the table above on both parsers. One older
+test changed: `test_one_value.py`'s two-types test still gets its 400 because the new rule leaves
+duplicates to `one-value-v1`. Twelve deliberate breaks (connection kept open, 400 instead of 415,
+any charset allowed, the type in any case, `+json` types allowed, the body never seen, a missing
+type allowed, duplicates answered here, the length header's name case, the `;` optional, anything
+allowed after, the refusal not logged): **12 of 12 caught**. Not checked: a real reverse proxy or
+filter in front of uvicorn (none set up yet).
+
 ## Tests
 
     cd prototype
