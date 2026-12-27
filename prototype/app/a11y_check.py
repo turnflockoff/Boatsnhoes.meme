@@ -68,6 +68,12 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
     Hidden text (`hidden`, `display:none`, a 1px clipped `.sr-only` box) is left out. It
     counts characters, not pixels: big headings can overflow with fewer.
 
+  * ARIA (`aria-v1`, `app.aria_check`): every `aria-*` attribute is a real, current one with a
+    value of its type (lowercase, no spaces around it, ids that exist), `role` is one real,
+    non-abstract, current role, a role's required states are there and its prohibited ones
+    aren't, an element that may not be named (`<div>`, `<span>`, a link with no `href`) has no
+    `aria-label`, and every attribute is one the element's role (or its HTML role) supports.
+
 Pages listed with `--owner-page` (default: `index.html`, the owner-approved homepage) are
 checked the same way, but their findings are `note`s, not failures: they're for the owner
 to decide on, and CI stays green.
@@ -92,7 +98,7 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
 
-from app import html_attrs, lang_tag, out_file, viewport_meta
+from app import aria_check, html_attrs, lang_tag, out_file, viewport_meta
 from app.site_check import _list_pages, hidden_prefixes, resolve_local
 
 RULE = "a11y-check-v1"
@@ -882,6 +888,9 @@ def check_html(doc: _TreeBuilder) -> list[Finding]:
     tags = [(n.tag, {k: ("" if v is None else v) for k, v in n.attrs.items()}) for n in nodes]
     for problem in lang_tag.check_page(tags):
         out.append(Finding("fail", "lang", problem))
+    # `aria-v1`: every aria-* attribute and role read against the WAI-ARIA 1.2 tables
+    for problem in aria_check.check_nodes(nodes):
+        out.append(Finding("fail", "aria", problem))
     title = next((n for n in nodes if n.tag == "title"), None)
     if title is None or not _plain(title):
         out.append(Finding("fail", "title", "page has no title"))

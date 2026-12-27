@@ -1192,6 +1192,61 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### Every ARIA attribute and role read against the ARIA tables (0.5.298, `aria-v1`)
+
+Tested in software, and against axe-core 4.14.1 in Chromium 159 here; no screen reader. ARIA
+attributes (`aria-label`, `aria-expanded`, ...) and `role` tell a screen reader what a thing is
+and what state it's in. A screen reader only obeys ARIA it recognises: `aria-labeledby` (one
+"l"), `role="buton"` or `aria-expanded="yes"` pass an HTML validator and are silently ignored.
+Until 0.5.298 `a11y_check` followed a few id references and read `role="img"`/`button`/`main`,
+but never asked whether an attribute or role existed. Now `app/aria_check.py` (standard library
+only) reads each one against the tables axe-core uses:
+
+    python -m app.a11y_check                  # part of the usual accessibility check
+    python -m app.aria_check page.html ...    # the ARIA part on its own (exit 1 if anything is wrong)
+
+- every `aria-*` attribute is a real one (a near miss gets "did you mean") and not deprecated
+  (`aria-grabbed`, `aria-dropeffect`);
+- its value fits its type: `true`/`false`, one of the listed words, a whole number at or above
+  its minimum, a number, ids that exist; in lowercase, with no spaces around it; empty only
+  where ARIA allows it;
+- `role` is exactly one role that exists, isn't abstract (`widget`, `landmark`, ...) and isn't
+  deprecated (`directory`, `doc-endnote`, ...);
+- a role's required states are there (`checkbox` needs `aria-checked`, `heading` needs
+  `aria-level` unless it's `<h1>`-`<h6>`; axe-core's exceptions kept: a separator nobody can
+  focus, a closed combobox, a slider with `aria-valuetext`), and its prohibited ones aren't
+  (`role="presentation" aria-label`);
+- an element that may not be named (`<div>`, `<span>`, `<p>`, a link with no `href`, an unknown
+  tag) has no `aria-label`/`aria-labelledby`;
+- every attribute is one the element's role supports, using the role its HTML gives it when it
+  has none (`aria-pressed` on a link fails; an element with no role takes only the global ones).
+  On the owner-approved homepage these are notes: today there is one, the slide dots
+  `<div class="dots" aria-label="Choose a slide">` (a `<div>` can't be named; `role="group"`
+  would fix it, owner's call).
+
+The tables are cut from axe-core 4.14.1's `getStandards()` into `app/aria_tables.py` by
+`tests/make_aria_tables.py`; run it again when axe-core is updated. Shown on 0.5.296 with the
+real check on a copy of the site, one edit to mine.html at a time, all 18 of these passed:
+`aria-labeledby`, `aria-lable`, `aria-control`, `aria-expanded="no"`, `aria-expanded=""`,
+`role="buton"`, `role="nav"`, `role="landmark"`, `role="directory"`, a `role="switch"` with no
+`aria-checked`, a `role="heading"` with no `aria-level`, `aria-pressed` on a link,
+`aria-current="yes"`, `aria-grabbed`, `<span aria-label>`, `aria-live="loud"`, `aria-owns` at a
+missing id, and `role="presentation"` on a named `<nav>`. axe-core called 14 of them
+violations and asked a person to look at the other 4.
+
+**Checked against axe-core:** `tests/aria_axe.json` holds axe-core's answers (its seven ARIA
+attribute and role rules) for 3,057 snippets (60 by hand, 3,000 generated from a fixed seed),
+written by `tests/make_aria_axe.py` (needs Playwright, a browser and axe-core; the tests only
+read the file). Nothing the new check passes is refused by axe-core (2,152 snippets).
+**Stricter than axe-core on purpose:** capital letters in a value, a role followed by fallback
+roles, `role=""`, an id list where only some ids exist, a deprecated attribute, an empty value
+(axe-core asks a person), `aria-label` on a `<div>` that has text (axe-core asks a person),
+attributes axe-core lets through on elements with no role, and mistakes on `aria-hidden`
+elements (axe-core skips those). **Limits:** no screen reader was asked; a `<th>` is always
+read as a column header and an `<aside>` always as complementary (axe-core looks closer);
+`aria-valuenow` between its min and max, required parent/child roles and content added by
+scripts aren't checked.
+
 ### Every page's language read as a real language tag (0.5.295, `lang-v1`)
 
 Tested in software, and against axe-core 4.14.1 and Chromium 159 here; no screen reader. A

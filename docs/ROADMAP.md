@@ -102,6 +102,7 @@ This roadmap separates implemented repository assets from proposed work. A check
 - [x] Read every page's language as a real language tag, so screen readers pick the right voice. *(`lang-v1`, 0.5.295: on 0.5.294 the accessibility check passed `lang="english"`, `en_US`, `en-`, `und`, `en-UK`, `iw`, `<p lang="">` and 6 more; now all 13 fail by name, checked against axe-core 4.14.1 and Chromium on 2,091 recorded tags.)*
 - [x] A Stop pressed just as a Kaggle notebook command starts stops that command too. *(`kaggle-stop-v1`, 0.5.296: on 0.5.295, 21 of 300 Stops sent at random moments in the first 4 ms left the command running; now 0, with 4 new tests that put the Stop exactly inside the start.)*
 - [x] Close the last two gaps in that Stop fix. *(`kaggle-stop-v2`, 0.5.297: a Stop landing the instant the notebook put its Ctrl-C handler back still left the command running, and an ignored Ctrl-C was turned into a Stop; both now tested and fixed. Stand-in commands only; says nothing about the T4 or the RX 470s.)*
+- [x] Check every ARIA attribute and role, so screen readers get the labels, roles and states the page means. *(`aria-v1`, 0.5.298: on 0.5.296 the accessibility check passed `aria-labeledby`, `role="buton"`, `aria-expanded="no"`, `aria-pressed` on a link and 14 more; now all 18 fail by name, checked against axe-core 4.14.1 on 3,057 recorded snippets.)*
 - [ ] Record Ubuntu release: `lsb_release -a`.
 - [ ] Record kernel: `uname -r`.
 - [ ] Capture PCI IDs and bound drivers: `lspci -nnk | grep -A3 -E 'VGA|Display'`.
