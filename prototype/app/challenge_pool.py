@@ -415,10 +415,10 @@ def read_jsonl(path: Path) -> list[tuple[str, Any]]:
         raise PoolError(f"{say(str(path), 200)} doesn't exist") from None
     except json_file.UnsafeJSONError as exc:
         raise PoolError(str(exc)) from None
-    raw = raw.removeprefix(b"\xef\xbb\xbf")
     items: list[tuple[str, Any]] = []
-    for number, line in enumerate(raw.split(b"\n"), start=1):
-        line = line.removesuffix(b"\r")
+    # Since 0.5.283 the same splitter as `submit send` (`jsonl-lines-v1`), so the two
+    # JSON-lines readers can't drift apart again.
+    for number, line in json_file.jsonl_lines(raw):
         if not line.strip():
             continue
         items.append((f"line {number}", _parse_line(line)))

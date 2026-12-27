@@ -37,7 +37,8 @@ mean, so a run can't stall or flood; both caps are reached about once in 20,000 
 What it checks before sending anything (so a bad line 50 can't leave a half-sent run):
 every line is a JSON object with only the fields `POST /v1/jobs` takes (`task_type`,
 `payload`, `reward_points`, `ttl_seconds`), of the right types and sizes; the file is a
-regular file of at most MAX_FILE_BYTES; the token is in the environment, never on the
+regular file of at most MAX_FILE_BYTES; lines end at `\\n` only, so line numbers (and
+`--start-at`) are the ones your editor shows (`jsonl-lines-v1`, 0.5.283); the token is in the environment, never on the
 command line (`SUBMITTER_TOKEN`, or `OPERATOR_TOKEN`; the submitter token is the safer one
 to give a script, since it can only queue jobs); the URL is https or this machine
 (the same rule and reply limits as the operator tools, `operator-client-v1`).
@@ -192,16 +193,21 @@ def read_jobs(path: Path) -> list[dict[str, Any]]:
     except json_file.UnsafeJSONError as exc:
         raise SubmitError(str(exc)) from None
     try:
-        text = raw.decode("utf-8")
+        raw.decode("utf-8")
     except UnicodeDecodeError:
         raise SubmitError("the job file is not UTF-8 text") from None
     jobs: list[dict[str, Any]] = []
     problems: list[str] = []
-    for number, line in enumerate(text.splitlines(), start=1):
+    # `jsonl-lines-v1`: lines end at `\n` only, as in jq, `wc -l` and the editor the file was
+    # written in. `str.splitlines()` also cut at U+2028, U+0085, form feed and others, so an
+    # honest prompt holding one could never be sent, the line numbers printed (and taken by
+    # --start-at) drifted from the file's, and one line with two objects joined by such a
+    # character, a broken line to every other reader, was sent as two jobs.
+    for number, line in json_file.jsonl_lines(raw):
         if not line.strip():
             continue
         try:
-            item = json_file.parse(line.encode("utf-8"), f"line {number}")
+            item = json_file.parse(line, f"line {number}")
         except json_file.UnsafeJSONError as exc:
             problems.append(str(exc))
             continue

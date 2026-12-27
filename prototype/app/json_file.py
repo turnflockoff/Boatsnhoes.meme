@@ -101,6 +101,27 @@ def parse(raw: bytes, what: str = "file", max_depth: int = MAX_JSON_DEPTH) -> An
         raise UnsafeJSONError(f"{what} is not plain JSON ({say(reason, 80)})") from None
 
 
+JSONL_RULE = "jsonl-lines-v1"
+
+
+def jsonl_lines(raw: bytes) -> list[tuple[int, bytes]]:
+    """A JSON-lines file cut into (line number, line) pairs the way `jq`, `wc -l`, `sed -n`
+    and every editor count lines (`jsonl-lines-v1`, 0.5.283).
+
+    Lines end at `\\n` only; a `\\r` just before it is dropped (Windows files); a byte-order
+    mark at the very start is ignored. Nothing else ends a line. Python's `str.splitlines()`
+    also cuts at U+2028, U+2029, U+0085 (NEL), form feed, vertical tab and `\\x1c`-`\\x1e`:
+    the first three are allowed raw inside JSON text (`json.dumps(ensure_ascii=False)`, jq
+    and JavaScript write them as they are), so a prompt holding one was cut in two and the
+    line numbers after it no longer matched the file; and one line holding two objects
+    joined by any of them, which every JSON-lines reader calls one broken line, was read as
+    two good lines. Blank lines are returned too (as empty bytes or whitespace); callers
+    skip them, so the numbers stay those of the file."""
+    raw = raw.removeprefix(b"\xef\xbb\xbf")
+    return [(number, line.removesuffix(b"\r"))
+            for number, line in enumerate(raw.split(b"\n"), start=1)]
+
+
 def read_bytes(path: str | os.PathLike[str], what: str = "file",
                max_bytes: int = MAX_JSON_BYTES) -> bytes:
     """The bytes of one regular file of at most `max_bytes`, never reading more than that.
