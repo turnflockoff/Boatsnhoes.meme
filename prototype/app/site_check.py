@@ -26,6 +26,10 @@ and the rules in `netlify.toml`. This tool checks two things:
     @font-face, `style-src` for @import, `img-src` otherwise), and CSS a browser would
     silently drop (a bad `url(`, a string broken across lines, a comment that never closes,
     an @import that isn't first) fails;
+  * every `.svg` file the site serves is read the way a browser reads a picture file
+    (`svg-check-v1`, app/svg_check.py): well-formed SVG with a usable viewBox, no script,
+    `on...=`, `javascript:` or HTML inside, nothing loaded from outside the file (only `#id`
+    references, every one found, no id used twice), and no DOCTYPE declarations;
   * `_redirects` and `netlify.toml` are read in Netlify's order (`netlify-config-v1`,
     app/netlify_rules.py): each private folder (`docs/`, `prototype/`, `prompts/`,
     `.github/`) is hidden by the first rule that could match it, a forced 404 with no
@@ -99,7 +103,7 @@ from pathlib import Path
 from typing import Callable
 
 from app import (css_refs, disclaimer_check, header_once, netlify_forms, netlify_rules, out_file,
-                 page_refs, sitemap_check)
+                 page_refs, sitemap_check, svg_check)
 from app.screen import say_lines
 
 RULE = "site-check-v1"
@@ -665,6 +669,8 @@ def static_check(root: Path = DEFAULT_ROOT, origin: str = DEFAULT_ORIGIN, repo: 
                             for c in report.data["checks"]):
         report.add("pass", "disclaimer", f"all {len(pages)} pages carry the approved disclaimer "
                    f"in their footer ({disclaimer_check.RULE})")
+    for status, detail in svg_check.check(root, hidden):  # `svg-check-v1`
+        report.add(status, "svg", detail)
     for status, detail in sitemap_check.check(root, origin, pages, _page_url):  # `sitemap-v1`
         report.add(status, "sitemap", detail)
     bad = any(c["name"] == "outbound" and c["status"] == "fail" for c in report.data["checks"])

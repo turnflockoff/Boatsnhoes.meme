@@ -1192,6 +1192,29 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### Every SVG picture the site serves (0.5.289, `svg-check-v1`)
+
+Tested in software only. Since `svg-check-v1` (0.5.289) `app/svg_check.py` reads every `.svg` file
+Netlify serves (all outside the folders `netlify.toml` hides) with Python's own XML reader, expat,
+and the site check fails a file that a browser would show as nothing, run script from, or draw
+with parts missing:
+
+    python -m app.svg_check              # the same check on its own (exit 0 ok, 1 a problem)
+
+- not well-formed XML, or a top element that isn't `<svg>` in the SVG namespace;
+- no `viewBox`, a `viewBox` that isn't four numbers, or a width or height of zero or less;
+- script: `<script>`, any `on...=` attribute, a `javascript:` address, a `<set>`/`<animate>` that
+  changes an `href` or `on...` attribute, or HTML (`<foreignObject>`, the XHTML namespace);
+- anything from outside the file: every `href` must be `#id` (an `<image>`/`<feImage>` may hold a
+  `data:image/png|jpeg|gif|webp` picture), every `url()` in attributes, `style="..."` and `<style>`
+  (read with `css_refs`) must be `#id`, and no `@import`, `<?xml-stylesheet?>` or `xml:base`;
+- a `#id` that no element has, or one id used twice;
+- a DOCTYPE with its own declarations (the reader stops there, before an entity is expanded).
+
+Until then each of those passed CI on a copy of the real site with the logo replaced. Not
+covered: SVG written inside a page (`<svg>` in HTML) beyond what `page-refs-v1` reads, `data:`
+SVGs inside CSS, and whether a picture looks right (that needs eyes or a real browser).
+
 ### Every address in the site's CSS (0.5.288, `css-refs-v1`)
 
 Tested in software only. Since `css-refs-v1` (0.5.288) `app/css_refs.py` reads CSS the way a browser
