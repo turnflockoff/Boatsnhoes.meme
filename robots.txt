@@ -1,4 +1,4 @@
-# Boats N Hoes ($BNH): every public page may be crawled.
+# Boats N Hoes ($BOATS): every public page may be crawled.
 # Internal folders (/docs/, /prototype/, /prompts/) answer 404 on this site; they live on GitHub.
 User-agent: *
 Allow: /
