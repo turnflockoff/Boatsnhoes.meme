@@ -1125,6 +1125,25 @@ something failed, 2 = usage error. On GitHub: **Actions > site-check > Run workf
 live check with one click; its JSON report appears on the run's summary page. Tested against a local server and a fake site; not yet run
 against boatsnhoes.meme from here (this sandbox can't reach it).
 
+### Spoken names and list structure (0.5.282, `name-role-v1`)
+
+Tested in software, and against axe-core 4.14.1 in Chromium (both find the same 8 things on
+the homepage and nothing on the subpages). `python -m app.a11y_check` now also fails a page when:
+
+- a link or button named with `aria-label` or `aria-labelledby` doesn't contain the words it
+  shows (WCAG 2.5.3 "label in name": voice-control users say what they see, "click Menu").
+  Compared as whole words, ignoring case and punctuation. Text that is `aria-hidden` still
+  counts as seen (it is hidden from screen readers, not from eyes); images, `hidden` elements
+  and icons or single letters (`‹`, `☰`, `B`) are left out;
+- a `<ul>`, `<ol>` or `<menu>` holds anything but `<li>` (or `<script>`/`<template>`), an
+  `<li>` in one has a `role` other than `listitem` (it stops being a list item, so a screen
+  reader announces an empty list), or an `<li>` sits outside any list. A list with its own
+  role (`role="tablist"` with `role="tab"` items) is left to that role.
+
+On the homepage these are notes only (owner-approved page). What they found there on 0.5.281:
+the Menu button (`aria-label="Toggle navigation"`), the logo link (`aria-label="Boats N Hoes
+home"` on "B" + "BOATS N HOES") and the six carousel slides (`<li role="group">`).
+
 ### Sitemap and robots.txt (0.5.281, `sitemap-v1`)
 
 Tested in software only. The site now has `sitemap.xml` (the list of pages search engines are

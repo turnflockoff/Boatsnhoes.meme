@@ -12,6 +12,10 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
     hidden from screen readers (`aria-hidden="true"`) or is `role="img"` with a name;
   * every link and button has a name a screen reader can read out (its text, an image's
     alt, `aria-label` or `aria-labelledby`); text inside `aria-hidden` doesn't count;
+  * (`name-role-v1`) a link or button named by `aria-label`/`aria-labelledby` has the words
+    it shows inside that name (WCAG 2.5.3, so voice control works: "click Menu"); a
+    `<ul>`/`<ol>`/`<menu>` holds only `<li>` items that keep their list-item role, and every
+    `<li>` sits in one;
   * every form field has a label (`<label>` around it or `for=` its id, `aria-label`,
     `aria-labelledby` or `title`); a placeholder is not a label;
   * exactly one `<h1>`, no skipped heading levels on the way down (h2 then h4), exactly one
@@ -976,6 +980,88 @@ def check_html(doc: _TreeBuilder) -> list[Finding]:
     return out
 
 
+# `name-role-v1` (0.5.282). axe-core 4.14.1 in Chromium at 390 px on 0.5.281 found, on the
+# homepage only, two kinds of problem the checks above don't look for:
+#   * label in name (WCAG 2.5.3): the Menu button's spoken name was "Toggle navigation", so a
+#     voice-control user who says "click Menu", the word on screen, gets nothing; the logo
+#     link reads "Boats N Hoes home" while the screen shows "B" and "BOATS N HOES" run
+#     together;
+#   * a list holding things that aren't list items: the updates carousel was a <ul> whose
+#     <li> slides had role="group", which takes away their list-item role, so a screen reader
+#     announces a list of six with no items in it.
+# Checked here from the HTML alone, the same way axe-core decides them.
+NAME_ROLE_RULE = "name-role-v1"
+_LIST_PARENTS = ("ul", "ol", "menu")
+_LIST_CHILD_OK = ("li", "script", "template")
+
+
+def _visible_text(node: Node) -> str:
+    """The words a sighted user sees inside `node`: its text, run together the way the
+    browser shows inline text, skipping images, scripts and `hidden` elements. Text marked
+    aria-hidden still counts: it's hidden from screen readers, not from eyes, and a
+    voice-control user reads it off the screen (axe-core decides it the same way)."""
+    out = []
+    for c in node.children:
+        if isinstance(c, str):
+            out.append(c)
+        elif c.get("hidden") is not None \
+                or c.tag in ("img", "svg", "script", "style", "template", "noscript"):
+            continue
+        else:
+            out.append(_visible_text(c))
+    return "".join(out)
+
+
+def _words(text: str) -> str:
+    """Lower case, letters and digits only, single spaces: how speech software compares."""
+    return " ".join(re.sub(r"[^\w]|_", " ", text.lower()).split())
+
+
+def check_names_roles(doc: _TreeBuilder) -> list[Finding]:
+    out: list[Finding] = []
+    nodes = list(doc.root.walk())[1:]
+    ids = {n.get("id"): n for n in nodes if n.get("id")}
+    for n in nodes:
+        if _hidden(n):
+            continue
+        role = (n.get("role") or "").lower()
+        control = (n.tag == "a" and n.get("href") is not None) or n.tag == "button" \
+            or role in ("button", "link")
+        if not control or not ((n.get("aria-label") or "").strip() or n.get("aria-labelledby")):
+            continue
+        seen = _words(_visible_text(n))
+        if len(seen.replace(" ", "")) < 2:  # an icon or one letter: nothing to say aloud
+            continue
+        name = _text(n, ids)
+        if f" {seen} " not in f" {_words(name)} ":
+            what = "link" if n.tag == "a" or role == "link" else "button"
+            out.append(Finding("fail", "label-in-name", f"{what}{_ident(n)} shows "
+                               f"{' '.join(_visible_text(n).split())[:40]!r} but its spoken name is "
+                               f"{name[:40]!r}; voice-control users say what they see, so the name "
+                               "must contain the visible words (or drop aria-label, so the visible words are the name)"))
+    for n in nodes:
+        role = (n.get("role") or "").lower()
+        if n.tag in _LIST_PARENTS and role in ("", "list"):
+            for c in n.children:
+                if not isinstance(c, Node):
+                    continue
+                c_role = (c.get("role") or "").lower()
+                if c.tag not in _LIST_CHILD_OK:
+                    out.append(Finding("fail", "list", f"<{n.tag}{_ident(n)}> holds a <{c.tag}>; a "
+                                       "list may hold only <li> items (wrap the content in <li>)"))
+                elif c.tag == "li" and c_role not in ("", "listitem"):
+                    out.append(Finding("fail", "list", f"<li{_ident(c)} role={c_role!r}> in "
+                                       f"<{n.tag}{_ident(n)}> is no longer a list item, so screen "
+                                       "readers announce a list with nothing in it (drop the role, or "
+                                       "use <div>s instead of a list)"))
+        if n.tag == "li" and role in ("", "listitem"):
+            p = n.parent
+            if p is None or not (p.tag in _LIST_PARENTS or (p.get("role") or "").lower() == "list"):
+                out.append(Finding("fail", "list", f"<li{_ident(n)}> isn't inside a <ul>, <ol> or "
+                                   "<menu>, so it isn't read as part of a list"))
+    return out
+
+
 def _ident(n: Node) -> str:
     if n.get("id"):
         return f" #{n.get('id')}"
@@ -1422,6 +1508,7 @@ def check_site(root: Path = DEFAULT_ROOT, owner_pages=DEFAULT_OWNER_PAGES) -> di
     for page in _list_pages(root, hidden_prefixes(root)):
         doc = parse_html((root / page).read_text(encoding="utf-8", errors="replace"))
         findings = check_html(doc)
+        findings.extend(check_names_roles(doc))
         rules, missing = _load_css(root, page, doc)
         for href in missing:
             findings.append(Finding("note", "css", f"stylesheet {href!r} isn't a local file, not checked"))
