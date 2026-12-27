@@ -245,14 +245,58 @@ def server(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[tuple[int
         thread.join(timeout=15)
 
 
+def allowed(proto: object, request: bytes, expected: int) -> set[int]:
+    """The answers a reader can give. Plain uvicorn h11 (not what `python -m app.serve` runs)
+    refuses a head still unfinished past 16 KB with its own 400 before the app sees it, so for
+    a head that big its answer depends on how the network hands the bytes over: 431 when the
+    whole head arrives in one read, 400 when it arrives in pieces (`h11-delivery-v1`). CI saw
+    the 100,000-byte line split once on 0.5.279. Every other reader, and every smaller head,
+    has exactly one right answer."""
+    if proto is H11Protocol and expected == 431 and len(request) > HS.H11_INCOMPLETE_LIMIT:
+        return {400, 431}
+    return {expected}
+
+
+def check(reply: bytes, ok: set[int]) -> None:
+    assert code(reply) in ok, reply[:300]
+    if code(reply) == 431:
+        assert b"connection: close" in reply.lower()
+    elif code(reply) == 400:
+        assert b"Invalid HTTP request received." in reply
+
+
 @pytest.mark.parametrize("what", list(CASES))
 def test_one_piece(server, what: str) -> None:
-    port, _ = server
+    port, proto = server
     request, expected = CASES[what]
-    reply = send(port, request)
-    assert code(reply) == expected, reply[:300]
-    if expected == 431:
-        assert b"connection: close" in reply.lower()
+    check(send(port, request), allowed(proto, request, expected))
+
+
+def test_only_plain_h11_and_only_past_16kb_may_vary() -> None:
+    big = CASES["100,000-byte line"][0]
+    small = CASES["10,000-byte line"][0]
+    assert allowed(H11Protocol, big, 431) == {400, 431}
+    assert allowed(H11Protocol, CASES["2,000 lines (21 KB)"][0], 431) == {400, 431}
+    assert allowed(H11Protocol, small, 431) == {431}
+    assert allowed(H11Protocol, CASES["plain"][0], 200) == {200}
+    for proto in (GuardedH11Protocol, HttpToolsProtocol):
+        assert allowed(proto, big, 431) == {431}
+
+
+@pytest.mark.parametrize("piece", [None, 50000])
+def test_plain_h11_100kb_line_passes_however_it_arrives(tmp_path: Path, piece) -> None:
+    """The 0.5.279 CI failure, made to happen on purpose: the same 100,000-byte line in two
+    50 KB writes reaches plain h11 in pieces and gets its 400. The check accepts both."""
+    request, expected = CASES["100,000-byte line"]
+    srv, thread, port = run_server(make(tmp_path).app, None, http=H11Protocol)
+    try:
+        reply = send(port, request, piece=piece)
+    finally:
+        srv.should_exit = True
+        thread.join(timeout=15)
+    check(reply, allowed(H11Protocol, request, expected))
+    if piece:
+        assert code(reply) == 400
 
 
 @pytest.mark.parametrize("what", list(CASES))

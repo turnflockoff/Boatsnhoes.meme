@@ -3288,6 +3288,15 @@ already read the whole head before the app can refuse it, so the limit saves the
 work, not h11's; that work is bounded by h11's 16 KB limit or one network read. A proxy in
 front has its own head limits, usually 8 KB a line.
 
+0.5.280 (`h11-delivery-v1`, a test fix, no change to the coordinator): CI on 0.5.279 failed
+once because the raw-socket test expected plain `uvicorn` h11 to answer 431 for the
+100,000-byte line sent in one write; the network handed it over in two reads, so h11 refused
+it as unfinished with its own 400, exactly the limit above. The push run of the same commit
+passed. For plain h11 and a head over 16 KB the test now accepts 431 or uvicorn's 400 (and
+checks which one it got); `python -m app.serve`'s connection, httptools and every smaller
+head still have exactly one right answer. A new test sends the same line in two 50 KB writes
+on purpose and sees the 400 every time.
+
 ## Request lines that end one way only (0.5.277, `plain-lines-v1`)
 
 Code audit, hundred-and-seventieth pass. 0.5.259 (`plain-head-v1`) left two shapes "for a
