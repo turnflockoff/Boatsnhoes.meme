@@ -77,6 +77,9 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
     in a `tablist`, a `listitem` in a `list`, a `cell` in a `row` (looking through plain
     `<div>`s, "none" and `aria-owns`), and a `tablist`, `list`, `menu`, `grid` and the like
     must hold at least one of its items and nothing else a screen reader would count.
+    Since `aria-v3`, numbers that must agree do: a slider's, progress bar's or meter's
+    `aria-valuenow` lies between its `aria-valuemin` and `aria-valuemax` (0 and 100 when not
+    written), the highest isn't below the lowest, and `aria-posinset` isn't past `aria-setsize`.
 
 Pages listed with `--owner-page` (default: `index.html`, the owner-approved homepage) are
 checked the same way, but their findings are `note`s, not failures: they're for the owner

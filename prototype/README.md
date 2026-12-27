@@ -1193,6 +1193,48 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### Numbers that must agree, checked against what Chromium hands a screen reader (0.5.301, `aria-v3`)
+
+Tested in software, and against Chromium 159's accessibility tree and axe-core 4.14.1 here;
+no screen reader. A slider, progress bar, scroll bar, meter, focusable separator or spin
+button tells a screen reader three numbers: the lowest (`aria-valuemin`), the highest
+(`aria-valuemax`) and the current one (`aria-valuenow`). If the current one is outside the
+range, Chromium doesn't pass it on: it quietly hands the screen reader the nearest end, so a
+fan "at 50 of 10" is read as 10, and a progress bar at 150 (no max written, so 100) as 100.
+On 0.5.300, with one edit to mine.html at a time on a copy of the site, **11 of 11** of these
+passed `a11y_check`: a slider above its max and one below its min, a progress bar at 150 and
+one at -3 (no range written), a range whose max is below its min, a slider whose only bound
+(`aria-valuemin="200"`) is above the default max, a meter over, a spin button under, a scroll
+bar at 101, and a list item "7 of 3" and "1 of 0". axe-core has no rule for any of them.
+
+Now `app/aria_check.py` also checks (standard library only, run by `a11y_check` on every
+page and by `python -m app.aria_check page.html` on its own):
+
+- on an explicit `slider`, `scrollbar`, `progressbar`, `meter`, focusable `separator` or
+  `spinbutton` role, the highest value isn't below the lowest, and `aria-valuenow` lies
+  between them. A bound the page doesn't write is the one Chromium uses: 0 and 100, except a
+  spin button, whose range stays open on any side the page doesn't set. A separator nobody
+  can focus has no value at all (Chromium gives it none), so it isn't read;
+- `aria-posinset` isn't past `aria-setsize` ("item 7 of 3"), unless the size is `-1`, which
+  ARIA keeps for "not known".
+
+Native `<input>`, `<progress>` and `<meter>` are left out (their own `min`/`max`/`value` are
+what the browser reads), and so are values `aria-v1` already fails (`" 5"`, `1e3`).
+
+**Checked against Chromium:** `tests/aria_range_chromium.json` records, for 2,420 elements (20
+by hand, 2,400 from a fixed seed: every range role, focusable or not, `<div>` or `<span>`, any
+mix of the three numbers, decimals, negatives and a few values that aren't numbers), the
+lowest, highest and current number Chromium's accessibility tree gives it, and axe-core's
+violations; `tests/make_aria_range_chromium.py` rebuilds it in seconds, and the tests only read
+it, so CI needs no browser. On every element whose numbers are clean, the check fails it
+**exactly** when Chromium changes the number or its range runs backwards; every number
+Chromium changes on the rest is already failed by `aria-v1`. axe-core called none of the
+out-of-range ones a violation. **Limits:** only Chromium was asked (no Firefox or Safari here,
+and no screen reader); `aria-posinset`/`aria-setsize` aren't in Chromium's tree as this
+records it, so that rule follows ARIA as MDN quotes it, not a recorded browser answer;
+`aria-rowindex`/`aria-colindex` against a table's `aria-rowcount`/`aria-colcount` aren't
+checked; numbers a script sets later aren't seen.
+
 ### Roles that only make sense together read together (0.5.300, `aria-v2`)
 
 Tested in software, and against axe-core 4.14.1 in Chromium 159 here; no screen reader. Some
@@ -1292,8 +1334,8 @@ roles, `role=""`, an id list where only some ids exist, a deprecated attribute, 
 attributes axe-core lets through on elements with no role, and mistakes on `aria-hidden`
 elements (axe-core skips those). **Limits:** no screen reader was asked; a `<th>` is always
 read as a column header and an `<aside>` always as complementary (axe-core looks closer);
-`aria-valuenow` between its min and max and content added by scripts aren't checked
-(required parent and child roles are, since 0.5.300: `aria-v2`, above).
+content added by scripts isn't checked (required parent and child roles are, since 0.5.300:
+`aria-v2`, above; `aria-valuenow` between its min and max is, since 0.5.301: `aria-v3`, above).
 
 ### Every page's language read as a real language tag (0.5.295, `lang-v1`)
 

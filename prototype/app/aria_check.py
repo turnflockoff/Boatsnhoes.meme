@@ -1,4 +1,4 @@
-"""`aria-v1`/`-v2`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
+"""`aria-v1`/`-v2`/`-v3`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
 
     python -m app.aria_check page.html [more.html ...]
 
@@ -51,6 +51,22 @@ prove nothing this passes is refused by axe-core.
 hidden from screen readers (axe-core skips them; this reads them, since they show up broken
 the moment a script reveals them). `tests/aria_tree_axe.json` records axe-core's answers for
 thousands of small trees; nothing this passes is refused by axe-core.
+
+`aria-v3` reads numbers that must agree with each other, which axe-core doesn't check at all:
+
+  * on an element whose role is `slider`, `scrollbar`, `progressbar`, `meter`, a focusable
+    `separator` or `spinbutton`, `aria-valuemax` isn't below `aria-valuemin`, and
+    `aria-valuenow` lies between them. A missing bound is the one Chromium uses (0 and 100;
+    a spinbutton's range stays open on any side the page doesn't set). Out of range,
+    Chromium quietly hands screen readers the nearest end instead (a fan "at 50 of 10" is
+    read as 10), so the page says one number and the listener hears another;
+  * `aria-posinset` isn't past the end of its `aria-setsize` ("item 7 of 3"), unless the size
+    is `-1` (not known).
+
+Native `<input>`, `<progress>` and `<meter>` are left out: the browser reads their own `min`,
+`max` and `value` there. `tests/aria_range_chromium.json` records what Chromium hands a screen
+reader for thousands of ranges; the tests prove this fails exactly the ones whose number
+Chromium changes or whose range is backwards.
 
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
@@ -545,6 +561,63 @@ def parent_problem(n, ids: dict, owners: dict) -> str | None:
             "reader can't tell what it belongs to")
 
 
+# --- `aria-v3`: numbers that must agree (a value inside its range, an item inside its set) ---
+
+# roles whose number a screen reader reads out, and the lowest/highest value Chromium 159 gives
+# each one when the page doesn't write aria-valuemin/aria-valuemax (a spinbutton has none: its
+# range is open until the page sets one); recorded in `tests/aria_range_chromium.json`
+RANGE_DEFAULTS = {"slider": (0.0, 100.0), "scrollbar": (0.0, 100.0), "progressbar": (0.0, 100.0),
+                  "meter": (0.0, 100.0), "separator": (0.0, 100.0), "spinbutton": (None, None)}
+# elements whose own HTML range (`min`/`max`/`value`) is what the browser reads instead
+_NATIVE_RANGE = frozenset({"input", "progress", "meter"})
+
+
+def _number(n, name: str) -> float | None:
+    """The attribute as a number, or None when it's missing or not a valid value (`aria-v1`
+    already names a bad one, and a browser then reads the attribute as not written)."""
+    v = _attr(n, name)
+    if v is None or check_value(name, v) is not None or v.strip(_SPACE) == "":
+        return None
+    return float(v)
+
+
+def _shown(x: float) -> str:
+    return str(int(x)) if abs(x) < 1e15 and x == int(x) else repr(x)
+
+
+def range_problems(n) -> list[str]:
+    """`aria-v3`: why the numbers on one element can't all be true, as sentences, or []."""
+    out = []
+    role = explicit_role(n)
+    if role in RANGE_DEFAULTS and n.tag not in _NATIVE_RANGE and (role != "separator" or _focusable(n)):
+        dmin, dmax = RANGE_DEFAULTS[role]
+        wmin, wmax = _number(n, "aria-valuemin"), _number(n, "aria-valuemax")
+        lo = wmin if wmin is not None else dmin
+        hi = wmax if wmax is not None else dmax
+
+        def said(x, name, written):
+            return f"{name}={_shown(x)}" if written is not None else \
+                f"{_shown(x)} (role \"{role}\"'s default, since there's no {name})"
+
+        now = _number(n, "aria-valuenow")
+        if lo is not None and hi is not None and hi < lo:
+            out.append(f"role=\"{role}\": the highest value, {said(hi, 'aria-valuemax', wmax)}, is below the "
+                       f"lowest, {said(lo, 'aria-valuemin', wmin)}, so no value can fit (swap them, or write "
+                       "the one that's missing)")
+        elif now is not None and ((lo is not None and now < lo) or (hi is not None and now > hi)):
+            edge, name, written, word = (lo, "aria-valuemin", wmin, "below the lowest") \
+                if lo is not None and now < lo else (hi, "aria-valuemax", wmax, "above the highest")
+            out.append(f"role=\"{role}\": aria-valuenow={_shown(now)} is {word} value, "
+                       f"{said(edge, name, written)}; Chromium hands screen readers {_shown(edge)} instead "
+                       "(fix the number or the range)")
+    pos, size = _number(n, "aria-posinset"), _number(n, "aria-setsize")
+    if pos is not None and size is not None and size != -1 and pos > size:
+        out.append(f"aria-posinset={_shown(pos)} is past the end of a set of aria-setsize={_shown(size)}, "
+                   "so a screen reader would say \"item "
+                   f"{_shown(pos)} of {_shown(size)}\" (use aria-setsize=\"-1\" when the size isn't known)")
+    return out
+
+
 def index(nodes) -> tuple[dict, dict]:
     """(id -> first element with it, id -> first element whose aria-owns lists it)."""
     ids: dict = {}
@@ -559,12 +632,13 @@ def index(nodes) -> tuple[dict, dict]:
 
 
 def check_structure(n, ids: dict, owners: dict) -> list[str]:
-    """`aria-v2`: the roles around and inside one element."""
+    """`aria-v2`: the roles around and inside one element; `aria-v3`: its numbers."""
     out = []
     where = f"<{n.tag}{_ident(n)}>"
     for why in (parent_problem(n, ids, owners), children_problem(n, ids)):
         if why:
             out.append(f"{where}: {why}")
+    out.extend(f"{where}: {why}" for why in range_problems(n))
     return out
 
 
@@ -582,7 +656,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html
