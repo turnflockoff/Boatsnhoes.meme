@@ -1193,6 +1193,63 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### A table's row and column numbers agree with its own counts (0.5.302, `aria-v4`)
+
+Tested in software, and against axe-core 4.14.1 in Chromium 159 here; no screen reader, and
+no browser's own reading of these numbers (Chromium's DevTools accessibility tree doesn't
+show them). A big table shown a window at a time tells a screen reader where it is with four
+numbers: the full table's size (`aria-rowcount`, `aria-colcount`, `-1` when it isn't known)
+and each row's or cell's place in it (`aria-rowindex`, `aria-colindex`). On 0.5.301, with one
+edit to mine.html at a time on a copy of the site, **7 of 7** of these passed `a11y_check`:
+a table saying 1 row while 2 are on the page, a row numbered 7 in a grid of 3, rows numbered
+4 then 2, a cell in column 9 of a 2-column grid, a cell starting at column 2 and spanning 3
+in a 3-column table, two cells both in column 3, and a row of 3 cells in a 2-column table.
+axe-core called **none** of them a violation.
+
+Now `app/aria_check.py` also checks (standard library only, run by `a11y_check` on every
+page and by `python -m app.aria_check page.html` on its own), on every `table`, `grid` and
+`treegrid` (a `<table>` too, unless it's `role="none"`):
+
+- `aria-rowcount` isn't smaller than the rows already on the page (rows hidden from screen
+  readers, say filtered out, aren't counted), and no row's cells cover more columns than
+  `aria-colcount` (`aria-colspan`, else a `<td>`/`<th>`'s own `colspan`, read the way HTML
+  does);
+- no `aria-rowindex` (on a row or a cell) is past `aria-rowcount`, and no `aria-colindex`,
+  with its span, is past `aria-colcount`;
+- row numbers go up down the table, and column numbers go up across each row (each one is
+  compared with the highest before it, so one wrong number is named once, not every number
+  after it).
+
+A count of `-1`, or one that `aria-v1` already fails (`abc`, `" 3"`), means "not known", so
+only the order rules apply. Rows are found looking down from the table through elements with
+no role, `rowgroup` and `group`; a table inside a cell keeps its own rows. The problem is
+named on the row or cell that holds the wrong number, e.g.
+`<tr>: this row's cells cover 3 columns, but its <table> says aria-colcount=2`.
+
+The real site's three tables (litepaper, tokenomics, Meme Lab) write none of these numbers,
+so `a11y_check` gives the same answer as before: 12 pass, 17 notes, 0 failures.
+
+**Proof:** `tests/test_aria_table.py`, 57 tests: no problem on any real page and the real
+tables really walked; the 7 breaks on a copy of the site, each failing for its own reason and
+nothing else (all 7 passed on 0.5.301); 8 good tables passing (a 500-row grid shown a window
+at a time, `-1` counts, a filtered-out hidden row, a gap in row numbers, a table inside a
+cell, a treegrid, spans that fit); a break on your homepage giving a note, not a failure; the
+command's exit codes; the rules one at a time (counts unknown or invalid, thead/tbody/tfoot,
+rows through plain elements and groups, rows under another role not counted, presentational
+tables, hidden rows and cells, `colspan` read like HTML, `aria-colspan` winning, nesting,
+capital-letter roles); a 20,000-row table in under 10 seconds; 400-digit numbers and 2,000
+odd strings not crashing. Deliberate breaks of the fix: **18 of 18 caught** (the first round
+caught 14: equal row numbers, column order against the highest so far, a grid straight
+inside a grid, and cells inside a `group` in a row now each have a test).
+
+**Limits:** the rules follow WAI-ARIA 1.2's definitions of these four attributes as I know
+them; the spec page couldn't be fetched in this unattended run, so its exact wording wasn't
+re-read. What a screen reader actually says for a wrong number wasn't observed (no screen
+reader here, and Chromium's DevTools tree doesn't expose these numbers). Rows moved into a
+table by `aria-owns` aren't followed; a `rowspan` from a row above isn't counted toward a
+later row's width (so a too-wide row can slip through, never a false failure); numbers a
+script sets later aren't seen.
+
 ### Numbers that must agree, checked against what Chromium hands a screen reader (0.5.301, `aria-v3`)
 
 Tested in software, and against Chromium 159's accessibility tree and axe-core 4.14.1 here;
@@ -1335,7 +1392,8 @@ attributes axe-core lets through on elements with no role, and mistakes on `aria
 elements (axe-core skips those). **Limits:** no screen reader was asked; a `<th>` is always
 read as a column header and an `<aside>` always as complementary (axe-core looks closer);
 content added by scripts isn't checked (required parent and child roles are, since 0.5.300:
-`aria-v2`, above; `aria-valuenow` between its min and max is, since 0.5.301: `aria-v3`, above).
+`aria-v2`, above; `aria-valuenow` between its min and max is, since 0.5.301: `aria-v3`, above; a
+table's row and column numbers against its counts are, since 0.5.302: `aria-v4`, above).
 
 ### Every page's language read as a real language tag (0.5.295, `lang-v1`)
 

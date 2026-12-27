@@ -80,6 +80,9 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
     Since `aria-v3`, numbers that must agree do: a slider's, progress bar's or meter's
     `aria-valuenow` lies between its `aria-valuemin` and `aria-valuemax` (0 and 100 when not
     written), the highest isn't below the lowest, and `aria-posinset` isn't past `aria-setsize`.
+    Since `aria-v4`, a table's or grid's numbers agree with its counts: `aria-rowcount` isn't
+    below the rows on the page, no row is wider than `aria-colcount`, no `aria-rowindex` or
+    `aria-colindex` is past them, and row and column numbers go up in page order.
 
 Pages listed with `--owner-page` (default: `index.html`, the owner-approved homepage) are
 checked the same way, but their findings are `note`s, not failures: they're for the owner

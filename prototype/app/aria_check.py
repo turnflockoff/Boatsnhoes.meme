@@ -1,4 +1,4 @@
-"""`aria-v1`/`-v2`/`-v3`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
+"""`aria-v1`/`-v2`/`-v3`/`-v4`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
 
     python -m app.aria_check page.html [more.html ...]
 
@@ -67,6 +67,20 @@ Native `<input>`, `<progress>` and `<meter>` are left out: the browser reads the
 `max` and `value` there. `tests/aria_range_chromium.json` records what Chromium hands a screen
 reader for thousands of ranges; the tests prove this fails exactly the ones whose number
 Chromium changes or whose range is backwards.
+
+`aria-v4` reads a table's, grid's or treegrid's row and column numbers against its own counts,
+which axe-core doesn't check either (ARIA 1.2: `aria-rowcount`/`aria-colcount` are the full
+table's size, `-1` when it isn't known; `aria-rowindex`/`aria-colindex` an item's place in it):
+
+  * `aria-rowcount` isn't smaller than the rows already on the page (rows hidden from screen
+    readers aren't counted), and no row's cells cover more columns than `aria-colcount`
+    (`aria-colspan`, else a `<td>`/`<th>`'s `colspan`);
+  * no `aria-rowindex` is past `aria-rowcount`, and no `aria-colindex` (with its span) past
+    `aria-colcount`;
+  * row numbers go up down the table, and column numbers go up across each row.
+
+Rows are found looking down from the table through elements with no role, `rowgroup` and
+`group`; a table inside a cell keeps its own rows. Rows added by `aria-owns` aren't followed.
 
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
@@ -618,6 +632,112 @@ def range_problems(n) -> list[str]:
     return out
 
 
+# --- `aria-v4`: a table's row and column numbers against its own counts ---
+
+_TABLES = frozenset({"table", "grid", "treegrid"})
+_CELLS = frozenset({"cell", "gridcell", "columnheader", "rowheader"})
+_THROUGH = frozenset({None, "rowgroup", "group"})  # looked through between a table and its rows
+
+
+def _span(cell) -> float:
+    """How many columns a cell covers: `aria-colspan`, else a `<td>`/`<th>`'s own `colspan`
+    (read the way HTML does: digits, at least 1, at most 1000), else 1."""
+    s = _number(cell, "aria-colspan")
+    if s is not None and s >= 1:
+        return s
+    if cell.tag in ("td", "th"):
+        m = re.match(r"[ \t\n\f\r]*\+?([0-9]+)", _attr(cell, "colspan") or "")
+        if m:
+            return max(1, min(1000, int(m.group(1))))
+    return 1
+
+
+def table_parts(n, ids: dict | None = None) -> list[tuple]:
+    """The rows of one table, grid or treegrid, in page order, as (row, [cells]): looking down
+    through elements with no role, `rowgroup` and `group`, and stopping at a table inside it
+    (that one has rows of its own) and at anything else with a role."""
+    rows: list[tuple] = []
+    stack = list(reversed(_elements(n)))
+    while stack:
+        v = stack.pop()
+        r = resolved_role(v, ids)
+        if r == "row":
+            cells, inner = [], list(reversed(_elements(v)))
+            while inner:
+                c = inner.pop()
+                cr = resolved_role(c, ids)
+                if cr in _CELLS:
+                    cells.append(c)
+                elif cr in (None, "group"):
+                    inner.extend(reversed(_elements(c)))
+            rows.append((v, cells))
+        elif r in _THROUGH:
+            stack.extend(reversed(_elements(v)))
+    return rows
+
+
+def table_problems(n, ids: dict | None = None) -> list[tuple]:
+    """`aria-v4`: (element, sentence) for every row or column number in one table, grid or
+    treegrid that can't be true, or []. ARIA 1.2 says `aria-rowcount`/`aria-colcount` give the
+    full table's size (`-1` when it isn't known), and `aria-rowindex`/`aria-colindex` an item's
+    place in it: at least 1, no more than that size, and going up down the rows (across a row's
+    cells)."""
+    role = resolved_role(n, ids)
+    if role not in _TABLES:
+        return []
+    what = f'role="{role}"' if explicit_role(n) else f"<{n.tag}>"
+    rows = table_parts(n, ids)
+    rc, cc = _number(n, "aria-rowcount"), _number(n, "aria-colcount")
+    rc = None if rc is None or rc < 0 else rc
+    cc = None if cc is None or cc < 0 else cc
+    out: list[tuple] = []
+    if rc is not None:
+        shown = [r for r, _c in rows if not screen_hidden(r)]
+        if len(shown) > rc:
+            out.append((n, f"{what} says aria-rowcount={_shown(rc)}, but {len(shown)} rows are on the page; the count "
+                           "is the full table's, so it can't be smaller than the rows already there (write "
+                           "the full count, or -1 if it isn't known)"))
+    prev_row = None
+    for row, cells in rows:
+        ri = _number(row, "aria-rowindex")
+        if ri is not None:
+            if rc is not None and ri > rc:
+                out.append((row, f"aria-rowindex={_shown(ri)} is past the end of its {what}'s aria-rowcount={_shown(rc)}, "
+                                 "so the row and the table can't both be right"))
+            if prev_row is not None and ri <= prev_row:
+                out.append((row, f"aria-rowindex={_shown(ri)} comes after a row with aria-rowindex={_shown(prev_row)}; "
+                                 "row numbers must go up down the table (a screen reader reads them in page order)"))
+            prev_row = ri if prev_row is None else max(prev_row, ri)
+        if cc is not None:
+            shown_cells = [c for c in cells if not screen_hidden(c)]
+            width = sum(_span(c) for c in shown_cells)
+            if width > cc and not screen_hidden(row):
+                out.append((row, f"this row's cells cover {_shown(width)} columns, but its {what} says aria-colcount={_shown(cc)}; "
+                                 "the count is the full table's width (write the full count, or -1 if it isn't known)"))
+        prev_col = None
+        for c in cells:
+            if rc is not None:
+                cri = _number(c, "aria-rowindex")
+                if cri is not None and cri > rc:
+                    out.append((c, f"aria-rowindex={_shown(cri)} is past the end of its {what}'s aria-rowcount={_shown(rc)}"))
+            ci = _number(c, "aria-colindex")
+            if ci is None:
+                continue
+            if cc is not None:
+                last = ci + _span(c) - 1
+                if ci > cc:
+                    out.append((c, f"aria-colindex={_shown(ci)} is past the end of its {what}'s aria-colcount={_shown(cc)}, "
+                                   "so the cell and the table can't both be right"))
+                elif last > cc:
+                    out.append((c, f"aria-colindex={_shown(ci)} with a span of {_shown(_span(c))} reaches column "
+                                   f"{_shown(last)}, past its {what}'s aria-colcount={_shown(cc)}"))
+            if prev_col is not None and ci <= prev_col:
+                out.append((c, f"aria-colindex={_shown(ci)} comes after a cell with aria-colindex={_shown(prev_col)} "
+                               "in the same row; column numbers must go up across a row"))
+            prev_col = ci if prev_col is None else max(prev_col, ci)
+    return out
+
+
 def index(nodes) -> tuple[dict, dict]:
     """(id -> first element with it, id -> first element whose aria-owns lists it)."""
     ids: dict = {}
@@ -632,13 +752,16 @@ def index(nodes) -> tuple[dict, dict]:
 
 
 def check_structure(n, ids: dict, owners: dict) -> list[str]:
-    """`aria-v2`: the roles around and inside one element; `aria-v3`: its numbers."""
+    """`aria-v2`: the roles around and inside one element; `aria-v3`: its numbers; `aria-v4`: a
+    table's row and column numbers (named on the row or cell that holds them)."""
     out = []
     where = f"<{n.tag}{_ident(n)}>"
     for why in (parent_problem(n, ids, owners), children_problem(n, ids)):
         if why:
             out.append(f"{where}: {why}")
     out.extend(f"{where}: {why}" for why in range_problems(n))
+    if n.tag == "table" or "role" in n.attrs:
+        out.extend(f"<{m.tag}{_ident(m)}>: {why}" for m, why in table_problems(n, ids))
     return out
 
 
@@ -656,7 +779,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html
