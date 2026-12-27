@@ -39,7 +39,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
 
-from app import robots_rules
+from app import html_attrs, robots_rules
 
 RULE = "sitemap-v1"
 NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
@@ -57,7 +57,7 @@ class _Facts(HTMLParser):
         self.noindex = False
 
     def handle_starttag(self, tag, attrs):
-        a = {k.lower(): (v or "") for k, v in attrs}
+        a = html_attrs.first_copy(attrs)  # `attr-once-v1`: a browser keeps the first copy
         if tag == "link" and "canonical" in a.get("rel", "").lower().split():
             if self.canonical is None:
                 self.canonical = a.get("href", "").strip()

@@ -89,7 +89,7 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
 
-from app import out_file
+from app import html_attrs, out_file
 from app.site_check import _list_pages, hidden_prefixes, resolve_local
 
 RULE = "a11y-check-v1"
@@ -141,7 +141,7 @@ class _TreeBuilder(HTMLParser):
         self._in_script = False
 
     def handle_starttag(self, tag, attrs):
-        a = {k.lower(): (v if v is not None else "") for k, v in attrs}
+        a = html_attrs.first_copy(attrs)  # `attr-once-v1`: a browser keeps the first copy
         node = Node(tag, a, self.cur)
         self.cur.children.append(node)
         if tag == "link" and "stylesheet" in a.get("rel", "").lower().split() and a.get("href"):

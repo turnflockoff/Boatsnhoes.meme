@@ -453,7 +453,9 @@ def test_standard_library_only() -> None:
     tree = ast.parse((PROTO / "app" / "frag_links.py").read_text())
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("app"):
-            assert all(a.name == "site_check" for a in node.names)  # only in main(), for the page list
+            # site_check only in main(), for the page list; html_attrs (`attr-once-v1`, 0.5.291)
+            # reads a tag's attributes like a browser and is standard library only itself
+            assert all(a.name in ("site_check", "html_attrs") for a in node.names)
         elif isinstance(node, ast.ImportFrom):
             assert (node.module or "").split(".")[0] in sys.stdlib_module_names | {"__future__"}
         elif isinstance(node, ast.Import):

@@ -46,6 +46,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
 
+from app import html_attrs
+
 RULE = "frag-links-v1"
 
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param",
@@ -100,7 +102,7 @@ class _Reader(HTMLParser):
     def handle_starttag(self, tag: str, attrs) -> None:
         if self.text_only is not None:
             return  # a browser reads this as text, not as an element
-        a = {k.lower(): (v if v is not None else "") for k, v in attrs}
+        a = html_attrs.first_copy(attrs)  # `attr-once-v1`: a browser keeps the first copy
         in_template, in_noscript, in_hidden = self._flags()
         hidden_here = "hidden" in a and a["hidden"].strip().lower() != "until-found"
         if tag in ("a", "area"):

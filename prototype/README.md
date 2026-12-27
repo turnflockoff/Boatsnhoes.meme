@@ -1192,6 +1192,26 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### An attribute written twice on one tag (0.5.291, `attr-once-v1`)
+
+Tested in software only. The HTML spec says a browser keeps the **first** copy of an attribute
+written twice on one tag (`<a href="#gone" href="#faq">` goes to `#gone`) and drops the rest.
+Python's HTML reader hands over every copy, and until 0.5.291 five of the six HTML readers in the
+site checks kept the **last** one, so a page a browser reads one way was checked as another.
+Now every reader builds a tag's attributes with `app/html_attrs.py` (first copy, names in any
+case count as one), and `site_check static` fails any tag with a repeated attribute, naming the
+page, line, tag and attribute:
+
+    python -m app.site_check static      # part of the usual site check, nothing new to run
+
+Shown on 0.5.290 with the real checks on a copy of the site, each of these passed CI while the
+same page written with only the first copy failed: a script from another site, a missing
+picture, a jump link to nothing, a canonical link to another site, a `noindex` dropped from the
+thanks page, an empty page language, and a form name its `form-name` field doesn't match.
+Tags written inside text-only elements (`<textarea>`, `<title>`, `<script>` ...) are text and
+don't count, on any Python version. Not covered: a tag inside an SVG `<title>` (Python's reader
+doesn't know SVG and recent releases read any `<title>` as text; the site has none).
+
 ### Every jump link on the site (0.5.290, `frag-links-v1`)
 
 Tested in software only. Since `frag-links-v1` (0.5.290) `app/frag_links.py` follows every jump link

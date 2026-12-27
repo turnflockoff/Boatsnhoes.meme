@@ -40,6 +40,8 @@ and the rules in `netlify.toml`. This tool checks two things:
     (`frag-links-v1`, app/frag_links.py), found the way a browser finds it: exact id or
     `<a name>`, then percent-decoded, `#` and `#top` always fine, not only inside a
     `<template>` or `<noscript>`;
+  * no tag carries an attribute twice (`attr-once-v1`, app/html_attrs.py): a browser keeps the
+    first copy, and every HTML reader in these checks now reads it that way too;
   * pages with a share card have og:title, og:description, og:image and twitter:card, and
     the image is on this site, exists, and matches any width/height the page states.
     Pages without a card, or without a canonical URL, are only noted;
@@ -106,7 +108,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
 
-from app import (css_refs, disclaimer_check, frag_links, header_once, netlify_forms, netlify_rules,
+from app import (css_refs, disclaimer_check, frag_links, header_once, html_attrs, netlify_forms, netlify_rules,
                  out_file, page_refs, sitemap_check, svg_check)
 from app.screen import say_lines
 
@@ -310,9 +312,11 @@ class _PageParser(HTMLParser):
         self.style_attrs: list[tuple[str, str]] = []  # (tag, value) of each style="..."
         self._in_style = False
         self.reader = page_refs.PageReader()  # `page-refs-v1`: the attributes read below miss
+        self.repeats = html_attrs.RepeatWatch()  # `attr-once-v1`: tags with a repeated attribute
 
     def handle_starttag(self, tag, attrs):
-        a = {k.lower(): (v or "") for k, v in attrs}
+        a = html_attrs.first_copy(attrs)  # `attr-once-v1`: a browser keeps the first copy
+        self.repeats.start(tag, attrs, self.getpos()[0])
         self.reader.start(tag, a)
         if "style" in a:
             self.inline_styles += 1
@@ -365,6 +369,7 @@ class _PageParser(HTMLParser):
             self._in_inline_script = False
 
     def handle_endtag(self, tag):
+        self.repeats.end(tag)
         if tag == "script":
             self._in_inline_script = False
         elif tag == "style":
@@ -641,6 +646,8 @@ def static_check(root: Path = DEFAULT_ROOT, origin: str = DEFAULT_ORIGIN, repo: 
             carries, why = disclaimer_check.check_page(page, html, approved, root)
             if not carries:
                 report.add("fail", "disclaimer", why, page=page)
+        for line, tag, names in parser.repeats.found:  # `attr-once-v1`
+            report.add("fail", "page", html_attrs.describe(page, line, tag, names), page=page)
         for problem in parser.reader.problems:  # `page-refs-v1`
             report.add("fail", "page", f"{page}: {problem}", page=page)
         for note in parser.reader.notes:
