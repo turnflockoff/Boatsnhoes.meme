@@ -17,9 +17,15 @@ blocks a listed page are all silent: nothing on the site looks wrong.
     without `<meta name="robots" content="noindex">` and **none** with it;
   * a page's `<link rel="canonical">`, when it has one, must be that page's own address,
     so the sitemap and the page never name two different addresses for one page;
-  * `robots.txt` must be there too, name `<origin>/sitemap.xml` on a `Sitemap:` line, and
-    let every crawler (`User-agent: *`) fetch every listed page (read with Python's own
-    `urllib.robotparser`, the same rules crawlers follow).
+  * `robots.txt` must be there too, under 500 KiB, name `<origin>/sitemap.xml` on a
+    `Sitemap:` line, and let every crawler fetch every listed page: crawlers without a
+    group of their own (`User-agent: *`) and each search crawler in
+    `robots_rules.SEARCH_CRAWLERS` (Googlebot, Bingbot ...), which follows its own group
+    when the file has one. Another crawler kept out by its own group (an AI crawler, say)
+    is only a note: that can be a choice. Since `robots-rfc-v1` (0.5.285) the file is read
+    by app/robots_rules.py, the way RFC 9309 says crawlers read it; until then Python's
+    `urllib.robotparser` read it, which on Python 3.11 and 3.12 (CI runs 3.11) lets the
+    first matching rule win and ignores `*`/`$`, so it approved files that block pages.
 
 `lastmod` dates are not used: a date nobody updates is worse than none.
 
@@ -28,11 +34,12 @@ Standard library only, like app/disclaimer_check.py.
 from __future__ import annotations
 
 import urllib.parse
-import urllib.robotparser
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
+
+from app import robots_rules
 
 RULE = "sitemap-v1"
 NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
@@ -144,21 +151,50 @@ def check(root: Path, origin: str, pages: list[str],
         out.append(("fail", f"{SITEMAP} is here but {ROBOTS} isn't, so crawlers aren't told where "
                     f"it is ({RULE})"))
     else:
-        text = robots.read_text(encoding="utf-8", errors="replace")
-        rules = urllib.robotparser.RobotFileParser()
-        rules.parse(text.splitlines())
-        named = [s.strip() for s in (rules.site_maps() or [])]
-        if f"{origin}/{SITEMAP}" not in named:
-            out.append(("fail", f"{ROBOTS} has no 'Sitemap: {origin}/{SITEMAP}' line ({RULE})"))
-        blocked = [loc for loc in locs if loc in want and not rules.can_fetch("*", loc)]
-        if blocked:
-            out.append(("fail", f"{ROBOTS} stops crawlers fetching {len(blocked)} listed "
-                        f"page(s), first {blocked[0]} ({RULE})"))
+        out += _robots_lines(robots.read_bytes(), origin, [loc for loc in locs if loc in want])
 
-    if not out:
+    if not any(status == "fail" for status, _ in out):
         out.append(("pass", f"{SITEMAP} lists all {len(want)} public pages and nothing else; "
                     f"{ROBOTS} points to it and blocks none of them; "
                     f"{len(hidden_pages)} noindex page(s) left out ({RULE})"))
+    return out
+
+
+def _robots_lines(data: bytes, origin: str, listed: list[str]) -> list[tuple[str, str]]:
+    """What robots.txt says about the listed pages, read per RFC 9309 (`robots-rfc-v1`)."""
+    out: list[tuple[str, str]] = []
+    tag = f"{RULE}, {robots_rules.RULE}"
+    if len(data) > robots_rules.MAX_BYTES:
+        out.append(("fail", f"{ROBOTS} is {len(data):,} bytes; crawlers may read only the "
+                    f"first {robots_rules.MAX_BYTES:,} (500 KiB) and miss the rest ({tag})"))
+    rules = robots_rules.parse(data.decode("utf-8", errors="replace"))
+    if f"{origin}/{SITEMAP}" not in rules.sitemaps:
+        out.append(("fail", f"{ROBOTS} has no 'Sitemap: {origin}/{SITEMAP}' line ({RULE})"))
+
+    def blocked(crawler: str) -> list[str]:
+        return [loc for loc in listed if not rules.allowed(crawler, loc)]
+
+    star = blocked(robots_rules.STAR)
+    if star:
+        out.append(("fail", f"{ROBOTS} stops crawlers fetching {len(star)} listed "
+                    f"page(s), first {star[0]} ({tag})"))
+    asked: set[str] = set()
+    for crawler in robots_rules.SEARCH_CRAWLERS:
+        asked.add(crawler.lower())
+        stopped = blocked(crawler)
+        # Same pages as '*': it follows '*' or shares its group, already reported above.
+        if stopped and stopped != star:
+            out.append(("fail", f"{ROBOTS} stops {crawler} fetching {len(stopped)} listed "
+                        f"page(s), first {stopped[0]}: its own 'User-agent: {crawler}' group "
+                        f"applies to it, not '*' ({tag})"))
+    for name in rules.agents():
+        if name in asked:
+            continue
+        stopped = blocked(name)
+        if stopped:
+            out.append(("note", f"{ROBOTS} keeps '{name}' out of {len(stopped)} listed "
+                        f"page(s), first {stopped[0]}; fine if meant (it isn't a search "
+                        f"crawler this check asks for) ({tag})"))
     return out
 
 

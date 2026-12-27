@@ -267,9 +267,10 @@ def test_out_file_imports_no_packages() -> None:
     # (`disclaimer-v1`, 0.5.238) is standard library only too, and checked here, as is
     # app.css_color, which it reads colours with since `disclaimer-v5` (0.5.242), and
     # app.sitemap_check (`sitemap-v1`, 0.5.281), whose own command reads site_check's page list,
-    # and app.header_once (`header-once-v1`, 0.5.284), which reads `_headers` for it.
+    # and app.header_once (`header-once-v1`, 0.5.284), which reads `_headers` for it, and
+    # app.robots_rules (`robots-rfc-v1`, 0.5.285), which reads robots.txt for sitemap_check.
     for name in ("out_file", "screen", "durable", "site_check", "netlify_forms", "disclaimer_check",
-                 "css_color", "sitemap_check", "header_once"):
+                 "css_color", "sitemap_check", "header_once", "robots_rules"):
         tree = ast.parse((PROTOTYPE / "app" / f"{name}.py").read_text())
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.level:
@@ -279,7 +280,8 @@ def test_out_file_imports_no_packages() -> None:
                 assert top in ("__future__", "app") or top in _stdlib(), (name, top)
                 if top == "app":
                     assert all(a.name in ("netlify_forms", "out_file", "screen", "disclaimer_check",
-                                          "css_color", "sitemap_check", "site_check", "header_once")
+                                          "css_color", "sitemap_check", "site_check", "header_once",
+                                          "robots_rules")
                                or node.module in ("app.screen", "app.netlify_forms",
                                                   "app.out_file", "app.disclaimer_check",
                                                   "app.css_color", "app.sitemap_check")

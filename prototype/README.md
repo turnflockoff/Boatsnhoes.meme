@@ -1157,9 +1157,18 @@ push) fails when:
   content="noindex">`: today the thanks, meme-thanks and 404 pages);
 - a page's `<link rel="canonical">` names an address other than its own;
 - the sitemap isn't a plain sitemaps.org `<urlset>` (no DOCTYPE, under 1 MB);
-- `robots.txt` is missing, has no `Sitemap: https://boatsnhoes.meme/sitemap.xml` line, or
-  stops crawlers (`User-agent: *`, read with Python's `urllib.robotparser`) fetching a listed
-  page.
+- `robots.txt` is missing, is over 500 KiB, has no `Sitemap: https://boatsnhoes.meme/sitemap.xml`
+  line, or stops crawlers fetching a listed page: crawlers without a group of their own
+  (`User-agent: *`) or Googlebot, Bingbot, Applebot or DuckDuckBot, each of which follows its
+  own group when the file has one. Another crawler kept out by its own group (an AI crawler,
+  say) is only a note, since that can be a choice.
+
+Since `robots-rfc-v1` (0.5.285) robots.txt is read by `app/robots_rules.py`, the way RFC 9309
+says crawlers read it: the longest matching rule wins (Allow on a tie), `*` and a final `$`
+are wildcards, groups naming the same crawler are combined. Until then Python's
+`urllib.robotparser` read it, and its answer depended on the Python version: on 3.11 and 3.12
+(CI runs 3.11) the first matching rule won and `*`/`$` were plain characters, so
+`Disallow: /*` passed while it blocks every page for Google.
 
 With neither file there it is only a note. `live` now also asks for `/robots.txt` and
 `/sitemap.xml` (200 with the `_headers` values).
