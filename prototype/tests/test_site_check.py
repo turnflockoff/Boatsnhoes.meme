@@ -54,6 +54,24 @@ def png(width: int, height: int) -> bytes:
             + part(b"IDAT", zlib.compress(rows)) + part(b"IEND", b""))
 
 
+def with_charset(text: str) -> str:
+    """A fake page declares UTF-8 the way the real pages do (`charset-v1`, 0.5.293), unless it
+    already declares an encoding a browser would read. Added on the same line (after `<head>`,
+    else after the doctype, else first), so line numbers other tests check don't move."""
+    from app import text_encoding
+    if text_encoding.prescan(text.encode("utf-8", errors="replace")) is not None:
+        return text
+    meta = '<meta charset="utf-8">'
+    low = text.lower()
+    at = low.find("<head>")
+    if at >= 0:
+        return text[:at + 6] + meta + text[at + 6:]
+    if low.lstrip().startswith("<!doctype"):
+        end = text.find(">") + 1
+        return text[:end] + meta + text[end:]
+    return meta + text
+
+
 def make_site(tmp_path: Path, index_body: str = "", extra: dict[str, str] | None = None,
               headers: str = HEADERS) -> Path:
     root = tmp_path / "site"
@@ -65,16 +83,17 @@ def make_site(tmp_path: Path, index_body: str = "", extra: dict[str, str] | None
     (root / "assets" / "app.js").write_text("console.log('hi')")
     (root / "assets" / "og.png").write_bytes(png(1200, 630))
     (root / "docs" / "secret.md").write_text("internal")
-    (root / "about.html").write_text(f"<!doctype html><html><head>{CARD}</head><body>about</body></html>")
-    (root / "404.html").write_text("<!doctype html><html><head></head><body>lost</body></html>")
+    (root / "about.html").write_text(f'<!doctype html><html><head><meta charset="utf-8">{CARD}</head>'
+                                     "<body>about</body></html>")
+    (root / "404.html").write_text('<!doctype html><html><head><meta charset="utf-8"></head><body>lost</body></html>')
     (root / "index.html").write_text(
-        "<!doctype html><html><head>" + CARD
+        '<!doctype html><html><head><meta charset="utf-8">' + CARD
         + '<link rel="stylesheet" href="/assets/site.css"><script src="/assets/app.js"></script>'
         + "</head><body><a href=\"/about\">about</a>" + index_body + "</body></html>")
     for name, text in (extra or {}).items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(with_charset(text) if name.lower().endswith((".html", ".htm")) else text)
     return root
 
 

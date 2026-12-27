@@ -42,6 +42,11 @@ and the rules in `netlify.toml`. This tool checks two things:
     `<template>` or `<noscript>`;
   * no tag carries an attribute twice (`attr-once-v1`, app/html_attrs.py): a browser keeps the
     first copy, and every HTML reader in these checks now reads it that way too;
+  * every page and text file is read in the encoding a browser picks (`charset-v1`,
+    app/text_encoding.py): strict UTF-8 with no U+FFFD left in it, each page saying
+    `<meta charset="utf-8">` where the HTML spec's prescan finds it (the first 1024 bytes),
+    once, and no `@charset`, XML `encoding=`, `<script charset>` or `Content-Type` header
+    naming another encoding;
   * pages with a share card have og:title, og:description, og:image and twitter:card, and
     the image is on this site, exists, and matches any width/height the page states.
     Since `share-image-v1` (app/share_image.py) og:image and twitter:image are read whole
@@ -112,7 +117,7 @@ from pathlib import Path
 from typing import Callable
 
 from app import (css_refs, disclaimer_check, frag_links, header_once, html_attrs, netlify_forms, netlify_rules,
-                 out_file, page_refs, sitemap_check, svg_check)
+                 out_file, page_refs, sitemap_check, svg_check, text_encoding)
 from app import share_image as share_pic  # `share-image-v1`; live_check has a share_image flag
 from app.screen import say_lines
 
@@ -758,6 +763,10 @@ def static_check(root: Path = DEFAULT_ROOT, origin: str = DEFAULT_ORIGIN, repo: 
                    f"in their footer ({disclaimer_check.RULE})")
     for status, detail in svg_check.check(root, hidden):  # `svg-check-v1`
         report.add(status, "svg", detail)
+    toml_data, _toml_rules, _toml_problems = netlify_rules.load(root)
+    for status, detail in text_encoding.check(root, hidden, rules,
+                                              toml_data.get("headers")):  # `charset-v1`
+        report.add(status, "charset", detail)
     for status, detail in frag_links.check(root, origin, pages, _page_url, resolve_local,
                                            hidden):  # `frag-links-v1`
         report.add(status, "jump", detail)

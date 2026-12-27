@@ -1192,6 +1192,44 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### Every file read in the encoding a browser picks (0.5.293, `charset-v1`)
+
+Tested in software only. A browser receives bytes and must decide which encoding turns them
+into letters: a byte-order mark first, then the server's `Content-Type` charset, then a
+`<meta charset>` found by a quick byte-level "prescan" of the page's **first 1024 bytes**, and
+otherwise a guess (Windows-1252 in most English setups, which turns `é` into `Ã©`). Until
+0.5.293 the site checks read every file as UTF-8 with bad bytes quietly replaced, and nothing
+looked at the declaration. Now `app/text_encoding.py` (standard library only) checks:
+
+    python -m app.site_check static      # part of the usual site check, nothing new to run
+    python -m app.text_encoding          # the same check on its own
+
+- every page: not UTF-16; a declaration the HTML spec's prescan finds in the first 1024 bytes
+  (the whole tag inside them), saying exactly `utf-8` (a `content=` form exactly
+  `text/html; charset=utf-8`), written once; no `<script charset>` naming another encoding;
+- every text file the site serves (`.html .css .js .json .svg .xml .txt .md` and the like):
+  strict UTF-8, the first bad bytes named by line, column and hex with what they'd be in
+  Windows-1252 (the usual cause), and no `�` (U+FFFD) left from an earlier bad save; JSON
+  files carry no byte-order mark;
+- CSS: `@charset` only as the exact `@charset "utf-8";` at the very first byte;
+- SVG and XML: an `encoding=` in the XML declaration says UTF-8;
+- `_headers` and `netlify.toml`: any `Content-Type` charset says utf-8 (the server's charset
+  beats a page's own `<meta>`).
+
+Shown on 0.5.292 with the real check on a copy of the site, 14 of these 15 passed (the
+fifteenth, a page saved as UTF-16, failed only by accident, with messages about a missing
+footer and sitemap entry): no `<meta charset>`; `windows-1252` in it; the `<meta>` pushed past
+1,024 bytes by a comment; the `<meta>` only inside a comment; an `iso-8859-1` `http-equiv`
+before it; a Windows curly quote byte in a heading; `@charset "iso-8859-1"` in site.css; site.css
+with its em dash saved as Windows-1252; nav.js with a Latin-1 `é`; `<script charset="iso-8859-1">`;
+`_headers` giving pages `charset=iso-8859-1`; `encoding="ISO-8859-1"` in favicon.svg and
+`windows-1252` in sitemap.xml; a `�` already in a page. **Limits:** the prescan and the label
+table are written down from the HTML and Encoding standards, not fetched this session. Compared
+with Chromium 159 here on 40 inputs, 38 agree; the 2 that differ (`<meta charset>` written twice
+on one tag, and a `<meta charset>` inside a `<script>` string) are refused either way, and
+Chromium also reads a `<meta>` past 1,024 bytes, which the spec and this check don't count on.
+No other browser was available to compare. NUL bytes and other control characters aren't checked.
+
 ### Share pictures read whole (0.5.292, `share-image-v1`)
 
 Tested in software only. When someone pastes a link to the site into Facebook, X, Discord or
