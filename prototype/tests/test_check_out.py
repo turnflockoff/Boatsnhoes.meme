@@ -274,10 +274,11 @@ def test_out_file_imports_no_packages() -> None:
     # and app.css_refs (`css-refs-v1`, 0.5.288), which reads the addresses in its CSS,
     # and app.svg_check (`svg-check-v1`, 0.5.289), which reads the site's SVG pictures,
     # and app.frag_links (`frag-links-v1`, 0.5.290), which follows every #jump link,
-    # and app.html_attrs (`attr-once-v1`, 0.5.291), which reads a tag's attributes like a browser.
+    # and app.html_attrs (`attr-once-v1`, 0.5.291), which reads a tag's attributes like a browser,
+    # and app.share_image (`share-image-v1`, 0.5.292), which reads share pictures whole.
     for name in ("out_file", "screen", "durable", "site_check", "netlify_forms", "disclaimer_check",
                  "css_color", "sitemap_check", "header_once", "robots_rules", "netlify_rules",
-                 "page_refs", "css_refs", "svg_check", "frag_links", "html_attrs"):
+                 "page_refs", "css_refs", "svg_check", "frag_links", "html_attrs", "share_image"):
         tree = ast.parse((PROTOTYPE / "app" / f"{name}.py").read_text())
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.level:
@@ -289,7 +290,8 @@ def test_out_file_imports_no_packages() -> None:
                     assert all(a.name in ("netlify_forms", "out_file", "screen", "disclaimer_check",
                                           "css_color", "sitemap_check", "site_check", "header_once",
                                           "robots_rules", "netlify_rules", "page_refs",
-                                          "css_refs", "svg_check", "frag_links", "html_attrs")
+                                          "css_refs", "svg_check", "frag_links", "html_attrs",
+                                          "share_image")
                                or node.module in ("app.screen", "app.netlify_forms",
                                                   "app.out_file", "app.disclaimer_check",
                                                   "app.css_color", "app.sitemap_check")

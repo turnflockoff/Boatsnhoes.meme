@@ -1192,6 +1192,38 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### Share pictures read whole (0.5.292, `share-image-v1`)
+
+Tested in software only. When someone pastes a link to the site into Facebook, X, Discord or
+iMessage, a robot reads the page's `og:image` (X reads `twitter:image` first) and shows that
+picture. Until 0.5.292 `site_check static` read only the first 24 bytes of `og:image`, and only
+when it was a PNG; it never looked at `twitter:image`, or at what the `apple-touch-icon` file
+actually is. Now `app/share_image.py` (standard library only) reads each of them whole:
+
+    python -m app.site_check static      # part of the usual site check, nothing new to run
+
+- PNG: every part's checksum, the header first, picture data present, the end marker last, nothing
+  after it, and the picture data unpacked to exactly the size the header promises (never more is
+  unpacked, so a "zip bomb" stops at once); every colour type, bit depth and interlacing;
+- JPEG, GIF, WebP: header, size and end marker (not decoded further);
+- a card picture fails if it isn't one of those four (an SVG, a web page, a Git LFS pointer), is
+  5 MB or more, is under 200 x 200 (or under 300 x 157 with `summary_large_image`), is saved under
+  another kind's file name (Netlify sends the type by name), or disagrees with a stated
+  `og:image:width`, `og:image:height` or `og:image:type`;
+- `twitter:image` is checked like `og:image` when it names a different picture; left out, X uses
+  `og:image`;
+- the home-screen icon must be a readable PNG under a `.png` name; not a 180 x 180 square is a note;
+- the weekly live check also reads the share-picture bytes it downloads.
+
+Shown on 0.5.291 with the real check on a copy of the site, 9 of these 10 passed (the tiny one was
+caught only on the homepage, the one page that states a width): `twitter:image` naming a missing
+file, `twitter:image` on another site over http, `og:image` pointing at `og-home.svg`, the PNG cut
+in half, a JPEG under the `.png` name, a 120 x 63 picture, a 6 MB picture, one damaged byte, an
+SVG `apple-touch-icon`, and `og:image:type` saying JPEG. **Limits:** the size limits are the
+networks' published card rules as I know them, not re-fetched this session; browsers show a PNG
+whose data stops early (top rows only), so refusing one is stricter than a browser; JPEG, GIF and
+WebP picture data isn't decoded; no preview robot was asked here.
+
 ### An attribute written twice on one tag (0.5.291, `attr-once-v1`)
 
 Tested in software only. The HTML spec says a browser keeps the **first** copy of an attribute

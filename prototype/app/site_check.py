@@ -44,6 +44,9 @@ and the rules in `netlify.toml`. This tool checks two things:
     first copy, and every HTML reader in these checks now reads it that way too;
   * pages with a share card have og:title, og:description, og:image and twitter:card, and
     the image is on this site, exists, and matches any width/height the page states.
+    Since `share-image-v1` (app/share_image.py) og:image and twitter:image are read whole
+    (PNG, JPEG, GIF or WebP; not cut off or damaged; under 5 MB; at least 200 x 200; file
+    name matching the kind), and the apple-touch-icon must be a readable PNG.
     Pages without a card, or without a canonical URL, are only noted;
   * `sitemap.xml` lists every public page and nothing else, each page's canonical link is its
     own address, and `robots.txt` points to the sitemap and blocks none of its pages
@@ -110,6 +113,7 @@ from typing import Callable
 
 from app import (css_refs, disclaimer_check, frag_links, header_once, html_attrs, netlify_forms, netlify_rules,
                  out_file, page_refs, sitemap_check, svg_check)
+from app import share_image as share_pic  # `share-image-v1`; live_check has a share_image flag
 from app.screen import say_lines
 
 RULE = "site-check-v1"
@@ -268,13 +272,6 @@ def resolve_local(root: Path, url_path: str) -> Path | None:
     return None
 
 
-def png_size(path: Path) -> tuple[int, int] | None:
-    head = path.read_bytes()[:24]
-    if len(head) < 24 or head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
-        return None
-    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
-
-
 # ------------------------------------------------------------------ report helpers
 
 class Report:
@@ -305,6 +302,7 @@ class _PageParser(HTMLParser):
         self.anchors: list[tuple[str, str, str]] = []  # (href, target, rel) of each <a>
         self.meta: dict[str, str] = {}
         self.canonical = False
+        self.touch_icons: list[str] = []  # `share-image-v1`: each apple-touch-icon href
         self.inline_scripts = 0
         self.inline_styles = 0
         self._in_inline_script = False
@@ -340,6 +338,8 @@ class _PageParser(HTMLParser):
                 self.refs.append(("style-src", href, tag))
             elif {"icon", "apple-touch-icon", "mask-icon"} & set(rel):
                 self.refs.append(("img-src", href, tag))
+                if "apple-touch-icon" in rel:
+                    self.touch_icons.append(href)
             elif "manifest" in rel:
                 self.refs.append(("manifest-src", href, tag))
             elif "canonical" in rel:
@@ -496,24 +496,90 @@ def _check_card(report: Report, root: Path, origin: str, page: str, parser: _Pag
     image = meta.get("og:image", "").strip()
     if not image:
         return
-    parsed = urllib.parse.urlsplit(image)
+    # `share-image-v1` (0.5.292): X reads twitter:image before og:image, so it is checked the
+    # same way; both pictures are read whole (`share_image`), not just their first 24 bytes.
+    shown = []
+    for key in ("og:image", "twitter:image"):
+        url = meta.get(key, "").strip()
+        if key == "twitter:image" and (key not in meta or url == image):
+            continue  # not given (X falls back to og:image), or the same picture, read once
+        path = _check_card_image(report, root, origin, page, key, url, meta)
+        if path is None:
+            return
+        shown.append(path)
+    report.add("pass", "share-card", f"{page}: share card complete ({', '.join(shown)})", page=page)
+
+
+def _check_card_image(report: Report, root: Path, origin: str, page: str, key: str, image: str,
+                      meta: dict[str, str]) -> str | None:
+    """The address path of a share card picture that a preview robot can show, else None
+    (after reporting why)."""
+    if not image:
+        report.add("fail", "share-card", f"{page}: {key} is empty", page=page)
+        return None
+    try:
+        parsed = urllib.parse.urlsplit(image)
+        netloc = parsed.netloc
+    except ValueError:
+        report.add("fail", "share-card", f"{page}: {key} {image!r} isn't an address a robot can read",
+                   page=page)
+        return None
     if parsed.scheme != "https":
-        report.add("fail", "share-card", f"{page}: og:image must be a full https:// URL, is {image!r}", page=page)
-        return
-    if f"{parsed.scheme}://{parsed.netloc}".lower() != origin.lower():
-        report.add("fail", "share-card", f"{page}: og:image {image} is on another site", page=page)
-        return
+        report.add("fail", "share-card", f"{page}: {key} must be a full https:// URL, is {image!r}", page=page)
+        return None
+    if f"{parsed.scheme}://{netloc}".lower() != origin.lower():
+        report.add("fail", "share-card", f"{page}: {key} {image} is on another site", page=page)
+        return None
     file = resolve_local(root, parsed.path)
     if file is None:
-        report.add("fail", "share-card", f"{page}: og:image {parsed.path} does not exist", page=page)
-        return
-    size = png_size(file)
-    for key, idx, word in (("og:image:width", 0, "wide"), ("og:image:height", 1, "tall")):
-        stated = meta.get(key, "").strip()
-        if stated and size and stated != str(size[idx]):
-            report.add("fail", "share-card", f"{page}: {key} says {stated} but the image is "
-                       f"{size[idx]} {word}", page=page)
-    report.add("pass", "share-card", f"{page}: share card complete ({parsed.path})", page=page)
+        report.add("fail", "share-card", f"{page}: {key} {parsed.path} does not exist", page=page)
+        return None
+    try:
+        picture = share_pic.read(file)
+    except share_pic.BadShareImage as exc:
+        why = " (link previews on Facebook, X, Discord and others don't show SVG)" if "SVG" in str(exc) else ""
+        report.add("fail", "share-card", f"{page}: {key} {parsed.path} {exc}{why}", page=page)
+        return None
+    problems = share_pic.card_problems(picture, parsed.path, meta.get("twitter:card", ""))
+    if key == "og:image":
+        for wkey, value, word in (("og:image:width", picture.width, "wide"),
+                                  ("og:image:height", picture.height, "tall")):
+            stated = meta.get(wkey, "").strip()
+            if stated and stated != str(value):
+                problems.append(f"has {wkey} saying {stated} but the picture is {value} {word}")
+        stated = meta.get("og:image:type", "").strip()
+        if stated and stated.lower() != picture.mime:
+            problems.append(f"has og:image:type saying {stated} but the picture is {picture.mime}")
+    for problem in problems:
+        report.add("fail", "share-card", f"{page}: {key} {parsed.path} {problem}", page=page)
+    return None if problems else parsed.path
+
+
+def _check_touch_icons(report: Report, root: Path, page: str, parser: _PageParser) -> None:
+    """`share-image-v1`: the home-screen icon iPhones and iPads use is a PNG they can read."""
+    for href in parser.touch_icons:
+        try:
+            path = urllib.parse.urlsplit(href).path
+        except ValueError:
+            continue  # _check_ref already failed it
+        file = resolve_local(root, urllib.parse.urljoin("/" + page, path)) if path else None
+        if file is None:
+            continue  # _check_ref already failed a missing file
+        try:
+            icon = share_pic.read(file)
+        except share_pic.BadShareImage as exc:
+            why = "; iPhones and iPads want a PNG here" if "SVG" in str(exc) else ""
+            report.add("fail", "touch-icon", f"{page}: apple-touch-icon {path} {exc}{why}", page=page)
+            continue
+        problems = share_pic.name_problems(icon, path)
+        if icon.kind != "png":
+            problems.append(f"is a {icon.kind.upper()}; iPhones and iPads want a PNG here")
+        for problem in problems:
+            report.add("fail", "touch-icon", f"{page}: apple-touch-icon {path} {problem}", page=page)
+        if not problems and (icon.width != icon.height or icon.width < share_pic.APPLE_ICON_SIDE):
+            report.add("note", "touch-icon", f"{page}: apple-touch-icon {path} is {icon.width} x "
+                       f"{icon.height}; iOS asks for a {share_pic.APPLE_ICON_SIDE} x "
+                       f"{share_pic.APPLE_ICON_SIDE} square", page=page)
 
 
 def _outbound_url(origin: str, base_url: str, href: str) -> str | None:
@@ -681,6 +747,7 @@ def static_check(root: Path = DEFAULT_ROOT, origin: str = DEFAULT_ORIGIN, repo: 
             _check_css(report, root, origin, csp, hidden, page, base_url, value,
                        f'the style="..." on <{tag}>', scanned_assets, attribute=True)
         _check_card(report, root, origin, page, parser)
+        _check_touch_icons(report, root, page, parser)
         _check_outbound(report, root, origin, page, base_url, parser, repo, outbound)
         after = sum(1 for c in report.data["checks"] if c["status"] == "fail")
         if after == before:
@@ -1057,7 +1124,15 @@ def live_check(base_url: str, root: Path = DEFAULT_ROOT, fetch: Callable[[str], 
             if r is not None:
                 ctype = r.headers.get("content-type", "")
                 if r.status == 200 and ctype.lower().startswith("image/"):
-                    report.add("pass", "share-image", f"{image}: 200 {ctype}, {len(r.body)} bytes", url=image)
+                    # `share-image-v1`: the bytes a preview robot gets, read whole.
+                    try:
+                        picture = share_pic.read_bytes(r.body)
+                    except share_pic.BadShareImage as exc:
+                        report.add("fail", "share-image", f"{image}: 200 {ctype}, but the picture {exc}",
+                                   url=image)
+                    else:
+                        report.add("pass", "share-image", f"{image}: 200 {ctype}, {picture.kind} "
+                                   f"{picture.width} x {picture.height}, {len(r.body)} bytes", url=image)
                 else:
                     report.add("fail", "share-image", f"{image}: answered {r.status} {ctype or '(no type)'}, "
                                "expected an image", url=image)

@@ -3,8 +3,10 @@
 fetcher, since this sandbox can't reach boatsnhoes.meme)."""
 from __future__ import annotations
 
+import functools
 import json
 import threading
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -39,9 +41,17 @@ CARD = """<meta property="og:title" content="T"><meta property="og:description" 
 <link rel="canonical" href="https://example.test/">"""
 
 
+@functools.lru_cache(maxsize=None)
 def png(width: int, height: int) -> bytes:
-    return (b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR"
-            + width.to_bytes(4, "big") + height.to_bytes(4, "big") + b"\x08\x02\x00\x00\x00")
+    """A whole, valid RGB PNG (since `share-image-v1`, 0.5.292, share pictures are read whole,
+    so a header-only stub is rightly refused)."""
+    def part(name: bytes, body: bytes) -> bytes:
+        return (len(body).to_bytes(4, "big") + name + body
+                + (zlib.crc32(name + body) & 0xFFFFFFFF).to_bytes(4, "big"))
+    rows = (b"\x00" + b"\xff\x78\x00" * width) * height
+    return (b"\x89PNG\r\n\x1a\n"
+            + part(b"IHDR", width.to_bytes(4, "big") + height.to_bytes(4, "big") + b"\x08\x02\x00\x00\x00")
+            + part(b"IDAT", zlib.compress(rows)) + part(b"IEND", b""))
 
 
 def make_site(tmp_path: Path, index_body: str = "", extra: dict[str, str] | None = None,
