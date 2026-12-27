@@ -266,6 +266,67 @@ print("RESULT", box.get("r"))
     assert "RESULT (0, 'from a thread')" in p.stdout, p.stdout + p.stderr
 
 
+# `kaggle-stop-v2` (0.5.297): two gaps `kaggle-stop-v1` left. On 0.5.296 the Ctrl-C handler
+# was put back in a `finally` *outside* the `try` that ends the command's group, so a Stop
+# landing just after it came back (before that `try` began) still left `sleep | cat` running;
+# and a held Stop always raised KeyboardInterrupt, even where Ctrl-C was set to be ignored.
+# Now the handler is put back inside that `try` and the held Stop is replayed to whatever
+# handler was there (`signal.raise_signal`), so it does exactly what it would have done.
+
+
+def test_a_stop_right_after_the_handler_comes_back_still_stops_everything(tmp_path, marker):
+    # Sent from inside the handler swap, the instant sh() puts the kernel's handler back.
+    sleep, _ = marker
+    code = _setup(tmp_path) + f"""
+import signal
+def kernels_handler(signum, frame):
+    raise KeyboardInterrupt
+signal.signal(signal.SIGINT, kernels_handler)
+_real_signal = signal.signal
+def _spy(sig, handler):
+    old = _real_signal(sig, handler)
+    if handler is kernels_handler:      # sh() putting the kernel's handler back
+        signal.raise_signal(signal.SIGINT)
+    return old
+signal.signal = _spy
+try:
+    sh("{sleep} | cat", timeout=600)
+    print("NOT STOPPED")
+except KeyboardInterrupt:
+    print("STOPPED BY HAND")
+"""
+    p = _run(code, tmp_path, timeout=30)
+    assert "STOPPED BY HAND" in p.stdout, p.stdout + p.stderr
+    time.sleep(0.3)
+    assert _alive(sleep) == [], "a Stop just after the handler came back left the command running"
+
+
+def test_an_ignored_ctrl_c_while_starting_stays_ignored(tmp_path):
+    code = _setup(tmp_path) + _STOP_INSIDE_POPEN + """
+signal.signal(signal.SIGINT, signal.SIG_IGN)
+rc, out = sh("echo ran", timeout=30)
+print("RC", rc, out, signal.getsignal(signal.SIGINT) is signal.SIG_IGN)
+"""
+    p = _run(code, tmp_path, timeout=30)
+    assert "RC 0 ran True" in p.stdout, p.stdout + p.stderr
+
+
+def test_the_ctrl_c_handler_is_given_back_after_a_stop_too(tmp_path, marker):
+    sleep, _ = marker
+    code = _setup(tmp_path) + _STOP_INSIDE_POPEN + f"""
+def kernels_handler(signum, frame):
+    raise KeyboardInterrupt
+signal.signal(signal.SIGINT, kernels_handler)
+try:
+    sh("{sleep} | cat", timeout=600)
+except KeyboardInterrupt:
+    print("STOPPED BY HAND")
+print("HANDLER KEPT", signal.getsignal(signal.SIGINT) is kernels_handler)
+"""
+    p = _run(code, tmp_path, timeout=30)
+    assert "STOPPED BY HAND" in p.stdout and "HANDLER KEPT True" in p.stdout, p.stdout + p.stderr
+
+
 def test_output_that_is_not_utf8_does_not_fail_the_step(tmp_path):
     code = _setup(tmp_path) + r"""
 rc, out = sh(r"printf 'built \377\376 ok\n'; printf 'warn \351\n' >&2", timeout=30)

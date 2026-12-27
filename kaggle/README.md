@@ -102,4 +102,6 @@ but before the notebook had a handle on it, so the Stop ended the cell and left 
 running (21 of 300 Stops sent at random moments in the first 4 ms did that; 0 now). The
 notebook now holds a Stop for that instant and honours it as soon as the program has started,
 stopping everything it started. The notebook is still called v9: what it writes into the
-results is unchanged, so a v9 results block from before reads the same.
+results is unchanged, so a v9 results block from before reads the same. Since 0.5.297 (`kaggle-stop-v2`) a
+Stop landing the instant after that hold ends is caught too, and a Ctrl-C you set to be ignored
+stays ignored.
