@@ -15,7 +15,11 @@ and the rules in `netlify.toml`. This tool checks two things:
     known policy leaks, or a CSP with a comma, which browsers read as two policies, fails);
   * every page's scripts, styles, images, frames, form targets, and the URLs its scripts
     `fetch()` are allowed by that CSP (otherwise the browser silently blocks them), and
-    inline scripts/styles are only used if the CSP allows inline code;
+    inline scripts/styles are only used if the CSP allows inline code; since `page-refs-v1`
+    (app/page_refs.py) that includes `srcset`, `poster`, `<object>`/`<embed>`, `formaction`,
+    `ping`, preload links, SVG `<image>`, `on...=` attributes and `javascript:` addresses, and
+    a page may not carry a `<base>`, a `<meta http-equiv>` refresh or CSP, or a
+    `<meta name="referrer">`/`referrerpolicy` that leaks full addresses to other sites;
   * `_redirects` and `netlify.toml` are read in Netlify's order (`netlify-config-v1`,
     app/netlify_rules.py): each private folder (`docs/`, `prototype/`, `prompts/`,
     `.github/`) is hidden by the first rule that could match it, a forced 404 with no
@@ -88,7 +92,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
 
-from app import disclaimer_check, header_once, netlify_forms, netlify_rules, out_file, sitemap_check
+from app import (disclaimer_check, header_once, netlify_forms, netlify_rules, out_file, page_refs,
+                 sitemap_check)
 from app.screen import say_lines
 
 RULE = "site-check-v1"
@@ -116,6 +121,7 @@ FALLBACKS = {
     "script-src": ["default-src"], "style-src": ["default-src"], "img-src": ["default-src"],
     "font-src": ["default-src"], "connect-src": ["default-src"], "media-src": ["default-src"],
     "manifest-src": ["default-src"], "frame-src": ["child-src", "default-src"],
+    "object-src": ["default-src"],
 }
 FONT_EXT = (".woff", ".woff2", ".ttf", ".otf", ".eot")
 
@@ -287,9 +293,11 @@ class _PageParser(HTMLParser):
         self.inline_scripts = 0
         self.inline_styles = 0
         self._in_inline_script = False
+        self.reader = page_refs.PageReader()  # `page-refs-v1`: the attributes read below miss
 
     def handle_starttag(self, tag, attrs):
         a = {k.lower(): (v or "") for k, v in attrs}
+        self.reader.start(tag, a)
         if "style" in a:
             self.inline_styles += 1
         if tag == "script":
@@ -603,12 +611,22 @@ def static_check(root: Path = DEFAULT_ROOT, origin: str = DEFAULT_ORIGIN, repo: 
             carries, why = disclaimer_check.check_page(page, html, approved, root)
             if not carries:
                 report.add("fail", "disclaimer", why, page=page)
+        for problem in parser.reader.problems:  # `page-refs-v1`
+            report.add("fail", "page", f"{page}: {problem}", page=page)
+        for note in parser.reader.notes:
+            report.add("note", "page", f"{page}: {note}", page=page)
         if parser.inline_scripts and csp and not csp_allows_inline(csp, "script-src"):
             report.add("fail", "csp", f"{page}: inline script is blocked by script-src "
                        "(no 'unsafe-inline')", page=page)
+        if parser.reader.inline_scripts and csp and not csp_allows_inline(csp, "script-src"):
+            report.add("fail", "csp", f"{page}: an on...= event attribute or javascript: address is "
+                       f"inline script, blocked by script-src (no 'unsafe-inline') ({page_refs.RULE})",
+                       page=page)
         if parser.inline_styles and csp and not csp_allows_inline(csp, "style-src"):
             report.add("fail", "csp", f"{page}: inline style is blocked by style-src "
                        "(no 'unsafe-inline')", page=page)
+        for directive, ref, where in parser.reader.refs:  # `page-refs-v1`
+            _check_ref(report, root, origin, csp, hidden, page, base_url, directive, ref, where)
         for directive, ref, tag in parser.refs:
             _check_ref(report, root, origin, csp, hidden, page, base_url, directive, ref, f"<{tag}>")
             if directive in ("script-src", "style-src"):

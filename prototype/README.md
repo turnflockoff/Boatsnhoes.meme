@@ -1192,6 +1192,26 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### Every address and setting on a page (0.5.287, `page-refs-v1`)
+
+Tested in software only. Since `page-refs-v1` (0.5.287) `app/page_refs.py` reads the parts of each page the checker's
+fixed list of `src`, `href` and `action` attributes missed. Addresses in `srcset` (split the way HTML does: a comma inside an address doesn't
+split it), `imagesrcset`, `poster`, `<track src>`, `<object data>`, `<embed src>`, `formaction`,
+`ping`, `<area href>`, SVG `<image href>` and `<link rel=preload|modulepreload|prefetch>` are
+checked against the CSP directive a browser uses for each, and a local one must exist. A page
+may not have a `<base>` (it changes where every relative address goes, and every check here
+reads addresses against the page), a `<meta http-equiv="refresh">`, a `<meta http-equiv=
+"Content-Security-Policy">` (enforced on top of `_headers`), or a `<meta name="referrer">` or
+`referrerpolicy` attribute of `unsafe-url` or `no-referrer-when-downgrade` (each overrides
+`_headers`' Referrer-Policy). Other security headers written as `<meta>` are a note: browsers
+ignore them. `on...=` attributes and `javascript:` addresses count as inline script, so a CSP
+without `'unsafe-inline'` in `script-src` fails them.
+
+Until then each of these passed CI on a copy of the real site: a `<base href>`, an `<img srcset>`
+on another site or naming a missing file, a `<video poster>`, `<object>`, preload link or `ping`
+to another site, a `formaction` sending a form elsewhere, a meta refresh, a meta CSP, and a
+meta referrer or `referrerpolicy` of `unsafe-url`.
+
 ### Security headers written once and read like a browser (0.5.284, `header-once-v1`)
 
 Tested in software only. `static` used to check the security headers in the `/*` block of
