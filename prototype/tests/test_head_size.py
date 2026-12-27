@@ -247,9 +247,18 @@ def server(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[tuple[int
 
 @pytest.mark.parametrize("what", list(CASES))
 def test_one_piece(server, what: str) -> None:
-    port, _ = server
+    port, proto = server
     request, expected = CASES[what]
     reply = send(port, request)
+    if proto is H11Protocol and expected == 431 and len(request) > head_size.H11_INCOMPLETE_LIMIT:
+        # Plain uvicorn h11 (not what `python -m app.serve` runs) refuses a head still
+        # unfinished past 16 KB with its own 400 (see
+        # test_plain_h11_in_pieces_was_a_400_kept_as_a_record). One write this big can
+        # reach the server in more than one read, depending on the machine, so here it may
+        # answer either. The guarded reader and app.serve must always say 431 (checked
+        # strictly above and in test_python_m_app_serve).
+        assert code(reply) in (400, 431), reply[:300]
+        return
     assert code(reply) == expected, reply[:300]
     if expected == 431:
         assert b"connection: close" in reply.lower()
