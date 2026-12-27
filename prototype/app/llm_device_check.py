@@ -213,20 +213,27 @@ def _run_once(binary: str, model_path: Path, config: llm_runner.RunnerConfig,
         failure: str | None = None
         proc: subprocess.Popen[bytes] | None = None
         log_fd = os.open(log_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        # `start-gap-v1`: llama-cli is started inside the `try` that stops its group, and a
+        # stop landing inside `Popen` (llama-cli started, `proc` not yet set) is held until
+        # `proc` is set. Before 0.5.298 such a stop, or one just after `Popen` returned,
+        # skipped the clean-up and llama-cli kept running.
         try:
-            proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                    stderr=log_fd, env=passed, cwd=tmp, start_new_session=True,
-                                    preexec_fn=child_guard.die_with_parent())  # noqa: PLW1509
-        except OSError as exc:
-            failure = f"could not start llama-cli ({exc.strerror or type(exc).__name__})"
-        finally:
-            os.close(log_fd)
-        if proc is not None:
-            try:
+            with child_guard.held_stops():
+                try:
+                    proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL,
+                                            stdout=subprocess.DEVNULL, stderr=log_fd,
+                                            env=passed, cwd=tmp, start_new_session=True,
+                                            preexec_fn=child_guard.die_with_parent())  # noqa: PLW1509
+                except OSError as exc:
+                    failure = f"could not start llama-cli ({exc.strerror or type(exc).__name__})"
+                finally:
+                    os.close(log_fd)
+            if proc is not None:
                 exit_code = proc.wait(timeout=timeout_s)
-            except subprocess.TimeoutExpired:
-                failure = f"llama-cli took longer than {timeout_s:g} s and was stopped"
-            finally:  # llama-cli and anything it started go, whatever happened
+        except subprocess.TimeoutExpired:
+            failure = f"llama-cli took longer than {timeout_s:g} s and was stopped"
+        finally:  # llama-cli and anything it started go, whatever happened
+            if proc is not None:
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
                 except (ProcessLookupError, PermissionError):

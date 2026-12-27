@@ -156,12 +156,6 @@ def _run_capped(cmd: list[str], env: dict[str, str], timeout: float,
     `max_read`: bytes kept per stream before the program is stopped (default MAX_READ)."""
     from app import child_guard  # standard library only
 
-    try:
-        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, env=env, start_new_session=True,
-                                preexec_fn=child_guard.die_with_parent())  # noqa: PLW1509 (see child_guard)
-    except OSError as exc:
-        return None, b"", b"", f"could not start it ({exc.strerror or type(exc).__name__})"
     limit = MAX_READ if max_read is None else max_read
     lock = threading.Lock()
     bufs = (bytearray(), bytearray())
@@ -180,11 +174,26 @@ def _run_capped(cmd: list[str], env: dict[str, str], timeout: float,
         except OSError:
             return
 
-    assert proc.stdout is not None and proc.stderr is not None
-    readers = [threading.Thread(target=pump, args=(s.fileno(), b), daemon=True)
-               for s, b in ((proc.stdout, bufs[0]), (proc.stderr, bufs[1]))]
+    proc: subprocess.Popen | None = None
+    readers: list[threading.Thread] = []
     timed_out = stuck = False
+    # `start-gap-v1`: the program is started inside the `try` that stops its group, and a stop
+    # landing inside `Popen` (the program started, `proc` not yet set) is held until `proc`
+    # is set. Before 0.5.298 such a stop, or one while the reader threads were being made,
+    # skipped the clean-up and the program kept running.
     try:
+        with child_guard.held_stops():
+            try:
+                proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                        stderr=subprocess.PIPE, env=env, start_new_session=True,
+                                        preexec_fn=child_guard.die_with_parent())  # noqa: PLW1509 (see child_guard)
+            except OSError as exc:
+                start_error = f"could not start it ({exc.strerror or type(exc).__name__})"
+        if proc is None:
+            return None, b"", b"", start_error
+        assert proc.stdout is not None and proc.stderr is not None
+        readers = [threading.Thread(target=pump, args=(s.fileno(), b), daemon=True)
+                   for s, b in ((proc.stdout, bufs[0]), (proc.stderr, bufs[1]))]
         for r in readers:
             r.start()
         try:
@@ -192,14 +201,16 @@ def _run_capped(cmd: list[str], env: dict[str, str], timeout: float,
         except subprocess.TimeoutExpired:
             timed_out = True
     finally:  # also on Ctrl-C: nothing it started outlives the tool
-        _kill_group(proc)  # anything it started and left behind goes too
-        try:
-            proc.wait(timeout=STOP_GRACE)
-        except subprocess.TimeoutExpired:
-            stuck = True
-        end = time.monotonic() + STOP_GRACE
-        for r in readers:
-            r.join(max(0.0, end - time.monotonic()))
+        if proc is not None:
+            _kill_group(proc)  # anything it started and left behind goes too
+            try:
+                proc.wait(timeout=STOP_GRACE)
+            except subprocess.TimeoutExpired:
+                stuck = True
+            end = time.monotonic() + STOP_GRACE
+            for r in readers:
+                if r.ident is not None:  # a stop can come before a reader was started
+                    r.join(max(0.0, end - time.monotonic()))
     still_open = any(r.is_alive() for r in readers)
     if not still_open:  # a reader still blocked keeps its pipe; closing it under it is unsafe
         proc.stdout.close()

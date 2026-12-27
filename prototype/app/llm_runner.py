@@ -202,15 +202,20 @@ def run(binary: str, model_path: Path, prompt: str, *, max_tokens: int, seed: in
         # SIGHUP) that lands while the reader thread is being started still goes through
         # `_stop` and takes llama-cli's whole process group with it. Before 0.5.146 only the
         # die-with-parent backstop caught that case, and it stops llama-cli alone.
+        # `start-gap-v1`: a stop landing *inside* `Popen`, after llama-cli started but before
+        # `proc` was set, is held until `proc` is set, then acted on here, inside the `try`.
+        # Before 0.5.298 it came out of `Popen` itself and llama-cli kept running.
         try:
-            try:
-                proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                        stderr=subprocess.DEVNULL, env=child_env(config, env),
-                                        cwd=tmp, start_new_session=True,
-                                        preexec_fn=child_guard.die_with_parent())  # noqa: PLW1509 (see child_guard)
-            except OSError as exc:
-                raise RunError("could not start llama-cli "
-                               f"({exc.strerror or type(exc).__name__})") from None
+            with child_guard.held_stops():
+                try:
+                    proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL,
+                                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                            env=child_env(config, env), cwd=tmp,
+                                            start_new_session=True,
+                                            preexec_fn=child_guard.die_with_parent())  # noqa: PLW1509 (see child_guard)
+                except OSError as exc:
+                    raise RunError("could not start llama-cli "
+                                   f"({exc.strerror or type(exc).__name__})") from None
             reader.start()
             proc.wait(timeout=timeout_s)
             try:  # anything llama-cli started and left behind goes too
