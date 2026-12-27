@@ -272,10 +272,11 @@ def test_out_file_imports_no_packages() -> None:
     # app.netlify_rules (`netlify-config-v1`, 0.5.286), which reads netlify.toml and _redirects,
     # and app.page_refs (`page-refs-v1`, 0.5.287), which reads the attributes of each page,
     # and app.css_refs (`css-refs-v1`, 0.5.288), which reads the addresses in its CSS,
-    # and app.svg_check (`svg-check-v1`, 0.5.289), which reads the site's SVG pictures.
+    # and app.svg_check (`svg-check-v1`, 0.5.289), which reads the site's SVG pictures,
+    # and app.frag_links (`frag-links-v1`, 0.5.290), which follows every #jump link.
     for name in ("out_file", "screen", "durable", "site_check", "netlify_forms", "disclaimer_check",
                  "css_color", "sitemap_check", "header_once", "robots_rules", "netlify_rules",
-                 "page_refs", "css_refs", "svg_check"):
+                 "page_refs", "css_refs", "svg_check", "frag_links"):
         tree = ast.parse((PROTOTYPE / "app" / f"{name}.py").read_text())
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.level:
@@ -287,7 +288,7 @@ def test_out_file_imports_no_packages() -> None:
                     assert all(a.name in ("netlify_forms", "out_file", "screen", "disclaimer_check",
                                           "css_color", "sitemap_check", "site_check", "header_once",
                                           "robots_rules", "netlify_rules", "page_refs",
-                                          "css_refs", "svg_check")
+                                          "css_refs", "svg_check", "frag_links")
                                or node.module in ("app.screen", "app.netlify_forms",
                                                   "app.out_file", "app.disclaimer_check",
                                                   "app.css_color", "app.sitemap_check")

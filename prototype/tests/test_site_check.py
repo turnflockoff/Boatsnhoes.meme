@@ -148,7 +148,13 @@ def test_pretty_urls_and_folders_resolve(tmp_path):
     site = make_site(tmp_path, '<a href="/about">a</a><a href="/sub/">s</a><a href="#top">t</a>'
                                '<a href="/about?x=1#y">q</a><a href="mailto:a@b.c">m</a>',
                      extra={"sub/index.html": f"<html><head>{CARD}</head></html>"})
+    # Since `frag-links-v1` (0.5.290) the #y must be on about.html too, so give it one.
+    (site / "about.html").write_text((site / "about.html").read_text().replace(
+        "<body>about", '<body><p id="y">about</p>'))
     assert problems(sc.static_check(site, origin="https://example.test")) == []
+    (site / "about.html").write_text((site / "about.html").read_text().replace(' id="y"', ""))
+    assert [p for p in problems(sc.static_check(site, origin="https://example.test"))
+            if "#y" in p and "about.html" in p]  # and without it, the jump is caught
 
 
 def test_share_card_problems(tmp_path):

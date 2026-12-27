@@ -36,6 +36,10 @@ and the rules in `netlify.toml`. This tool checks two things:
     conditions, and `netlify.toml` sets no security header (they live in `_headers`);
   * every local link and file a page uses exists (Netlify's pretty URLs: `/contribute` is
     `contribute.html`), and none points into a folder `netlify.toml` hides (`/docs/` ...);
+  * every jump link (`#faq`, `/contribute#join`) lands on an element that's there
+    (`frag-links-v1`, app/frag_links.py), found the way a browser finds it: exact id or
+    `<a name>`, then percent-decoded, `#` and `#top` always fine, not only inside a
+    `<template>` or `<noscript>`;
   * pages with a share card have og:title, og:description, og:image and twitter:card, and
     the image is on this site, exists, and matches any width/height the page states.
     Pages without a card, or without a canonical URL, are only noted;
@@ -102,8 +106,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
 
-from app import (css_refs, disclaimer_check, header_once, netlify_forms, netlify_rules, out_file,
-                 page_refs, sitemap_check, svg_check)
+from app import (css_refs, disclaimer_check, frag_links, header_once, netlify_forms, netlify_rules,
+                 out_file, page_refs, sitemap_check, svg_check)
 from app.screen import say_lines
 
 RULE = "site-check-v1"
@@ -255,7 +259,7 @@ def resolve_local(root: Path, url_path: str) -> Path | None:
     for c in candidates:
         try:
             c = c.resolve()
-        except OSError:
+        except (OSError, ValueError):  # ValueError: a `%00` in the address (until 0.5.290 a crash)
             continue
         if c.is_file() and (c == base or base in c.parents):
             return c
@@ -448,8 +452,13 @@ def _check_ref(report: Report, root: Path, origin: str, csp: dict, hidden: list[
         return
     if ref.lower().startswith(("mailto:", "tel:", "javascript:", "sms:")):
         return
-    url = urllib.parse.urljoin(base_url, ref) if ref else base_url
-    parsed = urllib.parse.urlsplit(url)
+    try:
+        url = urllib.parse.urljoin(base_url, ref) if ref else base_url
+        parsed = urllib.parse.urlsplit(url)
+    except ValueError as exc:  # `http://[::1/x`: until 0.5.290 this stopped the whole check
+        report.add("fail", "link", f"{page}: {where} {ref[:80]} isn't an address a browser can "
+                   f"read ({exc}), so it goes nowhere", page=page)
+        return
     local = f"{parsed.scheme}://{parsed.netloc}".lower() == origin.lower()
     if directive != "link" and csp and not csp_allows(csp, directive, url, origin):
         found = directive_for(csp, directive)
@@ -507,9 +516,13 @@ def _outbound_url(origin: str, base_url: str, href: str) -> str | None:
     href = href.strip()
     if not href or href.startswith("#"):
         return None
-    url = urllib.parse.urljoin(base_url, href)
-    parsed = urllib.parse.urlsplit(url)
-    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+    try:
+        url = urllib.parse.urljoin(base_url, href)
+        parsed = urllib.parse.urlsplit(url)
+        hostname = parsed.hostname
+    except ValueError:
+        return None  # _check_ref reports an address a browser can't read
+    if parsed.scheme not in ("http", "https") or not hostname:
         return None
     if f"{parsed.scheme}://{parsed.netloc}".lower() == origin.lower():
         return None  # this site (a link to this site over plain http is checked like the rest)
@@ -671,6 +684,9 @@ def static_check(root: Path = DEFAULT_ROOT, origin: str = DEFAULT_ORIGIN, repo: 
                    f"in their footer ({disclaimer_check.RULE})")
     for status, detail in svg_check.check(root, hidden):  # `svg-check-v1`
         report.add(status, "svg", detail)
+    for status, detail in frag_links.check(root, origin, pages, _page_url, resolve_local,
+                                           hidden):  # `frag-links-v1`
+        report.add(status, "jump", detail)
     for status, detail in sitemap_check.check(root, origin, pages, _page_url):  # `sitemap-v1`
         report.add(status, "sitemap", detail)
     bad = any(c["name"] == "outbound" and c["status"] == "fail" for c in report.data["checks"])

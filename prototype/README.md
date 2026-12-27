@@ -1192,6 +1192,31 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### Every jump link on the site (0.5.290, `frag-links-v1`)
+
+Tested in software only. Since `frag-links-v1` (0.5.290) `app/frag_links.py` follows every jump link
+(an address ending in `#part`: the in-page menus, FAQ links, skip links, "Get Started", and links
+to a part of another page such as `/contribute#join`) and the site check fails one that lands
+nowhere. A browser finds the part the way the HTML spec says, and so does the check:
+
+    python -m app.frag_links             # the same check on its own (exit 0 ok, 1 a problem)
+
+- `#` alone, a text fragment alone (`#:~:text=...`) and `#top` in any case mean the top of the page;
+- otherwise an element whose `id` is exactly the part (ids are case-sensitive; a near miss in case
+  is named in the message), or an `<a name>` with it; failing that, the part percent-decoded;
+- a link to another page on this site is looked up in the page Netlify serves for that path
+  (`/mine#faq`, `mine.html#faq`, `/#roadmap`, `../#x` from a folder page);
+- a part that's only inside a `<template>` or a `<noscript>` fails (not there when the page runs);
+  one inside a `hidden` element is a note (a script has to show it first); ids inside text-only
+  elements (`<textarea>`, `<title>`, `<iframe>`, `<xmp>` ...) don't count, on any Python version.
+
+Until then the site check skipped every `#...` address and the accessibility check only followed
+the skip link: removing the homepage's `id="roadmap"` (so "Get Started" went nowhere) passed CI.
+Also since 0.5.290 an address no browser can read (`http://[::1/x`) or one holding `%00` is
+reported against its page instead of stopping the whole site check with exit 2. Not covered:
+`#part` links into GitHub files (GitHub makes those ids itself), ids a page's script adds at run
+time, and pages that leave out optional end tags around a `hidden` element (ours close theirs).
+
 ### Every SVG picture the site serves (0.5.289, `svg-check-v1`)
 
 Tested in software only. Since `svg-check-v1` (0.5.289) `app/svg_check.py` reads every `.svg` file
