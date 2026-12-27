@@ -1193,6 +1193,69 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### Table spans and row numbers read the way the ARIA spec says (0.5.303, `aria-v5`)
+
+Tested in software; no screen reader, and no browser's own reading of these numbers
+(Chromium's DevTools accessibility tree still shows no row or column numbers or spans, checked
+again here). 0.5.302 wrote down that WAI-ARIA 1.2 hadn't been re-read; this time it was (W3C
+Recommendation, 6 June 2023, section 6.7). It showed one rule `aria-v4` had backwards and
+three it didn't check:
+
+- On a native table cell (`<td>`/`<th>`) the spec says authors SHOULD use the HTML
+  `colspan`/`rowspan`, and if both are present browsers "MUST ignore the value of
+  aria-colspan" (and `aria-rowspan`). `aria-v4` let `aria-colspan` win. So a `<td colspan="1"
+  aria-colspan="5">` in a 2-column table was failed as "6 columns" (a browser counts 2), and a
+  `<td colspan="9" aria-colspan="2">` in a 3-column table was passed (a browser counts 10).
+- A cell's `aria-rowindex` that differs from its row's wasn't noticed (a cell starts in the row
+  that holds it; a cell spanning rows "MUST" take "the start of the span").
+- `aria-colindex` on a row (1.2 allows it: the row's cells then sit in columns from there on)
+  wasn't read at all. The spec allows it only "if there are no cells which span more than one
+  row or column"; otherwise authors SHOULD number each cell.
+
+On 0.5.302, with one edit to mine.html at a time on a copy of the site, **8 of 8** new breaks
+passed `a11y_check`: `aria-colspan="3"` on a `<td colspan="2">`, `aria-rowspan="4"` on a
+`<th rowspan="2">`, `aria-colspan="2"` on a `<td>` with no `colspan`, a cell saying row 3 in a
+row saying 2, a row starting at column 5 of 3, a row starting at column 3 with 3 cells in a
+4-column table, a cell saying column 2 in a row starting at 4, and a row-level `aria-colindex`
+with a `colspan="2"` cell. A ninth (the `colspan="1" aria-colspan="5"` one above) was failed
+for the wrong reason.
+
+Now `app/aria_check.py`:
+
+- reads a `<td>`/`<th>`'s span from `colspan` (digits, 1 to 1000) and `rowspan` (digits, 0
+  meaning "the rest of the row group", up to 65534), the way HTML does, and `aria-colspan`/
+  `aria-rowspan` only on cells that aren't `<td>`/`<th>`;
+- names an `aria-colspan`/`aria-rowspan` on a `<td>`/`<th>` that says something different
+  from what the browser uses (`aria-colspan=3 on a <td> is ignored ..., and this cell has
+  colspan=2; a screen reader is told 2, so write colspan="3" instead`); saying the same thing
+  twice is left alone;
+- names a cell whose `aria-rowindex` isn't its row's;
+- for a row's `aria-colindex`: not past `aria-colcount`, its cells counted from it not past
+  it either, no cell numbered before it, and no cell in that row spanning more than one row or
+  column.
+
+All 9 now fail by name, each on the cell or row holding the problem. The real site's three
+tables write none of these attributes, so `a11y_check` gives the same answer as before.
+
+**Proof:** `tests/test_aria_span.py`, 42 tests: mismatched and matching spans (including
+`rowspan="0"`, `"02"` and HTML's 1000/65534 caps), a bad ARIA value left to `aria-v1`, widths
+counted the HTML way, `aria-colspan` still counted on ARIA-only cells, a `<td role="gridcell">`
+still a native cell, a cell's row number above or below its row's, a row's `aria-colindex`
+fitting, past the count, its cells running past it (also when only the first cell has a
+number), a cell before it, each kind of spanning cell, `-1` counts, hidden rows and cells, one
+problem named once, the real pages, three breaks failing `a11y_check` on a copy of the site,
+and 2,000 odd strings not crashing. In `tests/test_aria_table.py` the old "`aria-colspan` wins"
+test now checks the spec's rule, and one good table that relied on it now uses `colspan`.
+Deliberate breaks of the fix: **18 of 18 caught** (the first round caught 16: a cell's row
+number compared with "greater than" instead of "different", and a row's start not counted when
+its first cell has its own number, now each have a test).
+
+**Limits:** what a screen reader says for a mismatched span or number wasn't observed (no
+screen reader here, and Chromium's DevTools tree doesn't expose these). Rows added by
+`aria-owns`, a `rowspan` from a row above (toward a later row's width) and numbers set by
+scripts still aren't followed. The spec's "contiguous columns" condition for a row-level
+`aria-colindex` isn't checked beyond what the rules above catch.
+
 ### A table's row and column numbers agree with its own counts (0.5.302, `aria-v4`)
 
 Tested in software, and against axe-core 4.14.1 in Chromium 159 here; no screen reader, and
@@ -1213,7 +1276,7 @@ page and by `python -m app.aria_check page.html` on its own), on every `table`, 
 - `aria-rowcount` isn't smaller than the rows already on the page (rows hidden from screen
   readers, say filtered out, aren't counted), and no row's cells cover more columns than
   `aria-colcount` (`aria-colspan`, else a `<td>`/`<th>`'s own `colspan`, read the way HTML
-  does);
+  does; since 0.5.303 a `<td>`/`<th>`'s `colspan` wins, as the spec says, `aria-v5` above);
 - no `aria-rowindex` (on a row or a cell) is past `aria-rowcount`, and no `aria-colindex`,
   with its span, is past `aria-colcount`;
 - row numbers go up down the table, and column numbers go up across each row (each one is
@@ -1236,7 +1299,7 @@ at a time, `-1` counts, a filtered-out hidden row, a gap in row numbers, a table
 cell, a treegrid, spans that fit); a break on your homepage giving a note, not a failure; the
 command's exit codes; the rules one at a time (counts unknown or invalid, thead/tbody/tfoot,
 rows through plain elements and groups, rows under another role not counted, presentational
-tables, hidden rows and cells, `colspan` read like HTML, `aria-colspan` winning, nesting,
+tables, hidden rows and cells, `colspan` read like HTML, `aria-colspan` winning (turned round in 0.5.303), nesting,
 capital-letter roles); a 20,000-row table in under 10 seconds; 400-digit numbers and 2,000
 odd strings not crashing. Deliberate breaks of the fix: **18 of 18 caught** (the first round
 caught 14: equal row numbers, column order against the highest so far, a grid straight
@@ -1393,7 +1456,8 @@ elements (axe-core skips those). **Limits:** no screen reader was asked; a `<th>
 read as a column header and an `<aside>` always as complementary (axe-core looks closer);
 content added by scripts isn't checked (required parent and child roles are, since 0.5.300:
 `aria-v2`, above; `aria-valuenow` between its min and max is, since 0.5.301: `aria-v3`, above; a
-table's row and column numbers against its counts are, since 0.5.302: `aria-v4`, above).
+table's row and column numbers against its counts are, since 0.5.302: `aria-v4`, above; spans read
+the spec's way, since 0.5.303: `aria-v5`, above).
 
 ### Every page's language read as a real language tag (0.5.295, `lang-v1`)
 

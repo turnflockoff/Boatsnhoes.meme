@@ -120,7 +120,7 @@ GOOD = [
     '<div role="treegrid" aria-label="Files" aria-rowcount="40"><div role="row" aria-rowindex="1" aria-level="1">'
     '<div role="gridcell">src</div></div><div role="row" aria-rowindex="2" aria-level="2"><div role="gridcell">app'
     '</div></div></div>',
-    '<table aria-colcount="4"><tr><td colspan="2">a</td><td aria-colindex="3" aria-colspan="2">b</td></tr></table>',
+    '<table aria-colcount="4"><tr><td colspan="2">a</td><td aria-colindex="3" colspan="2">b</td></tr></table>',
 ]
 
 
@@ -279,9 +279,13 @@ def test_native_colspan_read_the_way_html_does(colspan, width):
     assert f"cover {width} columns" in _table(html)[0]
 
 
-def test_aria_colspan_wins_over_colspan():
+def test_colspan_wins_over_aria_colspan_on_a_td():
+    # aria-v5: ARIA 1.2 says browsers MUST ignore aria-colspan on a native table cell (this was
+    # the other way round in aria-v4); the width counted is the HTML one, and the mismatch is named
     html = '<table id="x" aria-colcount="3"><tr><td colspan="9" aria-colspan="2">a</td><td>b</td></tr></table>'
-    assert _table(html) == []
+    out = _table(html)
+    assert any("cover 10 columns" in o for o in out)
+    assert any(o.startswith("aria-colspan=2 on a <td> is ignored") for o in out)
 
 
 def test_a_nested_table_is_checked_once_on_its_own():

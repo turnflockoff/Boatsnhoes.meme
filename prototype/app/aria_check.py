@@ -74,13 +74,25 @@ table's size, `-1` when it isn't known; `aria-rowindex`/`aria-colindex` an item'
 
   * `aria-rowcount` isn't smaller than the rows already on the page (rows hidden from screen
     readers aren't counted), and no row's cells cover more columns than `aria-colcount`
-    (`aria-colspan`, else a `<td>`/`<th>`'s `colspan`);
+    (a `<td>`/`<th>`'s own `colspan`, else `aria-colspan`);
   * no `aria-rowindex` is past `aria-rowcount`, and no `aria-colindex` (with its span) past
     `aria-colcount`;
   * row numbers go up down the table, and column numbers go up across each row.
 
 Rows are found looking down from the table through elements with no role, `rowgroup` and
 `group`; a table inside a cell keeps its own rows. Rows added by `aria-owns` aren't followed.
+
+`aria-v5` adds what a re-read of WAI-ARIA 1.2 (W3C Recommendation, 6 June 2023) showed `aria-v4`
+missed:
+
+  * on a `<td>`/`<th>`, browsers "MUST ignore" `aria-colspan`/`aria-rowspan` and use the HTML
+    `colspan`/`rowspan`, so spans are read that way (`aria-v4` had it the other way round), and
+    an ARIA span that says something different from the HTML one is named;
+  * a cell's `aria-rowindex` is the same as its row's (a cell starts in the row that holds it);
+  * `aria-colindex` on a row (1.2 allows it, meaning the row's cells sit in columns from there
+    on): not past `aria-colcount`, its cells not running past it, no cell numbered before it,
+    and no cell in that row spanning more than one row or column (the spec allows the row
+    form only then).
 
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
@@ -639,17 +651,60 @@ _CELLS = frozenset({"cell", "gridcell", "columnheader", "rowheader"})
 _THROUGH = frozenset({None, "rowgroup", "group"})  # looked through between a table and its rows
 
 
+def _native_cell(cell) -> bool:
+    """A `<td>`/`<th>`: a cell of a native table, where ARIA 1.2 says browsers "MUST ignore"
+    `aria-colspan`/`aria-rowspan` and use the HTML `colspan`/`rowspan` instead."""
+    return cell.tag in ("td", "th")
+
+
+def _html_colspan(cell) -> int:
+    """A `<td>`/`<th>`'s `colspan` read the way HTML does: digits, at least 1, at most 1000;
+    missing or not a number means 1."""
+    m = re.match(r"[ \t\n\f\r]*\+?([0-9]+)", _attr(cell, "colspan") or "")
+    return max(1, min(1000, int(m.group(1)))) if m else 1
+
+
+def _html_rowspan(cell) -> int:
+    """A `<td>`/`<th>`'s `rowspan` read the way HTML does: digits, 0 (the rest of the row group)
+    up to 65534; missing or not a number means 1."""
+    m = re.match(r"[ \t\n\f\r]*\+?([0-9]+)", _attr(cell, "rowspan") or "")
+    return min(65534, int(m.group(1))) if m else 1
+
+
 def _span(cell) -> float:
-    """How many columns a cell covers: `aria-colspan`, else a `<td>`/`<th>`'s own `colspan`
-    (read the way HTML does: digits, at least 1, at most 1000), else 1."""
+    """How many columns a cell covers, as a browser reads it: a `<td>`/`<th>`'s own `colspan`
+    (its `aria-colspan` is ignored, ARIA 1.2), else `aria-colspan`, else 1."""
+    if _native_cell(cell):
+        return _html_colspan(cell)
     s = _number(cell, "aria-colspan")
-    if s is not None and s >= 1:
-        return s
-    if cell.tag in ("td", "th"):
-        m = re.match(r"[ \t\n\f\r]*\+?([0-9]+)", _attr(cell, "colspan") or "")
-        if m:
-            return max(1, min(1000, int(m.group(1))))
-    return 1
+    return s if s is not None and s >= 1 else 1
+
+
+def _rowspan(cell) -> float:
+    """How many rows a cell covers, the same way (`0` means the rest of its row group)."""
+    if _native_cell(cell):
+        return _html_rowspan(cell)
+    s = _number(cell, "aria-rowspan")
+    return s if s is not None and s >= 0 else 1
+
+
+def span_problems(cell) -> list[str]:
+    """`aria-v5`: an `aria-colspan`/`aria-rowspan` on a `<td>`/`<th>` that says something other
+    than its HTML `colspan`/`rowspan`. ARIA 1.2: on a native table cell, authors SHOULD use the
+    HTML attribute, and browsers MUST ignore the ARIA one, so a screen reader is told the
+    HTML number and the ARIA one never reaches it."""
+    if not _native_cell(cell):
+        return []
+    out = []
+    for aria, html, got in (("aria-colspan", "colspan", _html_colspan(cell)),
+                            ("aria-rowspan", "rowspan", _html_rowspan(cell))):
+        said = _number(cell, aria)
+        if said is not None and said != got:
+            how = f"{html}={_shown(got)}" if _attr(cell, html) is not None else f"no {html}, so {_shown(got)}"
+            out.append(f"{aria}={_shown(said)} on a <{cell.tag}> is ignored (ARIA 1.2: browsers use the HTML "
+                       f"attribute on a native table cell), and this cell has {how}; a screen reader is told "
+                       f"{_shown(got)}, so write {html}=\"{_shown(said)}\" instead")
+    return out
 
 
 def table_parts(n, ids: dict | None = None) -> list[tuple]:
@@ -674,6 +729,32 @@ def table_parts(n, ids: dict | None = None) -> list[tuple]:
         elif r in _THROUGH:
             stack.extend(reversed(_elements(v)))
     return rows
+
+
+def _row_colindex_problems(row, row_ci, cells, cc, what, width_told) -> list[tuple]:
+    """`aria-v5`: `aria-colindex` on a row (ARIA 1.2 allows it there, meaning the row's cells
+    sit in columns `row_ci`, `row_ci + 1`, ... with no gaps). The spec lets a row carry it only
+    when none of the row's cells spans more than one row or column; otherwise authors SHOULD
+    put it on each cell. Like every column number it can't be past `aria-colcount`; its cells,
+    counted from it, can't run past it either (cells that carry their own `aria-colindex` only
+    sit further right, so counting from the row never fails a table that's right)."""
+    out: list[tuple] = []
+    shown = [c for c in cells if not screen_hidden(c)]
+    if cc is not None and row_ci > cc:
+        out.append((row, f"aria-colindex={_shown(row_ci)} on this row is past the end of its {what}'s "
+                         f"aria-colcount={_shown(cc)}, so the row and the table can't both be right"))
+    elif cc is not None and not width_told and shown:
+        last = row_ci + sum(_span(c) for c in shown) - 1
+        if last > cc:
+            out.append((row, f"this row's aria-colindex={_shown(row_ci)} puts its cells in columns {_shown(row_ci)} "
+                             f"to {_shown(last)}, past its {what}'s aria-colcount={_shown(cc)}"))
+    wide = next((c for c in shown if _span(c) != 1 or _rowspan(c) != 1), None)
+    if wide is not None:
+        out.append((row, f"aria-colindex is on this row, but its <{wide.tag}{_ident(wide)}> spans more than one "
+                         f"{'column' if _span(wide) != 1 else 'row'}; ARIA 1.2 allows aria-colindex on a row only when "
+                         "no cell in it spans, so put aria-colindex on each cell instead (a cell after a span "
+                         "can't be numbered from the row's)"))
+    return out
 
 
 def table_problems(n, ids: dict | None = None) -> list[tuple]:
@@ -714,15 +795,27 @@ def table_problems(n, ids: dict | None = None) -> list[tuple]:
             if width > cc and not screen_hidden(row):
                 out.append((row, f"this row's cells cover {_shown(width)} columns, but its {what} says aria-colcount={_shown(cc)}; "
                                  "the count is the full table's width (write the full count, or -1 if it isn't known)"))
+        row_ci = _number(row, "aria-colindex")
+        if row_ci is not None and not screen_hidden(row):
+            out.extend(_row_colindex_problems(row, row_ci, cells, cc, what, width_told=(
+                cc is not None and sum(_span(c) for c in cells if not screen_hidden(c)) > cc)))
         prev_col = None
         for c in cells:
-            if rc is not None:
-                cri = _number(c, "aria-rowindex")
-                if cri is not None and cri > rc:
+            out.extend((c, why) for why in span_problems(c))
+            cri = _number(c, "aria-rowindex")
+            if cri is not None:
+                if rc is not None and cri > rc:
                     out.append((c, f"aria-rowindex={_shown(cri)} is past the end of its {what}'s aria-rowcount={_shown(rc)}"))
+                elif ri is not None and cri != ri:
+                    out.append((c, f"aria-rowindex={_shown(cri)} on a cell in a row with aria-rowindex={_shown(ri)}; "
+                                   "a cell starts in the row that holds it (ARIA 1.2: a cell spanning rows takes "
+                                   "the number where its span starts), so the two must be the same"))
             ci = _number(c, "aria-colindex")
             if ci is None:
                 continue
+            if row_ci is not None and ci < row_ci:
+                out.append((c, f"aria-colindex={_shown(ci)} is before its row's aria-colindex={_shown(row_ci)}; "
+                               "the row's number is the column its first cell sits in"))
             if cc is not None:
                 last = ci + _span(c) - 1
                 if ci > cc:
@@ -752,8 +845,8 @@ def index(nodes) -> tuple[dict, dict]:
 
 
 def check_structure(n, ids: dict, owners: dict) -> list[str]:
-    """`aria-v2`: the roles around and inside one element; `aria-v3`: its numbers; `aria-v4`: a
-    table's row and column numbers (named on the row or cell that holds them)."""
+    """`aria-v2`: the roles around and inside one element; `aria-v3`: its numbers; `aria-v4`/`aria-v5`: a
+    table's row and column numbers and spans (named on the row or cell that holds them)."""
     out = []
     where = f"<{n.tag}{_ident(n)}>"
     for why in (parent_problem(n, ids, owners), children_problem(n, ids)):
@@ -779,7 +872,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html

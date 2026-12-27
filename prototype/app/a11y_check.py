@@ -83,6 +83,9 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
     Since `aria-v4`, a table's or grid's numbers agree with its counts: `aria-rowcount` isn't
     below the rows on the page, no row is wider than `aria-colcount`, no `aria-rowindex` or
     `aria-colindex` is past them, and row and column numbers go up in page order.
+    Since `aria-v5`, spans are read the way ARIA 1.2 says browsers read them (a `<td>`/`<th>`'s
+    own `colspan`/`rowspan`, its `aria-colspan`/`aria-rowspan` ignored and named if it disagrees),
+    a cell's `aria-rowindex` matches its row's, and a row's own `aria-colindex` is checked.
 
 Pages listed with `--owner-page` (default: `index.html`, the owner-approved homepage) are
 checked the same way, but their findings are `note`s, not failures: they're for the owner
