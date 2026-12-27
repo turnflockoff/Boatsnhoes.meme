@@ -7,7 +7,8 @@ Reads files only (CI runs it on every site change). For every page `site_check` 
 the page loads (local stylesheets and `<style>` blocks) and checks:
 
   * the page says its language (`<html lang>`), has a title, and doesn't block zooming
-    (`user-scalable=no` or `maximum-scale` under 2 in the viewport tag);
+    (`viewport-v1`: exactly one viewport tag, read the way a phone browser reads it, with
+    zoom allowed, `maximum-scale` not under 2, `minimum-scale` not over 1, no `;`);
   * every image has `alt` (empty is fine for decoration); every inline `<svg>` is either
     hidden from screen readers (`aria-hidden="true"`) or is `role="img"` with a name;
   * every link and button has a name a screen reader can read out (its text, an image's
@@ -89,7 +90,7 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
 
-from app import html_attrs, out_file
+from app import html_attrs, out_file, viewport_meta
 from app.site_check import _list_pages, hidden_prefixes, resolve_local
 
 RULE = "a11y-check-v1"
@@ -881,18 +882,10 @@ def check_html(doc: _TreeBuilder) -> list[Finding]:
     title = next((n for n in nodes if n.tag == "title"), None)
     if title is None or not _plain(title):
         out.append(Finding("fail", "title", "page has no title"))
-    vp = next((n for n in nodes if n.tag == "meta" and (n.get("name") or "").lower() == "viewport"), None)
-    if vp is None:
-        out.append(Finding("fail", "zoom", "no viewport tag, so phones show a shrunken desktop page"))
-    else:
-        content = (vp.get("content") or "").lower().replace(" ", "")
-        kv = dict(p.split("=", 1) for p in content.split(",") if "=" in p)
-        try:
-            max_scale = float(kv.get("maximum-scale", "10"))
-        except ValueError:
-            max_scale = 10
-        if kv.get("user-scalable") in ("no", "0") or max_scale < 2:
-            out.append(Finding("fail", "zoom", f"viewport {content!r} stops people zooming in"))
+    # `viewport-v1`: every viewport tag, read the way a phone browser reads it
+    vps = [n.get("content") for n in nodes if n.tag == "meta" and viewport_meta.is_viewport_name(n.get("name"))]
+    for problem in viewport_meta.check_page(vps):
+        out.append(Finding("fail", "zoom", problem))
 
     for n in nodes:
         if n.tag == "img" and "alt" not in n.attrs:

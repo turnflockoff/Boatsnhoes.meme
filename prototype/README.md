@@ -1192,6 +1192,46 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### The viewport tag read the way a phone browser reads it (0.5.294, `viewport-v1`)
+
+Tested in software, and against Chromium 159 (phone mode) here; no real phone. The viewport tag
+(`<meta name="viewport" content="...">`) says how far people may pinch-zoom a page on a phone.
+Blocking zoom fails WCAG 1.4.4 "Resize text", so `a11y_check` refuses it, but until 0.5.294 it
+split `content` on commas only, removed spaces (not tabs or line breaks), read numbers all or
+nothing and treated only `no` and `0` as "off". Now `app/viewport_meta.py` (standard library
+only) reads it the way Chromium does:
+
+    python -m app.a11y_check             # part of the usual accessibility check, nothing new to run
+
+- keys and values are split at spaces, tabs, line breaks, `=` and `,` (a `;` is **not** a
+  separator: Chromium keeps it in the value and warns); letters are lowercased (ASCII only);
+- a number is read as far as it goes (`1.0x` is 1) and a value that doesn't start with one is
+  0; for scales `yes` is 1, `no` is 0, `device-width`/`device-height` are 10, a negative
+  number means "not set", and everything is held to 0..10;
+- `user-scalable` allows zoom only for `yes`, `device-width`, `device-height` or a number of
+  size 1 or more, so `false`, `none`, `0.5` and an empty value all switch zoom off;
+- a later key replaces an earlier one, and a later viewport tag replaces the whole earlier one.
+
+The rule: exactly one viewport tag per page, zoom allowed, `maximum-scale` not set or at least
+2, `minimum-scale` not set or at most 1 (a bigger one starts the page zoomed in and, at 5 or more,
+pins it), and no `;` in it. On the owner-approved homepage these are notes, like every other
+accessibility finding there.
+
+Shown on 0.5.293 with the real check on a copy of the site, one edit to mine.html at a time,
+9 of these 10 passed, and Chromium 159 refused to zoom every one of the 9: `;` between the
+settings; `maximum-scale=1` after a line break; after a tab; `maximum-scale=1.0x`;
+`maximum-scale=no`; `maximum-scale=one`; `user-scalable=false`; a second viewport tag saying
+`maximum-scale=1`; `minimum-scale=5`. (The tenth, `maximum-scale = 1` with spaces, was caught.)
+
+**Checked against the browser:** `tests/viewport_chromium.json` holds Chromium 159's top and
+bottom zoom for 2,038 viewport strings (38 by hand, 2,000 generated from a fixed seed), written
+by `tests/make_viewport_chromium.py` (needs Playwright and a browser; the tests only read the
+file). Chromium won't zoom 761 of them: the new reader passes none of those (the old one passed
+470), and refuses 21 that Chromium allows, each a `minimum-scale` between 1 and 5. **Limits:**
+only Chromium was compared (no Safari or Firefox here; as far as I know iPhones have ignored
+`user-scalable=no` since iOS 10, which this check doesn't count on). The answers come from asking Chromium to zoom with
+a DevTools call, not from a finger on a screen.
+
 ### Every file read in the encoding a browser picks (0.5.293, `charset-v1`)
 
 Tested in software only. A browser receives bytes and must decide which encoding turns them
