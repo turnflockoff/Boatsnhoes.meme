@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Every public page, checked in CI (sitemap-v1, prototype/app/sitemap_check.py). -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://boatsnhoes.meme/</loc></url>
+  <url><loc>https://boatsnhoes.meme/casino</loc></url>
+  <url><loc>https://boatsnhoes.meme/contribute</loc></url>
+  <url><loc>https://boatsnhoes.meme/litepaper</loc></url>
+  <url><loc>https://boatsnhoes.meme/meme-lab</loc></url>
+  <url><loc>https://boatsnhoes.meme/mine</loc></url>
+  <url><loc>https://boatsnhoes.meme/reports/</loc></url>
+  <url><loc>https://boatsnhoes.meme/stay-safe</loc></url>
+  <url><loc>https://boatsnhoes.meme/tokenomics</loc></url>
+</urlset>

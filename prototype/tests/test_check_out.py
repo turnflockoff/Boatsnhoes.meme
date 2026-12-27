@@ -265,9 +265,10 @@ def test_out_file_imports_no_packages() -> None:
     # `pip install`), and site_check writes --out through out_file: it may import only
     # the standard library, app.screen and app.durable (`durable-v1`). app.disclaimer_check
     # (`disclaimer-v1`, 0.5.238) is standard library only too, and checked here, as is
-    # app.css_color, which it reads colours with since `disclaimer-v5` (0.5.242).
+    # app.css_color, which it reads colours with since `disclaimer-v5` (0.5.242), and
+    # app.sitemap_check (`sitemap-v1`, 0.5.281), whose own command reads site_check's page list.
     for name in ("out_file", "screen", "durable", "site_check", "netlify_forms", "disclaimer_check",
-                 "css_color"):
+                 "css_color", "sitemap_check"):
         tree = ast.parse((PROTOTYPE / "app" / f"{name}.py").read_text())
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.level:
@@ -277,10 +278,10 @@ def test_out_file_imports_no_packages() -> None:
                 assert top in ("__future__", "app") or top in _stdlib(), (name, top)
                 if top == "app":
                     assert all(a.name in ("netlify_forms", "out_file", "screen", "disclaimer_check",
-                                          "css_color")
+                                          "css_color", "sitemap_check", "site_check")
                                or node.module in ("app.screen", "app.netlify_forms",
                                                   "app.out_file", "app.disclaimer_check",
-                                                  "app.css_color")
+                                                  "app.css_color", "app.sitemap_check")
                                for a in node.names), (name, node.module)
             elif isinstance(node, ast.Import):
                 for a in node.names:

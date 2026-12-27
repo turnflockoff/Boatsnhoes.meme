@@ -18,6 +18,9 @@ and the rules in `netlify.toml`. This tool checks two things:
   * pages with a share card have og:title, og:description, og:image and twitter:card, and
     the image is on this site, exists, and matches any width/height the page states.
     Pages without a card, or without a canonical URL, are only noted;
+  * `sitemap.xml` lists every public page and nothing else, each page's canonical link is its
+    own address, and `robots.txt` points to the sitemap and blocks none of its pages
+    (`sitemap-v1`, app/sitemap_check.py; neither file there is only a note);
   * every form is wired the way Netlify Forms needs, and no page script adds a field
     Netlify never saw (`netlify-forms-v1`, app/netlify_forms.py);
   * every page's footer carries the lawyer-approved disclaimer word for word, as written in
@@ -79,14 +82,15 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
 
-from app import disclaimer_check, netlify_forms, out_file
+from app import disclaimer_check, netlify_forms, out_file, sitemap_check
 from app.screen import say_lines
 
 RULE = "site-check-v1"
 FORMAT = "bnh-site-check/1"
 DEFAULT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ORIGIN = "https://boatsnhoes.meme"
-DEFAULT_LIVE_PAGES = ["/", "/contribute", "/stay-safe", "/mine", "/tokenomics", "/litepaper", "/casino", "/meme-lab", "/reports/", "/assets/site.css", "/reports/index.json"]
+DEFAULT_LIVE_PAGES = ["/", "/contribute", "/stay-safe", "/mine", "/tokenomics", "/litepaper", "/casino", "/meme-lab", "/reports/", "/assets/site.css", "/reports/index.json",
+                      "/robots.txt", "/sitemap.xml"]
 MIN_HSTS_SECONDS = 15_552_000  # 180 days
 MAX_BODY = 2_000_000
 REDIRECT_CODES = {301, 302, 307, 308}
@@ -606,6 +610,8 @@ def static_check(root: Path = DEFAULT_ROOT, origin: str = DEFAULT_ORIGIN, repo: 
                             for c in report.data["checks"]):
         report.add("pass", "disclaimer", f"all {len(pages)} pages carry the approved disclaimer "
                    f"in their footer ({disclaimer_check.RULE})")
+    for status, detail in sitemap_check.check(root, origin, pages, _page_url):  # `sitemap-v1`
+        report.add(status, "sitemap", detail)
     bad = any(c["name"] == "outbound" and c["status"] == "fail" for c in report.data["checks"])
     in_repo = sum(1 for url in outbound if _repo_target(url, repo))
     if outbound and not bad:

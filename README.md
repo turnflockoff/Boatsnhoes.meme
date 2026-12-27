@@ -26,7 +26,7 @@ Pages (static HTML at the repository root, no build step):
 | [`thanks.html`](thanks.html), [`meme-thanks.html`](meme-thanks.html) | Form confirmation pages |
 | [`404.html`](404.html) | Not-found page |
 
-Graphics live in [`assets/`](assets/), security headers in [`_headers`](_headers), Netlify settings (including keeping `docs/`, `prototype/` and `prompts/` off the public site) in [`netlify.toml`](netlify.toml).
+Search engines get [`sitemap.xml`](sitemap.xml) (every public page, nothing else) and [`robots.txt`](robots.txt) (points to it, blocks nothing); CI fails if the sitemap and the pages drift apart (`sitemap-v1`). Graphics live in [`assets/`](assets/), security headers in [`_headers`](_headers), Netlify settings (including keeping `docs/`, `prototype/` and `prompts/` off the public site) in [`netlify.toml`](netlify.toml).
 
 ## GPU worker prototype
 

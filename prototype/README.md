@@ -1125,6 +1125,31 @@ something failed, 2 = usage error. On GitHub: **Actions > site-check > Run workf
 live check with one click; its JSON report appears on the run's summary page. Tested against a local server and a fake site; not yet run
 against boatsnhoes.meme from here (this sandbox can't reach it).
 
+### Sitemap and robots.txt (0.5.281, `sitemap-v1`)
+
+Tested in software only. The site now has `sitemap.xml` (the list of pages search engines are
+asked to index) and `robots.txt` (which points crawlers to it). `static` (so CI, on every
+push) fails when:
+
+- a public page is missing from the sitemap, or the sitemap lists an address no page has
+  (a page moved or removed), lists one twice, or lists one that isn't `https://` on the site
+  itself, or carries `?` or `#`;
+- the sitemap lists a page that asks not to be indexed (`<meta name="robots"
+  content="noindex">`: today the thanks, meme-thanks and 404 pages);
+- a page's `<link rel="canonical">` names an address other than its own;
+- the sitemap isn't a plain sitemaps.org `<urlset>` (no DOCTYPE, under 1 MB);
+- `robots.txt` is missing, has no `Sitemap: https://boatsnhoes.meme/sitemap.xml` line, or
+  stops crawlers (`User-agent: *`, read with Python's `urllib.robotparser`) fetching a listed
+  page.
+
+With neither file there it is only a note. `live` now also asks for `/robots.txt` and
+`/sitemap.xml` (200 with the `_headers` values).
+
+    python -m app.sitemap_check          # the same check on its own
+
+No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
+from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
+
 ### Links to other sites (0.5.215, `outbound-links-v1`)
 
 Tested in software only. `static` (so CI, on every push) now also looks at every `<a href>`
