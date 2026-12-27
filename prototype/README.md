@@ -1192,6 +1192,49 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### Every page's language read as a real language tag (0.5.295, `lang-v1`)
+
+Tested in software, and against axe-core 4.14.1 and Chromium 159 here; no screen reader. A
+page's `<html lang="en">` tells a screen reader which voice and pronunciation to use (and the
+browser how to hyphenate and which quotation marks to draw); `lang` on part of a page does the
+same for that part. The value is a BCP 47 language tag (RFC 5646): a code from the IANA
+language subtag registry, then optional script, region, variants and private use, joined with
+`-`. Until 0.5.295 `a11y_check` only asked that `<html lang>` wasn't empty. Now
+`app/lang_tag.py` (standard library only) reads every `lang` as a tag:
+
+    python -m app.a11y_check                 # part of the usual accessibility check
+    python -m app.lang_tag en-US en_US iw    # say what's wrong with any code (exit 1 if one is bad)
+
+- `<html lang>` must be well-formed (ASCII letters and digits, parts of 1 to 8 joined by single
+  `-`, in the order language-Script-REGION-variant; no spaces around it, no `_`) and valid
+  (every part in the registry, no variant or extension letter twice);
+- it must name a real language: not `und`, `mul`, `mis` or `zxx`, no private-use code (`qaa` to
+  `qtz`, `x-...`, regions like `ZZ`, scripts like `Qaaa`), no deprecated code (`iw` -> `he`,
+  region `BU` -> `MM`), no old whole-tag code (`i-klingon` -> `tlh`), no long extended-language
+  form (`zh-yue` -> `yue`) and no `-u-`/`-t-` extension; a private-use ending (`en-x-twain`)
+  is fine;
+- `lang` anywhere else follows the same rules, except `zxx` ("no language", for code) is
+  allowed and `lang=""` fails (it means "language unknown");
+- one `<html>` tag, `xml:lang` only next to a `lang` with the same value, and no
+  `<meta http-equiv="content-language">`. On the owner-approved homepage these are notes.
+
+The registry is cut down into `app/lang_subtags.py` (registry dated 2025-08-25) by
+`tests/make_lang_subtags.py` from the `language-subtag-registry` npm package; run it again when
+the registry changes. Shown on 0.5.294 with the real check on a copy of the site, one edit to
+mine.html at a time, all 13 of these passed: `lang="english"`, `en_US`, `en-`, `" en"`, `und`,
+`x-pirate`, `zz`, `en-UK`, `iw`, `xml:lang="fr"` beside `lang="en"`, `<p lang="">`,
+`<span lang="espanol">` and a `content-language` meta. axe-core flagged 6 of the 13.
+
+**Checked against axe-core and the browser:** `tests/lang_chromium.json` holds, for 2,091 tags
+(95 by hand, the rest generated from fixed seeds), axe-core's `html-lang-valid` and `valid-lang`
+answers and Chromium's `Intl.getCanonicalLocales`, written by `tests/make_lang_chromium.py`
+(needs Playwright, a browser and axe-core; the tests only read the file). No tag the new check
+passes is refused by axe-core or by Chromium; all 342 axe-core refuses are refused here too.
+**Limits:** no screen reader was asked; the registry copy is the npm package's, not fetched from
+IANA this session; a variant's recommended prefix (`rozaj` goes with `sl`) and the inside of
+`-u-`/`-t-` extensions aren't checked; whether the words on the page really are in the named
+language isn't checked; `Content-Language` in `_headers` isn't read.
+
 ### The viewport tag read the way a phone browser reads it (0.5.294, `viewport-v1`)
 
 Tested in software, and against Chromium 159 (phone mode) here; no real phone. The viewport tag

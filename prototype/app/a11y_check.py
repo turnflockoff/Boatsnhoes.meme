@@ -6,7 +6,9 @@ Reads files only (CI runs it on every site change). For every page `site_check` 
 (folders hidden by `netlify.toml`, like /docs/, are skipped), it reads the HTML and the CSS
 the page loads (local stylesheets and `<style>` blocks) and checks:
 
-  * the page says its language (`<html lang>`), has a title, and doesn't block zooming
+  * the page says its language (`lang-v1`: `<html lang>` a registered BCP 47 tag that names a
+    real language, every other `lang` valid and not empty, `xml:lang` only beside the same
+    `lang`, no `content-language` meta), has a title, and doesn't block zooming
     (`viewport-v1`: exactly one viewport tag, read the way a phone browser reads it, with
     zoom allowed, `maximum-scale` not under 2, `minimum-scale` not over 1, no `;`);
   * every image has `alt` (empty is fine for decoration); every inline `<svg>` is either
@@ -90,7 +92,7 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
 
-from app import html_attrs, out_file, viewport_meta
+from app import html_attrs, lang_tag, out_file, viewport_meta
 from app.site_check import _list_pages, hidden_prefixes, resolve_local
 
 RULE = "a11y-check-v1"
@@ -876,9 +878,10 @@ def check_html(doc: _TreeBuilder) -> list[Finding]:
     for i in sorted(dupes):
         out.append(Finding("fail", "ids", f"id {i!r} is used more than once"))
 
-    html = next((n for n in nodes if n.tag == "html"), None)
-    if html is None or not (html.get("lang") or "").strip():
-        out.append(Finding("fail", "lang", "<html> has no lang, so screen readers guess the language"))
+    # `lang-v1`: every lang (and xml:lang) read as a BCP 47 tag; a bare `lang` counts as ""
+    tags = [(n.tag, {k: ("" if v is None else v) for k, v in n.attrs.items()}) for n in nodes]
+    for problem in lang_tag.check_page(tags):
+        out.append(Finding("fail", "lang", problem))
     title = next((n for n in nodes if n.tag == "title"), None)
     if title is None or not _plain(title):
         out.append(Finding("fail", "title", "page has no title"))
