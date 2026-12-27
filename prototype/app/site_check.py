@@ -20,6 +20,12 @@ and the rules in `netlify.toml`. This tool checks two things:
     `ping`, preload links, SVG `<image>`, `on...=` attributes and `javascript:` addresses, and
     a page may not carry a `<base>`, a `<meta http-equiv>` refresh or CSP, or a
     `<meta name="referrer">`/`referrerpolicy` that leaks full addresses to other sites;
+    since `css-refs-v1` (app/css_refs.py) the addresses in CSS are read the way a browser
+    tokenizes it, in linked stylesheets, the stylesheets they @import, `<style>` blocks and
+    `style="..."` attributes, each against the directive a browser uses (`font-src` inside
+    @font-face, `style-src` for @import, `img-src` otherwise), and CSS a browser would
+    silently drop (a bad `url(`, a string broken across lines, a comment that never closes,
+    an @import that isn't first) fails;
   * `_redirects` and `netlify.toml` are read in Netlify's order (`netlify-config-v1`,
     app/netlify_rules.py): each private folder (`docs/`, `prototype/`, `prompts/`,
     `.github/`) is hidden by the first rule that could match it, a forced 404 with no
@@ -92,8 +98,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
 
-from app import (disclaimer_check, header_once, netlify_forms, netlify_rules, out_file, page_refs,
-                 sitemap_check)
+from app import (css_refs, disclaimer_check, header_once, netlify_forms, netlify_rules, out_file,
+                 page_refs, sitemap_check)
 from app.screen import say_lines
 
 RULE = "site-check-v1"
@@ -123,7 +129,6 @@ FALLBACKS = {
     "manifest-src": ["default-src"], "frame-src": ["child-src", "default-src"],
     "object-src": ["default-src"],
 }
-FONT_EXT = (".woff", ".woff2", ".ttf", ".otf", ".eot")
 
 
 # ------------------------------------------------------------------ small parsers
@@ -293,6 +298,9 @@ class _PageParser(HTMLParser):
         self.inline_scripts = 0
         self.inline_styles = 0
         self._in_inline_script = False
+        self.style_blocks: list[str] = []  # `css-refs-v1`: each <style> element's text
+        self.style_attrs: list[tuple[str, str]] = []  # (tag, value) of each style="..."
+        self._in_style = False
         self.reader = page_refs.PageReader()  # `page-refs-v1`: the attributes read below miss
 
     def handle_starttag(self, tag, attrs):
@@ -300,6 +308,7 @@ class _PageParser(HTMLParser):
         self.reader.start(tag, a)
         if "style" in a:
             self.inline_styles += 1
+            self.style_attrs.append((tag, a["style"]))
         if tag == "script":
             kind = a.get("type", "").lower()
             if a.get("src"):
@@ -308,6 +317,8 @@ class _PageParser(HTMLParser):
                 self._in_inline_script = True
         elif tag == "style":
             self.inline_styles += 1
+            self._in_style = True
+            self.style_blocks.append("")
         elif tag == "link":
             rel = a.get("rel", "").lower().split()
             href = a.get("href", "")
@@ -339,6 +350,8 @@ class _PageParser(HTMLParser):
                 self.meta[key] = a.get("content", "")
 
     def handle_data(self, data):
+        if self._in_style:
+            self.style_blocks[-1] += data
         if self._in_inline_script and data.strip():
             self.inline_scripts += 1
             self._in_inline_script = False
@@ -346,11 +359,11 @@ class _PageParser(HTMLParser):
     def handle_endtag(self, tag):
         if tag == "script":
             self._in_inline_script = False
+        elif tag == "style":
+            self._in_style = False
 
 
 FETCH_RE = re.compile(r"""\bfetch\(\s*(['"`])([^'"`$]+)\1""")
-CSS_URL_RE = re.compile(r"""url\(\s*['"]?([^'")\s]+)['"]?\s*\)""")
-CSS_IMPORT_RE = re.compile(r"""@import\s+(?:url\()?\s*['"]([^'"]+)['"]""")
 
 
 def _page_url(page: str) -> str:
@@ -635,7 +648,14 @@ def static_check(root: Path = DEFAULT_ROOT, origin: str = DEFAULT_ORIGIN, repo: 
                     asset = resolve_local(root, urllib.parse.urlsplit(url).path)
                     if asset and asset not in scanned_assets:
                         scanned_assets.add(asset)
-                        _check_asset(report, root, origin, csp, hidden, page, url, asset, directive)
+                        _check_asset(report, root, origin, csp, hidden, page, url, asset, directive,
+                                     scanned_assets)
+        for i, block in enumerate(parser.style_blocks, 1):  # `css-refs-v1`
+            _check_css(report, root, origin, csp, hidden, page, base_url, block,
+                       f"<style> {i}", scanned_assets)
+        for tag, value in parser.style_attrs:
+            _check_css(report, root, origin, csp, hidden, page, base_url, value,
+                       f'the style="..." on <{tag}>', scanned_assets, attribute=True)
         _check_card(report, root, origin, page, parser)
         _check_outbound(report, root, origin, page, base_url, parser, repo, outbound)
         after = sum(1 for c in report.data["checks"] if c["status"] == "fail")
@@ -696,18 +716,45 @@ def _check_forms(report: Report, root: Path, origin: str, page: str, base_url: s
             report.add("fail", "form", f"{page}: {problem}", page=page)
 
 
-def _check_asset(report, root, origin, csp, hidden, page, url, asset: Path, directive: str) -> None:
+def _check_asset(report, root, origin, csp, hidden, page, url, asset: Path, directive: str,
+                 scanned: set | None = None) -> None:
     text = asset.read_text(encoding="utf-8", errors="replace")
     name = asset.relative_to(root.resolve()).as_posix()
     if directive == "script-src":
         for _, ref in FETCH_RE.findall(text):
             _check_ref(report, root, origin, csp, hidden, page, url, "connect-src", ref, f"fetch() in {name}")
     else:
-        for ref in CSS_IMPORT_RE.findall(text):
-            _check_ref(report, root, origin, csp, hidden, page, url, "style-src", ref, f"@import in {name}")
-        for ref in CSS_URL_RE.findall(text):
-            kind = "font-src" if ref.lower().split("?")[0].endswith(FONT_EXT) else "img-src"
-            _check_ref(report, root, origin, csp, hidden, page, url, kind, ref, f"url() in {name}")
+        _check_css(report, root, origin, csp, hidden, page, url, text, name,
+                   scanned if scanned is not None else {asset})
+
+
+def _check_css(report, root, origin, csp, hidden, page, base_url: str, text: str, name: str,
+               scanned: set, attribute: bool = False, depth: int = 0) -> None:
+    """Every address a piece of CSS fetches (`css-refs-v1`, app/css_refs.py), resolved against
+    the address of the CSS itself (a stylesheet's own URL, or the page for inline CSS), and
+    each local stylesheet it @imports opened and read the same way."""
+    reading = css_refs.read(text, attribute=attribute)
+    for problem in reading.problems:
+        report.add("fail", "page", f"{page}: {name} {problem} ({css_refs.RULE})", page=page)
+    for ref in reading.refs:
+        where = f"{ref.how} in {name}" + ("" if attribute else f" line {ref.line}")
+        _check_ref(report, root, origin, csp, hidden, page, base_url, ref.directive, ref.url, where)
+        if ref.directive != "style-src":
+            continue
+        url = urllib.parse.urljoin(base_url, ref.url.strip())
+        if not url.lower().startswith(origin.lower() + "/"):
+            continue
+        asset = resolve_local(root, urllib.parse.urlsplit(url).path)
+        if asset is None or asset in scanned:
+            continue
+        if depth + 1 >= css_refs.MAX_IMPORT_DEPTH:
+            report.add("fail", "page", f"{page}: {where} is @import number {depth + 1} in a chain; "
+                       f"this check stops there ({css_refs.RULE})", page=page)
+            continue
+        scanned.add(asset)
+        child = asset.read_text(encoding="utf-8", errors="replace")
+        _check_css(report, root, origin, csp, hidden, page, url, child,
+                   asset.resolve().relative_to(root.resolve()).as_posix(), scanned, depth=depth + 1)
 
 
 # ------------------------------------------------------------------ live checks

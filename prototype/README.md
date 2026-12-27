@@ -1192,6 +1192,23 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### Every address in the site's CSS (0.5.288, `css-refs-v1`)
+
+Tested in software only. Since `css-refs-v1` (0.5.288) `app/css_refs.py` reads CSS the way a browser
+tokenizes it (CSS Syntax Level 3) and the site check uses it for linked stylesheets, the local
+stylesheets they `@import`, `<style>` blocks and `style="..."` attributes. Each address is checked
+against the CSP directive a browser uses for it: `font-src` inside `@font-face`, `style-src` for
+`@import`, `img-src` for everything else (backgrounds, cursors, masks, `image-set()` strings), and
+a local one must exist. Addresses in a stylesheet resolve against the stylesheet's own address,
+inline ones against the page. CSS a browser drops without a word fails: an unquoted `url(` with a
+quote, bracket or space in it, a quoted string broken across lines, a `/*` that never closes (the
+rest of the file becomes a comment), and an `@import` after other rules or inside a block.
+
+Until then each of these passed CI on a copy of the real site: a `url()` to another site or a
+missing file in a `<style>` block or `style` attribute, `URL()` in capitals, an escaped `url()`,
+a quoted address with a space, `image-set()` strings, an `@font-face` address with no file ending,
+and whatever an `@import`ed stylesheet loads.
+
 ### Every address and setting on a page (0.5.287, `page-refs-v1`)
 
 Tested in software only. Since `page-refs-v1` (0.5.287) `app/page_refs.py` reads the parts of each page the checker's
