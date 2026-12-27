@@ -1,4 +1,4 @@
-"""Write `app/aria_tables.py`: the WAI-ARIA roles and attributes `aria-v1` reads, from axe-core.
+"""Write `app/aria_tables.py`: the WAI-ARIA tables `aria-v1` and `aria-v2` read, from axe-core.
 
     npm install axe-core@4.14.1                 # once, anywhere
     python tests/make_aria_tables.py path/to/node_modules/axe-core
@@ -30,7 +30,8 @@ for (const [k, v] of Object.entries(s.ariaAttrs)) {
 const roles = {};
 for (const [k, v] of Object.entries(s.ariaRoles)) {
   roles[k] = {type: v.type, required: v.requiredAttrs || [], allowed: v.allowedAttrs || [],
-              prohibited: v.prohibitedAttrs || [], deprecated: !!v.deprecated};
+              prohibited: v.prohibitedAttrs || [], deprecated: !!v.deprecated,
+              context: v.requiredContext || null, owned: v.requiredOwned || null};
 }
 const naming = [];
 const implicit = {};
@@ -64,14 +65,16 @@ def build(axe_dir: Path) -> str:
                          capture_output=True, text=True).stdout
     d = json.loads(raw)
     lines = [
-        '"""WAI-ARIA roles and attributes, as axe-core reads them, for `aria-v1` (generated: do not edit).',
+        '"""WAI-ARIA roles and attributes, as axe-core reads them, for `aria-v1`/`-v2` (generated: do not edit).',
         "",
         f"Written by `tests/make_aria_tables.py` from axe-core {d['version']}'s `getStandards()`.",
         "ATTRS: name -> (type, allowed values or None, empty allowed, global, deprecated, minimum",
         "or None). ROLES: name -> (kind, required, allowed, prohibited, deprecated); kind",
         '"abstract" roles are for the spec only. NAMING_PROHIBITED: HTML elements that may not be',
         "named with aria-label/aria-labelledby when they have no role. IMPLICIT_ATTRS: elements",
-        'whose HTML already supplies an ARIA state (an `<h2>` has its level).',
+        'whose HTML already supplies an ARIA state (an `<h2>` has its level). REQUIRED_CONTEXT',
+        "(`aria-v2`): role -> the roles one of which must contain it (a `tab` sits in a `tablist`).",
+        "REQUIRED_OWNED (`aria-v2`): role -> the roles at least one of which it must contain.",
         '"""',
         "",
         f'AXE_VERSION = "{d["version"]}"',
@@ -94,6 +97,13 @@ def build(axe_dir: Path) -> str:
     for k in sorted(d["implicit"]):
         lines.append(f"    {k!r}: {tuple(d['implicit'][k])!r},")
     lines += ["}", ""]
+    for name, key in (("REQUIRED_CONTEXT", "context"), ("REQUIRED_OWNED", "owned")):
+        lines.append(f"{name} = {{")
+        for k in sorted(d["roles"]):
+            v = d["roles"][k][key]
+            if v is not None:
+                lines.append(f"    {k!r}: {tuple(v)!r},")
+        lines += ["}", ""]
     return "\n".join(lines)
 
 

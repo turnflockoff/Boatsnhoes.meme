@@ -1193,6 +1193,53 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### Roles that only make sense together read together (0.5.300, `aria-v2`)
+
+Tested in software, and against axe-core 4.14.1 in Chromium 159 here; no screen reader. Some
+ARIA roles mean nothing alone: a `tab` belongs in a `tablist`, a `listitem` in a `list`, an
+`option` in a `listbox`, a `cell` in a `row`; and a `tablist`, `list`, `menu`, `tree`, `grid`
+or `table` must hold its items and nothing else a screen reader would count. Get it wrong and
+a screen reader says "tab" with no idea which set it's in, or "list, 0 items" over a list you
+can see. `aria-v1` read each element on its own, so on 0.5.299, with one edit to mine.html at a
+time on a copy of the site, **12 of 12** of these passed `a11y_check`: a lone `role="tab"`, an
+empty `tablist`, a link inside a `tablist`, a `listitem` outside any list, a `list` holding
+only a plain `<div>`, a `<button>` inside a `list`, a `role="cell"` in a `role="presentation"`
+table, an `option` outside a `listbox`, a `menuitem` or `treeitem` in a `group` with no `menu`
+or `tree` around it, an empty `row`, and a `tablist` whose only tab is `hidden`. axe-core
+called 10 of them violations and asked a person about the other 2 (the empty tablist and the
+one whose only tab is hidden).
+
+Now `app/aria_check.py` also ports axe-core's `aria-required-parent` and
+`aria-required-children` rules (standard library only, run by `a11y_check` on every page and
+by `python -m app.aria_check page.html` on its own):
+
+- a role that must sit inside another does, looking up through plain elements, through
+  "none"/"presentation" (and the `<li>`/`<tr>` that inherit it from their list or table),
+  through a `group` where the role allows one (`treeitem`, `menuitem`, `option`), and through
+  `aria-owns` pointing at the element or anything around it;
+- a role that must hold items holds at least one, looking down through plain elements (and
+  through a `group`/`rowgroup` the role allows), with hidden ones not counted; it holds nothing
+  else a screen reader would count (anything with a role, a global ARIA attribute or focus),
+  unless that thing's own role belongs there (a `caption` in a `table`); an empty one passes
+  while it says `aria-busy="true"` (a script is filling it).
+
+The two tables (`REQUIRED_CONTEXT`, 14 roles; `REQUIRED_OWNED`, 13) are cut from axe-core's
+`getStandards()` into `app/aria_tables.py` by `tests/make_aria_tables.py`, like the rest.
+
+**Checked against axe-core:** `tests/aria_tree_axe.json` holds axe-core's answers for 2,544
+small trees (44 by hand, 2,500 generated from a fixed seed: lists, tabs, menus, trees, grids,
+tables, groups, "none", hidden items, `aria-owns`, `aria-busy`, every element with an id),
+written by `tests/make_aria_tree_axe.py`; a tree is kept only if Chromium's DOM for it, written
+back out, is exactly the source (none had to be dropped). Nothing the new check passes is
+refused by axe-core. **Stricter on purpose, in exactly two ways the tests pin:** an empty
+container (axe-core asks a person; this fails it unless `aria-busy="true"`), and elements hidden
+from screen readers (axe-core skips them; this reads them, because they're broken the moment a
+script shows them). The real site has none of these roles today, so nothing on it changed; the
+check is there for the next page that uses tabs or a menu. **Limits:** no screen reader was
+asked; CSS from stylesheets isn't read when deciding what's hidden (only `hidden`, `inert`,
+`aria-hidden`, inline `display:none`/`visibility:hidden` and closed `<details>`); roles added
+by scripts aren't seen.
+
 ### Every ARIA attribute and role read against the ARIA tables (0.5.298, `aria-v1`)
 
 Tested in software, and against axe-core 4.14.1 in Chromium 159 here; no screen reader. ARIA
@@ -1245,8 +1292,8 @@ roles, `role=""`, an id list where only some ids exist, a deprecated attribute, 
 attributes axe-core lets through on elements with no role, and mistakes on `aria-hidden`
 elements (axe-core skips those). **Limits:** no screen reader was asked; a `<th>` is always
 read as a column header and an `<aside>` always as complementary (axe-core looks closer);
-`aria-valuenow` between its min and max, required parent/child roles and content added by
-scripts aren't checked.
+`aria-valuenow` between its min and max and content added by scripts aren't checked
+(required parent and child roles are, since 0.5.300: `aria-v2`, above).
 
 ### Every page's language read as a real language tag (0.5.295, `lang-v1`)
 

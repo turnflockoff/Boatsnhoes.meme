@@ -1,11 +1,13 @@
-"""WAI-ARIA roles and attributes, as axe-core reads them, for `aria-v1` (generated: do not edit).
+"""WAI-ARIA roles and attributes, as axe-core reads them, for `aria-v1`/`-v2` (generated: do not edit).
 
 Written by `tests/make_aria_tables.py` from axe-core 4.14.1's `getStandards()`.
 ATTRS: name -> (type, allowed values or None, empty allowed, global, deprecated, minimum
 or None). ROLES: name -> (kind, required, allowed, prohibited, deprecated); kind
 "abstract" roles are for the spec only. NAMING_PROHIBITED: HTML elements that may not be
 named with aria-label/aria-labelledby when they have no role. IMPLICIT_ATTRS: elements
-whose HTML already supplies an ARIA state (an `<h2>` has its level).
+whose HTML already supplies an ARIA state (an `<h2>` has its level). REQUIRED_CONTEXT
+(`aria-v2`): role -> the roles one of which must contain it (a `tab` sits in a `tablist`).
+REQUIRED_OWNED (`aria-v2`): role -> the roles at least one of which it must contain.
 """
 
 AXE_VERSION = "4.14.1"
@@ -241,4 +243,37 @@ IMPLICIT_ATTRS = {
     'progress': ('aria-valuemax', 'aria-valuemin', 'aria-valuenow'),
     'select': ('aria-valuenow',),
     'textarea': ('aria-multiline', 'aria-valuenow'),
+}
+
+REQUIRED_CONTEXT = {
+    'caption': ('figure', 'table', 'grid', 'treegrid'),
+    'cell': ('row',),
+    'columnheader': ('row',),
+    'gridcell': ('row',),
+    'listitem': ('list',),
+    'menuitem': ('menu', 'menubar', 'group'),
+    'menuitemcheckbox': ('menu', 'menubar', 'group'),
+    'menuitemradio': ('menu', 'menubar', 'group'),
+    'option': ('group', 'listbox'),
+    'row': ('grid', 'rowgroup', 'table', 'treegrid'),
+    'rowgroup': ('grid', 'table', 'treegrid'),
+    'rowheader': ('row',),
+    'tab': ('tablist',),
+    'treeitem': ('group', 'tree'),
+}
+
+REQUIRED_OWNED = {
+    'feed': ('article',),
+    'grid': ('rowgroup', 'row'),
+    'list': ('listitem',),
+    'listbox': ('group', 'option'),
+    'menu': ('group', 'menuitemradio', 'menuitem', 'menuitemcheckbox', 'menu', 'separator'),
+    'menubar': ('group', 'menuitemradio', 'menuitem', 'menuitemcheckbox', 'menu', 'separator'),
+    'row': ('cell', 'columnheader', 'gridcell', 'rowheader'),
+    'rowgroup': ('row',),
+    'suggestion': ('insertion', 'deletion'),
+    'table': ('rowgroup', 'row'),
+    'tablist': ('tab',),
+    'tree': ('group', 'treeitem'),
+    'treegrid': ('rowgroup', 'row'),
 }

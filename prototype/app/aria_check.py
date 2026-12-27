@@ -1,4 +1,4 @@
-"""`aria-v1`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
+"""`aria-v1`/`-v2`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
 
     python -m app.aria_check page.html [more.html ...]
 
@@ -26,18 +26,38 @@ generated from axe-core 4.14.1 by `tests/make_aria_tables.py`):
     it): `aria-pressed` belongs on a button, `aria-checked` on a checkbox, and an element with
     no role at all takes only the global ones.
 
-Stricter than axe-core on purpose in four places (each one an attribute a screen reader would
-ignore anyway): a value with a capital letter (`aria-hidden="True"`), an id list where only
-some ids exist, a role followed by fallback roles, and `aria-label` on a `<div>` that also has
-text (axe-core asks a person to look; this fails it). `tests/aria_axe.json` records axe-core's
-own answers for thousands of snippets, and the tests prove nothing this passes is refused by
-axe-core.
+`aria-v1` is stricter than axe-core on purpose in four places (each one an attribute a
+screen reader would ignore anyway): a value with a capital letter (`aria-hidden="True"`), an
+id list where only some ids exist, a role followed by fallback roles, and `aria-label` on a
+`<div>` that also has text (axe-core asks a person to look; this fails it).
+`tests/aria_axe.json` records axe-core's own answers for thousands of snippets, and the tests
+prove nothing this passes is refused by axe-core.
+
+`aria-v2` reads roles that only make sense together (axe-core's `aria-required-parent` and
+`aria-required-children`, ported):
+
+  * a role that must sit inside another does (`tab` in `tablist`, `listitem` in `list`,
+    `option` in `listbox`, `cell` in `row`, ...), looking up through elements with no role
+    (a plain `<div>`), "none"/"presentation" and `group` where the role allows one, and
+    through `aria-owns` pointing at it or anything around it;
+  * a role that must hold items (`tablist`, `list`, `menu`, `tree`, `grid`, `table`, `row`,
+    `feed`, ...) holds at least one, looking down through plain elements and hidden ones not
+    counted, and holds nothing else a screen reader would count (a link in a `tablist`, an
+    `aria-label`led `<span>` in a `list`), unless that thing's own role belongs there; with
+    `aria-busy="true"` an empty one passes while a script fills it.
+
+`aria-v2` is stricter than axe-core on purpose in two places: an empty `list`/`tablist`/`menu`
+(axe-core asks a person to look; this fails it unless `aria-busy="true"`), and elements
+hidden from screen readers (axe-core skips them; this reads them, since they show up broken
+the moment a script reveals them). `tests/aria_tree_axe.json` records axe-core's answers for
+thousands of small trees; nothing this passes is refused by axe-core.
 
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
 from __future__ import annotations
 
 import argparse
+import collections
 import difflib
 import re
 import sys
@@ -325,23 +345,244 @@ def check_element(n, ids: dict | None = None) -> list[str]:
     return out
 
 
-def check_nodes(nodes) -> list[str]:
-    """Check every element: `nodes` have `.tag`, `.attrs` (value None for a bare attribute),
-    `.parent` and `.children` (elements or strings), like `app.a11y_check.Node`."""
+# --- `aria-v2`: required parent and child roles (axe-core's aria-required-parent/-children) ---
+
+_PRESENTATIONAL = ("presentation", "none")
+_OWN_GROUP_ROLES = ("listitem", "treeitem")  # axe-core's ownGroupRoles option
+_NEVER_SHOWN = frozenset({"script", "style", "template", "noscript", "head", "title", "meta",
+                          "link", "base"})
+# an element whose HTML role comes from its parent's (`<li>` in a `<ul role="none">` is no
+# list item either): axe-core's inheritsPresentationChain
+_INHERITS = {"tr": ("thead", "tbody", "tfoot", "table"), "thead": ("table",), "tbody": ("table",),
+             "tfoot": ("table",), "li": ("ol", "ul"), "dt": ("dl", "div"), "dd": ("dl", "div"),
+             "div": ("dl",)}
+_STYLE_WS = re.compile(r"\s+")
+
+
+def explicit_role(n, dpub: bool = False) -> str | None:
+    """axe-core's `getExplicitRole`: the whole `role` attribute read as one role (lowercase,
+    trimmed), if it's a real, non-abstract one; `doc-*` roles only with `dpub`."""
+    r = (_attr(n, "role") or "").strip().lower()
+    if not dpub and r.startswith("doc-"):
+        return None
+    return r if r in T.ROLES and T.ROLES[r][0] != "abstract" else None
+
+
+def _conflict(n) -> bool:
+    """A global ARIA attribute or focus overrides `role="none"`/`"presentation"`."""
+    return any(a in _GLOBAL for a in n.attrs) or _focusable(n)
+
+
+def _inherited(n) -> str | None:
+    names = _INHERITS.get(n.tag)
+    p = n.parent
+    if not names or p is None or p.tag not in names:
+        return None
+    pr = explicit_role(p)
+    if pr in _PRESENTATIONAL and not _conflict(p):
+        return pr
+    if pr:
+        return None
+    return _inherited(p)
+
+
+def _implicit_resolved(n, ids) -> str | None:
+    r = implicit_role(n, ids)
+    return None if r is None else (_inherited(n) or r)
+
+
+def resolved_role(n, ids: dict | None = None) -> str | None:
+    """The role a screen reader gives an element, with "none"/"presentation" read as no role
+    (axe-core's `getRole(node, {noPresentational: true})`)."""
+    e = explicit_role(n)
+    if e is None:
+        r = _implicit_resolved(n, ids)
+    elif e not in _PRESENTATIONAL:
+        r = e
+    elif _conflict(n):
+        r = None if "-" in n.tag else _implicit_resolved(n, ids)
+    else:
+        r = e
+    return None if r in _PRESENTATIONAL else r
+
+
+def _hidden_here(n, itself: bool) -> bool:
+    if n.tag in _NEVER_SHOWN or _has(n, "hidden") or _has(n, "inert"):
+        return True
+    if (_attr(n, "aria-hidden") or "").strip().lower() == "true":
+        return True
+    style = _STYLE_WS.sub("", (_attr(n, "style") or "").lower())
+    if "display:none" in style or (itself and ("visibility:hidden" in style or "visibility:collapse" in style)):
+        return True
+    p = n.parent
+    if p is not None and p.tag == "details" and not _has(p, "open"):
+        first = next((c for c in p.children if not isinstance(c, str) and c.tag == "summary"), None)
+        return n is not first
+    return False
+
+
+def screen_hidden(n) -> bool:
+    """True when neither the element nor anything around it reaches a screen reader."""
+    m, itself = n, True
+    while m is not None and m.parent is not None:  # the parse root is no element
+        if _hidden_here(m, itself):
+            return True
+        m, itself = m.parent, False
+    return False
+
+
+def _elements(n) -> list:
+    return [c for c in getattr(n, "children", []) if not isinstance(c, str)]
+
+
+def _owned(n, ids: dict) -> list:
+    """Children, then whatever `aria-owns` adds (axe-core's `getOwnedVirtual`)."""
+    kids = _elements(n)
+    refs = _tokens(_attr(n, "aria-owns"))
+    if not refs:
+        return kids
+    owns: list = []
+    taken: set[int] = set()
+    for r in refs:
+        m = ids.get(r)
+        if m is not None and id(m) not in taken:
+            taken.add(id(m))
+            owns.append(m)
+    return [k for k in kids if id(k) not in taken] + owns
+
+
+def _owned_roles(n, ids: dict, required) -> list:
+    """(element, role) for what a screen reader treats as this element's items: elements with
+    no role and nothing focusable or global about them are looked through."""
+    queue = collections.deque(_owned(n, ids))
+    seen: set[int] = set()
+    out = []
+    while queue:
+        v = queue.popleft()
+        if id(v) in seen:
+            continue
+        seen.add(id(v))
+        if screen_hidden(v):
+            continue
+        role = resolved_role(v, ids)
+        flagged = any(a in _GLOBAL for a in v.attrs) or _focusable(v)
+        if (role is None and not flagged) or (role in ("group", "rowgroup") and role in required):
+            queue.extend(_elements(v))
+        else:
+            out.append((v, role))
+    return out
+
+
+def _say(roles) -> str:
+    roles = list(roles)
+    return " or ".join(f'"{r}"' for r in roles) if len(roles) < 3 else \
+        ", ".join(f'"{r}"' for r in roles[:-1]) + f' or "{roles[-1]}"'
+
+
+def children_problem(n, ids: dict) -> str | None:
+    """Why the items inside a role that needs them are wrong (`aria-v2`), or None."""
+    role = explicit_role(n, dpub=True)
+    required = T.REQUIRED_OWNED.get(role or "")
+    if not required:
+        return None
+    owned = _owned_roles(n, ids, required)
+    wrong = [(v, r) for v, r in owned if r not in required and role not in T.REQUIRED_CONTEXT.get(r or "", ())]
+    if wrong:
+        what = []
+        for v, r in wrong[:3]:
+            said = f'role "{r}"' if r else "no role"
+            what.append(f"<{v.tag}{_ident(v)}> ({said})")
+        more = f" and {len(wrong) - 3} more" if len(wrong) > 3 else ""
+        return (f"role=\"{role}\" may only hold {_say(required)} items, but holds {', '.join(what)}{more}; "
+                "screen readers lose count of the items (wrap other content in an item, or move it out)")
+    if any(r in required for _v, r in owned):
+        return None
+    if (_attr(n, "aria-busy") or "").strip() == "true":
+        return None
+    return (f"role=\"{role}\" holds no {_say(required)}, so a screen reader announces it empty "
+            "(add them, or set aria-busy=\"true\" while a script fills it)")
+
+
+def _missing_context(start, own_role, ctx: list, include: bool, ids: dict) -> list | None:
+    """axe-core's `getMissingContext`: None when a fitting parent role is found going up."""
+    allows_group = "group" in ctx
+    v = start if include else start.parent
+    while v is not None:
+        r = resolved_role(v, ids)
+        if r is None:
+            v = v.parent
+        elif r == "group" and allows_group:
+            if own_role in _OWN_GROUP_ROLES:
+                ctx.append(own_role)
+            ctx = [c for c in ctx if c != "group"]
+            v = v.parent
+        elif r in ctx:
+            return None
+        else:
+            return ctx
+    return ctx
+
+
+def parent_problem(n, ids: dict, owners: dict) -> str | None:
+    """Why a role that must sit inside another doesn't (`aria-v2`), or None."""
+    role = explicit_role(n)
+    ctx = T.REQUIRED_CONTEXT.get(role or "")
+    if not ctx:
+        return None
+    missing = _missing_context(n, role, list(ctx), False, ids)
+    if missing is None:
+        return None
+    m = n
+    while m is not None:  # an aria-owns pointing at it, or at anything around it, counts too
+        i = _attr(m, "id")
+        o = owners.get(i) if i else None
+        if o is not None:
+            missing = _missing_context(o, explicit_role(o), missing, True, ids)
+            if missing is None:
+                return None
+        m = m.parent
+    return (f"role=\"{role}\" must sit inside {_say(dict.fromkeys(missing))}; on its own, a screen "
+            "reader can't tell what it belongs to")
+
+
+def index(nodes) -> tuple[dict, dict]:
+    """(id -> first element with it, id -> first element whose aria-owns lists it)."""
     ids: dict = {}
+    owners: dict = {}
     for n in nodes:
         i = _attr(n, "id")
         if i and i not in ids:
             ids[i] = n
+        for t in _tokens(_attr(n, "aria-owns")):
+            owners.setdefault(t, n)
+    return ids, owners
+
+
+def check_structure(n, ids: dict, owners: dict) -> list[str]:
+    """`aria-v2`: the roles around and inside one element."""
+    out = []
+    where = f"<{n.tag}{_ident(n)}>"
+    for why in (parent_problem(n, ids, owners), children_problem(n, ids)):
+        if why:
+            out.append(f"{where}: {why}")
+    return out
+
+
+def check_nodes(nodes) -> list[str]:
+    """Check every element: `nodes` have `.tag`, `.attrs` (value None for a bare attribute),
+    `.parent` and `.children` (elements or strings), like `app.a11y_check.Node`."""
+    nodes = list(nodes)
+    ids, owners = index(nodes)
     out: list[str] = []
     for n in nodes:
         out.extend(check_element(n, ids))
+        out.extend(check_structure(n, ids, owners))
     return out
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html

@@ -73,6 +73,10 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
     non-abstract, current role, a role's required states are there and its prohibited ones
     aren't, an element that may not be named (`<div>`, `<span>`, a link with no `href`) has no
     `aria-label`, and every attribute is one the element's role (or its HTML role) supports.
+    Since `aria-v2`, roles that only make sense together are read together: a `tab` must sit
+    in a `tablist`, a `listitem` in a `list`, a `cell` in a `row` (looking through plain
+    `<div>`s, "none" and `aria-owns`), and a `tablist`, `list`, `menu`, `grid` and the like
+    must hold at least one of its items and nothing else a screen reader would count.
 
 Pages listed with `--owner-page` (default: `index.html`, the owner-approved homepage) are
 checked the same way, but their findings are `note`s, not failures: they're for the owner

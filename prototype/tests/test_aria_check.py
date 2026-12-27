@@ -374,7 +374,7 @@ def test_standard_library_only():
     for f in ("aria_check.py", "aria_tables.py"):
         src = (PROTO / "app" / f).read_text("utf-8")
         mods = set(re.findall(r"^\s*(?:from|import)\s+([\w.]+)", src, re.M))
-        assert mods <= {"__future__", "argparse", "difflib", "re", "sys", "pathlib", "app",
+        assert mods <= {"__future__", "argparse", "collections", "difflib", "re", "sys", "pathlib", "app",
                         "app.a11y_check"}, (f, mods)
 
 
