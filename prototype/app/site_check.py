@@ -9,7 +9,10 @@ and the rules in `netlify.toml`. This tool checks two things:
 `static` reads files only (CI runs it on every site change):
   * `_headers` has the security headers for every page (`/*`): HSTS for at least 180 days,
     `nosniff`, a referrer policy, a Content-Security-Policy, and framing blocked
-    (`frame-ancestors` or `X-Frame-Options`);
+    (`frame-ancestors` or `X-Frame-Options`); each of those written once, under `/*` only,
+    and read the way a browser reads it (`header-once-v1`, app/header_once.py: an HSTS value
+    a browser would ignore or read as a shorter max-age, a Referrer-Policy list whose last
+    known policy leaks, or a CSP with a comma, which browsers read as two policies, fails);
   * every page's scripts, styles, images, frames, form targets, and the URLs its scripts
     `fetch()` are allowed by that CSP (otherwise the browser silently blocks them), and
     inline scripts/styles are only used if the CSP allows inline code;
@@ -82,7 +85,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
 
-from app import disclaimer_check, netlify_forms, out_file, sitemap_check
+from app import disclaimer_check, header_once, netlify_forms, out_file, sitemap_check
 from app.screen import say_lines
 
 RULE = "site-check-v1"
@@ -374,10 +377,16 @@ def _check_header_file(report: Report, rules: dict, csp_value: str | None) -> di
         report.add("fail", "headers", "_headers has no `/*` block, so pages get no security headers")
         return {}
     hsts = block.get("strict-transport-security", ("", ""))[1]
-    m = re.search(r"max-age\s*=\s*(\d+)", hsts, re.I)
+    # Read the way RFC 6797 says a browser reads it (`header-once-v1`): before, a pattern found
+    # `max-age=31536000` inside `xmax-age=31536000; max-age=0` and passed a value a browser
+    # takes as max-age=0.
+    age, unreadable = header_once.hsts_max_age(hsts) if hsts else (None, None)
     if not hsts:
         report.add("fail", "headers", "Strict-Transport-Security is missing")
-    elif not m or int(m.group(1)) < MIN_HSTS_SECONDS:
+    elif unreadable:
+        report.add("fail", "headers", f"Strict-Transport-Security is one browsers won't use as written: "
+                   f"{unreadable}: {hsts!r} ({header_once.RULE})")
+    elif age is None or age < MIN_HSTS_SECONDS:
         report.add("fail", "headers", f"Strict-Transport-Security max-age is below {MIN_HSTS_SECONDS} "
                    f"(180 days): {hsts!r}")
     else:
@@ -388,8 +397,11 @@ def _check_header_file(report: Report, rules: dict, csp_value: str | None) -> di
     else:
         report.add("pass", "headers", "X-Content-Type-Options: nosniff")
     ref = block.get("referrer-policy", ("", ""))[1]
-    if not ref or ref.lower() in ("unsafe-url", "no-referrer-when-downgrade"):
-        report.add("fail", "headers", f"Referrer-Policy should be set and not leak full URLs, is {ref or 'missing'!r}")
+    used = header_once.referrer_policy_used(ref)  # the last policy a browser knows wins
+    if not ref or used is None or used in header_once.LEAKY_REFERRER:
+        why = f", and browsers use {used!r}" if used and used != ref.strip().lower() else ""
+        report.add("fail", "headers", f"Referrer-Policy should be set and not leak full URLs, "
+                   f"is {ref or 'missing'!r}{why}")
     else:
         report.add("pass", "headers", f"Referrer-Policy: {ref}")
     if not csp_value:
@@ -557,9 +569,17 @@ def static_check(root: Path = DEFAULT_ROOT, origin: str = DEFAULT_ORIGIN, repo: 
     origin = origin.rstrip("/")
     report = Report("static", root=str(root), origin=origin)
     headers_path = root / "_headers"
-    rules = parse_headers_file(headers_path.read_text(encoding="utf-8")) if headers_path.is_file() else {}
+    headers_text = headers_path.read_text(encoding="utf-8") if headers_path.is_file() else None
+    rules = parse_headers_file(headers_text) if headers_text is not None else {}
     csp_value = rules.get("/*", {}).get("content-security-policy", ("", ""))[1]
     csp = _check_header_file(report, rules, csp_value)
+    if headers_text is not None:
+        once = header_once.problems(headers_text)
+        for problem in once:
+            report.add("fail", "headers", f"_headers: {problem} ({header_once.RULE})")
+        if not once:
+            report.add("pass", "headers", "_headers: each security header written once, under /* only "
+                       f"({header_once.RULE})")
     hidden = hidden_prefixes(root)
     scanned_assets: set[Path] = set()
     form_fields: dict[str, tuple[str, tuple[str, ...]]] = {}  # form name -> (first page, fields)

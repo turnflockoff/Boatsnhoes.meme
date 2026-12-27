@@ -1169,6 +1169,34 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### Security headers written once and read like a browser (0.5.284, `header-once-v1`)
+
+Tested in software only. `static` used to check the security headers in the `/*` block of
+`_headers` and nothing else in the file. Shown on 0.5.283, each of these passed CI:
+
+- a second rule for one page, e.g. `/old-page` with `Strict-Transport-Security: max-age=0`
+  (a browser that sees `max-age=0` on any one answer forgets HSTS for the whole domain);
+- `Referrer-Policy` written twice under `/*`, or `strict-origin-when-cross-origin,
+  unsafe-url` on one line: a browser uses the *last* policy it knows, here `unsafe-url`;
+- `xmax-age=31536000; max-age=0` (the old pattern found the number inside `xmax-age`) and
+  `max-age=31536000; max-age=0` (RFC 6797: a repeated directive makes browsers ignore it);
+- a Content-Security-Policy with a comma, which browsers read as two policies, both enforced.
+
+Now (`app/header_once.py`, standard library only) `static` fails when one of the six security
+headers (HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, CSP,
+`Permissions-Policy`) is written under any path but `/*`, or twice in the file; HSTS is read
+per RFC 6797 (directives once each, `max-age` plain digits, quoted allowed, a comma refused);
+`Referrer-Policy` is judged by the last policy a browser knows; a CSP with a comma is refused;
+and a `_headers` line ending at anything but a newline (U+2028, form feed ...) is refused,
+since the checker and Netlify might split it differently. Other headers (`Cache-Control`,
+`Link`) can still be set per path and repeated.
+
+    python -m app.header_once            # the same check on its own
+
+Not checked: how Netlify itself merges overlapping rules (its docs couldn't be read from this
+session). The rule above doesn't depend on it: with each security header in one place, there
+is nothing to merge.
+
 ### Links to other sites (0.5.215, `outbound-links-v1`)
 
 Tested in software only. `static` (so CI, on every push) now also looks at every `<a href>`
