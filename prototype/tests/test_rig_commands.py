@@ -174,6 +174,10 @@ def test_a_command_that_will_not_die_cannot_hold_the_tool(bin_dir, marker, monke
 
 def test_ctrl_c_while_waiting_still_stops_the_whole_group(bin_dir, marker):
     _tool(bin_dir, "vulkaninfo", f"{_sleeper(marker)} &\n{_sleeper(marker)}")
+    # Ctrl-C in a terminal reaches Python's own handler. A test run started with SIGINT
+    # ignored (`pytest ... &` from a script) would otherwise ignore this one too, and the
+    # wait ran to its 30 s limit: "DID NOT RAISE" (`kaggle-stop-v1`, 0.5.296).
+    before = signal.signal(signal.SIGINT, signal.default_int_handler)
     timer = threading.Timer(0.7, lambda: os.kill(os.getpid(), signal.SIGINT))
     timer.start()
     try:
@@ -181,6 +185,7 @@ def test_ctrl_c_while_waiting_still_stops_the_whole_group(bin_dir, marker):
             hw.run_command(["vulkaninfo", "--summary"], timeout=30)
     finally:
         timer.cancel()
+        signal.signal(signal.SIGINT, before)
     assert _gone(marker)
 
 

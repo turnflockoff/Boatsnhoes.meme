@@ -95,3 +95,11 @@ hours). No card now says how to turn the GPU on instead of `IndexError`. The int
 the Hugging Face file list must arrive whole within 30 and 60 seconds (urllib's own timeout only
 limits each read); the file list is read up to 2 MB, and the model's sha256 is used only if it
 is exactly 64 lowercase hex characters, because it goes into a shell command.
+
+A Stop pressed at the very moment a program is starting (0.5.296, `kaggle-stop-v1`): before,
+for about the first fifth of a millisecond, the Stop could land after the program had started
+but before the notebook had a handle on it, so the Stop ended the cell and left the program
+running (21 of 300 Stops sent at random moments in the first 4 ms did that; 0 now). The
+notebook now holds a Stop for that instant and honours it as soon as the program has started,
+stopping everything it started. The notebook is still called v9: what it writes into the
+results is unchanged, so a v9 results block from before reads the same.

@@ -152,11 +152,18 @@ print("SECONDS", round(time.time() - t, 1))
     assert float(p.stdout.split("SECONDS")[1]) < 15
 
 
+# A Jupyter kernel always has Python's Ctrl-C handler. A Python started with SIGINT ignored
+# (as `pytest ... &` from a script is: POSIX shells start background jobs that way) keeps it
+# ignored and passes that on to every program it starts, so without this line the Stop below
+# was ignored and the test waited out its 60 s limit (`kaggle-stop-v1`, 0.5.296).
+_JUPYTER_CTRL_C = "signal.signal(signal.SIGINT, signal.default_int_handler)\n"
+
+
 def test_a_manual_stop_also_stops_what_the_command_started(tmp_path, marker):
     sleep, _ = marker
     code = _setup(tmp_path) + f"""
 import signal, threading, os
-threading.Timer(1.0, lambda: os.kill(os.getpid(), signal.SIGINT)).start()
+{_JUPYTER_CTRL_C}threading.Timer(1.0, lambda: os.kill(os.getpid(), signal.SIGINT)).start()
 try:
     sh("{sleep} | cat", timeout=600)
 except KeyboardInterrupt:
@@ -166,6 +173,97 @@ except KeyboardInterrupt:
     assert "STOPPED BY HAND" in p.stdout, p.stdout + p.stderr
     time.sleep(0.3)
     assert _alive(sleep) == []
+
+
+# `kaggle-stop-v1` (0.5.296). Found on 0.5.295 by sending the Ctrl-C at 300 random moments
+# in the first 4 ms of `sh()`: 21 times (89 with the CPUs busy) it landed while `subprocess.Popen` was still starting
+# the command, after the shell had started but before `sh()` had its handle, so the
+# KeyboardInterrupt left `sh()` with nothing to stop, and `sleep | cat` kept running. On
+# Kaggle that is a build or a llama-cli left holding the CPUs or the card after a Stop. The
+# stop is now held until the command has started, then honoured with everything it started.
+# These tests put the Ctrl-C exactly inside that window instead of hoping a timer hits it.
+_STOP_INSIDE_POPEN = """
+import subprocess, signal, os
+""" + _JUPYTER_CTRL_C + """
+_real_init = subprocess.Popen.__init__
+def _init(self, *a, **k):
+    _real_init(self, *a, **k)            # the command has started ...
+    os.kill(os.getpid(), signal.SIGINT)  # ... and the Stop arrives before Popen returns
+    for _ in range(1000):
+        pass
+subprocess.Popen.__init__ = _init
+"""
+
+
+def test_a_stop_while_the_command_is_starting_still_stops_everything(tmp_path, marker):
+    sleep, _ = marker
+    code = _setup(tmp_path) + _STOP_INSIDE_POPEN + f"""
+try:
+    sh("{sleep} | cat", timeout=600)
+    print("NOT STOPPED")
+except KeyboardInterrupt:
+    print("STOPPED BY HAND")
+"""
+    p = _run(code, tmp_path)
+    assert "STOPPED BY HAND" in p.stdout, p.stdout + p.stderr
+    time.sleep(0.3)
+    assert _alive(sleep) == [], "a Stop while the command was starting left it running"
+
+
+def test_a_stop_while_starting_inside_a_step_is_not_written_as_a_failure(tmp_path, marker):
+    # A Stop is the owner's choice, not a failed step: it must still stop Run All.
+    sleep, _ = marker
+    code = _setup(tmp_path) + _STOP_INSIDE_POPEN + f"""
+try:
+    with step('tests'):
+        sh("{sleep} | cat", timeout=600)
+    print("NEXT CELL RUNS")
+except KeyboardInterrupt:
+    print("STOPPED BY HAND")
+"""
+    p = _run(code, tmp_path)
+    assert "STOPPED BY HAND" in p.stdout and "NEXT CELL RUNS" not in p.stdout, p.stdout + p.stderr
+    time.sleep(0.3)
+    assert _alive(sleep) == []
+    saved = json.loads((tmp_path / "working" / "results-summary.json").read_text())
+    assert "tests" not in saved
+
+
+def test_the_ctrl_c_handler_is_given_back_after_every_command(tmp_path):
+    # Holding the Stop swaps the Ctrl-C handler for a moment; it must always be put back,
+    # after a normal command, a failed start and a timed-out one alike.
+    code = _setup(tmp_path) + """
+import signal
+before = signal.getsignal(signal.SIGINT)
+sh("true", timeout=10)
+same_after_ok = signal.getsignal(signal.SIGINT) is before
+try:
+    sh("true", timeout=10, env={"BAD\\0NAME": "x"})   # Popen itself refuses this
+except ValueError:
+    pass
+same_after_refused = signal.getsignal(signal.SIGINT) is before
+try:
+    sh("sleep 5", timeout=0.2)
+except TimeoutError:
+    pass
+print("SAME", same_after_ok, same_after_refused, signal.getsignal(signal.SIGINT) is before)
+"""
+    p = _run(code, tmp_path)
+    assert "SAME True True True" in p.stdout, p.stdout + p.stderr
+
+
+def test_sh_still_works_where_it_cannot_hold_the_stop(tmp_path):
+    # Only the main thread may swap the Ctrl-C handler; from another thread sh() runs as before.
+    code = _setup(tmp_path) + """
+import threading
+box = {}
+def run():
+    box["r"] = sh("echo from a thread", timeout=10)
+t = threading.Thread(target=run); t.start(); t.join(20)
+print("RESULT", box.get("r"))
+"""
+    p = _run(code, tmp_path)
+    assert "RESULT (0, 'from a thread')" in p.stdout, p.stdout + p.stderr
 
 
 def test_output_that_is_not_utf8_does_not_fail_the_step(tmp_path):
