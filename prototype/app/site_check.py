@@ -16,6 +16,10 @@ and the rules in `netlify.toml`. This tool checks two things:
   * every page's scripts, styles, images, frames, form targets, and the URLs its scripts
     `fetch()` are allowed by that CSP (otherwise the browser silently blocks them), and
     inline scripts/styles are only used if the CSP allows inline code;
+  * `_redirects` and `netlify.toml` are read in Netlify's order (`netlify-config-v1`,
+    app/netlify_rules.py): each private folder (`docs/`, `prototype/`, `prompts/`,
+    `.github/`) is hidden by the first rule that could match it, a forced 404 with no
+    conditions, and `netlify.toml` sets no security header (they live in `_headers`);
   * every local link and file a page uses exists (Netlify's pretty URLs: `/contribute` is
     `contribute.html`), and none points into a folder `netlify.toml` hides (`/docs/` ...);
   * pages with a share card have og:title, og:description, og:image and twitter:card, and
@@ -76,7 +80,6 @@ import socket
 import sys
 import threading
 import time
-import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -85,7 +88,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
 
-from app import disclaimer_check, header_once, netlify_forms, out_file, sitemap_check
+from app import disclaimer_check, header_once, netlify_forms, netlify_rules, out_file, sitemap_check
 from app.screen import say_lines
 
 RULE = "site-check-v1"
@@ -220,17 +223,9 @@ def csp_allows_inline(csp: dict[str, list[str]], directive: str) -> bool:
 
 
 def hidden_prefixes(root: Path) -> list[str]:
-    """Folders `netlify.toml` answers with 404 (e.g. /docs/*)."""
-    path = root / "netlify.toml"
-    if not path.is_file():
-        return []
-    data = tomllib.loads(path.read_text(encoding="utf-8"))
-    out = []
-    for rule in data.get("redirects", []):
-        src = str(rule.get("from", ""))
-        if int(rule.get("status", 301)) == 404 and src.endswith("/*"):
-            out.append(src[:-1])
-    return out
+    """Folders Netlify really answers with 404 (e.g. /docs/): the first rule that could match
+    them, `_redirects` first, is a forced 404 with no conditions (`netlify-config-v1`)."""
+    return netlify_rules.hidden_prefixes(root)
 
 
 def resolve_local(root: Path, url_path: str) -> Path | None:
@@ -580,6 +575,8 @@ def static_check(root: Path = DEFAULT_ROOT, origin: str = DEFAULT_ORIGIN, repo: 
         if not once:
             report.add("pass", "headers", "_headers: each security header written once, under /* only "
                        f"({header_once.RULE})")
+    for status, detail in netlify_rules.check(root):  # `netlify-config-v1`
+        report.add(status, "netlify", detail)
     hidden = hidden_prefixes(root)
     scanned_assets: set[Path] = set()
     form_fields: dict[str, tuple[str, tuple[str, ...]]] = {}  # form name -> (first page, fields)
@@ -939,7 +936,9 @@ def live_check(base_url: str, root: Path = DEFAULT_ROOT, fetch: Callable[[str], 
                            f"expected a redirect to {base}/", url=url)
 
     # 4. Folders netlify.toml hides really answer 404 (a real file, not a made-up path).
-    for path in _hidden_samples(root, hidden_prefixes(root)):
+    hidden = hidden_prefixes(root)  # plus private folders a broken rule fails to hide
+    hidden += [p for p in netlify_rules.private_folders(root) if p not in hidden]
+    for path in _hidden_samples(root, hidden):
         url = base + path
         r = get(url)
         if r is None:

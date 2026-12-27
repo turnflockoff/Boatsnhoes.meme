@@ -1170,6 +1170,20 @@ are wildcards, groups naming the same crawler are combined. Until then Python's
 (CI runs 3.11) the first matching rule won and `*`/`$` were plain characters, so
 `Disallow: /*` passed while it blocks every page for Google.
 
+Since `netlify-config-v1` (0.5.286) `app/netlify_rules.py` reads `_redirects` and
+`netlify.toml` the way Netlify does (`python -m app.netlify_rules` runs it on its own): the
+first rule that matches wins and `_redirects` is read first, and a rule without
+`force = true` (`!` in `_redirects`) doesn't apply where a file exists. So each private folder
+(`docs/`, `prototype/`, `prompts/`, `.github/`) must be hidden by the first rule that could
+match any path in it, and that rule must be exactly `/<folder>/*`, `status = 404`,
+`force = true`, with no `conditions`, `query` or `signed`, showing a plain page outside the
+private folders (like `/404.html`). `netlify.toml` may not set any of the six security
+headers (they live in `_headers`, where they're checked; Netlify doesn't say how the two
+combine), must publish `.`, may not change publish, redirects or headers per context, and
+may not set up edge functions, which run before redirects. Until then the check took any 404
+rule ending in `/*` as hiding its folder, so a rule without `force` (every real file still
+served), a rule above it, or a deleted rule all passed.
+
 With neither file there it is only a note. `live` now also asks for `/robots.txt` and
 `/sitemap.xml` (200 with the `_headers` values).
 
