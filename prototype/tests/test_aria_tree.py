@@ -200,22 +200,45 @@ def _compare():
     return looser, stricter
 
 
+def _axe_reads(m) -> str | None:
+    """axe-core's `getExplicitRole`: the whole role attribute as one word (0.5.307's reading)."""
+    r = (m.attrs.get("role") or "").strip().lower()
+    return r if r in T.ROLES and T.ROLES[r][0] != "abstract" else None
+
+
+def _chromium_differs(html: str, eid: str) -> bool:
+    """`aria-v10`: the element, something around it or something inside it has a role attribute
+    Chromium reads as another role than axe-core does (several words, or a `region` or `form`
+    with no name, which Chromium passes over; `tests/test_aria_fallback_roles.py`)."""
+    n = next(x for x in _nodes(html) if x.get("id") == eid)
+    near = [n, *n.ancestors(), *list(n.walk())[1:]]
+    return any("role" in m.attrs and ar.role_pick(m) != _axe_reads(m) for m in near)
+
+
 def test_nothing_passed_that_axe_core_refuses():
     looser, _ = _compare()
-    assert looser == []
+    differs = [x for x in looser if _chromium_differs(x[0], x[1])]
+    assert [x for x in looser if x not in differs] == []
+    # aria-v10: two lists written as role="region" with no name, which Chromium reads as lists
+    assert sorted(e for _h, e, _r in differs) == ["t1202-7", "t2391-3"]
 
 
 def test_stricter_than_axe_core_only_on_empty_containers_and_hidden_elements():
     _, stricter = _compare()
     assert 300 < len(stricter) < 3000
+    chromium = []
     for html, eid, rule, asked in stricter:
         n = next(x for x in _nodes(html) if x.get("id") == eid)
         if asked:  # axe-core asks a person to look at an empty list; this fails it
-            assert rule == CHILDREN, (html, eid)
             ids, _o = ar.index(_nodes(html))
-            assert "holds no" in ar.children_problem(n, ids), (html, eid)
-        else:  # axe-core skips elements nobody can hear
-            assert ar.screen_hidden(n), (html, eid, rule)
+            if rule == CHILDREN and "holds no" in (ar.children_problem(n, ids) or ""):
+                continue
+        elif ar.screen_hidden(n):  # axe-core skips elements nobody can hear
+            continue
+        # aria-v10: otherwise only where Chromium reads a role there that axe-core doesn't
+        assert _chromium_differs(html, eid), (html, eid, rule, asked)
+        chromium.append((html, eid, rule))
+    assert [e for _h, e, _r in chromium] == ["t38-1"]   # role="tab button": Chromium reads a tab
 
 
 def test_every_empty_container_axe_core_asks_about_is_failed():
@@ -236,7 +259,9 @@ def test_every_empty_container_axe_core_asks_about_is_failed():
     ('<x-y id="x" role="none" tabindex="0">a</x-y>', None),
     ('<div id="x" role="doc-endnotes">a</div>', None),  # DPUB roles aren't read going up
     ('<div id="x" role="Tab">a</div>', "tab"), ('<div id="x" role=" tab ">a</div>', "tab"),
-    ('<div id="x" role="tab button">a</div>', None), ('<div id="x" role="widget">a</div>', None),
+    ('<div id="x" role="tab button">a</div>', "tab"),   # aria-v10: the first word Chromium knows
+    ('<div id="x" role="widget tab">a</div>', "tab"), ('<div id="x" role="widget">a</div>', None),
+    ('<div id="x" role="region">a</div>', None), ('<div id="x" role="region" title="r">a</div>', "region"),
     ('<ul role="none"><li id="x">a</li></ul>', None),  # an <li> in a "none" list is no item
     ('<ul role="none" aria-label="a"><li id="x">a</li></ul>', "listitem"),
     ('<table role="none"><tbody><tr id="x"><td>a</td></tr></tbody></table>', None),

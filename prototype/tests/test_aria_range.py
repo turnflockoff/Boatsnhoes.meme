@@ -280,7 +280,9 @@ def test_a_separator_nobody_can_focus_has_no_value():
 @pytest.mark.parametrize("html,bad", [
     ('<div id="x" role="SLIDER" tabindex="0" aria-valuenow="150"></div>', True),  # role in capitals
     ('<div id="x" role=" slider " tabindex="0" aria-valuenow="150"></div>', True),
-    ('<div id="x" role="slider button" tabindex="0" aria-valuenow="150"></div>', False),  # no one role
+    # aria-v10: Chromium 159 reads "slider" (the first word it knows) and hands screen readers 100
+    ('<div id="x" role="slider button" tabindex="0" aria-valuenow="150"></div>', True),
+    ('<div id="x" role="button slider" tabindex="0" aria-valuenow="150"></div>', False),
     ('<div id="x" role="sliderr" tabindex="0" aria-valuenow="150"></div>', False),
     ('<input id="x" type="range" role="slider" aria-valuenow="150">', False),  # native range
     ('<progress id="x" role="progressbar" aria-valuenow="150"></progress>', False),

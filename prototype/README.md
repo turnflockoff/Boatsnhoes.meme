@@ -1193,6 +1193,106 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### A role with several words, read the way Chromium reads it (0.5.308, `aria-v10`, `charref-v1`)
+
+Tested in software, and every element's role checked against Chromium's own accessibility
+tree; no screen reader. A limit 0.5.307 wrote down ("a role with fallback words
+(`role="listitem button"`) is still read as one word by the older checks"):
+
+- Chromium splits `role` at ASCII whitespace (a vertical tab too; a comma or a no-break space
+  doesn't split) and takes the first word it knows, in any case, that fits. It passes over
+  made-up words, abstract roles (`widget`, `structure`, ...), axe-core's `text`, a `region` or
+  `form` with no name (an `aria-labelledby` naming only ids that aren't on the page is no name),
+  and a list item, option or tree item outside its container: then it takes the *next* word, not
+  plain text (`role="listitem button"` outside a list is a button). It knows `generic`, which
+  axe-core's tables don't, and reads the deprecated `directory` as `list`. `none` with focus or
+  a global attribute falls back to the tag's own role, except when Chromium reached `none` by
+  passing over an unnamed `region` or `form` (`<button role="form none">` is left out).
+- Only the first check (`aria-v1`, "give exactly one") looked past the first word. Every other
+  check read the whole attribute as one word, the way axe-core does.
+- **Also found:** the page reader (`parse_html`, Python's `HTMLParser`) dropped a numeric
+  character reference to a control character or a noncharacter (`&#11;`, `&#1;`, `&#127;`,
+  `&#xFFFF;`: 94 code points), which the HTML standard keeps. So `role="tab&#11;button"` was
+  one word here and two in a browser, and `id="tip&#1;"` was the id `tip`.
+
+On 0.5.307 (the real checker, a copy of the site, one edit to mine.html at a time), every page
+with a several-word role already failed for the "give exactly one" rule, but the other messages
+were wrong: **3 false messages** (`role="foo list"`, `role="list foo"` and an unnamed
+`role="region list"` each holding a list item got "must sit inside list"; Chromium reads all
+three as lists), **4 problems missed** (a `role="foo checkbox"` with no `aria-checked`, an
+empty `role="tablist x"`, `aria-checked` on a `role="bogus button"`, a `role="listitem button"`
+outside any list), and a misleading "'foo' isn't an ARIA role; screen readers ignore it" where
+Chromium simply goes on to the next word. The parser gap changed whole answers: a button whose
+`aria-labelledby="tip"` points at `id="tip&#1;"` (no such id in a browser) **passed**, and a
+page with ids `tip` and `tip&#1;` (two ids in a browser) **failed** as "used more than once".
+Read with 0.5.307's rules, 1,626 of the 2,691 recorded elements with a role got another role than
+Chromium's (1,575 with several words; 51 with one: an unnamed `region` or `form`, or `text`), and
+333 role texts were read differently.
+
+Now `app/aria_check.py`:
+
+- `role_pick` is the port: the first word Chromium uses (with the owner map, passing over dropped
+  items too); `explicit_role` uses it, so every check (parents, children, tables, numbers, a
+  `<td>`'s grid) reads the word Chromium reads; `generic` means no role, without the tag's;
+- `fallback_after_orphan`: a dropped list item, option or tree item takes the next word Chromium
+  takes, and both messages say so (`... (Chromium reads it as "button", the next word in its
+  role)`);
+- the item check looks for a container with the first word Chromium knows and *no* name rule, as
+  Chromium does (`role="region list"` with no name is a list, but its items are dropped);
+- `aria-v1` still fails a role with several words, and now says which one Chromium uses and why
+  it passed the others (`Chromium reads it as "list", passing over 'foo' (isn't a role it
+  knows)`), then checks that word's required and allowed attributes; one-word roles say what
+  they said before, except `role="generic"`, now named as a browser-only role instead of "isn't
+  an ARIA role".
+
+And `app/a11y_check.py` (`charref-v1`) writes those 94 references out as their character before
+parsing (every other reference is left to Python, which decodes it as the standard does). Since
+a page can now put ESC and other control codes into what the checker quotes, both checkers print
+their findings through `screen.say` (`operator-screen-v1`), like the site checker. The real site
+writes no several-word role and no such reference, so `a11y_check` gives the same answer as before
+(12 pass, 17 notes).
+
+**Checked against Chromium:** `tests/fallback_roles_chromium.json` records, for 426 small pages
+(26 by hand, 400 from a fixed seed: lists, listboxes, trees, tab lists, menus and groups holding
+items, some inside a `<div>` or `<section>`, loose items, and lone `<div>`, `<span>`, `<button>`,
+`<h2>`, link and `<li>` elements, focusable or named or not; most roles list two or three words
+from the meant role and words Chromium skips or keeps, joined by spaces, tabs, line breaks or
+vertical tabs, now and then glued by a comma or no-break space, in mixed case), Chromium 159's
+role for each of 3,476 elements, each element's parent and its role text as Chromium's DOM holds
+it. `tests/make_fallback_roles_chromium.py` rebuilds it in about 4 seconds (twice gave the same
+file byte for byte); the tests only read it. The checker now builds every page and reads every
+role text the way Chromium does, and gives **all 2,691** elements with a role the role Chromium
+gives them (490 took a later word; 194 dropped items took a later one; 239 passed over an
+unnamed `region` or `form`). The structure checks' own reading (`_ax_role`) agrees on every
+element too, except 37 `doc-*` roles, which they have read as no role since `aria-v2` (axe-core's
+choice, the same for one word as for several).
+
+**Proof:** `tests/test_aria_fallback_roles.py`, 101 tests: the record matching the generator;
+the parser agreeing with Chromium's DOM, role text included; every element's role; how words are
+split; which words Chromium knows; the pick (case, abstract, `text`, `doc-*`, `generic`,
+`directory`, commas, vertical tabs, names: `aria-label`, `title`, `aria-labelledby` to an id on
+the page or not, spaces only); dropped items taking the next word; `none` and `generic`; a
+`<td>` in a fallback grid; the messages (which word, why the others were passed over, problems
+with the word used, nothing Chromium contradicts, one-word roles unchanged, `generic`); every
+reference Python drops kept and every other read as before; an id with `&#1;` in it; findings
+printed with no control codes (the message itself and both printers fed raw ESC); the real site.
+`tests/test_aria_tree.py` now expects `role="tab button"` to be a tab and allows axe-core
+differences only where Chromium reads a role differently (one stricter, two looser, named);
+`tests/test_aria_range.py` expects the `role="slider button"` with value 150 to be flagged
+(Chromium hands screen readers 100). Deliberate breaks of the fix: **21 of 21 caught** (the first
+round caught 18 of 21: printing findings raw in either checker, and quoting a passed-over word
+unescaped, slipped through because every older message already escapes page text, so three
+tests now feed the printers and the message ESC directly).
+
+**Limits:** what a screen reader actually says wasn't observed; Firefox and Safari weren't
+asked, and only Chromium 159 was recorded. `doc-*` roles are still read as no role by the
+structure checks. A role Chromium knows that axe-core's tables don't (`generic`) is read right,
+but its own attributes aren't checked. A `<script>` or `<style>` holding `&#11;`-style text gets
+the character here, where a browser keeps the text (no check reads that). The name rule counts
+`aria-label`, `title` and `aria-labelledby` ids only; whether Chromium also counts a name from
+the element's own text or a `<label>` wasn't recorded. Shadow DOM isn't
+modelled.
+
 ### List items, options and tree items Chromium reads as plain text (0.5.307, `aria-v9`)
 
 Tested in software, and every item's role checked against Chromium's own accessibility tree;
@@ -1267,9 +1367,9 @@ word slipped through, so 7 more recorded pages and 3 tests now cover them).
 asked, and only Chromium 159 was recorded (the rule was read from Chromium's current source and
 matched 159 on every page). `<select>` isn't in the recording (its parser drops other tags). A
 wrapper with a role Chromium knows but this checker's tables don't (`role="generic"`) stops the
-walk in both, but is also named as unknown here. A list whose role has fallback words
+walk in both, but is also named as unknown here (0.5.308 names it as a browser-only role). A list whose role has fallback words
 (`role="listitem button"`) is still read as one word by the older checks (and failed for the
-fallback, as before). Shadow DOM (`<slot>` in a real shadow root) isn't modelled.
+fallback, as before; 0.5.308 reads it the way Chromium does: see `aria-v10` above). Shadow DOM (`<slot>` in a real shadow root) isn't modelled.
 
 ### Role checks follow `aria-owns` the way Chromium does (0.5.306, `aria-v8`)
 

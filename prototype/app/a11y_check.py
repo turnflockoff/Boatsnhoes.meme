@@ -111,7 +111,7 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
 
-from app import aria_check, html_attrs, lang_tag, out_file, viewport_meta
+from app import aria_check, html_attrs, lang_tag, out_file, screen, viewport_meta
 from app.site_check import _list_pages, hidden_prefixes, resolve_local
 
 RULE = "a11y-check-v1"
@@ -206,9 +206,28 @@ class _TreeBuilder(HTMLParser):
             self.cur.children.append(data)
 
 
+# `charref-v1`: the HTML standard keeps a numeric character reference to a control character or
+# a noncharacter (`&#11;`, `&#127;`, `&#xFFFF;`), though it calls it a parse error; Python's
+# `html.unescape` drops it, so `role="tab&#11;button"` was one word here and two in a browser
+# (`tests/fallback_roles_chromium.json` holds the role text Chromium's DOM keeps). Those references
+# are written out as their character before parsing; every other reference is left to Python,
+# which decodes it the way the standard does. (A `<script>` or `<style>` holding such a reference
+# as text gets the character too, where a browser keeps the text.)
+_CHARREF = re.compile(r"&#(?:[xX]([0-9a-fA-F]{1,8})|([0-9]{1,10}));?")
+_PY_DROPS = frozenset([*range(0x1, 0x9), 0xB, *range(0xE, 0x20), 0x7F, *range(0xFDD0, 0xFDF0)]
+                      + [plane + low for plane in range(0, 0x110000, 0x10000) for low in (0xFFFE, 0xFFFF)])
+
+
+def _keep_charrefs(text: str) -> str:
+    def one(m: re.Match) -> str:
+        cp = int(m.group(1), 16) if m.group(1) else int(m.group(2))
+        return chr(cp) if cp in _PY_DROPS else m.group(0)
+    return _CHARREF.sub(one, text) if "&#" in text else text
+
+
 def parse_html(text: str) -> _TreeBuilder:
     b = _TreeBuilder()
-    b.feed(text)
+    b.feed(_keep_charrefs(text))
     b.close()
     return b
 
@@ -1578,7 +1597,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 2
     for c in result["checks"]:
-        print(f"{c['status'].upper():5} {c['name']:12} {c['detail']}")
+        # `charref-v1`: a page can hold control characters (now also from `&#27;` and the like);
+        # findings quote page text, so they're printed through `screen.say` like the site checker's
+        print(f"{c['status'].upper():5} {c['name']:12} {screen.say(c['detail'], screen.MAX_SCREEN_LINE_CHARS)}")
     counts = result["counts"]
     print(f"\n{'OK' if result['ok'] else 'PROBLEMS FOUND'}: " + ", ".join(f"{v} {k}" for k, v in sorted(counts.items())))
     if args.out is not None:

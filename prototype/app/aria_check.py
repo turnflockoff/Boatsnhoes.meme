@@ -162,7 +162,7 @@ import re
 import sys
 from pathlib import Path
 
-from app import aria_tables as T
+from app import aria_tables as T, screen
 
 RULE = "aria-v1"
 _WS = re.compile(r"[ \t\n\f\r]+")
@@ -257,7 +257,7 @@ def implicit_role(n, ids: dict | None = None) -> str | None:
         return "listbox" if _has(n, "multiple") or (size.isdigit() and int(size) > 1) else "combobox"
     if t == "td":
         table = next((a for a in _ancestors(n) if a.tag == "table"), None)
-        role = (_tokens(_attr(table, "role")) or [""])[0].lower() if table is not None else ""
+        role = (role_pick(table) or "") if table is not None else ""   # aria-v10: the word Chromium uses
         return "gridcell" if role in ("grid", "treegrid") else "cell"
     if t == "input":
         typ = (_attr(n, "type") or "").strip().lower()
@@ -379,15 +379,26 @@ def check_element(n, ids: dict | None = None) -> list[str]:
     role = None
     explicit = False
     if _has(n, "role"):
-        toks = _tokens(_attr(n, "role"))
+        toks = [t for t in _ROLE_WS.split(_attr(n, "role") or "") if t]   # aria-v10: as Chromium splits it
+        pick = next((i for i, t in enumerate(toks) if not _skip_why(n, t.lower())), None)
         if not toks:
             out.append(f"{where}: role=\"\" names no role (drop the attribute)")
         elif len(toks) > 1:
-            out.append(f"{where}: role={_attr(n, 'role')!r} lists {len(toks)} roles; give exactly one "
-                       "(fallback roles confuse more screen readers than they help)")
-        for tok in toks[:1]:
+            said = (f"{where}: role={_attr(n, 'role')!r} lists {len(toks)} roles; give exactly one "
+                    "(fallback roles confuse more screen readers than they help)")
+            if pick is not None:   # aria-v10: which one Chromium uses, and why it passed the others
+                passed = [f"{t!r} ({_skip_why(n, t.lower())})" for t in toks[:pick]]
+                said += f"; Chromium reads it as \"{toks[pick].lower()}\""
+                if passed:
+                    said += f", passing over {', '.join(passed)}"
+            out.append(said)
+        for tok in toks[pick:pick + 1] if pick is not None else toks[:1]:
             r = tok.lower()
-            if r not in T.ROLES:
+            if r in _CHROMIUM_ONLY:
+                out.append(f"{where}: role={tok!r} is for browsers, not pages (ARIA 1.2 asks authors not to "
+                           "write it, and the ARIA tables here come from axe-core, which has no entry for "
+                           "it); drop it, a plain <div> or <span> is already generic")
+            elif r not in T.ROLES:
                 out.append(f"{where}: role={tok!r} isn't an ARIA role{_near(r, T.ROLES)}; screen readers ignore it")
             elif T.ROLES[r][0] == "abstract":
                 out.append(f"{where}: role={tok!r} is an abstract role, for the ARIA spec only; pick a real one")
@@ -458,13 +469,111 @@ _INHERITS = {"tr": ("thead", "tbody", "tfoot", "table"), "thead": ("table",), "t
 _STYLE_WS = re.compile(r"\s+")
 
 
+# --- `aria-v10`: a role attribute with more than one word, read the way Chromium reads it ---
+# Chromium (`ax_object.cc`: `FirstValidRoleInRoleString`) splits `role` at ASCII whitespace
+# (vertical tab included; a comma or a no-break space doesn't split) and takes the first word it
+# knows, in any case, that fits: it skips made-up words, abstract roles, axe-core's `text`, a
+# `region` or `form` with no name, and (`role_pick` with `taken`) a list item, option or tree item
+# outside its container (`aria-v9`). It knows `generic`, which axe-core's tables don't. Recorded
+# in `tests/fallback_roles_chromium.json`.
+_ROLE_WS = re.compile(r"[ \t\n\v\f\r]+")
+_CHROMIUM_ONLY = frozenset({"generic"})
+_NOT_CHROMIUM = frozenset({"text"})
+_NEEDS_NAME = frozenset({"region", "form"})
+
+
+def role_words(n) -> list[str]:
+    """The words of `n`'s role attribute, lowercase, as Chromium splits them."""
+    return [t for t in _ROLE_WS.split((_attr(n, "role") or "").lower()) if t]
+
+
+def known_word(w: str) -> bool:
+    """A role word Chromium knows and doesn't skip on its own (not abstract, not `text`)."""
+    return w in _CHROMIUM_ONLY or (w in T.ROLES and T.ROLES[w][0] != "abstract" and w not in _NOT_CHROMIUM)
+
+
+def _page_ids(n) -> dict | None:
+    """id -> first element with it, for the page `n` is on (worked out once per page), or None
+    when the page can't be walked."""
+    root = n
+    while root.parent is not None:
+        root = root.parent
+    got = getattr(root, "_aria_v10_ids", None)
+    if got is None and hasattr(root, "walk"):
+        got = {}
+        for m in root.walk():
+            i = _attr(m, "id") if hasattr(m, "attrs") else None
+            if i and i not in got:
+                got[i] = m
+        try:
+            root._aria_v10_ids = got
+        except AttributeError:   # pragma: no cover - a node type that takes no new attributes
+            pass
+    return got
+
+
+def _chromium_named(n) -> bool:
+    """Whether Chromium finds a name the page wrote for `n`: aria-label or title with something
+    other than spaces in it, or an aria-labelledby with at least one id that is on the page."""
+    if (_attr(n, "aria-label") or "").strip() or (_attr(n, "title") or "").strip():
+        return True
+    refs = _tokens(_attr(n, "aria-labelledby"))
+    if not refs:
+        return False
+    ids = _page_ids(n)
+    return ids is None or any(r in ids for r in refs)
+
+
+def _skip_why(n, w: str) -> str | None:
+    """Why Chromium passes over word `w` of `n`'s role on its own, or None when it takes it."""
+    if w in T.ROLES and T.ROLES[w][0] == "abstract":
+        return "is abstract"
+    if not known_word(w):
+        return f"isn't a role it knows{_near(w, T.ROLES)}"
+    if w in _NEEDS_NAME and not _chromium_named(n):
+        return "needs a name first"
+    return None
+
+
+def role_pick(n, ids: dict | None = None, taken: dict | None = None, after: str | None = None) -> str | None:
+    """`aria-v10`: the word of `n`'s role attribute Chromium uses, or None when it uses none of
+    them (then the element's tag decides). With `taken` (from `owns_graph`), a list item, option or
+    tree item outside its container is passed over too (`aria-v9`). With `after`, only words
+    after the first `after` count."""
+    words = role_words(n)
+    if after is not None:
+        words = words[words.index(after) + 1:] if after in words else []
+    for w in words:
+        if _skip_why(n, w):
+            continue
+        if taken is not None and w in _ITEM_HOME and _orphaned_as(n, w, ids or {}, taken):
+            continue
+        return w
+    return None
+
+
+def none_sticks(n) -> bool:
+    """`aria-v10`: True when Chromium reaches `none` or `presentation` on `n` only by passing over
+    a `region` or `form` with no name; then focus or a global attribute doesn't bring the tag's
+    own role back (`<button role="form none">` is left out, `<button role="foo none">` stays a
+    button), as Chromium settles the name rule after that check."""
+    for w in role_words(n):
+        if w in _NEEDS_NAME and _skip_why(n, w):
+            return True
+        if not _skip_why(n, w):
+            return False
+    return False
+
+
 def explicit_role(n, dpub: bool = False) -> str | None:
-    """axe-core's `getExplicitRole`: the whole `role` attribute read as one role (lowercase,
-    trimmed), if it's a real, non-abstract one; `doc-*` roles only with `dpub`."""
-    r = (_attr(n, "role") or "").strip().lower()
-    if not dpub and r.startswith("doc-"):
+    """The role `n`'s role attribute gives it, read the way Chromium reads it (`role_pick`; until
+    0.5.308 the whole attribute was read as one word, the way axe-core's `getExplicitRole` does);
+    `doc-*` roles only with `dpub`, and `generic` (which Chromium knows and axe-core's tables
+    don't) as itself, so the tag's own role isn't used in its place."""
+    r = role_pick(n)
+    if r is not None and not dpub and r.startswith("doc-"):
         return None
-    return r if r in T.ROLES and T.ROLES[r][0] != "abstract" else None
+    return r
 
 
 def _conflict(n) -> bool:
@@ -498,11 +607,11 @@ def resolved_role(n, ids: dict | None = None) -> str | None:
         r = _implicit_resolved(n, ids)
     elif e not in _PRESENTATIONAL:
         r = e
-    elif _conflict(n):
+    elif _conflict(n) and not none_sticks(n):
         r = None if "-" in n.tag else _implicit_resolved(n, ids)
     else:
         r = e
-    return None if r in _PRESENTATIONAL else r
+    return None if r in _PRESENTATIONAL or r == "generic" else r
 
 
 def _hidden_here(n, itself: bool) -> bool:
@@ -595,11 +704,17 @@ _ITEM_HOME = {"listitem": (("list", "group"), ("ul", "ol", "menu")),
 _WRAPPER_TAGS = frozenset({"div", "span", "slot"})
 
 
+_CHROMIUM_SAME = {"directory": "list"}   # a deprecated role Chromium reads as another
+
+
 def _first_valid_role(n) -> str | None:
-    """Chromium's `FirstValidRoleInRoleString`: the first word of `role` that is a real role."""
-    for t in _tokens((_attr(n, "role") or "").lower()):
-        if t in T.ROLES and T.ROLES[t][0] != "abstract":
-            return t
+    """The first word of `n`'s role Chromium knows (`known_word`), read as Chromium reads it
+    (`directory` is a list), with no name rule: what Chromium's item check (`IsOrphanedListItem`
+    and the rest) looks for on the elements around an item, so a `role="region list"` with no
+    name is a region there, though the element itself is a list (`aria-v10`)."""
+    for w in role_words(n):
+        if known_word(w):
+            return _CHROMIUM_SAME.get(w, w)
     return None
 
 
@@ -630,18 +745,34 @@ def orphaned_item(n, ids: dict, taken: dict | None) -> bool:
     role = explicit_role(n)
     if role not in _ITEM_HOME:
         return False
+    return _orphaned_as(n, role, ids, taken)
+
+
+def _orphaned_as(n, role: str, ids: dict, taken: dict | None) -> bool:
+    """True when Chromium wouldn't keep item word `role` on `n` (see `orphaned_item`)."""
     owner = taken.get(id(n)) if taken else None
-    if owner is not None and resolved_role(owner, ids) in _ITEM_HOME[role][0]:
+    if owner is not None and _CHROMIUM_SAME.get(resolved_role(owner, ids) or "", resolved_role(owner, ids)) \
+            in _ITEM_HOME[role][0]:
         return False
     return _item_block(n, role)[0] is None
 
 
+def fallback_after_orphan(v, ids: dict, taken: dict | None) -> str | None:
+    """`aria-v10`: for an item Chromium doesn't keep (`orphaned_item`), the later word of its role
+    it uses instead, or None when there's none (then the tag decides)."""
+    return role_pick(v, ids, taken, after=explicit_role(v))
+
+
 def _ax_role(v, ids: dict, taken: dict | None) -> str | None:
-    """`resolved_role`, except that with `taken` (`aria-v9`) an item Chromium reads as plain text
-    gets the role its tag gives it instead."""
+    """`resolved_role`, except that with `taken` (`aria-v9`) an item Chromium doesn't keep gets
+    the next word of its role Chromium uses (`aria-v10`), or else the role its tag gives it."""
     if taken is not None and orphaned_item(v, ids, taken):
-        r = _implicit_resolved(v, ids)
-        return None if r in _PRESENTATIONAL else r
+        w = fallback_after_orphan(v, ids, taken)
+        if w is None or (w in _PRESENTATIONAL and _conflict(v)):
+            r = _implicit_resolved(v, ids)
+        else:
+            r = w
+        return None if r in _PRESENTATIONAL or r == "generic" else r
     return resolved_role(v, ids)
 
 
@@ -652,6 +783,10 @@ def _orphan_sentence(n, role: str, ids: dict, taken: dict | None) -> str:
     homes, tags = _ITEM_HOME[role]
     a = "an" if role[0] in "aeiou" else "a"
     plain = f"so Chromium reads it as plain text, not {a} {role} (and the {homes[0]} doesn't count it)"
+    instead = fallback_after_orphan(n, ids, taken)
+    if instead is not None and instead not in _PRESENTATIONAL and instead != "generic":   # aria-v10
+        plain = (f"so Chromium reads it as \"{instead}\", the next word in its role, not {a} {role} "
+                 f"(and the {homes[0]} doesn't count it)")
     owner = taken.get(id(n)) if taken else None
     v, via = _ax_parent(n, taken), None
     while v is not None and resolved_role(v, ids) not in homes:
@@ -754,7 +889,12 @@ def parent_problem(n, ids: dict, owners: dict, taken: dict | None = None) -> str
         return None
     missing = _missing_context(n, role, list(ctx), False, ids, taken)
     if missing is not None and taken is not None:
-        return _context_sentence(role, missing)
+        said = _context_sentence(role, missing)
+        if role in _ITEM_HOME and orphaned_item(n, ids, taken):   # aria-v10: what Chromium uses instead
+            instead = fallback_after_orphan(n, ids, taken)
+            if instead is not None and instead not in _PRESENTATIONAL and instead != "generic":
+                said += f" (Chromium reads it as \"{instead}\", the next word in its role)"
+        return said
     if taken is not None:   # aria-v9: in its container, but Chromium may still not count it
         return _orphan_sentence(n, role, ids, taken) if orphaned_item(n, ids, taken) else None
     if missing is None:
@@ -1341,7 +1481,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html
@@ -1354,8 +1494,8 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         nodes = list(parse_html(text).root.walk())[1:]
         problems = check_nodes(nodes)
-        for p in problems:
-            print(f"{page}: {p}")
+        for p in problems:   # findings quote page text: printed safe for a terminal (`charref-v1`)
+            print(screen.say(f"{page}: {p}", screen.MAX_SCREEN_LINE_CHARS))
         bad += len(problems)
         if not problems:
             print(f"{page}: ok")
