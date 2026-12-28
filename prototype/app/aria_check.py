@@ -162,6 +162,16 @@ aria-hidden, aria-disabled, aria-invalid, aria-haspopup, aria-errormessage, aria
 aria-grabbed and aria-actions (axe-core counts them) and holds aria-labeledby. `aria-labeledby`
 still fails as a misspelling, but the message no longer says screen readers ignore it.
 
+`aria-v12` reads a `<section>` tag the same way (`ax_object.cc`: a `kSection` becomes `kRegion`
+only when `IsNameFromAuthorAttribute()`; recorded in `tests/section_names_chromium.json`): it
+is a region when the page wrote it a name by the `aria-v11` rule, and otherwise no landmark. An
+`aria-roledescription` doesn't make a `<section>` a region (it keeps only a written
+`role="region"`). Until 0.5.310 a `<section>` took axe-core's rule: a blank `title`, a label of
+Unicode spaces and `aria-labeledby` didn't name it, and an `aria-labelledby` naming only ids
+that aren't on the page did. A `<form>` tag keeps axe-core's rule (a form landmark only with a
+name): Chromium's own tree calls every `<form>` a form, but its source leaves named and unnamed
+forms to each platform's accessibility layer, which this checker can't see.
+
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
 from __future__ import annotations
@@ -257,8 +267,8 @@ def implicit_role(n, ids: dict | None = None) -> str | None:
         return "contentinfo" if t == "footer" else "banner"
     if t == "form":
         return "form" if _named(n) else None
-    if t == "section":
-        return "region" if _named(n) else None
+    if t == "section":   # aria-v12: Chromium's name rule (`_chromium_named`), not axe-core's
+        return "region" if _chromium_named(n) else None
     if t == "img":
         empty_alt = _has(n, "alt") and not _attr(n, "alt")
         global_aria = any(a in _GLOBAL for a in n.attrs)
@@ -1529,7 +1539,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html

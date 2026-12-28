@@ -1193,6 +1193,76 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### A `<section>` is a region the way Chromium decides it (0.5.310, `aria-v12`)
+
+Tested in software, and every `<section>` and `<form>` checked against Chromium's own
+accessibility tree; no screen reader. A limit 0.5.309 wrote down ("`<section>` and `<form>` tags
+still take axe-core's rule for their own role"). Read from Chromium's source first
+(`ax_object.cc`: "Treat a named <section> as role="region"", `IsNameFromAuthorAttribute`;
+`ax_node_object.cc`: "Always return kForm for <form> elements. Each platform decides how to
+expose named vs unnamed forms"), then recorded in Chromium 159:
+
+- A `<section>` is a **region** exactly when the page wrote it a name by the rule `aria-v11`
+  ported for `role="region"`: an `aria-label` holding anything but ASCII whitespace (a no-break
+  space counts), a `title` attribute at all (**even `title=""`**), an `aria-labelledby` or the
+  misspelled `aria-labeledby` naming at least one id on the page (an `aria-labelledby` naming
+  only missing ids is **no** name). Otherwise it's a section with no name (`generic` in
+  Chromium's tree, no landmark).
+- Unlike `role="region"`, an **`aria-roledescription` doesn't make a `<section>` a region**.
+- A `<form>` is `form` in Chromium's tree **named or not**; whether a screen reader then hears
+  a form landmark is left to each platform's accessibility layer (HTML-AAM maps only a named
+  form to the form landmark).
+
+On 0.5.309 (the real checker, small pages): a `<div role="tablist">`, `role="menu"` or a table
+row holding its tab, menu item or cell inside a `<section title="">` **passed** (axe-core reads
+that section as no role and looks through it; Chromium reads a region in the way, so the
+container doesn't hold its item); a `<section aria-labelledby="missing">` in a tablist was
+called `role "region"` in the message (Chromium: no role); and `<section title=""
+aria-expanded="true">` got a false "aria-expanded isn't supported on a <section> with no role".
+Read with 0.5.309's rule, **130 of the 624** recorded `<section>` elements got another role than
+Chromium's: 99 named only by a blank `title`, a label of Unicode spaces or `aria-labeledby` were
+read as no role, and 31 named only by missing ids were read as regions.
+
+Now `app/aria_check.py` (`aria-v12`): `implicit_role` reads a `<section>` with
+`_chromium_named` (no `aria-roledescription` exception). A `<form>` keeps axe-core's rule (a
+form landmark only with a name), on purpose: Chromium's source says the platform decides, and a
+static checker can't see the platform layer. The site's two forms (Contribute, Meme Lab) have
+no name, so nothing changes for them. The real site's 43 `<section>`s are named the same way by
+both rules, so `a11y_check` gives the same answer as before (12 pass, 17 notes).
+
+**Checked against Chromium:** `tests/section_names_chromium.json` records, for 334 small pages
+(34 by hand, 300 from a fixed seed: two to four `<section>` and `<form>` elements, some inside
+each other or an `<article>`, with no role or a role Chromium passes over to the tag (an
+unnamed `region`, a made-up word, `none`), zero to two naming attributes from both sides of the
+rule, sometimes focusable), Chromium 159's role for each of 1,531 elements, each element's
+parent and its role text as Chromium's DOM holds it. `tests/make_section_names_chromium.py`
+rebuilds it in about 2 seconds (twice gave the same file byte for byte); the tests only read
+it. The checker now gives **all 624** `<section>` elements the role Chromium gives them. Of the
+305 `<form>` elements, 137 agree and **168 differ, every one an unnamed `<form>`** whose role the
+tag decides (Chromium's tree says `form`, this checker no landmark); a test holds that list to
+exactly that.
+
+**Proof:** `tests/test_aria_section_names.py`, 45 tests: the record matching the generator; the
+parser agreeing with Chromium's DOM; every `<section>`'s role; the 0.5.309 rule, kept in the
+test, getting 130 wrong (99 one way, 31 the other); every `<form>` difference being an unnamed
+form; the record holding at least 15 of each case (blank `title`, `aria-labeledby`, non-ASCII
+spaces, ASCII spaces, missing ids, `aria-roledescription`, a role that falls back, a section in
+a section); 19 tag cases for `<section>` and 4 for `<form>`; `aria-roledescription` on a
+section and on `role="region"`; 6 roles that fall back to the tag; the messages (tablist, menu,
+table row, a missing id, `aria-expanded`); `--help`; the real site reading the same under both
+rules. Deliberate breaks of the fix: **8 of 8 caught** (axe-core's rule back, `aria-roledescription`
+keeping a section, a section always or never a region, a form named by Chromium's rule, a form
+always a form, `--help` without `aria-v12`, Python's `strip()` in the name rule).
+
+**Limits:** what a screen reader actually says wasn't observed, and the platform layer that
+decides an unnamed form's landmark wasn't recorded; Firefox and Safari weren't asked; only
+Chromium 159 was recorded. A list item or tree item inside a `<section title="">` in its list
+now gets axe-core's two messages ("may only hold", "must sit inside") instead of `aria-v9`'s
+"Chromium reads it as plain text" sentence, the same as a `<div role="region" title="">` in that
+spot already did (the `aria-v9` sentence is only added where axe-core's rules are silent). The
+required-children walk still counts an element with one of axe-core's global attributes as a
+child (axe-core's rule). Shadow DOM isn't modelled.
+
 ### What names a region or form, and what undoes `role="none"`, read the way Chromium reads it (0.5.309, `aria-v11`)
 
 Tested in software, and every element's role checked against Chromium's own accessibility
