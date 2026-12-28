@@ -1,4 +1,4 @@
-"""`aria-v1` to `aria-v19`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
+"""`aria-v1` to `aria-v20`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
 
     python -m app.aria_check page.html [more.html ...]
 
@@ -250,6 +250,14 @@ explicit `role="none"`/`"presentation"`. Until 0.5.319 only a global ARIA attrib
 its own `contenteditable` kept it (axe-core's rule), so `<div role="list"><img alt=""
 title="Logo"></div>` was taken to hold nothing, though a screen reader finds an image there.
 A click handler added from a script (`addEventListener`) can't be seen in the HTML, so it isn't.
+
+`aria-v20` reads a label on `role="none"`/`"presentation"` the way Chromium 159 does (recorded in
+`tests/none_names_chromium.json`): ARIA prohibits `aria-label` and `aria-labelledby` there, but
+any such attribute undoes the `none`, the element keeps its own role and a label with text is its
+name. The message says so (the role Chromium reads, the name) instead of "(screen readers ignore
+it there)", which stays only for a `none` reached by passing over an unnamed `region` or `form`,
+where Chromium does ignore the label. A list that `aria-v17`'s message already covers gets no
+second message.
 
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
@@ -593,8 +601,14 @@ def check_element(n, ids: dict | None = None) -> list[str]:
             for req in required:
                 if not (_attr(n, req) or "").strip() and req not in have:
                     out.append(f"{where}: role=\"{role}\" needs {req} (a screen reader can't tell its state without it)")
-        for p in prohibited:
-            if (_attr(n, p) or "").strip():
+        used = [p for p in prohibited if (_attr(n, p) or "").strip(_ASCII_WS)]   # aria-v20: as Chromium
+        if used and role in _PRESENTATIONAL and not none_sticks(n):
+            # aria-v20: a name undoes role="none" in Chromium, so it isn't ignored
+            said = none_name_problem(n, role, used, ids)
+            if said:
+                out.append(f"{where}: {said}")
+        else:
+            for p in used:
                 out.append(f"{where}: role=\"{role}\" may not have {p} (screen readers ignore it there)")
     elif not _has(n, "role"):
         no_name = n.tag in T.NAMING_PROHIBITED or n.tag not in T.HTML_ELEMENTS \
@@ -804,6 +818,47 @@ def li_dropped(n) -> bool:
         return False
     raw = _attr(p, "role")
     return bool(raw) and raw not in _LIST_KEEPS
+
+
+def _name_said(n, ids: dict | None) -> str:
+    """`aria-v20`: the name Chromium gives `n` from its own label attributes, as words for a
+    message: an `aria-labelledby` naming an id on the page wins, then an `aria-label` holding
+    anything but ASCII whitespace; "" when neither gives one (Chromium then names it from its
+    content, as usual)."""
+    refs = _tokens(_attr(n, "aria-labelledby"))
+    have = ids if ids is not None else (_page_ids(n) or {})
+    if any(r in have for r in refs):
+        return " and names it from its aria-labelledby"
+    label = (_attr(n, "aria-label") or "").strip(_ASCII_WS)
+    if label and not label.strip():
+        return f" and names it \"{label}\" (only Unicode spaces, which Chromium counts as a name)"
+    if label:
+        return f" and names it \"{label}\""
+    return ""
+
+
+def none_name_problem(n, role: str, used: list[str], ids: dict | None = None) -> str | None:
+    """`aria-v20`: the message for `role="none"`/`"presentation"` with a non-empty `aria-label`
+    or `aria-labelledby` (`used`), which ARIA prohibits there. Until 0.5.320 it said "(screen
+    readers ignore it there)", but Chromium 159 (recorded in `tests/none_names_chromium.json`)
+    does the opposite: any such attribute undoes the `none`, the element keeps its own role, and
+    a label with text is its name. None when `dropped_items_problem` already says this for a
+    list (it names the same attribute and the same fix). Not for a `none` that sticks because
+    Chromium reached it by passing over an unnamed `region` or `form` (`none_sticks`): there the
+    label really is ignored, and the old message stays."""
+    if dropped_items_problem(n, ids) is not None:
+        return None
+    attrs = " and ".join(used)
+    r = chromium_role(n, ids or _page_ids(n) or {}, None)
+    if r is not None:
+        became = f"Chromium reads this <{n.tag}> as \"{r}\""
+        keep = f"drop role=\"{role}\" to keep its role \"{r}\""
+    else:
+        became = f"Chromium keeps this <{n.tag}> in its accessibility tree instead of hiding it"
+        keep = f"drop role=\"{role}\" if it should stay"
+    return (f"role=\"{role}\" may not have {attrs}, and Chromium doesn't ignore it there: a label "
+            f"attribute undoes role=\"{role}\", so {became}{_name_said(n, ids)}; remove {attrs} so "
+            f"role=\"{role}\" hides it as meant, or {keep}")
 
 
 def _undoers(n) -> list[str]:
@@ -1817,7 +1872,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17, aria-v18, aria-v19).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17, aria-v18, aria-v19, aria-v20).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html

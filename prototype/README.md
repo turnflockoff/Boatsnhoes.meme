@@ -1193,6 +1193,77 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### A label on `role="none"` is read the way Chromium reads it (0.5.321, `aria-v20`)
+
+Tested in software, and every message checked against Chromium's own accessibility tree; no
+screen reader. Closes the limit 0.5.316 wrote down: "When a name undoes the `none`, the same list
+still gets the prohibited-attribute message "role="none" may not have aria-label (screen readers
+ignore it there)", which Chromium contradicts."
+
+- **Asked the real thing first.** A probe in Chromium 159 (about 90 pages: twelve tags, seven
+  label shapes) pinned the rule before any code changed. Any `aria-label` or `aria-labelledby`
+  attribute (even empty, only spaces, or naming an id that isn't on the page) undoes
+  `role="none"`/`"presentation"`: the element keeps its own role (`<ul>` a list, `<nav>`
+  navigation, `<h2>` a heading, `<div>` generic, `<form>` a form). A label with text (or naming an
+  id that is there) becomes the name, so it is used, not ignored. A `<section>` comes back as a
+  region only when the label really names it. The one place the label is ignored: a `none`
+  Chromium reached by passing over an unnamed `region` or `form` (`role="region none"`).
+- **Found (0.5.320)**, with the real checker against the new record: **259 of 263** elements that
+  got the prohibited-label message were told "(screen readers ignore it there)" while Chromium
+  kept them and (mostly) read the label as their name. Only 4 were really ignored.
+- **Fixed** (`app/aria_check.py`, `aria-v20`, standard library only): new `none_name_problem` and
+  `_name_said`. For `role="none"`/`"presentation"` the message now says what Chromium does:
+  `<nav role="none" aria-label="Lbl">` gets "role="none" may not have aria-label, and Chromium
+  doesn't ignore it there: a label attribute undoes role="none", so Chromium reads this <nav> as
+  "navigation" and names it "Lbl"; remove aria-label so role="none" hides it as meant, or drop
+  role="none" to keep its role "navigation"". A tag with no role to go back to (`<div>`, `<span>`,
+  `<p>`) is "kept in its accessibility tree instead of hiding it". `aria-labelledby` naming an id
+  that is there wins over `aria-label`, as in Chromium. Both attributes make one message, not two.
+  A list `aria-v17` already reports (same attribute, same fix) gets no second message. A label of
+  Unicode spaces only (a no-break space) counts, as in Chromium, and the message says so. The old
+  words stay where Chromium really ignores the label (`none_sticks`), and for other roles' prohibited
+  attributes (not recorded here).
+
+**Checked against Chromium:** new `tests/make_none_names_chromium.py` writes 320 pages (20 by
+hand, 300 from a fixed seed), each holding one to three targets: one of 20 tags, a role (11
+shapes: `none`, `presentation`, capitals, spaces, `foo none`, `region none`, `form none`, `none
+region`), a label (17 shapes) and sometimes focus, `aria-describedby` or `aria-roledescription`.
+It records Chromium's role, name and parent for 1,028 elements in about 3 seconds; twice gave the
+same file byte for byte (`tests/none_names_chromium.json`). Every one of the checker's **278**
+label messages on it agrees with Chromium's role and name (4 "ignored", 202 naming a role, 72
+"kept in the tree"). A second run of 600 new pages (another seed,
+not kept, so the fix wasn't only tuned to the kept file) gave **540** label messages, all agreeing.
+
+**Proof:** `tests/test_aria_none_names.py`, 32 tests: the record is whole, from Chromium 159, and
+its pages are the generator's pages; the parser builds Chromium's page; Chromium's own answers on
+the hand pages show the rule; every label message agrees with Chromium's role and name; one message
+per element; the split of messages; 0.5.320's reading said "ignored" for 259 elements Chromium kept;
+the 17 elements that lost their label message are lists whose `aria-v17` message says it; eight
+tags name the role Chromium keeps; `<div>`, `<span>` and `<p>` are "kept in the tree"; the message
+keeps "may not have aria-label" and the fix; `presentation` is named as written; both attributes
+make one message named from `aria-labelledby`; a missing id names nothing; one present id names; a
+`<section>` without a real name is no region; a no-break space is a name; a sticking `none` keeps
+the old words; a blank label still gets no label message; the 0.5.316 list gets only the list
+message; other roles keep their message; `--help` names `aria-v20`. Deliberate breaks of the fix:
+**11 of 11 caught** (the sticking-`none` check dropped, the rule off, the list de-duplication off,
+the role never named, a missing id counted as a name, `aria-label` winning over `aria-labelledby`,
+Unicode spaces stripped, the name never said, only the first of two attributes named, the old
+words kept, `--help` without `aria-v20`).
+
+**The real site** gives the same answer: 12 pass, 17 notes (no page puts a label on `role="none"`).
+
+**Found, not fixed (written down):** in the same record, `chromium_role` reads a plain `<p>` as no
+role where Chromium says `paragraph` (28 elements) and a `<form>` with no name as no role where
+Chromium says `form` (16; Chromium 159 keeps every `<form>` a form, named or not). Six `<td>` inside
+a `<table role="form none" aria-label>` (which Chromium turns into a named form) are still read as
+cells; Chromium makes them generic. None of these changes a message here, but they touch many rules,
+so they wait for their own pass.
+
+**Not checked (honest limits):** no screen reader was run; Firefox and Safari weren't asked. A
+blank label (`aria-label=""` or only ASCII spaces) undoes `role="none"` in Chromium too, silently;
+the checker still says nothing about it (ARIA's prohibition is about a label with text). Other
+roles with prohibited labels (`role="code" aria-label`) keep their old message and weren't recorded.
+
 ### An `<img alt="">` is kept an image where Chromium keeps it (0.5.320, `aria-v19`)
 
 Tested in software, and every answer checked against Chromium's own accessibility tree; no screen
