@@ -240,11 +240,14 @@ def test_a_loop_gives_only_the_loop_messages():
     assert found and all("make a loop" in f for f in found)
 
 
-def test_a_wrapper_with_aria_owns_inside_a_list_still_counts_as_a_non_item():
-    """Chromium keeps such a <div> as a "generic" child of the list, so this message is unchanged."""
+def test_a_wrapper_with_aria_owns_inside_a_list_hands_the_list_what_it_owns():
+    """Chromium keeps such a <div> as a "generic" child of the list and counts the list's items
+    through it (`aria-v13`), so the stray child is the button it takes in. Until 0.5.310 the
+    message named the <div> (axe-core's rule: an `aria-owns` stops the walk)."""
     found = _all(f'<div role="list" id="a">{LI("y")}<div aria-owns="btn"></div></div><button id="btn">b</button>')
-    assert found == ["<div id='a'>: role=\"list\" may only hold \"listitem\" items, but holds <div> (no role); "
-                     "screen readers lose count of the items (wrap other content in an item, or move it out)"]
+    assert found == ["<div id='a'>: role=\"list\" may only hold \"listitem\" items, but holds <button id='btn'> "
+                     "(role \"button\"); screen readers lose count of the items (wrap other content in an item, "
+                     "or move it out)"]
 
 
 # ------------------------------------------------------------------ owning what holds you

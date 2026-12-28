@@ -1193,6 +1193,76 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### A list's items are counted through any wrapper Chromium calls generic (0.5.311, `aria-v13`)
+
+Tested in software, and every container checked against Chromium's own accessibility tree; no
+screen reader. A limit 0.5.310 wrote down ("the required-children walk still counts an element
+with one of axe-core's global attributes as a child"). Read from Chromium's source first
+(`ui/accessibility/ax_tree.cc`: `RecursivelyPopulateOrderedSetItemsMap` counts a set's items by
+walking down through every child where `AXNode::IsIgnoredContainerForOrderedSet()` is true;
+`ax_node.cc`: that holds every ignored node and every `kGenericContainer`, among others), then
+recorded in Chromium 159:
+
+- A `<div>`, `<span>`, `<b>`, `<i>`, `<u>`, `<small>`, `<kbd>`, `<pre>`, `<strike>`, an
+  unnamed `<section>`, a link with no `href`, a custom element and the rest of `_GENERIC_TAGS`
+  are **`generic`** in Chromium's tree **whatever ARIA attributes they have and whether or not
+  they take focus**, so the items inside them are counted as the list's items.
+- A tag whose `role="none"` Chromium keeps (no focus, none of Chromium's own global attributes)
+  is left out of the tree, and looked through the same way.
+- Tags Chromium gives a role of its own (`<p>` paragraph, `<em>`, `<strong>`, `<code>`,
+  `<label>`, `<mark>`, `<time>`, ...) stop the walk in Chromium.
+
+On 0.5.310 (the real checker, small pages): a `<div role="list">` holding a list item inside a
+`<div aria-describedby="x">`, `<div aria-hidden="false">`, `<div tabindex="0">` or any of 21
+global attributes tried got a false "may only hold "listitem" items, but holds <div> (no role);
+**screen readers lose count of the items**" (Chromium counts the item). Read with 0.5.310's rule,
+**490 of the 844** recorded containers held other children than Chromium's.
+
+Now `app/aria_check.py` (`aria-v13`): `_owned_roles`, when it follows Chromium's tree, looks
+through an element with no role that `_chromium_generic` says Chromium calls `generic`, even with
+a global attribute or focus. Tags Chromium gives a role of its own keep axe-core's rule on
+purpose (counted as a child when they have a global attribute or focus, looked through when
+not): the messages say "(no role)" for them, and following Chromium there would need the
+checker to know Chromium's own roles for those tags. The walk without Chromium's tree (axe-core's
+`getOwnedVirtual` way) is unchanged. A wrapper's own problems still get their own message (a
+`<div aria-label>` still can't be named). The real site has no flagged wrapper inside a role
+that needs items, so `a11y_check` gives the same answer as before (12 pass, 17 notes).
+
+**Checked against Chromium:** `tests/wrapper_attrs_chromium.json` records, for 421 small pages
+(21 by hand, 400 from a fixed seed: one to three `list`, `tablist`, `menu`, `listbox` or `tree`
+containers holding items of their own kind or another, buttons, text and wrappers of 16 tags with
+zero to two of 29 attributes, sometimes a role Chromium passes over, nested up to three deep),
+Chromium 159's role and context for each of 4,776 elements, and each element's parent.
+`tests/make_wrapper_attrs_chromium.py` rebuilds it in about 3 seconds (twice gave the same file
+byte for byte); the tests only read it. The checker now finds Chromium's children for **806 of
+the 844** containers; **the other 38 all hold an unflagged `<em>`, `<strong>`, `<code>`,
+`<label>` or `<p>`** that axe-core's rule looks through and Chromium doesn't, and a test holds
+the list to exactly that. Every element with no role is `generic` in Chromium exactly when
+`_chromium_generic` says so.
+
+**Proof:** `tests/test_aria_wrapper_attrs.py`, 60 tests: the record matching the generator; the
+parser agreeing with Chromium's DOM; `_chromium_generic` against every recorded element with no
+role; every container's children; the 0.5.310 rule, kept in the test, getting 490 wrong; every
+attribute the generator draws present in the record; 21 attributes and 12 generic tags on a
+wrapper; 7 tags with their own role keeping axe-core's rule; a named `<section>` and a real link
+still stopping the walk; a kept and an undone `role="none"`; a wrapper of text, a wrapper of a
+button, nested wrappers, a focusable span around a tab; axe-core's walk unchanged without
+Chromium's tree; `--help`; the real site reading the same under both rules. Two existing tests
+changed their expected message: a `<div aria-owns="btn">` in a list now hands the list the
+button it owns, so the message names the button instead of the `<div>`
+(`tests/test_aria_owned_roles.py`); and a `<section aria-labelledby="missing">` around a tab is
+no longer a stray child of its tab list (`tests/test_aria_section_names.py`). Deliberate breaks of the fix: **11 of 11 caught** (the rule off, `span` or `pre`
+missing, `em` added, custom elements dropped, the kept-`none` clause dropped, `none_sticks`
+ignored, axe-core's globals for the `none` clause, the rule used without Chromium's tree,
+`--help` without `aria-v13`).
+
+**Not checked (honest limits):** Chromium's set count itself (`aria-setsize`/`posinset` as the
+platform layer computes them) isn't exposed by the DevTools protocol, so the record proves the
+wrapper's role in Chromium's tree and the source proves the count walks through it; no screen
+reader was run. Firefox and Safari weren't asked. `draggable="true"` makes a `<div>` a `group`
+in Chromium 159 (left out of the record). Tags with their own Chromium role keep axe-core's rule
+(above). Shadow DOM isn't modelled.
+
 ### A `<section>` is a region the way Chromium decides it (0.5.310, `aria-v12`)
 
 Tested in software, and every `<section>` and `<form>` checked against Chromium's own

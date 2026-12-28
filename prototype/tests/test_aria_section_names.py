@@ -264,9 +264,12 @@ def test_a_blank_titled_section_in_a_row_now_fails():
 
 
 def test_a_section_named_by_a_missing_id_is_no_region():
+    """Chromium calls it `generic`, so (since `aria-v13`, 0.5.311) the tab list counts its tab
+    through it; until then the section was a stray child "(no role)"."""
     got = _msgs('<div role="tablist"><section aria-labelledby="missing"><div role="tab">a</div></section></div>')
-    assert any("<section> (no role)" in m for m in got), got
     assert not any('role "region"' in m for m in got)
+    assert not any('role="tablist"' in m for m in got), got
+    assert not ar._chromium_named(_nodes('<section aria-labelledby="missing">t</section>')[0])
 
 
 def test_a_region_section_takes_region_s_attributes():

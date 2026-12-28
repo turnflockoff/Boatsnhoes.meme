@@ -1,4 +1,4 @@
-"""`aria-v1` to `aria-v8`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
+"""`aria-v1` to `aria-v13`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
 
     python -m app.aria_check page.html [more.html ...]
 
@@ -171,6 +171,18 @@ Unicode spaces and `aria-labeledby` didn't name it, and an `aria-labelledby` nam
 that aren't on the page did. A `<form>` tag keeps axe-core's rule (a form landmark only with a
 name): Chromium's own tree calls every `<form>` a form, but its source leaves named and unnamed
 forms to each platform's accessibility layer, which this checker can't see.
+
+`aria-v13` reads the items of a role that needs them (`list`, `tablist`, `menu`, `listbox`,
+`tree`, ...) the way Chromium counts them (`ui/accessibility/ax_tree.cc`:
+`RecursivelyPopulateOrderedSetItemsMap` walks down through every node
+`IsIgnoredContainerForOrderedSet()`, which holds every `kGenericContainer`; recorded in
+`tests/wrapper_attrs_chromium.json`). An element with no role that Chromium calls `generic` (a
+`<div>`, `<span>`, `<b>`, an unnamed `<section>`, a link with no `href`, a custom element, ...;
+`_GENERIC_TAGS`) is looked through even when it has one of axe-core's global ARIA attributes or
+can take focus, so the items inside it count. Until 0.5.310 such a wrapper was a child "with no
+role" (axe-core's rule), and a list holding one got a false "screen readers lose count of the
+items". A tag Chromium gives a role of its own (`<p>`, `<em>`, `<label>`, ...) keeps axe-core's
+rule: counted as a child when it has a global attribute or focus, looked through when not.
 
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
@@ -723,11 +735,35 @@ def _owned(n, ids: dict, taken: dict | None = None) -> list:
     return [k for k in kids if id(k) not in taken] + owns
 
 
+# `aria-v13`: tags Chromium 159's tree calls `generic` when nothing gives them another role
+# (recorded in `tests/wrapper_attrs_chromium.json`; custom elements too). Tags this checker gives
+# no role but Chromium does (`<p>` paragraph, `<em>` emphasis, `<label>`, `<code>`, `<mark>`,
+# `<time>`, `<del>`/`<s>`, `<ins>`, `<sub>`, `<sup>`, `<abbr>`, `<address>`, `<hgroup>`,
+# `<blockquote>`, ...) aren't here.
+_GENERIC_TAGS = frozenset({
+    "a", "acronym", "b", "bdi", "bdo", "big", "center", "cite", "data", "div", "font", "i", "kbd",
+    "nobr", "pre", "q", "samp", "section", "slot", "small", "span", "strike", "tt", "u", "var"})
+
+
+def _chromium_generic(v) -> bool:
+    """`aria-v13`: an element this checker gives no role that Chromium's tree calls `generic`
+    (or leaves out), which Chromium looks through when it counts a set's items, whatever global
+    ARIA attributes or focus it has (`ax_node.cc`: `IsIgnoredContainerForOrderedSet`). That
+    holds too for any tag whose `role="none"`/`"presentation"` Chromium keeps (no focus and none
+    of Chromium's own global attributes, `_UNDOES_NONE`): Chromium leaves it out of its tree."""
+    e = explicit_role(v)
+    if e in _PRESENTATIONAL and (not _conflict(v) or none_sticks(v)):
+        return True
+    return v.tag in _GENERIC_TAGS or "-" in v.tag
+
+
 def _owned_roles(n, ids: dict, required, taken: dict | None = None, demoted: list | None = None) -> list:
     """(element, role) for what a screen reader treats as this element's items: elements with
     no role and nothing focusable or global about them are looked through (with `taken`, their
     children are the ones Chromium gives them too, `aria-v8`, and an item Chromium reads as plain
-    text has the role its tag gives it, `aria-v9`; such items are added to `demoted`)."""
+    text has the role its tag gives it, `aria-v9`; such items are added to `demoted`). With
+    `taken`, an element with no role that Chromium calls `generic` is looked through even with a
+    global attribute or focus (`aria-v13`, `_chromium_generic`)."""
     queue = collections.deque(_owned(n, ids, taken))
     seen: set[int] = set()
     out = []
@@ -742,6 +778,8 @@ def _owned_roles(n, ids: dict, required, taken: dict | None = None, demoted: lis
         if demoted is not None and taken is not None and role != resolved_role(v, ids):
             demoted.append(v)
         flagged = any(a in _GLOBAL for a in v.attrs) or _focusable(v)
+        if taken is not None and role is None and _chromium_generic(v):
+            flagged = False   # aria-v13: Chromium counts a set's items through any generic
         if (role is None and not flagged) or (role in ("group", "rowgroup") and role in required):
             queue.extend(_elements(v) if taken is None else _owned(v, ids, taken))
         else:
@@ -1539,7 +1577,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html
