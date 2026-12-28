@@ -1193,6 +1193,81 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### Rows and cells moved by `aria-owns` count where a screen reader reads them (0.5.305, `aria-v7`)
+
+Tested in software, and which rows and cells each table holds checked against Chromium's own
+accessibility tree; no screen reader. A limit every table entry since 0.5.302 wrote down
+("rows added by `aria-owns` aren't followed"):
+
+- `aria-owns` moves an element: a screen reader reads it after the owner's own children, not
+  where the page writes it. The table checks read the page as written, so a row or cell moved
+  into a table wasn't counted, and one moved out still was.
+
+On 0.5.304 (the real checker, a copy of the site, one edit to mine.html at a time) **7 of 9**
+broken pages passed `a11y_check`: a third row moved into a grid saying `aria-rowcount="2"`, a
+cell moved into a row of a 2-column grid, a moved row numbered 1 read after row 2, a grid
+moving its own row 1 to the end, a moved cell numbered 1 read after column 2, a moved row
+numbered past the count, and one row listed in two grids' `aria-owns`. An eighth (a row owning
+the wrapper around its own grid) failed only for a side effect. And **2 right pages failed**: a
+grid that had given one of its rows to another grid, and a row that had given a cell to the
+next row, were each blamed for what they no longer hold.
+
+Now `app/aria_check.py`:
+
+- `owns_graph` works out who owns what, the way Chromium does: ids that name nothing and repeats
+  in one list are skipped, and an owner that isn't drawn (`hidden`, `display:none`, on it or
+  around it) takes nothing. ARIA 1.2 allows one owner per element and no loops; where a page
+  breaks that, Chromium's choice depends on more than the page shows (the record has it
+  sometimes keeping the first owner and sometimes a later one), so nothing involved is moved
+  and each problem is named: `<div id='r3'> is in the aria-owns of 2 elements (<div id='t'> and <div id='u'>); ARIA
+  1.2 allows one owner ...`, `aria-owns lists this element itself`, and `aria-owns takes <div
+  id='w'>, which already holds this element ... so the two make a loop`;
+- `table_parts` follows those moves (rows into a table or row group, cells into a row, a
+  wrapper bringing its rows along, an owned child moved to the end), so the row count, row and
+  column order, the past-the-count rules and a row's width all use the rows and cells a screen
+  reader finds there. A moved row or cell read out of order says so (`... (a screen reader reads
+  them in order, and aria-owns moves this row here)`);
+- in a native `<table>`, columns held by a `rowspan` from above are still measured where the
+  rows are written (moving a row changes the reading order, not the screen), and a cell counts
+  only in the row it's still read in.
+
+All 9 broken pages now fail by name, and both right pages pass. The real site writes no
+`aria-owns`, so `a11y_check` gives the same answer as before (12 pass, 17 notes).
+
+**Checked against Chromium:** `tests/aria_owns_chromium.json` records, for 412 small pages (12
+by hand, 400 from a fixed seed: two or three grids or native tables, row groups, wrappers, loose
+rows and cells, and `aria-owns` on tables, row groups and rows naming rows, cells, wrappers,
+their own children, unknown ids, repeats, themselves and things around them), the rows and
+cells Chromium 159 puts in each of 1,025 tables, read from its accessibility tree
+(`Accessibility.getFullAXTree`). `tests/make_aria_owns_chromium.py` rebuilds it in under 10
+seconds (twice gave the same file byte for byte); the tests only read it. On every page that
+keeps ARIA's rules, `table_parts` gives Chromium's answer for **470 of 471** tables (in 393
+of them `aria-owns` moved something); the one difference is a chain of three moves that
+puts a `<tr>`'s own table inside the table that takes it, where Chromium leaves the row out of
+both (not understood; listed in the test). The 216 pages that break the rules are all named,
+including one whose `aria-owns` loop left Chromium's accessibility tree with no answer at all
+within 5 seconds.
+
+**Proof:** `tests/test_aria_owns.py`, 58 tests: the record matching the generator; every table
+on a rule-keeping page agreeing with Chromium but the one listed; the record really holding
+moves; the silent page named; the 12 hand-written pages one by one; how moves work (after the
+owner's own rows, a child moved to the end, `aria-owns` order, a row given away, a cell taken
+from another row, a wrapper, a row group, a native table, unknown and repeated ids, owners not
+drawn, an `aria-hidden` owner still moving things, nothing moving without the claims); the
+rule breaks (two and five owners, an owner listing itself, owning something around it, two
+elements owning each other, a loop through the page and a move, other moves kept); the table
+numbers (the 7 table breaks with their messages, the 2 right pages and a native one, columns
+held from above measured where the rows are written); the real pages writing no `aria-owns`.
+Deliberate breaks of the fix: **20 of 20 caught** (the first round caught 19 of 20: measuring
+held columns on the moved rows instead of the written ones slipped through, so a test now
+covers it).
+
+**Limits:** what a screen reader actually says wasn't observed; Firefox and Safari weren't
+asked. Where a page breaks ARIA's one-owner or no-loop rule nothing is moved, so a table's
+numbers there are checked as written (the rule break itself is named). The axe-core-style
+"what a role may hold" check (`aria-v2`) still follows `aria-owns` the way axe-core does, so a
+loop can add a second message there. `aria-owns` set by a script later isn't seen.
+
 ### A cell from the row above counts, and a column number can't sit left of its cell (0.5.304, `aria-v6`)
 
 Tested in software, and the column counting checked against Chromium's own layout; no screen

@@ -1,4 +1,4 @@
-"""`aria-v1` to `aria-v6`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
+"""`aria-v1` to `aria-v7`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
 
     python -m app.aria_check page.html [more.html ...]
 
@@ -80,7 +80,8 @@ table's size, `-1` when it isn't known; `aria-rowindex`/`aria-colindex` an item'
   * row numbers go up down the table, and column numbers go up across each row.
 
 Rows are found looking down from the table through elements with no role, `rowgroup` and
-`group`; a table inside a cell keeps its own rows. Rows added by `aria-owns` aren't followed.
+`group`; a table inside a cell keeps its own rows. Since `aria-v7`, rows and cells moved by
+`aria-owns` are followed (see below).
 
 `aria-v5` adds what a re-read of WAI-ARIA 1.2 (W3C Recommendation, 6 June 2023) showed `aria-v4`
 missed:
@@ -108,6 +109,19 @@ missed:
     then hands screen readers the next column instead of the written one. `aria-v4` only
     compared numbered cells with each other, so `<td>a</td><td aria-colindex="1">` and a
     number inside an earlier cell's `colspan` both slipped through.
+
+`aria-v7` follows `aria-owns` in tables, the way Chromium builds its accessibility tree
+(recorded in `tests/aria_owns_chromium.json`): an element another one owns leaves its place in
+the page and is read after the owner's own children, in `aria-owns` order. So a row or cell a
+table, row group or row takes in from elsewhere counts toward that table's numbers (row count,
+row and column order, a row's width), and one taken out of a table no longer counts toward
+it. Before, a third row added by `aria-owns` to a table saying `aria-rowcount="2"` passed, and
+a table that had given one of its rows away failed for a row it no longer has. As in
+Chromium, unknown and repeated ids are skipped and an owner that isn't drawn takes nothing.
+ARIA 1.2 allows each element one owner and no loops; a page that breaks that is named (an id
+in two elements' `aria-owns`, an `aria-owns` listing its own element, or one taking something
+that already holds it), and nothing involved is moved, because Chromium's choice there
+depends on more than the page shows.
 
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
@@ -666,6 +680,92 @@ _CELLS = frozenset({"cell", "gridcell", "columnheader", "rowheader"})
 _THROUGH = frozenset({None, "rowgroup", "group"})  # looked through between a table and its rows
 
 
+def owns_graph(nodes, ids: dict) -> tuple[dict, list[str]]:
+    """`aria-v7`: ({id(element): the element whose `aria-owns` takes it}, [problems]).
+
+    ARIA 1.2 lets an element have one owner and no loops; within that, this is what Chromium
+    does (checked against `tests/aria_owns_chromium.json`): ids that name nothing and repeats
+    in one list are skipped, an owner that isn't drawn (`hidden`, `display:none`, on it or
+    around it) takes nothing, and everything else moves under its owner. Where a page breaks
+    the rules Chromium's choice depends on more than the page shows (the record has it
+    sometimes keeping the first owner and sometimes a later one, and breaking a loop at either
+    end), so neither the contested element nor anything in a loop is moved here, and each is
+    named instead."""
+    lists = []
+    count: collections.Counter = collections.Counter()
+    for o in nodes:
+        targets = [ids[r] for r in dict.fromkeys(_tokens(_attr(o, "aria-owns"))) if r in ids]
+        if targets:
+            lists.append((o, targets))
+            count.update(id(m) for m in targets)
+    owners_of: dict = collections.defaultdict(list)
+    for o, targets in lists:
+        for m in targets:
+            owners_of[id(m)].append(o)
+    problems: list[str] = []
+    told: set[int] = set()
+    taken: dict = {}
+    elem: dict = {}
+    for o, targets in lists:
+        drawn = _laid_out(o, None)
+        for m in targets:
+            if count[id(m)] > 1:
+                if id(m) not in told:
+                    told.add(id(m))
+                    who = owners_of[id(m)]
+                    names = " and ".join(f"<{w.tag}{_ident(w)}>" for w in who[:3]) + \
+                        (f" and {len(who) - 3} more" if len(who) > 3 else "")
+                    problems.append(f"<{m.tag}{_ident(m)}> is in the aria-owns of {len(who)} elements ({names}); "
+                                    "ARIA 1.2 allows one owner, and browsers don't agree which one wins (Chromium "
+                                    "doesn't always keep the first), so list it in only one")
+                continue
+            if m is o:
+                problems.append(f"<{o.tag}{_ident(o)}>: aria-owns lists this element itself; a browser ignores "
+                                "that (take its id out of the list)")
+                continue
+            if drawn:
+                taken[id(m)] = o
+                elem[id(m)] = m
+    looped: list = []
+    for k, m in elem.items():   # a loop: walking up from the owner, moves included, reaches the element
+        v, seen = taken[k], set()
+        while v is not None and id(v) not in seen:
+            if v is m:
+                looped.append(m)
+                break
+            seen.add(id(v))
+            v = taken.get(id(v), v.parent)
+    for m in looped:
+        o = taken[id(m)]
+        problems.append(f"<{o.tag}{_ident(o)}>: aria-owns takes <{m.tag}{_ident(m)}>, which already holds this "
+                        "element (in the page, or through another aria-owns), so the two make a loop and browsers "
+                        "drop one end of it (move the element in the page instead)")
+    for m in looped:
+        taken.pop(id(m), None)
+    return taken, problems
+
+
+def claims(nodes, ids: dict) -> dict:
+    """`aria-v7`: {id(element): the element whose `aria-owns` takes it} (see `owns_graph`)."""
+    return owns_graph(nodes, ids)[0]
+
+
+def _ax_kids(n, ids: dict | None, taken: dict | None) -> list:
+    """`aria-v7`: `n`'s element children the way Chromium's accessibility tree has them: the ones
+    an `aria-owns` takes away left out, then the ones `n`'s own `aria-owns` takes, in its order
+    (a child of `n` it lists moves to the end). `taken` is `claims(...)`; without it, the page's
+    children as written."""
+    if not taken:
+        return _elements(n)
+    ids = ids or {}
+    kids = [k for k in _elements(n) if id(k) not in taken]
+    for r in dict.fromkeys(_tokens(_attr(n, "aria-owns"))):
+        m = ids.get(r)
+        if m is not None and taken.get(id(m)) is n:
+            kids.append(m)
+    return kids
+
+
 def _native_cell(cell) -> bool:
     """A `<td>`/`<th>`: a cell of a native table, where ARIA 1.2 says browsers "MUST ignore"
     `aria-colspan`/`aria-rowspan` and use the HTML `colspan`/`rowspan` instead."""
@@ -722,27 +822,28 @@ def span_problems(cell) -> list[str]:
     return out
 
 
-def table_parts(n, ids: dict | None = None) -> list[tuple]:
-    """The rows of one table, grid or treegrid, in page order, as (row, [cells]): looking down
+def table_parts(n, ids: dict | None = None, taken: dict | None = None) -> list[tuple]:
+    """The rows of one table, grid or treegrid, in reading order, as (row, [cells]): looking down
     through elements with no role, `rowgroup` and `group`, and stopping at a table inside it
-    (that one has rows of its own) and at anything else with a role."""
+    (that one has rows of its own) and at anything else with a role. With `taken` (from
+    `claims`), `aria-owns` moves rows and cells the way Chromium does (`aria-v7`, `_ax_kids`)."""
     rows: list[tuple] = []
-    stack = list(reversed(_elements(n)))
+    stack = list(reversed(_ax_kids(n, ids, taken)))
     while stack:
         v = stack.pop()
         r = resolved_role(v, ids)
         if r == "row":
-            cells, inner = [], list(reversed(_elements(v)))
+            cells, inner = [], list(reversed(_ax_kids(v, ids, taken)))
             while inner:
                 c = inner.pop()
                 cr = resolved_role(c, ids)
                 if cr in _CELLS:
                     cells.append(c)
                 elif cr in (None, "group"):
-                    inner.extend(reversed(_elements(c)))
+                    inner.extend(reversed(_ax_kids(c, ids, taken)))
             rows.append((v, cells))
         elif r in _THROUGH:
-            stack.extend(reversed(_elements(v)))
+            stack.extend(reversed(_ax_kids(v, ids, taken)))
     return rows
 
 
@@ -815,14 +916,17 @@ def _after_tr(n) -> set:
     return out
 
 
-def row_widths(n, rows: list[tuple]) -> dict:
+def row_widths(n, rows: list[tuple], keep: dict | None = None) -> dict:
     """`aria-v6`: for a native `<table>`, {id(row): how many columns screen-reader-visible cells cover
     in it}, counting cells from rows above whose `rowspan` reaches down into it. Cells are placed
     the way HTML's table model does: each in the first free column of its row, a `rowspan`
     holding columns in the rows below it up to the end of its row group (`0` meaning all of
     them), never past it. Rows and cells a browser doesn't lay out (`hidden`, `display:none`)
     hold nothing; `aria-hidden` ones hold columns but aren't counted. Rows this can't place
-    (see `_row_group`) aren't in the result."""
+    (see `_row_group`) aren't in the result. `keep` (`aria-v7`): when given, {id(cell): id(row)} for
+    the cells a screen reader finds in each row once `aria-owns` has moved things; a cell is then
+    counted only in the row it's still read in (a cell moved away still holds its place on
+    screen, but no longer counts toward the row it left)."""
     if n.tag != "table":
         return {}
     groups: list[list[tuple]] = []
@@ -842,7 +946,7 @@ def row_widths(n, rows: list[tuple]) -> dict:
         held: list[list[tuple]] = [[] for _ in grp]   # per row: (first column, past the last, shown?)
         for y, (row, cells) in enumerate(grp):
             x, above, i = 0, sorted(held[y]), 0
-            counted = {id(c) for c in cells}
+            counted = {id(c) for c in cells if keep is None or keep.get(id(c)) == id(row)}
             for c in _laid_out_cells(row):
                 # HTML: "while the slot is covered by a cell, increase x" (spans from above, by start)
                 while i < len(above) and above[i][0] <= x:
@@ -885,17 +989,18 @@ def _covered(spans: list[tuple]) -> int:
     return total
 
 
-def table_problems(n, ids: dict | None = None) -> list[tuple]:
+def table_problems(n, ids: dict | None = None, taken: dict | None = None) -> list[tuple]:
     """`aria-v4`: (element, sentence) for every row or column number in one table, grid or
     treegrid that can't be true, or []. ARIA 1.2 says `aria-rowcount`/`aria-colcount` give the
     full table's size (`-1` when it isn't known), and `aria-rowindex`/`aria-colindex` an item's
     place in it: at least 1, no more than that size, and going up down the rows (across a row's
-    cells)."""
+    cells). With `taken` (from `claims`), rows and cells moved by `aria-owns` are where Chromium
+    puts them (`aria-v7`)."""
     role = resolved_role(n, ids)
     if role not in _TABLES:
         return []
     what = f'role="{role}"' if explicit_role(n) else f"<{n.tag}>"
-    rows = table_parts(n, ids)
+    rows = table_parts(n, ids, taken)
     rc, cc = _number(n, "aria-rowcount"), _number(n, "aria-colcount")
     rc = None if rc is None or rc < 0 else rc
     cc = None if cc is None or cc < 0 else cc
@@ -906,7 +1011,13 @@ def table_problems(n, ids: dict | None = None) -> list[tuple]:
             out.append((n, f"{what} says aria-rowcount={_shown(rc)}, but {len(shown)} rows are on the page; the count "
                            "is the full table's, so it can't be smaller than the rows already there (write "
                            "the full count, or -1 if it isn't known)"))
-    widths = row_widths(n, rows) if cc is not None else {}
+    widths: dict = {}
+    if cc is not None:
+        # aria-v7: HTML lays rows out where the page writes them, whatever aria-owns says, so the
+        # columns held from above are measured on the rows as written, counting only the cells
+        # still in this table; a row moved in from elsewhere is measured by its own cells.
+        laid = table_parts(n, ids) if taken else rows
+        widths = row_widths(n, laid, keep={id(c): id(r) for r, cs in rows for c in cs} if taken else None)
     prev_row = None
     for row, cells in rows:
         ri = _number(row, "aria-rowindex")
@@ -915,8 +1026,10 @@ def table_problems(n, ids: dict | None = None) -> list[tuple]:
                 out.append((row, f"aria-rowindex={_shown(ri)} is past the end of its {what}'s aria-rowcount={_shown(rc)}, "
                                  "so the row and the table can't both be right"))
             if prev_row is not None and ri <= prev_row:
+                why = ("a screen reader reads them in order, and aria-owns moves this row here" if taken and id(row) in taken
+                       else "a screen reader reads them in page order")
                 out.append((row, f"aria-rowindex={_shown(ri)} comes after a row with aria-rowindex={_shown(prev_row)}; "
-                                 "row numbers must go up down the table (a screen reader reads them in page order)"))
+                                 f"row numbers must go up down the table ({why})"))
             prev_row = ri if prev_row is None else max(prev_row, ri)
         width_told = False
         if cc is not None:
@@ -977,8 +1090,9 @@ def table_problems(n, ids: dict | None = None) -> list[tuple]:
             misplaced = row_ci is not None and ci < row_ci
             if prev_col is not None and ci <= prev_col:
                 misplaced = True
+                moved = " (aria-owns moves this cell here)" if taken and id(c) in taken else ""
                 out.append((c, f"aria-colindex={_shown(ci)} comes after a cell with aria-colindex={_shown(prev_col)} "
-                               "in the same row; column numbers must go up across a row"))
+                               f"in the same row; column numbers must go up across a row{moved}"))
             elif floor is not None and ci < floor and not any(m is c for m, _w in out[told:]):
                 misplaced = True
                 out.append((c, f"aria-colindex={_shown(ci)} is left of where this cell sits: the cells before it in "
@@ -1003,8 +1117,8 @@ def index(nodes) -> tuple[dict, dict]:
     return ids, owners
 
 
-def check_structure(n, ids: dict, owners: dict) -> list[str]:
-    """`aria-v2`: the roles around and inside one element; `aria-v3`: its numbers; `aria-v4` to `aria-v6`: a
+def check_structure(n, ids: dict, owners: dict, taken: dict | None = None) -> list[str]:
+    """`aria-v2`: the roles around and inside one element; `aria-v3`: its numbers; `aria-v4` to `aria-v7`: a
     table's row and column numbers and spans (named on the row or cell that holds them)."""
     out = []
     where = f"<{n.tag}{_ident(n)}>"
@@ -1013,7 +1127,7 @@ def check_structure(n, ids: dict, owners: dict) -> list[str]:
             out.append(f"{where}: {why}")
     out.extend(f"{where}: {why}" for why in range_problems(n))
     if n.tag == "table" or "role" in n.attrs:
-        out.extend(f"<{m.tag}{_ident(m)}>: {why}" for m, why in table_problems(n, ids))
+        out.extend(f"<{m.tag}{_ident(m)}>: {why}" for m, why in table_problems(n, ids, taken))
     return out
 
 
@@ -1022,16 +1136,16 @@ def check_nodes(nodes) -> list[str]:
     `.parent` and `.children` (elements or strings), like `app.a11y_check.Node`."""
     nodes = list(nodes)
     ids, owners = index(nodes)
-    out: list[str] = []
+    taken, out = owns_graph(nodes, ids)
     for n in nodes:
         out.extend(check_element(n, ids))
-        out.extend(check_structure(n, ids, owners))
+        out.extend(check_structure(n, ids, owners, taken))
     return out
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html
