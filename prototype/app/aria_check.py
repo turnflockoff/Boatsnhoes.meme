@@ -137,6 +137,20 @@ being called a loop (655 recorded tables now count as keeping the rules, up from
 one still differs). Called without the owner map, `parent_problem` and `children_problem` give
 the old axe-core answer.
 
+`aria-v9` names a list item, option or tree item that Chromium reads as plain text
+(`ax_object.cc`: `IsOrphanedListItem`, `IsOrphanedOption`, `IsOrphanedTreeItem`; recorded in
+`tests/item_context_chromium.json`). Chromium keeps `role="listitem"` only when the item's own
+`aria-owns` owner is a list or group, or the page as written puts it inside one (`<ul>`, `<ol>`,
+`<menu>` count), looking up only through `<div>`, `<span>`, `<slot>` and custom elements with no
+`role`, and through `role="none"`/`"presentation"` (a wrapper's role is the first real word of
+its `role`); `option` likewise with a listbox, group or `<select>`, and `treeitem` with a tree or
+group, also through other tree items. So an item inside a `<section>`, `<p>`, `<b>` or `<label>`
+in its list, or one that reaches its list only through a wrapper an `aria-owns` moved, is read as
+plain text and the list doesn't count it; the item gets the role its tag gives it (a `<button>`
+stays a button). This is stricter than axe-core, which looks through those tags. A list left
+empty only by such items isn't told it's empty too (the item's message says why). Tabs and menu
+items aren't affected (Chromium keeps them).
+
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
 from __future__ import annotations
@@ -542,10 +556,11 @@ def _owned(n, ids: dict, taken: dict | None = None) -> list:
     return [k for k in kids if id(k) not in taken] + owns
 
 
-def _owned_roles(n, ids: dict, required, taken: dict | None = None) -> list:
+def _owned_roles(n, ids: dict, required, taken: dict | None = None, demoted: list | None = None) -> list:
     """(element, role) for what a screen reader treats as this element's items: elements with
     no role and nothing focusable or global about them are looked through (with `taken`, their
-    children are the ones Chromium gives them too, `aria-v8`)."""
+    children are the ones Chromium gives them too, `aria-v8`, and an item Chromium reads as plain
+    text has the role its tag gives it, `aria-v9`; such items are added to `demoted`)."""
     queue = collections.deque(_owned(n, ids, taken))
     seen: set[int] = set()
     out = []
@@ -556,13 +571,110 @@ def _owned_roles(n, ids: dict, required, taken: dict | None = None) -> list:
         seen.add(id(v))
         if screen_hidden(v):
             continue
-        role = resolved_role(v, ids)
+        role = _ax_role(v, ids, taken)
+        if demoted is not None and taken is not None and role != resolved_role(v, ids):
+            demoted.append(v)
         flagged = any(a in _GLOBAL for a in v.attrs) or _focusable(v)
         if (role is None and not flagged) or (role in ("group", "rowgroup") and role in required):
             queue.extend(_elements(v) if taken is None else _owned(v, ids, taken))
         else:
             out.append((v, role))
     return out
+
+
+# --- `aria-v9`: list items, options and tree items Chromium reads as plain text ---
+# Chromium (`ax_object.cc`: `IsOrphanedListItem`, `IsOrphanedOption`, `IsOrphanedTreeItem`)
+# keeps one of these roles only when the item's own aria-owns owner has one of the first roles,
+# or the page as written puts it inside one: going up, it looks through elements with no role
+# attribute that are a <div>, <span>, <slot> or custom element, through role="none" or
+# "presentation" (and, for a tree item, other tree items), and stops at anything else. The tags
+# count as containers too. Recorded in `tests/item_context_chromium.json`.
+_ITEM_HOME = {"listitem": (("list", "group"), ("ul", "ol", "menu")),
+              "option": (("listbox", "group"), ("select",)),
+              "treeitem": (("tree", "group"), ())}
+_WRAPPER_TAGS = frozenset({"div", "span", "slot"})
+
+
+def _first_valid_role(n) -> str | None:
+    """Chromium's `FirstValidRoleInRoleString`: the first word of `role` that is a real role."""
+    for t in _tokens((_attr(n, "role") or "").lower()):
+        if t in T.ROLES and T.ROLES[t][0] != "abstract":
+            return t
+    return None
+
+
+def _item_block(n, role: str):
+    """(container, blocker) going up the page from item `n` the way Chromium does: the container
+    that keeps its role (or None), and the element that stopped the walk first (or None)."""
+    roles, tags = _ITEM_HOME[role]
+    m = n.parent
+    while m is not None and m.parent is not None:   # the parse root is no element
+        raw = _attr(m, "role") or ""
+        r = _first_valid_role(m) if raw else None
+        if m.tag in tags or r in roles:
+            return m, None
+        if r in _PRESENTATIONAL or (role == "treeitem" and r == "treeitem"):
+            m = m.parent
+            continue
+        if not raw and (m.tag in _WRAPPER_TAGS or "-" in m.tag):
+            m = m.parent
+            continue
+        return None, m
+    return None, None
+
+
+def orphaned_item(n, ids: dict, taken: dict | None) -> bool:
+    """`aria-v9`: True when `n` says role="listitem", "option" or "treeitem" and Chromium hands
+    it on without that role, because neither its own aria-owns owner nor the page around it is
+    the item's container (see `_ITEM_HOME`)."""
+    role = explicit_role(n)
+    if role not in _ITEM_HOME:
+        return False
+    owner = taken.get(id(n)) if taken else None
+    if owner is not None and resolved_role(owner, ids) in _ITEM_HOME[role][0]:
+        return False
+    return _item_block(n, role)[0] is None
+
+
+def _ax_role(v, ids: dict, taken: dict | None) -> str | None:
+    """`resolved_role`, except that with `taken` (`aria-v9`) an item Chromium reads as plain text
+    gets the role its tag gives it instead."""
+    if taken is not None and orphaned_item(v, ids, taken):
+        r = _implicit_resolved(v, ids)
+        return None if r in _PRESENTATIONAL else r
+    return resolved_role(v, ids)
+
+
+def _orphan_sentence(n, role: str, ids: dict, taken: dict | None) -> str:
+    """Why Chromium reads item `n` as plain text (`aria-v9`): its owner isn't the container, a
+    wrapper an aria-owns moved is what reaches the container, or a tag in the page sits between
+    the item and its container."""
+    homes, tags = _ITEM_HOME[role]
+    a = "an" if role[0] in "aeiou" else "a"
+    plain = f"so Chromium reads it as plain text, not {a} {role} (and the {homes[0]} doesn't count it)"
+    owner = taken.get(id(n)) if taken else None
+    v, via = _ax_parent(n, taken), None
+    while v is not None and resolved_role(v, ids) not in homes:
+        if taken and id(v) in taken and via is None:
+            via = v
+        v = _ax_parent(v, taken)
+    if v is not None and owner is not None:
+        return (f"role=\"{role}\" is taken into <{v.tag}{_ident(v)}> by the aria-owns of "
+                f"<{owner.tag}{_ident(owner)}>, which isn't the {_say(homes)} itself; Chromium counts an "
+                f"aria-owns owner only when it is, {plain}; list the item's id in the aria-owns of "
+                f"<{v.tag}{_ident(v)}> instead")
+    if v is not None and via is not None:
+        return (f"role=\"{role}\" reaches <{v.tag}{_ident(v)}> only through <{via.tag}{_ident(via)}>, which an "
+                f"aria-owns moved there; Chromium looks for the {_say(homes)} in the page as written or in "
+                f"the item's own aria-owns owner, {plain}; list the item's own id in that aria-owns, or "
+                f"write it inside the {homes[0]} in the page")
+    _home, block = _item_block(n, role)
+    if block is not None and any(m.tag in tags or _first_valid_role(m) in homes for m in _ancestors(block)):
+        return (f"role=\"{role}\" sits inside <{block.tag}{_ident(block)}>, and Chromium stops looking for "
+                f"the {_say(homes)} there (it looks only through a plain <div> or <span> and role=\"none\"), "
+                f"{plain}; make it a direct child, or wrap it only in a <div> or <span>")
+    return (f"role=\"{role}\" has no {_say(homes)} around it in the page and isn't taken in by one through "
+            f"its own aria-owns, {plain}")
 
 
 def _say(roles) -> str:
@@ -580,7 +692,8 @@ def children_problem(n, ids: dict, taken: dict | None = None) -> str | None:
         return None
     if taken is not None and id(n) in getattr(taken, "unsure", ()):
         return None
-    owned = _owned_roles(n, ids, required, taken)
+    demoted: list = []
+    owned = _owned_roles(n, ids, required, taken, demoted)
     wrong = [(v, r) for v, r in owned if r not in required and role not in T.REQUIRED_CONTEXT.get(r or "", ())]
     if wrong:
         what = []
@@ -593,6 +706,8 @@ def children_problem(n, ids: dict, taken: dict | None = None) -> str | None:
     if any(r in required for _v, r in owned):
         return None
     if (_attr(n, "aria-busy") or "").strip() == "true":
+        return None
+    if demoted:   # aria-v9: it holds items Chromium reads as plain text; each has its own message
         return None
     return (f"role=\"{role}\" holds no {_say(required)}, so a screen reader announces it empty "
             "(add them, or set aria-busy=\"true\" while a script fills it)")
@@ -611,7 +726,7 @@ def _missing_context(start, own_role, ctx: list, include: bool, ids: dict,
     allows_group = "group" in ctx
     v = start if include else _ax_parent(start, taken)
     while v is not None:
-        r = resolved_role(v, ids)
+        r = _ax_role(v, ids, taken)
         if r is None:
             v = _ax_parent(v, taken)
         elif r == "group" and allows_group:
@@ -638,8 +753,12 @@ def parent_problem(n, ids: dict, owners: dict, taken: dict | None = None) -> str
     if taken is not None and _in_doubt(n, taken):
         return None
     missing = _missing_context(n, role, list(ctx), False, ids, taken)
-    if missing is None or taken is not None:
-        return None if missing is None else _context_sentence(role, missing)
+    if missing is not None and taken is not None:
+        return _context_sentence(role, missing)
+    if taken is not None:   # aria-v9: in its container, but Chromium may still not count it
+        return _orphan_sentence(n, role, ids, taken) if orphaned_item(n, ids, taken) else None
+    if missing is None:
+        return None
     m = n
     while m is not None:  # an aria-owns pointing at it, or at anything around it, counts too
         i = _attr(m, "id")
@@ -1195,7 +1314,7 @@ def index(nodes) -> tuple[dict, dict]:
 
 
 def check_structure(n, ids: dict, owners: dict, taken: dict | None = None) -> list[str]:
-    """`aria-v2`: the roles around and inside one element; `aria-v3`: its numbers; `aria-v4` to `aria-v7`: a
+    """`aria-v2`, `aria-v8`, `aria-v9`: the roles around and inside one element; `aria-v3`: its numbers; `aria-v4` to `aria-v7`: a
     table's row and column numbers and spans (named on the row or cell that holds them)."""
     out = []
     where = f"<{n.tag}{_ident(n)}>"
@@ -1222,7 +1341,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html

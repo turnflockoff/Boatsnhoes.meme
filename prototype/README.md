@@ -1193,6 +1193,84 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### List items, options and tree items Chromium reads as plain text (0.5.307, `aria-v9`)
+
+Tested in software, and every item's role checked against Chromium's own accessibility tree;
+no screen reader. A limit 0.5.306 wrote down ("5 dropped items aren't understood"):
+
+- Chromium keeps `role="listitem"`, `"option"` or `"treeitem"` only when the item's own
+  `aria-owns` owner is its container (a list, listbox or tree, or a group), or the page as
+  written puts it inside one. Going up the page it looks only through `<div>`, `<span>`,
+  `<slot>` and custom elements with no `role`, and through `role="none"`/`"presentation"` (a
+  tree item also through other tree items); `<ul>`, `<ol>`, `<menu>` and `<select>` count as
+  containers. Anything else stops it, and the item is handed on as plain text with the role its
+  tag gives it (`ax_object.cc`: `IsOrphanedListItem`, `IsOrphanedOption`, `IsOrphanedTreeItem`).
+  The checker looked up the way axe-core does, which also looks through `<section>`, `<p>`, `<b>`
+  and `<label>`, and through a wrapper an `aria-owns` moved.
+
+On 0.5.306 (the real checker, a copy of the site, one edit to mine.html at a time) **4 of 6**
+broken pages passed `a11y_check`: a list item inside a `<section>` in its list, an option inside a
+`<label>` in its listbox, a tree item inside a `<b>` in its tree, and a list owning the wrapper
+around its item (the 0.5.306 "not understood" case). The other two failed only for another
+reason (a `<p>` straight in a `<ul>`; a wrapper with `aria-owns` inside a list).
+
+Now `app/aria_check.py`:
+
+- `orphaned_item` is the port of Chromium's three functions; `_ax_role` gives a dropped item the
+  role its tag gives it (a `<div>` none, a `<button>` button), and the role checks use it when
+  they have the owner map, so a list doesn't count a dropped item and isn't blamed for a dropped
+  option;
+- a dropped item that axe-core's rule already finds outside its container keeps that message;
+  otherwise `parent_problem` says why Chromium drops it: the tag in the way (`role="listitem" sits
+  inside <section id='s'>, and Chromium stops looking for the "list" or "group" there ...`), the
+  moved wrapper (`reaches <div id='a'> only through <div id='w'>, which an aria-owns moved there
+  ...`), or an owner that isn't the list (`is taken into <div id='a'> by the aria-owns of <div
+  id='w'>, which isn't the "list" or "group" itself ...`);
+- a list left empty only by dropped items isn't also told it's empty (one message, the item's);
+- tabs and menu items are left alone (Chromium keeps them); called without the owner map, the
+  checks give the old axe-core answer.
+
+All 6 broken pages now fail with this reason, and 3 right pages (an item in `role="none"`, in a
+custom element, and an item the list owns itself) pass before and after. The real site writes
+no list items, options or tree items by `role`, so `a11y_check` gives the same answer as before
+(12 pass, 17 notes).
+
+**Checked against Chromium:** `tests/item_context_chromium.json` records, for 423 small pages
+(23 by hand, 400 from a fixed seed: containers holding items one to three wrappers deep, the
+wrappers drawn from plain and custom elements, sectioning and phrasing tags, `<fieldset>`,
+`<li>`, other items and `<div>`s with `role="none"`, `"group"`, `"region"`, a made-up role,
+`aria-label` or `tabindex`; about a third also move an item or wrapper with `aria-owns`), Chromium
+159's role for each of 5,881 elements and each element's parent in its DOM.
+`tests/make_item_context_chromium.py` rebuilds it in about 3 seconds (twice gave the same file
+byte for byte); the tests only read it. The checker's parser builds every page the way Chromium
+does (the generator keeps an `<li>` out of another `<li>`, which the HTML parser would close),
+and the checker gives **all 2,837** items the role Chromium gives them (2,240 dropped, 91 moved by
+`aria-owns`); 0.5.306 said nothing about 177 of those 2,240. Re-read with this rule, the 0.5.306
+record (`tests/owned_roles_chromium.json`) agrees on every item too, the 5 "not understood"
+included: they all reach their list through a moved wrapper.
+
+**Proof:** `tests/test_aria_item_context.py`, 45 tests: the record matching the generator;
+the parser agreeing with Chromium's DOM; every item's role; every dropped item named; block and
+phrasing tags that stop Chromium, and what it looks through (plain, custom, `<slot>`,
+`role="none"`/`"presentation"`, even with `tabindex`); list tags; options and tree items (nested
+tree items); tabs and menu items untouched; an unknown role on a wrapper; owning the item vs
+owning its wrapper vs a wrapper inside the list owning it; an item moved out of its list; one
+message for an emptied list; a dropped item's tag role; the first real role word deciding a
+wrapper; the old answer without the owner map; `<li>` untouched; the real site; the `aria-owns`
+reason given on a real page instead of the tag the walk stopped at. `tests/test_aria_owned_roles.py`
+now expects no unexplained items and checks every recorded item's role (34 tests). Deliberate
+breaks of the fix: **16 of 16 caught** (the first round caught 13 of 16: the list still counting
+dropped items, a dropped item losing its tag's role, and reading a wrapper's whole `role` as one
+word slipped through, so 7 more recorded pages and 3 tests now cover them).
+
+**Limits:** what a screen reader actually says wasn't observed; Firefox and Safari weren't
+asked, and only Chromium 159 was recorded (the rule was read from Chromium's current source and
+matched 159 on every page). `<select>` isn't in the recording (its parser drops other tags). A
+wrapper with a role Chromium knows but this checker's tables don't (`role="generic"`) stops the
+walk in both, but is also named as unknown here. A list whose role has fallback words
+(`role="listitem button"`) is still read as one word by the older checks (and failed for the
+fallback, as before). Shadow DOM (`<slot>` in a real shadow root) isn't modelled.
+
 ### Role checks follow `aria-owns` the way Chromium does (0.5.306, `aria-v8`)
 
 Tested in software, and where each element ends up checked against Chromium's own
@@ -1262,7 +1340,7 @@ written parent of a contested element out of the doubt, and checking only the el
 for doubt slipped through, so a test now covers each).
 
 **Limits:** what a screen reader actually says wasn't observed; Firefox and Safari weren't
-asked. The 5 dropped items above aren't understood. A hidden container with no items is still
+asked. The 5 dropped items above aren't understood (0.5.307 found why: see `aria-v9` above). A hidden container with no items is still
 told it's empty (as before; axe-core skips hidden ones). Where a page breaks ARIA's one-owner
 or no-loop rule, nothing about the elements in doubt is checked except the rule break.
 `aria-owns` set by a script later isn't seen.

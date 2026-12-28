@@ -22,11 +22,11 @@ from app import a11y_check as ac, aria_check as ar
 RECORD = Path(__file__).with_name("owned_roles_chromium.json")
 MAKER = Path(__file__).with_name("make_owned_roles_chromium.py")
 ITEMS = ("listitem", "option", "treeitem", "tab", "menuitem")
-# Items in their container (in Chromium's tree too) that Chromium still hands on as "generic",
-# so a screen reader doesn't get them as items. Most reach the container through a wrapper
-# another aria-owns moved, but most items that do that keep their role, so the cause isn't
-# understood; listed by name rather than hidden.
-KNOWN_DEMOTED = {("p4", "x"), ("p21", "i8"), ("p256", "i2"), ("p260", "i5"), ("p345", "i5")}
+# Items in their container (in Chromium's tree too) that Chromium still hands on as "generic".
+# 0.5.306 listed 5 here as not understood; 0.5.307 (`aria-v9`) found why (Chromium looks for an
+# item's list in the page as written, or in the item's own aria-owns owner, never through a
+# moved wrapper), and the checker names all of them now.
+KNOWN_DEMOTED: set = set()
 
 
 def _nodes(html: str) -> list:
@@ -132,6 +132,37 @@ def test_every_item_chromium_drops_to_generic_is_named_unless_known(record):
                     quiet.add((case["id"], eid))
     assert quiet == KNOWN_DEMOTED
     assert dropped >= 250 and named == dropped - len(KNOWN_DEMOTED)
+
+
+def test_the_checker_gives_every_item_the_role_chromium_gives_it(record):
+    """`aria-v9`: an item Chromium reads as plain text is plain text to the checker too (the 5
+    that 0.5.306 couldn't explain included), and every item Chromium keeps, it keeps."""
+    items = demoted = 0
+    differ = []
+    for case, _n, ids, _o, taken in _tidy(record):
+        for eid, (crole, _up) in case["elements"].items():
+            n = ids[eid]
+            if ar.explicit_role(n) not in ("listitem", "option", "treeitem"):
+                continue
+            items += 1
+            mine = ar._ax_role(n, ids, taken) or "generic"
+            demoted += mine == "generic"
+            if mine != crole:
+                differ.append((case["id"], eid, mine, crole))
+    assert differ == []
+    assert items >= 700 and demoted >= 250
+
+
+def test_the_five_0_5_306_could_not_explain_are_named_for_why(record):
+    by = {c["id"]: c for c in record["cases"]}
+    nodes, ids, owners, taken, _p = _page(by["p4"]["html"])
+    why = ar.parent_problem(ids["x"], ids, owners, taken)
+    assert "reaches <div id='a'> only through <div id='w'>, which an aria-owns moved there" in why
+    assert "plain text, not a listitem" in why
+    for pid, eid in (("p21", "i8"), ("p256", "i2"), ("p260", "i5"), ("p345", "i5")):
+        nodes, ids, owners, taken, _p = _page(by[pid]["html"])
+        assert ar.orphaned_item(ids[eid], ids, taken), (pid, eid)
+        assert "Chromium reads it as plain text" in ar.parent_problem(ids[eid], ids, owners, taken)
 
 
 def test_pages_that_break_the_rules_are_left_out_on_purpose(record):
