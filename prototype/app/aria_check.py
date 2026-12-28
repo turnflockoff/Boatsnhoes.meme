@@ -1,4 +1,4 @@
-"""`aria-v1` to `aria-v16`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
+"""`aria-v1` to `aria-v17`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
 
     python -m app.aria_check page.html [more.html ...]
 
@@ -219,6 +219,14 @@ the list is `role="none"`/`"presentation"`. So `<ul role="menu"><li><a role="men
 or option in such an `<li>` still gets `aria-v9`'s "plain text" message (Chromium's item check
 stops at the `<li>`). A list that is still a list but whose role isn't written exactly `list`
 gets its own message (`dropped_items_problem`) in place of "announces it empty".
+
+`aria-v17` gives that message to one more kind of list: a `<ul>`, `<ol>` or `<menu>` with
+`role="none"` or `"presentation"` that focus (`tabindex`) or a global attribute (`aria-label`,
+`aria-describedby`, ...; `_UNDOES_NONE`) undoes. Chromium 159 reads such a list as a list again,
+but still drops its `<li>` (recorded in `tests/list_item_roles_chromium.json` and
+`tests/list_rule_chromium.json`: 18 such lists, every one `list` with its `<li>` ignored), so a
+screen reader announces a list with nothing in it. Until 0.5.315 nothing said so: the list was
+taken to be hidden, as its author meant. The message names what undoes the role.
 
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
@@ -708,25 +716,47 @@ def li_dropped(n) -> bool:
     return bool(raw) and raw not in _LIST_KEEPS
 
 
+def _undoers(n) -> list[str]:
+    """`aria-v17`: the attributes that undo `n`'s `role="none"`/`"presentation"` in Chromium (the
+    focus one first, then `_UNDOES_NONE` in page order)."""
+    out = []
+    if _focusable(n):
+        out.extend(a for a in ("tabindex", "contenteditable") if a in n.attrs)
+    out.extend(a for a in n.attrs if a in _UNDOES_NONE)
+    return out
+
+
 def dropped_items_problem(n, ids: dict | None = None, taken: dict | None = None) -> str | None:
     """`aria-v16`: why a `<ul>`, `<ol>` or `<menu>` that is still a list to Chromium has list
     items Chromium drops (`li_dropped`): its role attribute reads as `list` or `directory`, or as
     no role at all (`"LIST"`, `" list"`, `"list foo"`, `" "`, `"foo"`), but isn't written exactly
-    `list` or `directory`. A list with `role="none"`/`"presentation"` isn't one of these (its items
-    are meant to go). None when no `<li>` right inside it loses its role."""
+    `list` or `directory`. `aria-v17`: or it is `role="none"`/`"presentation"` and focus or a
+    global attribute undoes that, so Chromium reads it as a list again (`chromium_role`) and still
+    drops its items. A list whose `role="none"` holds has no message (its items are meant to go).
+    None when no `<li>` right inside it loses its role."""
     if n.tag not in _LIST_TAGS:
         return None
     raw = _attr(n, "role")
     if not raw or raw in _LIST_KEEPS:
         return None
     e = explicit_role(n)
-    if e is not None and _CHROMIUM_SAME.get(e, e) != "list":
+    undone = e in _PRESENTATIONAL
+    if undone:   # aria-v17: only when Chromium reads it as a list again
+        if not _conflict(n) or chromium_role(n, ids or {}, taken) != "list":
+            return None
+    elif e is not None and _CHROMIUM_SAME.get(e, e) != "list":
         return None
     lost = [c for c in _elements(n) if c.tag == "li" and not screen_hidden(c) and li_dropped(c)
             and _ax_role(c, ids or {}, taken) is None]
     if not lost:
         return None
     many = f"the {len(lost)} <li>" if len(lost) > 1 else "its <li>"
+    if undone:
+        by = " and ".join(_undoers(n)) or "focus"
+        return (f"role=\"{raw}\" is undone by {by}, so Chromium reads this <{n.tag}> as a list again "
+                f"but still drops the list-item role of {many}, and a screen reader announces a "
+                f"list with nothing in it; remove {by} so role=\"{raw}\" hides the list as meant, or "
+                f"drop role=\"{raw}\" to keep a real list")
     return (f"role=\"{raw}\" isn't written exactly \"list\", so Chromium drops the list-item role of "
             f"{many} in this <{n.tag}> and a screen reader announces a list with nothing in it; write "
             f"role=\"list\" exactly (lowercase, one word, no spaces) or drop the role attribute")
@@ -1697,7 +1727,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html

@@ -1193,6 +1193,58 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### A `role="none"` list that focus or a name undoes is reported empty (0.5.316, `aria-v17`)
+
+Tested in software, and every finding checked against Chromium's own accessibility tree (the
+two records earlier sessions made); no screen reader. Closes the limit 0.5.315 wrote down: "A
+list whose `role="none"` focus or a name undoes is a list to Chromium whose `<li>` are dropped,
+so a screen reader may announce it empty; neither this rule nor `aria-v16` says so".
+
+- **Found (0.5.315)**, with the real checker: `<ul role="none" tabindex="0"><li>a</li></ul>`,
+  `<menu role="none" tabindex="0">` and `<ol role="presentation" aria-label="n">` with `<li>`
+  inside got **no message about it** (the `aria-label` one got only "may not have aria-label"),
+  though Chromium 159 reads each as a list (the `tabindex` or name undoes `role="none"`) and
+  ignores every `<li>` in it (`aria-v16`), so a screen reader hears a list with nothing in it.
+- **Fixed** (`app/aria_check.py`, `aria-v17`, standard library only): `dropped_items_problem`
+  now also covers a `<ul>`, `<ol>` or `<menu>` whose `role="none"`/`"presentation"` focus or a
+  global attribute undoes (`_conflict`), when Chromium reads it as a list again
+  (`chromium_role`). New `_undoers` names what undoes it. The message: "role="none" is undone by
+  tabindex, so Chromium reads this <ul> as a list again but still drops the list-item role of the
+  2 <li>, and a screen reader announces a list with nothing in it; remove tabindex so role="none"
+  hides the list as meant, or drop role="none" to keep a real list". A list whose `role="none"`
+  holds still gets nothing (its items are meant to go), and neither does `role="region none"`
+  with focus (`aria-v10`: focus can't undo that `none`).
+
+**Checked against Chromium:** no new recording was needed. The two records
+(`tests/list_item_roles_chromium.json`, 0.5.314, and `tests/list_rule_chromium.json`, 0.5.315)
+hold **86** `<ul>`, `<ol>` and `<menu>` whose role is `none` or `presentation`. The test works
+out from **Chromium's recorded roles alone** which of them are lists with an `<li>` Chromium
+ignores: **18**, from both records. The checker now names exactly those 18 and none of the other
+68; 0.5.315's rule (kept in the test) named none of the 18.
+
+**Proof:** `tests/test_aria_undone_none_lists.py`, 29 tests: the record holds 86 such lists and
+18 empty ones; the message matches the answer key on all 86; 0.5.315's rule missed all 18 and
+raised no false alarm; Chromium reads all 18 as lists; seven pages (`tabindex` 0 and -1,
+`aria-label`, `aria-describedby`, `aria-labelledby`, `<ol>`, `<menu>`) get it, naming what
+undoes the role; several undoers named focus first; only `<li>` a screen reader hears are
+counted; ten pages get nothing (`role="none"` that holds, `tabindex="x"`, an `<li>` with its own
+role, hidden `<li>`, an empty list, a `<p>`, a `<div>`, `role="region none"`); it is said once and
+not with `aria-v16`'s or the "announces it empty" words; `aria-v16`'s message unchanged;
+`_undoers`; `--help` names `aria-v17`. One comment in `tests/test_aria_list_item_roles.py`
+corrected. Deliberate breaks of the fix: **9 of 9 caught** (the rule off, the Chromium-list
+check dropped, the undo check dropped, focus not named, global attributes not named, `title`
+counted as an undoer, the old wording used, hidden `<li>` counted, `--help` without `aria-v17`).
+
+**The real site** gives the same answer: 12 pass, 17 notes (it has no list with a role).
+
+**Not checked (honest limits):** no screen reader was run; Firefox and Safari weren't asked. The
+same list still gets the prohibited-attribute check's "role="none" may not have aria-label (screen readers ignore it
+there)" when a name undoes it, which Chromium contradicts (the name is what brings the list
+back); left for a later pass. Found, not fixed: `_focusable` reads a bare or empty
+`contenteditable` (which HTML treats as "true") as not focusable, because `_attr(...) or "x"`
+turns `""` into `"x"` before the comparison; it touches other rules and isn't recorded in
+Chromium yet. `aria-owns` and `<dt>`/`<dd>` are still out.
+
 ### The site checker's own list rule reads roles the way Chromium does (0.5.315, `list-v2`)
 
 Tested in software, and every finding checked against Chromium's own accessibility tree; no

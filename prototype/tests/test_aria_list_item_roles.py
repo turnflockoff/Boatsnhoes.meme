@@ -271,7 +271,7 @@ def test_a_role_chromium_reads_as_the_tag_s_list_gets_it_too(role):
 @pytest.mark.parametrize("html", [
     '<ul role="list"><li>a</li></ul>', '<ul role=""><li>a</li></ul>', '<ul><li>a</li></ul>',
     '<ol role="directory"><li>a</li></ol>',
-    '<ul role="none" tabindex="0"><li>a</li></ul>',   # meant to go: no list message
+    '<ul role="none" tabindex="0"><li>a</li></ul>',   # aria-v17's "is undone by" message instead
     '<ul role="presentation"><li>a</li></ul>',
     '<ul role="menu"><li>a</li></ul>',   # a menu: the empty message, not this one
     '<ul role="LIST"><li role="listitem">a</li></ul>',   # its own role keeps it
