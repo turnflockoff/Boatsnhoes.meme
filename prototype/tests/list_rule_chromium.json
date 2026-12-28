@@ -1,0 +1,7981 @@
+{
+"cases": [
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "listitem"
+}
+},
+"html": "<div role=\" list\" id=\"c1\"><li id=\"l1\">a</li></div>",
+"id": "p0"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "listitem"
+}
+},
+"html": "<div role=\"list \" id=\"c1\"><li id=\"l1\">a</li></div>",
+"id": "p1"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "listitem"
+}
+},
+"html": "<div role=\"list foo\" id=\"c1\"><li id=\"l1\">a</li></div>",
+"id": "p2"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "listitem"
+}
+},
+"html": "<div role=\"foo list\" id=\"c1\"><li id=\"l1\">a</li></div>",
+"id": "p3"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "listitem"
+}
+},
+"html": "<div role=\"directory\" id=\"c1\"><li id=\"l1\">a</li></div>",
+"id": "p4"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "listitem"
+}
+},
+"html": "<div role=\"DIRECTORY\" id=\"c1\"><li id=\"l1\">a</li></div>",
+"id": "p5"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "listitem"
+}
+},
+"html": "<ul id=\"c1\"><li role=\"foo\" id=\"l1\">a</li></ul>",
+"id": "p6"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "listitem"
+}
+},
+"html": "<ul id=\"c1\"><li role=\"listitem foo\" id=\"l1\">a</li></ul>",
+"id": "p7"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "listitem"
+}
+},
+"html": "<ul id=\"c1\"><li role=\"foo listitem\" id=\"l1\">a</li></ul>",
+"id": "p8"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "listitem"
+}
+},
+"html": "<ul id=\"c1\"><li role=\"none\" tabindex=\"0\" id=\"l1\">a</li></ul>",
+"id": "p9"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "listitem"
+}
+},
+"html": "<ul id=\"c1\"><li role=\"presentation\" aria-label=\"n\" id=\"l1\">a</li></ul>",
+"id": "p10"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1",
+"o1": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "listitem",
+"o1": "generic"
+}
+},
+"html": "<ul role=\"directory\" id=\"c1\"><li id=\"l1\">a</li><div id=\"o1\">x</div></ul>",
+"id": "p11"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"o1": "c1"
+},
+"roles": {
+"c1": "list",
+"o1": "paragraph"
+}
+},
+"html": "<ol role=\"none\" tabindex=\"0\" id=\"c1\"><p id=\"o1\">x</p></ol>",
+"id": "p12"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"o1": "c1"
+},
+"roles": {
+"c1": "list",
+"o1": "generic"
+}
+},
+"html": "<menu role=\"none\" aria-label=\"n\" id=\"c1\"><span id=\"o1\">x</span></menu>",
+"id": "p13"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1",
+"l2": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "group",
+"l2": "group"
+}
+},
+"html": "<ul id=\"c1\"><li role=\"group\" aria-label=\"1 of 2\" id=\"l1\">a</li><li role=\"group\" aria-label=\"2 of 2\" id=\"l2\">b</li></ul>",
+"id": "p14"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1"
+},
+"roles": {
+"c1": "generic",
+"l1": "listitem"
+}
+},
+"html": "<div id=\"c1\"><li id=\"l1\">a</li></div>",
+"id": "p15"
+},
+{
+"chromium": {
+"parents": {
+"l1": null
+},
+"roles": {
+"l1": "listitem"
+}
+},
+"html": "<li id=\"l1\">a</li>",
+"id": "p16"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1",
+"l2": "c1",
+"o1": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "listitem",
+"l2": "listitem",
+"o1": "none"
+}
+},
+"html": "<ul id=\"c1\"><li id=\"l1\">a</li><li role=\"listitem\" id=\"l2\">b</li><script id=\"o1\"></script></ul>",
+"id": "p17"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "none"
+}
+},
+"html": "<ul id=\"c1\"><li role=\"none\" id=\"l1\">a</li></ul>",
+"id": "p18"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "listitem"
+}
+},
+"html": "<ul id=\"c1\"><li role=\"LISTITEM\" id=\"l1\">a</li></ul>",
+"id": "p19"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "w1",
+"w1": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "listitem",
+"w1": "generic"
+}
+},
+"html": "<ul id=\"c1\"><div id=\"w1\"><li id=\"l1\">a</li></div></ul>",
+"id": "p20"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "listitem"
+}
+},
+"html": "<div role=\"list\" id=\"c1\"><li id=\"l1\">a</li></div>",
+"id": "p21"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "listitem"
+}
+},
+"html": "<div role=\"LIST\" id=\"c1\"><li id=\"l1\">a</li></div>",
+"id": "p22"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "listitem"
+}
+},
+"html": "<span role=\"list\" id=\"c1\"><li id=\"l1\">a</li></span>",
+"id": "p23"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1",
+"l2": "c1"
+},
+"roles": {
+"c1": "tablist",
+"l1": "tab",
+"l2": "tab"
+}
+},
+"html": "<ul role=\"tablist\" id=\"c1\"><li role=\"tab\" id=\"l1\">A</li><li role=\"tab\" id=\"l2\">B</li></ul>",
+"id": "p24"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1",
+"o1": "c1"
+},
+"roles": {
+"c1": "list",
+"l1": "none",
+"o1": "generic"
+}
+},
+"html": "<ul role=\"LIST\" id=\"c1\"><li id=\"l1\">a</li><div id=\"o1\">x</div></ul>",
+"id": "p25"
+},
+{
+"chromium": {
+"parents": {
+"c1": null,
+"l1": "c1",
+"o1": "c1"
+},
+"roles": {
+"c1": "none",
+"l1": "none",
+"o1": "generic"
+}
+},
+"html": "<ul role=\"none\" id=\"c1\"><li id=\"l1\">a</li><div id=\"o1\">x</div></ul>",
+"id": "p26"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l2": "c4",
+"l3": "c4",
+"lbl": null,
+"o1": "c4"
+},
+"roles": {
+"c4": "list",
+"l2": "none",
+"l3": "none",
+"lbl": "generic",
+"o1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c4\" role=\" \"><section id=\"o1\">x</section><li id=\"l2\" aria-label=\"n\">x</li><li id=\"l3\" role=\"none\">x</li></ul>",
+"id": "p27"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c6": null,
+"l1": "c2",
+"l3": "c6",
+"l4": "c6",
+"l5": "c6",
+"lbl": null
+},
+"roles": {
+"c2": "generic",
+"c6": "list",
+"l1": "list",
+"l3": "listitem",
+"l4": "listitem",
+"l5": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c2\" role=\" \"><li id=\"l1\" role=\"list\">x</li></div><article id=\"c6\" role=\"foo list\"><li id=\"l3\" aria-describedby=\"lbl\" role=\"option\">x</li><li id=\"l4\" tabindex=\"-1\" role=\"region\">x</li><li id=\"l5\" aria-describedby=\"lbl\">x</li></article>",
+"id": "p28"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c2": null,
+"c6": null,
+"l1": "c2",
+"l3": "c6",
+"l4": "c6",
+"l5": "c6",
+"l7": "c10",
+"l8": "c10",
+"l9": "c10",
+"lbl": null
+},
+"roles": {
+"c10": "list",
+"c2": "list",
+"c6": "list",
+"l1": "listitem",
+"l3": "button",
+"l4": "listitem",
+"l5": "listitem",
+"l7": "button",
+"l8": "listitem",
+"l9": "none",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c2\" role=\"list \"><li id=\"l1\">x</li></article><nav id=\"c6\" role=\"directory\"><li id=\"l3\" role=\"button\">x</li><li id=\"l4\">x</li><li id=\"l5\" tabindex=\"-1\" role=\"listitem\">x</li></nav><ol id=\"c10\" role=\"foo list\"><li id=\"l7\" role=\"button\">x</li><li id=\"l8\" title=\"t\" role=\"LISTITEM\">x</li><li id=\"l9\" tabindex=\"-1\">x</li></ol>",
+"id": "p29"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c5": null,
+"l1": "c2",
+"l3": "c5",
+"lbl": null,
+"o4": "c5"
+},
+"roles": {
+"c2": "navigation",
+"c5": "tablist",
+"l1": "listitem",
+"l3": "listitem",
+"lbl": "generic",
+"o4": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c2\" role=\"listitem\"><li id=\"l1\" tabindex=\"-1\" role=\"region\">x</li></nav><section id=\"c5\" role=\"tablist\"><li id=\"l3\" role=\"listitem\">x</li><section id=\"o4\">x</section></section>",
+"id": "p30"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "article",
+"l1": "tab",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c2\"><li id=\"l1\" role=\"tab\">x</li></article>",
+"id": "p31"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c6": null,
+"l3": "w2",
+"l5": "c6",
+"lbl": null,
+"o1": "c4",
+"w2": "c4"
+},
+"roles": {
+"c4": "list",
+"c6": "list",
+"l3": "listitem",
+"l5": "listitem",
+"lbl": "generic",
+"o1": "none",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c4\" role=\"List\" aria-label=\"n\"><template id=\"o1\"></template><div id=\"w2\"><li id=\"l3\" aria-label=\"n\" role=\"presentation\">x</li></div></span><article id=\"c6\" role=\" list\"><li id=\"l5\" tabindex=\"0\" role=\"option\">x</li></article>",
+"id": "p32"
+},
+{
+"chromium": {
+"parents": {
+"c12": null,
+"c2": null,
+"c6": null,
+"l11": "w10",
+"l5": "w4",
+"l8": "w7",
+"lbl": null,
+"o1": "c2",
+"o3": "c6",
+"o9": "c12",
+"w10": "c12",
+"w4": "c6",
+"w7": "c12"
+},
+"roles": {
+"c12": "list",
+"c2": "list",
+"c6": "list",
+"l11": "listitem",
+"l5": "listitem",
+"l8": "none",
+"lbl": "generic",
+"o1": "generic",
+"o3": "paragraph",
+"o9": "generic",
+"w10": "generic",
+"w4": "generic",
+"w7": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c2\" tabindex=\"0\"><div id=\"o1\">x</div></ul><div id=\"c6\" role=\"DIRECTORY\"><p id=\"o3\">x</p><div id=\"w4\"><li id=\"l5\" role=\"foo\">x</li></div></div><ol id=\"c12\" aria-label=\"n\"><div id=\"w7\"><li id=\"l8\" role=\"none listitem\">x</li></div><div id=\"o9\">x</div><div id=\"w10\"><li id=\"l11\">x</li></div></ol>",
+"id": "p33"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"lbl": null
+},
+"roles": {
+"c4": "tablist",
+"l1": "list",
+"l2": "none",
+"l3": "none",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c4\" role=\"tablist\"><li id=\"l1\" tabindex=\"0\" role=\"list\">x</li><li id=\"l2\" aria-label=\"n\" role=\"presentation\">x</li><li id=\"l3\" tabindex=\"-1\">x</li></menu>",
+"id": "p34"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"lbl": null,
+"o1": "c2"
+},
+"roles": {
+"c2": "generic",
+"lbl": "generic",
+"o1": "paragraph"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c2\" role=\" \"><p id=\"o1\">x</p></section>",
+"id": "p35"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c7": null,
+"l2": "c3",
+"l5": "c7",
+"l6": "c7",
+"lbl": null,
+"o1": "c3",
+"o4": "c7"
+},
+"roles": {
+"c3": "none",
+"c7": "list",
+"l2": "listitem",
+"l5": "generic",
+"l6": "listitem",
+"lbl": "generic",
+"o1": "generic",
+"o4": "none"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c3\" role=\"none list\"><div id=\"o1\">x</div><li id=\"l2\">x</li></nav><span id=\"c7\" role=\"DIRECTORY\"><template id=\"o4\"></template><li id=\"l5\" role=\"generic\">x</li><li id=\"l6\" title=\"t\">x</li></span>",
+"id": "p36"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "list",
+"l1": "none",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c2\" role=\"list \" tabindex=\"0\"><li id=\"l1\" role=\"none\">x</li></ul>",
+"id": "p37"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c3": null,
+"c7": null,
+"l1": "c3",
+"l10": "c11",
+"l2": "c3",
+"l4": "c7",
+"l5": "c7",
+"l8": "c11",
+"l9": "c11",
+"lbl": null,
+"o6": "c7"
+},
+"roles": {
+"c11": "list",
+"c3": "list",
+"c7": "list",
+"l1": "listitem",
+"l10": "listitem",
+"l2": "listitem",
+"l4": "listitem",
+"l5": "none",
+"l8": "none",
+"l9": "menuitem",
+"lbl": "generic",
+"o6": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c3\" role=\"directory\" aria-label=\"n\"><li id=\"l1\" aria-describedby=\"lbl\">x</li><li id=\"l2\" aria-label=\"n\">x</li></nav><ul id=\"c7\" role=\"DIRECTORY\"><li id=\"l4\" role=\"listitem\">x</li><li id=\"l5\" tabindex=\"-1\">x</li><section id=\"o6\">x</section></ul><nav id=\"c11\" role=\"List\"><li id=\"l8\" title=\"t\" role=\"none listitem\">x</li><li id=\"l9\" aria-label=\"n\" role=\"menuitem\">x</li><li id=\"l10\" tabindex=\"-1\" role=\"listitem\">x</li></nav>",
+"id": "p38"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c8": null,
+"l1": "c4",
+"l2": "c4",
+"l5": "c8",
+"l7": "w6",
+"lbl": null,
+"o3": "c4",
+"w6": "c8"
+},
+"roles": {
+"c4": "tablist",
+"c8": "menu",
+"l1": "tab",
+"l2": "menuitem",
+"l5": "listitem",
+"l7": "listitem",
+"lbl": "generic",
+"o3": "link",
+"w6": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c4\" role=\"tablist\"><li id=\"l1\" role=\"tab\">x</li><li id=\"l2\" role=\"menuitem\">x</li><a id=\"o3\" href=\"#a\">x</a></section><div id=\"c8\" role=\"menu\"><li id=\"l5\" aria-describedby=\"lbl\">x</li><div id=\"w6\"><li id=\"l7\" aria-label=\"n\" role=\"\">x</li></div></div>",
+"id": "p39"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c5": null,
+"l1": "c3",
+"l2": "c3",
+"l4": "c5",
+"lbl": null
+},
+"roles": {
+"c3": "generic",
+"c5": "menu",
+"l1": "button",
+"l2": "button",
+"l4": "none",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c3\"><li id=\"l1\" role=\"button\">x</li><li id=\"l2\" tabindex=\"0\" role=\"button\">x</li></section><ol id=\"c5\" role=\"menu\"><li id=\"l4\" role=\"foo\">x</li></ol>",
+"id": "p40"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c4": null,
+"c8": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"l5": "c8",
+"l6": "c8",
+"l7": "c8",
+"l9": "c10",
+"lbl": null
+},
+"roles": {
+"c10": "list",
+"c4": "none",
+"c8": "list",
+"l1": "listitem",
+"l2": "listitem",
+"l3": "listitem",
+"l5": "listitem",
+"l6": "group",
+"l7": "listitem",
+"l9": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c4\" role=\"none list\"><li id=\"l1\" role=\"foo\">x</li><li id=\"l2\" role=\"listitem\">x</li><li id=\"l3\" tabindex=\"0\" role=\"presentation\">x</li></article><ul id=\"c8\"><li id=\"l5\" role=\"region\">x</li><li id=\"l6\" role=\"group\">x</li><li id=\"l7\" tabindex=\"0\" role=\"\">x</li></ul><ul id=\"c10\" role=\"list\" tabindex=\"0\"><li id=\"l9\" aria-label=\"n\">x</li></ul>",
+"id": "p41"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c5": null,
+"l1": "c3",
+"l2": "c3",
+"l4": "c5",
+"lbl": null
+},
+"roles": {
+"c3": "none",
+"c5": "generic",
+"l1": "listitem",
+"l2": "listitem",
+"l4": "list",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c3\" role=\"none\"><li id=\"l1\" role=\"listitem\">x</li><li id=\"l2\" aria-label=\"n\" role=\"foo listitem\">x</li></ul><div id=\"c5\" role=\"listitem\" tabindex=\"0\"><li id=\"l4\" role=\"list\">x</li></div>",
+"id": "p42"
+},
+{
+"chromium": {
+"parents": {
+"c5": null,
+"l3": "w2",
+"lbl": null,
+"o1": "c5",
+"o4": "c5",
+"w2": "c5"
+},
+"roles": {
+"c5": "list",
+"l3": "listitem",
+"lbl": "generic",
+"o1": "generic",
+"o4": "none",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c5\" role=\"directory\"><span id=\"o1\">x</span><div id=\"w2\"><li id=\"l3\">x</li></div><script id=\"o4\"></script></section>",
+"id": "p43"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c6": null,
+"l2": "w1",
+"l3": "c4",
+"l5": "c6",
+"lbl": null,
+"w1": "c4"
+},
+"roles": {
+"c4": "tablist",
+"c6": "navigation",
+"l2": "listitem",
+"l3": "listitem",
+"l5": "listitem",
+"lbl": "generic",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c4\" role=\"tablist\"><div id=\"w1\"><li id=\"l2\" title=\"t\">x</li></div><li id=\"l3\" aria-describedby=\"lbl\" role=\"option\">x</li></div><nav id=\"c6\" role=\" \"><li id=\"l5\" title=\"t\" role=\"\">x</li></nav>",
+"id": "p44"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c3": null,
+"c7": null,
+"l10": "c11",
+"l2": "w1",
+"l5": "w4",
+"l9": "w8",
+"lbl": null,
+"o6": "c7",
+"w1": "c3",
+"w4": "c7",
+"w8": "c11"
+},
+"roles": {
+"c11": "list",
+"c3": "tablist",
+"c7": "generic",
+"l10": "listitem",
+"l2": "none",
+"l5": "listitem",
+"l9": "listitem",
+"lbl": "generic",
+"o6": "generic",
+"w1": "generic",
+"w4": "generic",
+"w8": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c3\" role=\"tablist\"><div id=\"w1\"><li id=\"l2\" role=\"none\">x</li></div></div><span id=\"c7\" role=\"none list\" tabindex=\"0\"><div id=\"w4\"><li id=\"l5\" role=\"region\">x</li></div><section id=\"o6\">x</section></span><ol id=\"c11\" role=\"LIST\"><div id=\"w8\"><li id=\"l9\">x</li></div><li id=\"l10\" tabindex=\"-1\" role=\"foo listitem\">x</li></ol>",
+"id": "p45"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c6": null,
+"l1": "c4",
+"l3": "w2",
+"l5": "c6",
+"lbl": null,
+"w2": "c4"
+},
+"roles": {
+"c4": "list",
+"c6": "list",
+"l1": "listitem",
+"l3": "group",
+"l5": "listitem",
+"lbl": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c4\" role=\"list foo\" title=\"t\"><li id=\"l1\" tabindex=\"-1\" role=\"listitem\">x</li><div id=\"w2\"><li id=\"l3\" role=\"group\">x</li></div></ol><ul id=\"c6\" role=\"list\" aria-label=\"n\"><li id=\"l5\" role=\"listitem\">x</li></ul>",
+"id": "p46"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"lbl": null,
+"o1": "c2"
+},
+"roles": {
+"c2": "article",
+"lbl": "generic",
+"o1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c2\" role=\"presentation\" tabindex=\"0\"><span id=\"o1\">x</span></article>",
+"id": "p47"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c8": null,
+"l1": "c4",
+"l3": "w2",
+"l6": "c8",
+"l7": "c8",
+"lbl": null,
+"o5": "c8",
+"w2": "c4"
+},
+"roles": {
+"c4": "list",
+"c8": "tablist",
+"l1": "listitem",
+"l3": "listitem",
+"l6": "list",
+"l7": "listitem",
+"lbl": "generic",
+"o5": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c4\" role=\"LIST\" tabindex=\"0\"><li id=\"l1\" title=\"t\">x</li><div id=\"w2\"><li id=\"l3\" aria-describedby=\"lbl\" role=\"listitem\">x</li></div></nav><div id=\"c8\" role=\"tablist\"><div id=\"o5\">x</div><li id=\"l6\" role=\"list\">x</li><li id=\"l7\" tabindex=\"0\" role=\"listitem\">x</li></div>",
+"id": "p48"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"lbl": null
+},
+"roles": {
+"c4": "navigation",
+"l1": "listitem",
+"l2": "region",
+"l3": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c4\" role=\"listitem\"><li id=\"l1\" tabindex=\"-1\" role=\"foo listitem\">x</li><li id=\"l2\" aria-label=\"n\" role=\"region\">x</li><li id=\"l3\">x</li></nav>",
+"id": "p49"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c4": null,
+"c8": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"l5": "c8",
+"l6": "c8",
+"l7": "c8",
+"l9": "c10",
+"lbl": null
+},
+"roles": {
+"c10": "list",
+"c4": "list",
+"c8": "list",
+"l1": "none",
+"l2": "none",
+"l3": "none",
+"l5": "listitem",
+"l6": "listitem",
+"l7": "tab",
+"l9": "menuitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c4\" role=\"List\"><li id=\"l1\" aria-describedby=\"lbl\">x</li><li id=\"l2\" aria-describedby=\"lbl\" role=\"region\">x</li><li id=\"l3\">x</li></ol><div id=\"c8\" role=\" list\"><li id=\"l5\" tabindex=\"-1\" role=\"LISTITEM\">x</li><li id=\"l6\" role=\"listitem\">x</li><li id=\"l7\" aria-describedby=\"lbl\" role=\"tab\">x</li></div><ul id=\"c10\" role=\"foo\"><li id=\"l9\" tabindex=\"0\" role=\"menuitem\">x</li></ul>",
+"id": "p50"
+},
+{
+"chromium": {
+"parents": {
+"c13": null,
+"c4": null,
+"c9": null,
+"l1": "c4",
+"l10": "c13",
+"l12": "w11",
+"l2": "c4",
+"l3": "c4",
+"l5": "c9",
+"l6": "c9",
+"l8": "w7",
+"lbl": null,
+"w11": "c13",
+"w7": "c9"
+},
+"roles": {
+"c13": "generic",
+"c4": "none",
+"c9": "generic",
+"l1": "listitem",
+"l10": "listitem",
+"l12": "tab",
+"l2": "tab",
+"l3": "tab",
+"l5": "listitem",
+"l6": "listitem",
+"l8": "listitem",
+"lbl": "generic",
+"w11": "generic",
+"w7": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c4\" role=\"presentation\"><li id=\"l1\" tabindex=\"0\" role=\"presentation\">x</li><li id=\"l2\" role=\"tab\">x</li><li id=\"l3\" tabindex=\"0\" role=\"tab\">x</li></article><section id=\"c9\"><li id=\"l5\">x</li><li id=\"l6\" role=\"\">x</li><div id=\"w7\"><li id=\"l8\">x</li></div></section><div id=\"c13\" role=\" \"><li id=\"l10\">x</li><div id=\"w11\"><li id=\"l12\" role=\"tab\">x</li></div></div>",
+"id": "p51"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l1": "c3",
+"l2": "c3",
+"lbl": null
+},
+"roles": {
+"c3": "list",
+"l1": "none",
+"l2": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c3\" role=\"directory\"><li id=\"l1\" title=\"t\" role=\"none listitem\">x</li><li id=\"l2\" role=\"generic\">x</li></span>",
+"id": "p52"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c7": null,
+"l1": "c2",
+"l4": "w3",
+"l6": "w5",
+"lbl": null,
+"w3": "c7",
+"w5": "c7"
+},
+"roles": {
+"c2": "list",
+"c7": "list",
+"l1": "listitem",
+"l4": "listitem",
+"l6": "listitem",
+"lbl": "generic",
+"w3": "generic",
+"w5": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c2\" aria-label=\"n\"><li id=\"l1\" title=\"t\">x</li></ol><ol id=\"c7\" role=\" \" aria-label=\"n\"><div id=\"w3\"><li id=\"l4\">x</li></div><div id=\"w5\"><li id=\"l6\" role=\"option\">x</li></div></ol>",
+"id": "p53"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c8": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"l5": "c8",
+"l6": "c8",
+"lbl": null,
+"o7": "c8"
+},
+"roles": {
+"c4": "list",
+"c8": "none",
+"l1": "list",
+"l2": "none",
+"l3": "tab",
+"l5": "listitem",
+"l6": "tab",
+"lbl": "generic",
+"o7": "link"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c4\" role=\"listitem\" tabindex=\"0\"><li id=\"l1\" aria-describedby=\"lbl\" role=\"list\">x</li><li id=\"l2\" aria-label=\"n\">x</li><li id=\"l3\" aria-describedby=\"lbl\" role=\"tab\">x</li></menu><ol id=\"c8\" role=\"presentation\"><li id=\"l5\" role=\"listitem\">x</li><li id=\"l6\" aria-describedby=\"lbl\" role=\"tab\">x</li><a id=\"o7\" href=\"#a\">x</a></ol>",
+"id": "p54"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c4": null,
+"c8": null,
+"l1": "c2",
+"l3": "c4",
+"l5": "c8",
+"l6": "c8",
+"lbl": null,
+"o7": "c8"
+},
+"roles": {
+"c2": "list",
+"c4": "list",
+"c8": "none",
+"l1": "listitem",
+"l3": "none",
+"l5": "listitem",
+"l6": "none",
+"lbl": "generic",
+"o7": "none"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c2\" role=\"DIRECTORY\" tabindex=\"0\"><li id=\"l1\" aria-label=\"n\">x</li></span><ol id=\"c4\" role=\"list \" aria-label=\"n\"><li id=\"l3\" tabindex=\"0\">x</li></ol><span id=\"c8\" role=\"none\"><li id=\"l5\" role=\"LISTITEM\">x</li><li id=\"l6\" title=\"t\" role=\"none\">x</li><template id=\"o7\"></template></span>",
+"id": "p55"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c4": null,
+"c8": null,
+"l1": "c2",
+"l3": "c4",
+"l5": "c8",
+"l6": "c8",
+"l7": "c8",
+"lbl": null
+},
+"roles": {
+"c2": "menu",
+"c4": "list",
+"c8": "generic",
+"l1": "button",
+"l3": "tab",
+"l5": "listitem",
+"l6": "listitem",
+"l7": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c2\" role=\"menu\"><li id=\"l1\" role=\"button\">x</li></nav><ol id=\"c4\" role=\"list \" tabindex=\"0\"><li id=\"l3\" role=\"tab\">x</li></ol><div id=\"c8\" role=\"listitem\" title=\"t\"><li id=\"l5\" aria-label=\"n\">x</li><li id=\"l6\" title=\"t\" role=\"listitem foo\">x</li><li id=\"l7\" role=\"region\">x</li></div>",
+"id": "p56"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c5": null,
+"l1": "c2",
+"l4": "w3",
+"lbl": null,
+"w3": "c5"
+},
+"roles": {
+"c2": "generic",
+"c5": "none",
+"l1": "none",
+"l4": "button",
+"lbl": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c2\" role=\"generic\"><li id=\"l1\">x</li></ul><nav id=\"c5\" role=\"presentation\"><div id=\"w3\"><li id=\"l4\" aria-label=\"n\" role=\"button\">x</li></div></nav>",
+"id": "p57"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c4": null,
+"c6": null,
+"l1": "c4",
+"l10": "w9",
+"l2": "c4",
+"l3": "c4",
+"l5": "c6",
+"l7": "c11",
+"l8": "c11",
+"lbl": null,
+"w9": "c11"
+},
+"roles": {
+"c11": "list",
+"c4": "list",
+"c6": "list",
+"l1": "group",
+"l10": "listitem",
+"l2": "tab",
+"l3": "listitem",
+"l5": "group",
+"l7": "listitem",
+"l8": "listitem",
+"lbl": "generic",
+"w9": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c4\" role=\"list foo\"><li id=\"l1\" title=\"t\" role=\"group\">x</li><li id=\"l2\" role=\"tab\">x</li><li id=\"l3\" tabindex=\"-1\" role=\"none\">x</li></span><article id=\"c6\" role=\"list\"><li id=\"l5\" tabindex=\"-1\" role=\"group\">x</li></article><section id=\"c11\" role=\"list\"><li id=\"l7\">x</li><li id=\"l8\" tabindex=\"0\">x</li><div id=\"w9\"><li id=\"l10\">x</li></div></section>",
+"id": "p58"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c5": null,
+"c9": null,
+"l1": "c3",
+"l2": "c3",
+"l6": "c9",
+"l7": "c9",
+"l8": "c9",
+"lbl": null,
+"o4": "c5"
+},
+"roles": {
+"c3": "list",
+"c5": "menu",
+"c9": "list",
+"l1": "listitem",
+"l2": "group",
+"l6": "listitem",
+"l7": "listitem",
+"l8": "listitem",
+"lbl": "generic",
+"o4": "link"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c3\" role=\" list\" aria-label=\"n\"><li id=\"l1\" tabindex=\"-1\">x</li><li id=\"l2\" role=\"group\">x</li></span><ul id=\"c5\" role=\"menu\"><a id=\"o4\" href=\"#a\">x</a></ul><ol id=\"c9\" role=\"list\"><li id=\"l6\" tabindex=\"-1\" role=\"none listitem\">x</li><li id=\"l7\">x</li><li id=\"l8\" aria-describedby=\"lbl\" role=\"listitem foo\">x</li></ol>",
+"id": "p59"
+},
+{
+"chromium": {
+"parents": {
+"c5": null,
+"l2": "w1",
+"l4": "w3",
+"lbl": null,
+"w1": "c5",
+"w3": "c5"
+},
+"roles": {
+"c5": "tablist",
+"l2": "listitem",
+"l4": "menuitem",
+"lbl": "generic",
+"w1": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c5\" role=\"tablist\"><div id=\"w1\"><li id=\"l2\" title=\"t\">x</li></div><div id=\"w3\"><li id=\"l4\" role=\"menuitem\">x</li></div></article>",
+"id": "p60"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c6": null,
+"c9": null,
+"l1": "c2",
+"l3": "c6",
+"l5": "c6",
+"l7": "c9",
+"l8": "c9",
+"lbl": null,
+"o4": "c6"
+},
+"roles": {
+"c2": "list",
+"c6": "none",
+"c9": "generic",
+"l1": "listitem",
+"l3": "button",
+"l5": "listitem",
+"l7": "listitem",
+"l8": "listitem",
+"lbl": "generic",
+"o4": "none"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c2\" role=\"list\" tabindex=\"0\"><li id=\"l1\" title=\"t\">x</li></menu><article id=\"c6\" role=\"none list\" title=\"t\"><li id=\"l3\" aria-label=\"n\" role=\"button\">x</li><template id=\"o4\"></template><li id=\"l5\" role=\"region\">x</li></article><span id=\"c9\"><li id=\"l7\">x</li><li id=\"l8\" role=\"option\">x</li></span>",
+"id": "p61"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "list",
+"l1": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c2\" role=\" list\" title=\"t\"><li id=\"l1\">x</li></article>",
+"id": "p62"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c6": null,
+"l1": "c3",
+"l2": "c3",
+"l4": "c6",
+"l5": "c6",
+"lbl": null
+},
+"roles": {
+"c3": "list",
+"c6": "menu",
+"l1": "listitem",
+"l2": "button",
+"l4": "group",
+"l5": "tab",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c3\" role=\"list\"><li id=\"l1\" title=\"t\" role=\"listitem foo\">x</li><li id=\"l2\" aria-label=\"n\" role=\"button\">x</li></ol><ul id=\"c6\" role=\"menu\"><li id=\"l4\" tabindex=\"0\" role=\"group\">x</li><li id=\"l5\" title=\"t\" role=\"tab\">x</li></ul>",
+"id": "p63"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c4": null,
+"c6": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"l5": "c6",
+"l7": "c10",
+"l8": "c10",
+"lbl": null,
+"o9": "c10"
+},
+"roles": {
+"c10": "list",
+"c4": "generic",
+"c6": "article",
+"l1": "group",
+"l2": "listitem",
+"l3": "none",
+"l5": "listitem",
+"l7": "generic",
+"l8": "listitem",
+"lbl": "generic",
+"o9": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c4\"><li id=\"l1\" role=\"group\">x</li><li id=\"l2\">x</li><li id=\"l3\" role=\"presentation\">x</li></section><article id=\"c6\" role=\" \"><li id=\"l5\">x</li></article><ol id=\"c10\" role=\"list \"><li id=\"l7\" role=\"generic\">x</li><li id=\"l8\" role=\"foo listitem\">x</li><span id=\"o9\">x</span></ol>",
+"id": "p64"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c4": null,
+"c7": null,
+"l1": "c4",
+"l6": "c7",
+"l8": "c10",
+"l9": "c10",
+"lbl": null,
+"o2": "c4",
+"o3": "c4",
+"o5": "c7"
+},
+"roles": {
+"c10": "list",
+"c4": "list",
+"c7": "none",
+"l1": "list",
+"l6": "listitem",
+"l8": "listitem",
+"l9": "listitem",
+"lbl": "generic",
+"o2": "button",
+"o3": "link",
+"o5": "none"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c4\" role=\"directory\" tabindex=\"0\"><li id=\"l1\" role=\"list\">x</li><button id=\"o2\">x</button><a id=\"o3\" href=\"#a\">x</a></span><section id=\"c7\" role=\"none list\"><script id=\"o5\"></script><li id=\"l6\">x</li></section><div id=\"c10\" role=\"list\"><li id=\"l8\" tabindex=\"-1\" role=\"region\">x</li><li id=\"l9\" aria-label=\"n\" role=\"presentation\">x</li></div>",
+"id": "p65"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c3": null,
+"c7": null,
+"l1": "c3",
+"l2": "c3",
+"l5": "w4",
+"l6": "c7",
+"l8": "c11",
+"l9": "c11",
+"lbl": null,
+"o10": "c11",
+"w4": "c7"
+},
+"roles": {
+"c11": "navigation",
+"c3": "list",
+"c7": "list",
+"l1": "listitem",
+"l2": "listitem",
+"l5": "listitem",
+"l6": "none",
+"l8": "list",
+"l9": "listitem",
+"lbl": "generic",
+"o10": "generic",
+"w4": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c3\"><li id=\"l1\">x</li><li id=\"l2\" tabindex=\"-1\">x</li></ol><ul id=\"c7\" role=\" list\"><div id=\"w4\"><li id=\"l5\">x</li></div><li id=\"l6\" tabindex=\"-1\" role=\"option\">x</li></ul><nav id=\"c11\" tabindex=\"0\"><li id=\"l8\" tabindex=\"-1\" role=\"list\">x</li><li id=\"l9\" tabindex=\"-1\" role=\"listitem\">x</li><section id=\"o10\">x</section></nav>",
+"id": "p66"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c4": null,
+"c6": null,
+"l1": "c4",
+"l3": "w2",
+"l5": "c6",
+"l8": "w7",
+"l9": "c11",
+"lbl": null,
+"o10": "c11",
+"w2": "c4",
+"w7": "c11"
+},
+"roles": {
+"c11": "list",
+"c4": "region",
+"c6": "list",
+"l1": "none",
+"l3": "listitem",
+"l5": "listitem",
+"l8": "listitem",
+"l9": "tab",
+"lbl": "generic",
+"o10": "none",
+"w2": "generic",
+"w7": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c4\" role=\"region\" aria-label=\"n\"><li id=\"l1\">x</li><div id=\"w2\"><li id=\"l3\" aria-label=\"n\" role=\"none listitem\">x</li></div></ol><div id=\"c6\" role=\"list \"><li id=\"l5\" tabindex=\"-1\">x</li></div><menu id=\"c11\" role=\"foo\"><div id=\"w7\"><li id=\"l8\">x</li></div><li id=\"l9\" role=\"tab\">x</li><template id=\"o10\"></template></menu>",
+"id": "p67"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c5": null,
+"l2": "w1",
+"l4": "c5",
+"lbl": null,
+"w1": "c3"
+},
+"roles": {
+"c3": "tablist",
+"c5": "generic",
+"l2": "listitem",
+"l4": "none",
+"lbl": "generic",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c3\" role=\"tablist\" aria-label=\"n\"><div id=\"w1\"><li id=\"l2\" aria-describedby=\"lbl\">x</li></div></span><ul id=\"c5\" role=\"generic\"><li id=\"l4\">x</li></ul>",
+"id": "p68"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c6": null,
+"l2": "w1",
+"l4": "c6",
+"l5": "c6",
+"lbl": null,
+"w1": "c3"
+},
+"roles": {
+"c3": "none",
+"c6": "list",
+"l2": "listitem",
+"l4": "listitem",
+"l5": "listitem",
+"lbl": "generic",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c3\" role=\"none list\" title=\"t\"><div id=\"w1\"><li id=\"l2\" tabindex=\"0\" role=\"\">x</li></div></ol><ul id=\"c6\" role=\"list\" aria-label=\"n\"><li id=\"l4\" role=\"foo listitem\">x</li><li id=\"l5\" aria-describedby=\"lbl\" role=\"\">x</li></ul>",
+"id": "p69"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c6": null,
+"c9": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"l5": "c6",
+"l7": "c9",
+"l8": "c9",
+"lbl": null
+},
+"roles": {
+"c4": "list",
+"c6": "none",
+"c9": "generic",
+"l1": "none",
+"l2": "none",
+"l3": "group",
+"l5": "listitem",
+"l7": "listitem",
+"l8": "none",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c4\" role=\"foo list\"><li id=\"l1\">x</li><li id=\"l2\" tabindex=\"-1\" role=\"region\">x</li><li id=\"l3\" title=\"t\" role=\"group\">x</li></ul><nav id=\"c6\" role=\"none list\" title=\"t\"><li id=\"l5\" aria-label=\"n\">x</li></nav><span id=\"c9\" role=\"listitem\"><li id=\"l7\" role=\"listitem\">x</li><li id=\"l8\" role=\"none listitem\">x</li></span>",
+"id": "p70"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c5": null,
+"c7": null,
+"l2": "w1",
+"l3": "c5",
+"l4": "c5",
+"l6": "c7",
+"lbl": null,
+"o8": "c10",
+"o9": "c10",
+"w1": "c5"
+},
+"roles": {
+"c10": "list",
+"c5": "list",
+"c7": "none",
+"l2": "listitem",
+"l3": "listitem",
+"l4": "listitem",
+"l6": "group",
+"lbl": "generic",
+"o8": "paragraph",
+"o9": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c5\" role=\"directory\"><div id=\"w1\"><li id=\"l2\">x</li></div><li id=\"l3\">x</li><li id=\"l4\" aria-describedby=\"lbl\" role=\"foo listitem\">x</li></ol><ol id=\"c7\" role=\"presentation\"><li id=\"l6\" role=\"group\">x</li></ol><nav id=\"c10\" role=\" list\" aria-label=\"n\"><p id=\"o8\">x</p><template id=\"o9\"></template></nav>",
+"id": "p71"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c3": null,
+"c7": null,
+"l2": "w1",
+"l4": "c7",
+"l6": "c7",
+"l8": "c10",
+"lbl": null,
+"o5": "c7",
+"o9": "c10",
+"w1": "c3"
+},
+"roles": {
+"c10": "list",
+"c3": "list",
+"c7": "list",
+"l2": "listitem",
+"l4": "listitem",
+"l6": "listitem",
+"l8": "list",
+"lbl": "generic",
+"o5": "generic",
+"o9": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c3\" role=\"DIRECTORY\"><div id=\"w1\"><li id=\"l2\" tabindex=\"0\">x</li></div></ul><div id=\"c7\" role=\"List\"><li id=\"l4\" aria-label=\"n\" role=\"none listitem\">x</li><section id=\"o5\">x</section><li id=\"l6\" role=\"foo\">x</li></div><div id=\"c10\" role=\"list\"><li id=\"l8\" role=\"list\">x</li><template id=\"o9\"></template></div>",
+"id": "p72"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c6": null,
+"c9": null,
+"l1": "c2",
+"l3": "c6",
+"l5": "w4",
+"l8": "c9",
+"lbl": null,
+"o7": "c9",
+"w4": "c6"
+},
+"roles": {
+"c2": "group",
+"c6": "list",
+"c9": "none",
+"l1": "listitem",
+"l3": "listitem",
+"l5": "listitem",
+"l8": "button",
+"lbl": "generic",
+"o7": "none",
+"w4": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c2\" role=\"group\"><li id=\"l1\" aria-label=\"n\">x</li></section><section id=\"c6\" role=\"DIRECTORY\"><li id=\"l3\" role=\"\">x</li><div id=\"w4\"><li id=\"l5\" title=\"t\">x</li></div></section><ol id=\"c9\" role=\"none\"><template id=\"o7\"></template><li id=\"l8\" role=\"button\">x</li></ol>",
+"id": "p73"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c7": null,
+"l1": "c4",
+"l3": "w2",
+"l5": "c7",
+"l6": "c7",
+"lbl": null,
+"w2": "c4"
+},
+"roles": {
+"c4": "list",
+"c7": "list",
+"l1": "listitem",
+"l3": "none",
+"l5": "group",
+"l6": "generic",
+"lbl": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c4\" aria-label=\"n\"><li id=\"l1\" title=\"t\" role=\"listitem\">x</li><div id=\"w2\"><li id=\"l3\" role=\"none\">x</li></div></menu><ol id=\"c7\" role=\"list\"><li id=\"l5\" role=\"group\">x</li><li id=\"l6\" role=\"generic\">x</li></ol>",
+"id": "p74"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c7": null,
+"l1": "c4",
+"l5": "c7",
+"lbl": null,
+"o2": "c4",
+"o3": "c4",
+"o6": "c7"
+},
+"roles": {
+"c4": "article",
+"c7": "generic",
+"l1": "listitem",
+"l5": "menuitem",
+"lbl": "generic",
+"o2": "paragraph",
+"o3": "paragraph",
+"o6": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c4\" role=\"\"><li id=\"l1\" aria-label=\"n\" role=\"listitem foo\">x</li><p id=\"o2\">x</p><p id=\"o3\">x</p></article><span id=\"c7\" tabindex=\"0\"><li id=\"l5\" role=\"menuitem\">x</li><section id=\"o6\">x</section></span>",
+"id": "p75"
+},
+{
+"chromium": {
+"parents": {
+"c5": null,
+"c7": null,
+"c9": null,
+"l1": "c5",
+"l3": "w2",
+"l4": "c5",
+"l6": "c7",
+"l8": "c9",
+"lbl": null,
+"w2": "c5"
+},
+"roles": {
+"c5": "group",
+"c7": "list",
+"c9": "list",
+"l1": "menuitem",
+"l3": "listitem",
+"l4": "none",
+"l6": "none",
+"l8": "listitem",
+"lbl": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c5\" role=\"group\"><li id=\"l1\" title=\"t\" role=\"menuitem\">x</li><div id=\"w2\"><li id=\"l3\">x</li></div><li id=\"l4\">x</li></ul><ol id=\"c7\" role=\"region\"><li id=\"l6\" role=\"presentation\">x</li></ol><article id=\"c9\" role=\"list \"><li id=\"l8\" role=\"\">x</li></article>",
+"id": "p76"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c6": null,
+"c8": null,
+"l1": "c3",
+"l4": "c6",
+"l5": "c6",
+"l7": "c8",
+"lbl": null,
+"o2": "c3"
+},
+"roles": {
+"c3": "list",
+"c6": "tablist",
+"c8": "list",
+"l1": "tab",
+"l4": "none",
+"l5": "none",
+"l7": "listitem",
+"lbl": "generic",
+"o2": "link"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c3\" role=\"list\"><li id=\"l1\" role=\"tab\">x</li><a id=\"o2\" href=\"#a\">x</a></section><ol id=\"c6\" role=\"tablist\"><li id=\"l4\" title=\"t\" role=\"none listitem\">x</li><li id=\"l5\" role=\"foo\">x</li></ol><ul id=\"c8\" role=\"list\"><li id=\"l7\" aria-describedby=\"lbl\">x</li></ul>",
+"id": "p77"
+},
+{
+"chromium": {
+"parents": {
+"c5": null,
+"l1": "c5",
+"l4": "w3",
+"lbl": null,
+"o2": "c5",
+"w3": "c5"
+},
+"roles": {
+"c5": "generic",
+"l1": "none",
+"l4": "listitem",
+"lbl": "generic",
+"o2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c5\" role=\"generic\" aria-label=\"n\"><li id=\"l1\" tabindex=\"0\">x</li><section id=\"o2\">x</section><div id=\"w3\"><li id=\"l4\">x</li></div></ul>",
+"id": "p78"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c4": null,
+"c7": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"l5": "c7",
+"l6": "c7",
+"l8": "c10",
+"lbl": null,
+"o9": "c10"
+},
+"roles": {
+"c10": "none",
+"c4": "group",
+"c7": "navigation",
+"l1": "tab",
+"l2": "listitem",
+"l3": "generic",
+"l5": "listitem",
+"l6": "listitem",
+"l8": "tab",
+"lbl": "generic",
+"o9": "paragraph"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c4\" role=\"group\" aria-label=\"n\"><li id=\"l1\" role=\"tab\">x</li><li id=\"l2\" role=\"listitem foo\">x</li><li id=\"l3\" aria-label=\"n\" role=\"generic\">x</li></ol><nav id=\"c7\" role=\"foo\"><li id=\"l5\" aria-label=\"n\" role=\"listitem\">x</li><li id=\"l6\" tabindex=\"-1\" role=\"foo listitem\">x</li></nav><menu id=\"c10\" role=\"none list\"><li id=\"l8\" role=\"tab\">x</li><p id=\"o9\">x</p></menu>",
+"id": "p79"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l2": "w1",
+"l3": "c4",
+"lbl": null,
+"w1": "c4"
+},
+"roles": {
+"c4": "list",
+"l2": "listitem",
+"l3": "listitem",
+"lbl": "generic",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c4\"><div id=\"w1\"><li id=\"l2\" aria-label=\"n\" role=\"listitem\">x</li></div><li id=\"l3\" role=\"\">x</li></ol>",
+"id": "p80"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c6": null,
+"l1": "c2",
+"l3": "c6",
+"l4": "c6",
+"l5": "c6",
+"lbl": null
+},
+"roles": {
+"c2": "list",
+"c6": "list",
+"l1": "listitem",
+"l3": "listitem",
+"l4": "menuitem",
+"l5": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c2\" role=\" list\" tabindex=\"0\"><li id=\"l1\" aria-describedby=\"lbl\" role=\"foo\">x</li></article><menu id=\"c6\" role=\"directory\" tabindex=\"0\"><li id=\"l3\" title=\"t\">x</li><li id=\"l4\" title=\"t\" role=\"menuitem\">x</li><li id=\"l5\">x</li></menu>",
+"id": "p81"
+},
+{
+"chromium": {
+"parents": {
+"c6": null,
+"l2": "w1",
+"l3": "c6",
+"l5": "w4",
+"lbl": null,
+"w1": "c6",
+"w4": "c6"
+},
+"roles": {
+"c6": "list",
+"l2": "listitem",
+"l3": "none",
+"l5": "listitem",
+"lbl": "generic",
+"w1": "generic",
+"w4": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c6\" role=\"listitem\"><div id=\"w1\"><li id=\"l2\" role=\"LISTITEM\">x</li></div><li id=\"l3\" aria-label=\"n\">x</li><div id=\"w4\"><li id=\"l5\" aria-describedby=\"lbl\">x</li></div></ul>",
+"id": "p82"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l1": "c3",
+"lbl": null,
+"o2": "c3"
+},
+"roles": {
+"c3": "list",
+"l1": "tab",
+"lbl": "generic",
+"o2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c3\" role=\"listitem\"><li id=\"l1\" role=\"tab\">x</li><span id=\"o2\">x</span></ul>",
+"id": "p83"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c5": null,
+"l1": "c2",
+"l3": "c5",
+"lbl": null,
+"o4": "c5"
+},
+"roles": {
+"c2": "list",
+"c5": "list",
+"l1": "listitem",
+"l3": "listitem",
+"lbl": "generic",
+"o4": "paragraph"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c2\" role=\"List\" aria-label=\"n\"><li id=\"l1\" role=\"listitem foo\">x</li></section><article id=\"c5\" role=\"list\"><li id=\"l3\" role=\"listitem foo\">x</li><p id=\"o4\">x</p></article>",
+"id": "p84"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"lbl": null
+},
+"roles": {
+"c4": "list",
+"l1": "none",
+"l2": "listitem",
+"l3": "region",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c4\" role=\"List\"><li id=\"l1\" role=\"none\">x</li><li id=\"l2\" role=\"LISTITEM\">x</li><li id=\"l3\" title=\"t\" role=\"region\">x</li></ol>",
+"id": "p85"
+},
+{
+"chromium": {
+"parents": {
+"c5": null,
+"l1": "c5",
+"l2": "c5",
+"l4": "w3",
+"lbl": null,
+"w3": "c5"
+},
+"roles": {
+"c5": "tablist",
+"l1": "region",
+"l2": "listitem",
+"l4": "listitem",
+"lbl": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c5\" role=\"tablist\"><li id=\"l1\" title=\"t\" role=\"region\">x</li><li id=\"l2\" role=\"foo listitem\">x</li><div id=\"w3\"><li id=\"l4\" tabindex=\"-1\">x</li></div></nav>",
+"id": "p86"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c6": null,
+"l1": "c3",
+"l4": "c6",
+"l5": "c6",
+"lbl": null,
+"o2": "c3"
+},
+"roles": {
+"c3": "list",
+"c6": "none",
+"l1": "button",
+"l4": "button",
+"l5": "listitem",
+"lbl": "generic",
+"o2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c3\" role=\"list foo\"><li id=\"l1\" title=\"t\" role=\"button\">x</li><div id=\"o2\">x</div></ul><nav id=\"c6\" role=\"presentation\" title=\"t\"><li id=\"l4\" role=\"button\">x</li><li id=\"l5\">x</li></nav>",
+"id": "p87"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c5": null,
+"c8": null,
+"l1": "c2",
+"l3": "c5",
+"l6": "c8",
+"l7": "c8",
+"lbl": null,
+"o4": "c5"
+},
+"roles": {
+"c2": "list",
+"c5": "list",
+"c8": "list",
+"l1": "listitem",
+"l3": "tab",
+"l6": "listitem",
+"l7": "listitem",
+"lbl": "generic",
+"o4": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c2\" role=\"directory\"><li id=\"l1\" role=\"listitem foo\">x</li></span><ul id=\"c5\" role=\"list\" tabindex=\"0\"><li id=\"l3\" title=\"t\" role=\"tab\">x</li><section id=\"o4\">x</section></ul><menu id=\"c8\" role=\"\"><li id=\"l6\" title=\"t\" role=\"listitem foo\">x</li><li id=\"l7\">x</li></menu>",
+"id": "p88"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l2": "w1",
+"lbl": null,
+"w1": "c3"
+},
+"roles": {
+"c3": "list",
+"l2": "listitem",
+"lbl": "generic",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c3\" role=\" \" aria-label=\"n\"><div id=\"w1\"><li id=\"l2\" role=\"option\">x</li></div></ol>",
+"id": "p89"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "generic",
+"l1": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c2\"><li id=\"l1\">x</li></section>",
+"id": "p90"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c7": null,
+"l1": "c3",
+"l2": "c3",
+"l5": "c7",
+"lbl": null,
+"o4": "c7",
+"o6": "c7"
+},
+"roles": {
+"c3": "generic",
+"c7": "list",
+"l1": "generic",
+"l2": "listitem",
+"l5": "none",
+"lbl": "generic",
+"o4": "generic",
+"o6": "none"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c3\" role=\"generic\"><li id=\"l1\" role=\"generic\">x</li><li id=\"l2\" aria-describedby=\"lbl\" role=\"\">x</li></div><article id=\"c7\" role=\"list\" title=\"t\"><span id=\"o4\">x</span><li id=\"l5\" role=\"none\">x</li><template id=\"o6\"></template></article>",
+"id": "p91"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c4": null,
+"c7": null,
+"l1": "c2",
+"l3": "c4",
+"l5": "c7",
+"l6": "c7",
+"lbl": null
+},
+"roles": {
+"c2": "tablist",
+"c4": "generic",
+"c7": "generic",
+"l1": "none",
+"l3": "list",
+"l5": "listitem",
+"l6": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c2\" role=\"tablist\"><li id=\"l1\" aria-describedby=\"lbl\" role=\"\">x</li></ul><span id=\"c4\" role=\"region\"><li id=\"l3\" tabindex=\"0\" role=\"list\">x</li></span><section id=\"c7\" role=\"\"><li id=\"l5\" title=\"t\" role=\"foo\">x</li><li id=\"l6\" aria-label=\"n\">x</li></section>",
+"id": "p92"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"lbl": null
+},
+"roles": {
+"c4": "list",
+"l1": "listitem",
+"l2": "listitem",
+"l3": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c4\" role=\"foo list\"><li id=\"l1\" aria-describedby=\"lbl\">x</li><li id=\"l2\">x</li><li id=\"l3\" aria-describedby=\"lbl\">x</li></article>",
+"id": "p93"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "menu",
+"l1": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c2\" role=\"menu\"><li id=\"l1\" role=\"option\">x</li></article>",
+"id": "p94"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c5": null,
+"l1": "c2",
+"l3": "c5",
+"l4": "c5",
+"lbl": null
+},
+"roles": {
+"c2": "list",
+"c5": "menu",
+"l1": "listitem",
+"l3": "none",
+"l4": "none",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c2\" role=\"directory\"><li id=\"l1\" role=\"listitem foo\">x</li></article><ul id=\"c5\" role=\"menu\" tabindex=\"0\"><li id=\"l3\">x</li><li id=\"l4\">x</li></ul>",
+"id": "p95"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c2": null,
+"c6": null,
+"l1": "c2",
+"l4": "w3",
+"l7": "c10",
+"l9": "w8",
+"lbl": null,
+"o5": "c6",
+"w3": "c6",
+"w8": "c10"
+},
+"roles": {
+"c10": "list",
+"c2": "list",
+"c6": "list",
+"l1": "list",
+"l4": "menuitem",
+"l7": "listitem",
+"l9": "listitem",
+"lbl": "generic",
+"o5": "generic",
+"w3": "generic",
+"w8": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c2\" role=\"list\" title=\"t\"><li id=\"l1\" aria-label=\"n\" role=\"list\">x</li></ol><nav id=\"c6\" role=\"list foo\" aria-label=\"n\"><div id=\"w3\"><li id=\"l4\" role=\"menuitem\">x</li></div><span id=\"o5\">x</span></nav><nav id=\"c10\" role=\"list foo\"><li id=\"l7\" role=\"region\">x</li><div id=\"w8\"><li id=\"l9\" role=\"\">x</li></div></nav>",
+"id": "p96"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c4": null,
+"c8": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"l5": "c8",
+"l6": "c8",
+"l9": "c10",
+"lbl": null,
+"o7": "c8"
+},
+"roles": {
+"c10": "list",
+"c4": "none",
+"c8": "none",
+"l1": "group",
+"l2": "list",
+"l3": "listitem",
+"l5": "listitem",
+"l6": "listitem",
+"l9": "listitem",
+"lbl": "generic",
+"o7": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c4\" role=\"presentation\"><li id=\"l1\" tabindex=\"-1\" role=\"group\">x</li><li id=\"l2\" tabindex=\"-1\" role=\"list\">x</li><li id=\"l3\" tabindex=\"0\">x</li></section><menu id=\"c8\" role=\"none list\"><li id=\"l5\" role=\"LISTITEM\">x</li><li id=\"l6\" role=\"foo listitem\">x</li><section id=\"o7\">x</section></menu><nav id=\"c10\" role=\"DIRECTORY\"><li id=\"l9\">x</li></nav>",
+"id": "p97"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "list",
+"l1": "none",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c2\" role=\"DIRECTORY\"><li id=\"l1\">x</li></menu>",
+"id": "p98"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c6": null,
+"l1": "c2",
+"l3": "c6",
+"l4": "c6",
+"lbl": null,
+"o5": "c6"
+},
+"roles": {
+"c2": "none",
+"c6": "generic",
+"l1": "generic",
+"l3": "none",
+"l4": "none",
+"lbl": "generic",
+"o5": "link"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c2\" role=\"presentation\"><li id=\"l1\" tabindex=\"-1\" role=\"generic\">x</li></nav><ul id=\"c6\" role=\"generic\"><li id=\"l3\" tabindex=\"-1\" role=\"foo\">x</li><li id=\"l4\" tabindex=\"-1\" role=\"\">x</li><a id=\"o5\" href=\"#a\">x</a></ul>",
+"id": "p99"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c4": null,
+"c8": null,
+"l10": "w9",
+"l2": "c4",
+"l5": "c8",
+"l7": "w6",
+"lbl": null,
+"o1": "c4",
+"o3": "c4",
+"w6": "c8",
+"w9": "c11"
+},
+"roles": {
+"c11": "none",
+"c4": "none",
+"c8": "list",
+"l10": "listitem",
+"l2": "listitem",
+"l5": "none",
+"l7": "listitem",
+"lbl": "generic",
+"o1": "none",
+"o3": "none",
+"w6": "generic",
+"w9": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c4\" role=\"none list\"><script id=\"o1\"></script><li id=\"l2\" aria-describedby=\"lbl\">x</li><script id=\"o3\"></script></article><span id=\"c8\" role=\"list foo\" tabindex=\"0\"><li id=\"l5\" role=\"presentation\">x</li><div id=\"w6\"><li id=\"l7\">x</li></div></span><ol id=\"c11\" role=\"none\" title=\"t\"><div id=\"w9\"><li id=\"l10\">x</li></div></ol>",
+"id": "p100"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"lbl": null
+},
+"roles": {
+"c4": "generic",
+"l1": "listitem",
+"l2": "generic",
+"l3": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c4\" role=\"listitem\"><li id=\"l1\" role=\"foo\">x</li><li id=\"l2\" role=\"generic\">x</li><li id=\"l3\" aria-label=\"n\">x</li></span>",
+"id": "p101"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c6": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"l5": "c6",
+"lbl": null
+},
+"roles": {
+"c4": "list",
+"c6": "list",
+"l1": "listitem",
+"l2": "listitem",
+"l3": "listitem",
+"l5": "none",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c4\" role=\"list foo\" aria-label=\"n\"><li id=\"l1\" tabindex=\"0\" role=\"region\">x</li><li id=\"l2\" aria-describedby=\"lbl\">x</li><li id=\"l3\" tabindex=\"-1\" role=\"region\">x</li></nav><ul id=\"c6\" role=\"list foo\"><li id=\"l5\" tabindex=\"0\" role=\"none\">x</li></ul>",
+"id": "p102"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c8": null,
+"l2": "w1",
+"l3": "c4",
+"l6": "c8",
+"lbl": null,
+"o5": "c8",
+"o7": "c8",
+"w1": "c4"
+},
+"roles": {
+"c4": "list",
+"c8": "generic",
+"l2": "group",
+"l3": "listitem",
+"l6": "listitem",
+"lbl": "generic",
+"o5": "generic",
+"o7": "button",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c4\"><div id=\"w1\"><li id=\"l2\" aria-describedby=\"lbl\" role=\"group\">x</li></div><li id=\"l3\" aria-label=\"n\">x</li></menu><section id=\"c8\" role=\"generic\" tabindex=\"0\"><span id=\"o5\">x</span><li id=\"l6\">x</li><button id=\"o7\">x</button></section>",
+"id": "p103"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "list",
+"l1": "menuitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c2\" role=\"LIST\"><li id=\"l1\" tabindex=\"-1\" role=\"menuitem\">x</li></menu>",
+"id": "p104"
+},
+{
+"chromium": {
+"parents": {
+"c13": null,
+"c5": null,
+"c8": null,
+"l10": "c13",
+"l12": "w11",
+"l2": "w1",
+"l3": "c5",
+"l4": "c5",
+"l6": "c8",
+"l7": "c8",
+"l9": "c13",
+"lbl": null,
+"w1": "c5",
+"w11": "c13"
+},
+"roles": {
+"c13": "list",
+"c5": "generic",
+"c8": "list",
+"l10": "button",
+"l12": "listitem",
+"l2": "listitem",
+"l3": "listitem",
+"l4": "listitem",
+"l6": "button",
+"l7": "generic",
+"l9": "list",
+"lbl": "generic",
+"w1": "generic",
+"w11": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c5\"><div id=\"w1\"><li id=\"l2\">x</li></div><li id=\"l3\" role=\"\">x</li><li id=\"l4\" aria-label=\"n\">x</li></div><ul id=\"c8\"><li id=\"l6\" role=\"button\">x</li><li id=\"l7\" role=\"generic\">x</li></ul><ol id=\"c13\" role=\"DIRECTORY\"><li id=\"l9\" title=\"t\" role=\"list\">x</li><li id=\"l10\" tabindex=\"-1\" role=\"button\">x</li><div id=\"w11\"><li id=\"l12\" aria-label=\"n\" role=\"foo listitem\">x</li></div></ol>",
+"id": "p105"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l1": "c3",
+"l2": "c3",
+"lbl": null
+},
+"roles": {
+"c3": "list",
+"l1": "menuitem",
+"l2": "group",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c3\" role=\"\"><li id=\"l1\" role=\"menuitem\">x</li><li id=\"l2\" tabindex=\"-1\" role=\"group\">x</li></ol>",
+"id": "p106"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c3": null,
+"c7": null,
+"l1": "c3",
+"l2": "c3",
+"l4": "c7",
+"l5": "c7",
+"l6": "c7",
+"l8": "c11",
+"l9": "c11",
+"lbl": null,
+"o10": "c11"
+},
+"roles": {
+"c11": "generic",
+"c3": "list",
+"c7": "list",
+"l1": "listitem",
+"l2": "listitem",
+"l4": "none",
+"l5": "listitem",
+"l6": "listitem",
+"l8": "none",
+"l9": "listitem",
+"lbl": "generic",
+"o10": "link"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c3\" role=\"list\"><li id=\"l1\" aria-label=\"n\" role=\"presentation\">x</li><li id=\"l2\" role=\"region\">x</li></ul><section id=\"c7\" role=\"list \"><li id=\"l4\" role=\"none\">x</li><li id=\"l5\" tabindex=\"-1\" role=\"region\">x</li><li id=\"l6\" role=\"listitem foo\">x</li></section><menu id=\"c11\" role=\"generic\"><li id=\"l8\" aria-describedby=\"lbl\">x</li><li id=\"l9\" title=\"t\" role=\"listitem\">x</li><a id=\"o10\" href=\"#a\">x</a></menu>",
+"id": "p107"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c7": null,
+"l1": "c4",
+"l3": "w2",
+"l6": "c7",
+"lbl": null,
+"o5": "c7",
+"w2": "c4"
+},
+"roles": {
+"c4": "list",
+"c7": "none",
+"l1": "none",
+"l3": "listitem",
+"l6": "listitem",
+"lbl": "generic",
+"o5": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c4\" role=\"LIST\"><li id=\"l1\" role=\"\">x</li><div id=\"w2\"><li id=\"l3\" role=\"LISTITEM\">x</li></div></ul><section id=\"c7\" role=\"presentation\"><span id=\"o5\">x</span><li id=\"l6\" role=\"region\">x</li></section>",
+"id": "p108"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l2": "w1",
+"l3": "c4",
+"lbl": null,
+"w1": "c4"
+},
+"roles": {
+"c4": "list",
+"l2": "listitem",
+"l3": "listitem",
+"lbl": "generic",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c4\" role=\"list foo\"><div id=\"w1\"><li id=\"l2\" tabindex=\"0\">x</li></div><li id=\"l3\" aria-describedby=\"lbl\" role=\"LISTITEM\">x</li></ul>",
+"id": "p109"
+},
+{
+"chromium": {
+"parents": {
+"c6": null,
+"l2": "w1",
+"l3": "c6",
+"l5": "w4",
+"lbl": null,
+"w1": "c6",
+"w4": "c6"
+},
+"roles": {
+"c6": "none",
+"l2": "listitem",
+"l3": "listitem",
+"l5": "listitem",
+"lbl": "generic",
+"w1": "generic",
+"w4": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c6\" role=\"presentation\"><div id=\"w1\"><li id=\"l2\">x</li></div><li id=\"l3\" aria-describedby=\"lbl\" role=\"none listitem\">x</li><div id=\"w4\"><li id=\"l5\" role=\"listitem foo\">x</li></div></div>",
+"id": "p110"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c3": null,
+"c7": null,
+"l1": "c3",
+"l2": "c3",
+"l4": "c7",
+"l5": "c7",
+"l6": "c7",
+"l8": "c10",
+"l9": "c10",
+"lbl": null
+},
+"roles": {
+"c10": "list",
+"c3": "list",
+"c7": "list",
+"l1": "listitem",
+"l2": "listitem",
+"l4": "listitem",
+"l5": "listitem",
+"l6": "tab",
+"l8": "listitem",
+"l9": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c3\" role=\"list\" tabindex=\"0\"><li id=\"l1\">x</li><li id=\"l2\" aria-label=\"n\" role=\"listitem foo\">x</li></ol><div id=\"c7\" role=\"foo list\" title=\"t\"><li id=\"l4\" tabindex=\"-1\" role=\"foo\">x</li><li id=\"l5\">x</li><li id=\"l6\" tabindex=\"0\" role=\"tab\">x</li></div><article id=\"c10\" role=\"list foo\" title=\"t\"><li id=\"l8\" aria-describedby=\"lbl\" role=\"foo listitem\">x</li><li id=\"l9\" role=\"option\">x</li></article>",
+"id": "p111"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l3": "w2",
+"lbl": null,
+"o1": "c4",
+"w2": "c4"
+},
+"roles": {
+"c4": "none",
+"l3": "listitem",
+"lbl": "generic",
+"o1": "link",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c4\" role=\"presentation\"><a id=\"o1\" href=\"#a\">x</a><div id=\"w2\"><li id=\"l3\" aria-describedby=\"lbl\">x</li></div></menu>",
+"id": "p112"
+},
+{
+"chromium": {
+"parents": {
+"c12": null,
+"c4": null,
+"c9": null,
+"l10": "c12",
+"l11": "c12",
+"l2": "c4",
+"l3": "c4",
+"l6": "w5",
+"l8": "c9",
+"lbl": null,
+"o1": "c4",
+"o7": "c9",
+"w5": "c9"
+},
+"roles": {
+"c12": "generic",
+"c4": "list",
+"c9": "list",
+"l10": "listitem",
+"l11": "generic",
+"l2": "tab",
+"l3": "listitem",
+"l6": "listitem",
+"l8": "button",
+"lbl": "generic",
+"o1": "paragraph",
+"o7": "link",
+"w5": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c4\" role=\"foo list\"><p id=\"o1\">x</p><li id=\"l2\" aria-describedby=\"lbl\" role=\"tab\">x</li><li id=\"l3\">x</li></nav><ul id=\"c9\" aria-label=\"n\"><div id=\"w5\"><li id=\"l6\" aria-describedby=\"lbl\">x</li></div><a id=\"o7\" href=\"#a\">x</a><li id=\"l8\" tabindex=\"0\" role=\"button\">x</li></ul><span id=\"c12\"><li id=\"l10\" tabindex=\"0\" role=\"option\">x</li><li id=\"l11\" role=\"generic\">x</li></span>",
+"id": "p113"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l2": "w1",
+"lbl": null,
+"o3": "c4",
+"w1": "c4"
+},
+"roles": {
+"c4": "generic",
+"l2": "listitem",
+"lbl": "generic",
+"o3": "generic",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c4\" role=\"generic\" tabindex=\"0\"><div id=\"w1\"><li id=\"l2\" aria-describedby=\"lbl\" role=\"option\">x</li></div><span id=\"o3\">x</span></nav>",
+"id": "p114"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c6": null,
+"l1": "c2",
+"l4": "c6",
+"lbl": null,
+"o3": "c6",
+"o5": "c6"
+},
+"roles": {
+"c2": "list",
+"c6": "article",
+"l1": "generic",
+"l4": "listitem",
+"lbl": "generic",
+"o3": "generic",
+"o5": "link"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c2\" role=\"list\"><li id=\"l1\" role=\"generic\">x</li></ol><article id=\"c6\"><span id=\"o3\">x</span><li id=\"l4\" aria-describedby=\"lbl\" role=\"LISTITEM\">x</li><a id=\"o5\" href=\"#a\">x</a></article>",
+"id": "p115"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l2": "w1",
+"lbl": null,
+"w1": "c3"
+},
+"roles": {
+"c3": "list",
+"l2": "listitem",
+"lbl": "generic",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c3\" role=\"region\"><div id=\"w1\"><li id=\"l2\">x</li></div></menu>",
+"id": "p116"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c3": null,
+"c7": null,
+"l1": "c3",
+"l10": "c11",
+"l2": "c3",
+"l4": "c7",
+"l5": "c7",
+"l6": "c7",
+"l8": "c11",
+"l9": "c11",
+"lbl": null
+},
+"roles": {
+"c11": "tablist",
+"c3": "list",
+"c7": "list",
+"l1": "none",
+"l10": "button",
+"l2": "none",
+"l4": "none",
+"l5": "none",
+"l6": "none",
+"l8": "listitem",
+"l9": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c3\" role=\"region\"><li id=\"l1\" title=\"t\" role=\"presentation\">x</li><li id=\"l2\">x</li></ul><ul id=\"c7\" role=\"DIRECTORY\"><li id=\"l4\">x</li><li id=\"l5\">x</li><li id=\"l6\">x</li></ul><article id=\"c11\" role=\"tablist\" tabindex=\"0\"><li id=\"l8\" tabindex=\"-1\">x</li><li id=\"l9\" tabindex=\"-1\" role=\"region\">x</li><li id=\"l10\" aria-label=\"n\" role=\"button\">x</li></article>",
+"id": "p117"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c7": null,
+"c9": null,
+"l1": "c3",
+"l4": "c7",
+"l5": "c7",
+"l6": "c7",
+"l8": "c9",
+"lbl": null,
+"o2": "c3"
+},
+"roles": {
+"c3": "none",
+"c7": "list",
+"c9": "list",
+"l1": "none",
+"l4": "tab",
+"l5": "listitem",
+"l6": "generic",
+"l8": "none",
+"lbl": "generic",
+"o2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c3\" role=\"none list\"><li id=\"l1\" title=\"t\" role=\"option\">x</li><div id=\"o2\">x</div></menu><section id=\"c7\" role=\"foo list\" aria-label=\"n\"><li id=\"l4\" role=\"tab\">x</li><li id=\"l5\" aria-describedby=\"lbl\" role=\"LISTITEM\">x</li><li id=\"l6\" tabindex=\"0\" role=\"generic\">x</li></section><menu id=\"c9\" role=\"DIRECTORY\"><li id=\"l8\" aria-describedby=\"lbl\">x</li></menu>",
+"id": "p118"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c6": null,
+"c8": null,
+"l10": "c11",
+"l2": "w1",
+"l4": "w3",
+"l5": "c6",
+"l7": "c8",
+"l9": "c11",
+"lbl": null,
+"w1": "c6",
+"w3": "c6"
+},
+"roles": {
+"c11": "generic",
+"c6": "list",
+"c8": "generic",
+"l10": "button",
+"l2": "listitem",
+"l4": "listitem",
+"l5": "listitem",
+"l7": "none",
+"l9": "group",
+"lbl": "generic",
+"w1": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c6\" role=\"LIST\"><div id=\"w1\"><li id=\"l2\" tabindex=\"0\">x</li></div><div id=\"w3\"><li id=\"l4\" aria-describedby=\"lbl\" role=\"foo listitem\">x</li></div><li id=\"l5\">x</li></span><menu id=\"c8\" role=\"generic\"><li id=\"l7\" tabindex=\"0\" role=\"none listitem\">x</li></menu><article id=\"c11\" role=\"generic\"><li id=\"l9\" role=\"group\">x</li><li id=\"l10\" tabindex=\"-1\" role=\"button\">x</li></article>",
+"id": "p119"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c6": null,
+"l1": "c2",
+"l4": "c6",
+"l5": "c6",
+"lbl": null,
+"o3": "c6"
+},
+"roles": {
+"c2": "list",
+"c6": "list",
+"l1": "listitem",
+"l4": "list",
+"l5": "listitem",
+"lbl": "generic",
+"o3": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c2\" role=\"LIST\" title=\"t\"><li id=\"l1\">x</li></nav><div id=\"c6\" role=\"directory\"><section id=\"o3\">x</section><li id=\"l4\" role=\"list\">x</li><li id=\"l5\">x</li></div>",
+"id": "p120"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c5": null,
+"c8": null,
+"l1": "c3",
+"l2": "c3",
+"l4": "c5",
+"l7": "w6",
+"lbl": null,
+"w6": "c8"
+},
+"roles": {
+"c3": "list",
+"c5": "list",
+"c8": "navigation",
+"l1": "listitem",
+"l2": "group",
+"l4": "none",
+"l7": "listitem",
+"lbl": "generic",
+"w6": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c3\" role=\"list foo\"><li id=\"l1\">x</li><li id=\"l2\" role=\"group\">x</li></span><ul id=\"c5\" role=\"foo list\" title=\"t\"><li id=\"l4\" title=\"t\" role=\"presentation\">x</li></ul><nav id=\"c8\" role=\"region\"><div id=\"w6\"><li id=\"l7\" tabindex=\"0\">x</li></div></nav>",
+"id": "p121"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l1": "c3",
+"lbl": null,
+"o2": "c3"
+},
+"roles": {
+"c3": "list",
+"l1": "none",
+"lbl": "generic",
+"o2": "none"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c3\" role=\"list foo\" title=\"t\"><li id=\"l1\" tabindex=\"0\">x</li><template id=\"o2\"></template></ul>",
+"id": "p122"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "group",
+"l1": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c2\" role=\"group\" tabindex=\"0\"><li id=\"l1\" tabindex=\"-1\" role=\"\">x</li></section>",
+"id": "p123"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c7": null,
+"l2": "w1",
+"l3": "c4",
+"l5": "c7",
+"l6": "c7",
+"lbl": null,
+"w1": "c4"
+},
+"roles": {
+"c4": "list",
+"c7": "menu",
+"l2": "listitem",
+"l3": "none",
+"l5": "tab",
+"l6": "region",
+"lbl": "generic",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c4\" role=\" list\" tabindex=\"0\"><div id=\"w1\"><li id=\"l2\" aria-label=\"n\">x</li></div><li id=\"l3\" aria-describedby=\"lbl\">x</li></menu><section id=\"c7\" role=\"menu\" aria-label=\"n\"><li id=\"l5\" aria-label=\"n\" role=\"tab\">x</li><li id=\"l6\" title=\"t\" role=\"region\">x</li></section>",
+"id": "p124"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c6": null,
+"l1": "c3",
+"l2": "c3",
+"l4": "c6",
+"l5": "c6",
+"lbl": null
+},
+"roles": {
+"c3": "generic",
+"c6": "none",
+"l1": "none",
+"l2": "listitem",
+"l4": "none",
+"l5": "none",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c3\" role=\"\"><li id=\"l1\" role=\"none\">x</li><li id=\"l2\" aria-describedby=\"lbl\">x</li></span><ol id=\"c6\" role=\"none\"><li id=\"l4\" title=\"t\" role=\"foo\">x</li><li id=\"l5\" role=\"none listitem\">x</li></ol>",
+"id": "p125"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c4": null,
+"c8": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"l6": "w5",
+"l7": "c8",
+"lbl": null,
+"o9": "c10",
+"w5": "c8"
+},
+"roles": {
+"c10": "list",
+"c4": "list",
+"c8": "none",
+"l1": "listitem",
+"l2": "none",
+"l3": "listitem",
+"l6": "listitem",
+"l7": "group",
+"lbl": "generic",
+"o9": "none",
+"w5": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c4\" role=\"list \"><li id=\"l1\" tabindex=\"0\" role=\"none listitem\">x</li><li id=\"l2\" role=\"none\">x</li><li id=\"l3\" aria-describedby=\"lbl\">x</li></div><ul id=\"c8\" role=\"none\"><div id=\"w5\"><li id=\"l6\" title=\"t\" role=\"option\">x</li></div><li id=\"l7\" tabindex=\"0\" role=\"group\">x</li></ul><ul id=\"c10\" role=\"none\" aria-label=\"n\"><template id=\"o9\"></template></ul>",
+"id": "p126"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c5": null,
+"l1": "c3",
+"l2": "c3",
+"lbl": null,
+"o4": "c5"
+},
+"roles": {
+"c3": "list",
+"c5": "list",
+"l1": "listitem",
+"l2": "listitem",
+"lbl": "generic",
+"o4": "button"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c3\" role=\"list\" tabindex=\"0\"><li id=\"l1\" tabindex=\"-1\">x</li><li id=\"l2\" aria-label=\"n\" role=\"listitem foo\">x</li></span><nav id=\"c5\" role=\"List\" title=\"t\"><button id=\"o4\">x</button></nav>",
+"id": "p127"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c6": null,
+"c8": null,
+"l1": "c4",
+"l3": "c4",
+"l5": "c6",
+"l7": "c8",
+"lbl": null,
+"o2": "c4"
+},
+"roles": {
+"c4": "list",
+"c6": "list",
+"c8": "list",
+"l1": "generic",
+"l3": "listitem",
+"l5": "listitem",
+"l7": "list",
+"lbl": "generic",
+"o2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c4\" role=\"\"><li id=\"l1\" tabindex=\"-1\" role=\"generic\">x</li><div id=\"o2\">x</div><li id=\"l3\" role=\"foo listitem\">x</li></ul><span id=\"c6\" role=\" list\"><li id=\"l5\" aria-describedby=\"lbl\" role=\"LISTITEM\">x</li></span><ol id=\"c8\" role=\"foo list\"><li id=\"l7\" title=\"t\" role=\"list\">x</li></ol>",
+"id": "p128"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l2": "w1",
+"lbl": null,
+"w1": "c3"
+},
+"roles": {
+"c3": "list",
+"l2": "listitem",
+"lbl": "generic",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c3\" role=\"List\"><div id=\"w1\"><li id=\"l2\" role=\"foo listitem\">x</li></div></span>",
+"id": "p129"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l2": "w1",
+"l3": "c4",
+"lbl": null,
+"w1": "c4"
+},
+"roles": {
+"c4": "list",
+"l2": "none",
+"l3": "menuitem",
+"lbl": "generic",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c4\" role=\"LIST\" tabindex=\"0\"><div id=\"w1\"><li id=\"l2\" role=\"none listitem\">x</li></div><li id=\"l3\" aria-describedby=\"lbl\" role=\"menuitem\">x</li></ol>",
+"id": "p130"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c5": null,
+"l1": "c3",
+"l2": "c3",
+"l4": "c5",
+"lbl": null
+},
+"roles": {
+"c3": "none",
+"c5": "region",
+"l1": "button",
+"l2": "listitem",
+"l4": "none",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c3\" role=\"presentation\"><li id=\"l1\" tabindex=\"0\" role=\"button\">x</li><li id=\"l2\" aria-label=\"n\" role=\"foo listitem\">x</li></ul><ul id=\"c5\" role=\"region\" aria-label=\"n\"><li id=\"l4\" tabindex=\"0\">x</li></ul>",
+"id": "p131"
+},
+{
+"chromium": {
+"parents": {
+"c5": null,
+"c7": null,
+"c9": null,
+"l1": "c5",
+"l3": "w2",
+"l4": "c5",
+"l6": "c7",
+"l8": "c9",
+"lbl": null,
+"w2": "c5"
+},
+"roles": {
+"c5": "tablist",
+"c7": "list",
+"c9": "list",
+"l1": "list",
+"l3": "listitem",
+"l4": "none",
+"l6": "listitem",
+"l8": "listitem",
+"lbl": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c5\" role=\"tablist\"><li id=\"l1\" aria-describedby=\"lbl\" role=\"list\">x</li><div id=\"w2\"><li id=\"l3\" aria-label=\"n\" role=\"option\">x</li></div><li id=\"l4\">x</li></ul><ol id=\"c7\"><li id=\"l6\" aria-label=\"n\">x</li></ol><section id=\"c9\" role=\"foo list\"><li id=\"l8\">x</li></section>",
+"id": "p132"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "generic",
+"l1": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c2\" role=\"generic\"><li id=\"l1\" title=\"t\" role=\"LISTITEM\">x</li></menu>",
+"id": "p133"
+},
+{
+"chromium": {
+"parents": {
+"c5": null,
+"l1": "c5",
+"l2": "c5",
+"l4": "w3",
+"lbl": null,
+"w3": "c5"
+},
+"roles": {
+"c5": "list",
+"l1": "none",
+"l2": "none",
+"l4": "generic",
+"lbl": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c5\" role=\"list foo\" tabindex=\"0\"><li id=\"l1\" aria-describedby=\"lbl\" role=\"presentation\">x</li><li id=\"l2\" role=\"option\">x</li><div id=\"w3\"><li id=\"l4\" role=\"generic\">x</li></div></ol>",
+"id": "p134"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c7": null,
+"l1": "c3",
+"l2": "c3",
+"l4": "c7",
+"l5": "c7",
+"l6": "c7",
+"lbl": null
+},
+"roles": {
+"c3": "list",
+"c7": "none",
+"l1": "listitem",
+"l2": "listitem",
+"l4": "listitem",
+"l5": "list",
+"l6": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c3\" role=\"List\"><li id=\"l1\" role=\"\">x</li><li id=\"l2\" aria-label=\"n\" role=\"listitem\">x</li></div><div id=\"c7\" role=\"presentation\"><li id=\"l4\" tabindex=\"0\" role=\"option\">x</li><li id=\"l5\" role=\"list\">x</li><li id=\"l6\">x</li></div>",
+"id": "p135"
+},
+{
+"chromium": {
+"parents": {
+"c13": null,
+"c3": null,
+"c8": null,
+"l1": "c3",
+"l10": "c13",
+"l12": "w11",
+"l2": "c3",
+"l5": "w4",
+"l7": "c8",
+"l9": "c13",
+"lbl": null,
+"o6": "c8",
+"w11": "c13",
+"w4": "c8"
+},
+"roles": {
+"c13": "article",
+"c3": "list",
+"c8": "list",
+"l1": "none",
+"l10": "listitem",
+"l12": "button",
+"l2": "none",
+"l5": "tab",
+"l7": "none",
+"l9": "listitem",
+"lbl": "generic",
+"o6": "button",
+"w11": "generic",
+"w4": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c3\" role=\"region\"><li id=\"l1\" aria-label=\"n\" role=\"foo\">x</li><li id=\"l2\" role=\"presentation\">x</li></menu><ul id=\"c8\" role=\"list foo\"><div id=\"w4\"><li id=\"l5\" role=\"tab\">x</li></div><button id=\"o6\">x</button><li id=\"l7\" tabindex=\"0\" role=\"none\">x</li></ul><article id=\"c13\" title=\"t\"><li id=\"l9\" aria-label=\"n\" role=\"\">x</li><li id=\"l10\" title=\"t\" role=\"LISTITEM\">x</li><div id=\"w11\"><li id=\"l12\" tabindex=\"-1\" role=\"button\">x</li></div></article>",
+"id": "p136"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c3": null,
+"c6": null,
+"l1": "c3",
+"l2": "c3",
+"l4": "c6",
+"l5": "c6",
+"l7": "c10",
+"l9": "w8",
+"lbl": null,
+"w8": "c10"
+},
+"roles": {
+"c10": "list",
+"c3": "list",
+"c6": "list",
+"l1": "none",
+"l2": "tab",
+"l4": "listitem",
+"l5": "none",
+"l7": "listitem",
+"l9": "group",
+"lbl": "generic",
+"w8": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c3\" role=\"foo list\"><li id=\"l1\" role=\"none listitem\">x</li><li id=\"l2\" role=\"tab\">x</li></menu><section id=\"c6\" role=\"list\"><li id=\"l4\" aria-label=\"n\">x</li><li id=\"l5\" role=\"none listitem\">x</li></section><ul id=\"c10\" role=\"list \"><li id=\"l7\" tabindex=\"-1\" role=\"listitem\">x</li><div id=\"w8\"><li id=\"l9\" tabindex=\"-1\" role=\"group\">x</li></div></ul>",
+"id": "p137"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c7": null,
+"l1": "c4",
+"l3": "c4",
+"l6": "w5",
+"lbl": null,
+"o2": "c4",
+"w5": "c7"
+},
+"roles": {
+"c4": "list",
+"c7": "navigation",
+"l1": "listitem",
+"l3": "listitem",
+"l6": "list",
+"lbl": "generic",
+"o2": "button",
+"w5": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c4\" role=\"List\"><li id=\"l1\" role=\"listitem\">x</li><button id=\"o2\">x</button><li id=\"l3\" role=\"option\">x</li></nav><nav id=\"c7\" role=\"foo\"><div id=\"w5\"><li id=\"l6\" role=\"list\">x</li></div></nav>",
+"id": "p138"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c2": null,
+"c5": null,
+"l1": "c2",
+"l4": "c5",
+"l7": "w6",
+"l8": "c10",
+"l9": "c10",
+"lbl": null,
+"o3": "c5",
+"w6": "c10"
+},
+"roles": {
+"c10": "list",
+"c2": "list",
+"c5": "generic",
+"l1": "listitem",
+"l4": "listitem",
+"l7": "listitem",
+"l8": "group",
+"l9": "none",
+"lbl": "generic",
+"o3": "generic",
+"w6": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c2\" role=\"foo list\" aria-label=\"n\"><li id=\"l1\" role=\"LISTITEM\">x</li></article><span id=\"c5\" role=\"\"><span id=\"o3\">x</span><li id=\"l4\">x</li></span><ol id=\"c10\" role=\"LIST\"><div id=\"w6\"><li id=\"l7\" role=\"listitem\">x</li></div><li id=\"l8\" role=\"group\">x</li><li id=\"l9\" tabindex=\"-1\" role=\"foo\">x</li></ol>",
+"id": "p139"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c8": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"l6": "c8",
+"l7": "c8",
+"lbl": null,
+"o5": "c8"
+},
+"roles": {
+"c4": "list",
+"c8": "group",
+"l1": "listitem",
+"l2": "list",
+"l3": "listitem",
+"l6": "none",
+"l7": "none",
+"lbl": "generic",
+"o5": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c4\" role=\"directory\" aria-label=\"n\"><li id=\"l1\" title=\"t\" role=\"listitem\">x</li><li id=\"l2\" aria-label=\"n\" role=\"list\">x</li><li id=\"l3\" title=\"t\">x</li></ul><ul id=\"c8\" role=\"group\"><div id=\"o5\">x</div><li id=\"l6\" tabindex=\"-1\">x</li><li id=\"l7\" role=\"none\">x</li></ul>",
+"id": "p140"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c12": null,
+"c6": null,
+"l11": "c12",
+"l2": "w1",
+"l5": "w4",
+"l7": "c10",
+"l8": "c10",
+"l9": "c10",
+"lbl": null,
+"o3": "c6",
+"w1": "c6",
+"w4": "c6"
+},
+"roles": {
+"c10": "list",
+"c12": "none",
+"c6": "list",
+"l11": "listitem",
+"l2": "tab",
+"l5": "listitem",
+"l7": "none",
+"l8": "none",
+"l9": "group",
+"lbl": "generic",
+"o3": "none",
+"w1": "generic",
+"w4": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c6\" role=\"LIST\"><div id=\"w1\"><li id=\"l2\" role=\"tab\">x</li></div><template id=\"o3\"></template><div id=\"w4\"><li id=\"l5\" role=\"listitem\">x</li></div></div><menu id=\"c10\" role=\"LIST\"><li id=\"l7\" role=\"\">x</li><li id=\"l8\" aria-label=\"n\" role=\"presentation\">x</li><li id=\"l9\" role=\"group\">x</li></menu><ol id=\"c12\" role=\"none\"><li id=\"l11\" role=\"foo listitem\">x</li></ol>",
+"id": "p141"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c2": null,
+"c6": null,
+"l1": "c2",
+"l3": "c6",
+"l4": "c6",
+"l7": "c10",
+"l9": "c10",
+"lbl": null,
+"o5": "c6",
+"o8": "c10"
+},
+"roles": {
+"c10": "list",
+"c2": "list",
+"c6": "list",
+"l1": "listitem",
+"l3": "button",
+"l4": "none",
+"l7": "listitem",
+"l9": "listitem",
+"lbl": "generic",
+"o5": "generic",
+"o8": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c2\"><li id=\"l1\" aria-label=\"n\" role=\"none\">x</li></ul><ul id=\"c6\" role=\" \"><li id=\"l3\" aria-label=\"n\" role=\"button\">x</li><li id=\"l4\" role=\"option\">x</li><span id=\"o5\">x</span></ul><ul id=\"c10\" role=\"list\"><li id=\"l7\" aria-describedby=\"lbl\">x</li><span id=\"o8\">x</span><li id=\"l9\" aria-label=\"n\" role=\"listitem\">x</li></ul>",
+"id": "p142"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l1": "c4",
+"l2": "c4",
+"lbl": null,
+"o3": "c4"
+},
+"roles": {
+"c4": "list",
+"l1": "list",
+"l2": "listitem",
+"lbl": "generic",
+"o3": "none"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c4\" title=\"t\"><li id=\"l1\" role=\"list\">x</li><li id=\"l2\" tabindex=\"-1\">x</li><template id=\"o3\"></template></ul>",
+"id": "p143"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c4": null,
+"l1": "c2",
+"l3": "c4",
+"lbl": null
+},
+"roles": {
+"c2": "list",
+"c4": "generic",
+"l1": "generic",
+"l3": "button",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c2\" role=\"list\"><li id=\"l1\" role=\"generic\">x</li></ul><div id=\"c4\" role=\" \"><li id=\"l3\" role=\"button\">x</li></div>",
+"id": "p144"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"lbl": null
+},
+"roles": {
+"c4": "generic",
+"l1": "listitem",
+"l2": "none",
+"l3": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c4\" title=\"t\"><li id=\"l1\" aria-describedby=\"lbl\">x</li><li id=\"l2\" role=\"none\">x</li><li id=\"l3\" aria-describedby=\"lbl\">x</li></span>",
+"id": "p145"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "article",
+"l1": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c2\" role=\"foo\"><li id=\"l1\">x</li></article>",
+"id": "p146"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"lbl": null,
+"o1": "c2"
+},
+"roles": {
+"c2": "group",
+"lbl": "generic",
+"o1": "paragraph"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c2\" role=\"group\"><p id=\"o1\">x</p></menu>",
+"id": "p147"
+},
+{
+"chromium": {
+"parents": {
+"c6": null,
+"c9": null,
+"l2": "w1",
+"l3": "c6",
+"l5": "w4",
+"l7": "c9",
+"lbl": null,
+"o8": "c9",
+"w1": "c6",
+"w4": "c6"
+},
+"roles": {
+"c6": "generic",
+"c9": "list",
+"l2": "listitem",
+"l3": "none",
+"l5": "listitem",
+"l7": "listitem",
+"lbl": "generic",
+"o8": "link",
+"w1": "generic",
+"w4": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c6\" role=\"generic\" tabindex=\"0\"><div id=\"w1\"><li id=\"l2\" aria-describedby=\"lbl\" role=\"foo\">x</li></div><li id=\"l3\">x</li><div id=\"w4\"><li id=\"l5\" role=\"LISTITEM\">x</li></div></ol><ul id=\"c9\"><li id=\"l7\" title=\"t\">x</li><a id=\"o8\" href=\"#a\">x</a></ul>",
+"id": "p148"
+},
+{
+"chromium": {
+"parents": {
+"c12": null,
+"c4": null,
+"c8": null,
+"l1": "c4",
+"l10": "c12",
+"l11": "c12",
+"l2": "c4",
+"l3": "c4",
+"l6": "w5",
+"l7": "c8",
+"l9": "c12",
+"lbl": null,
+"w5": "c8"
+},
+"roles": {
+"c12": "list",
+"c4": "list",
+"c8": "list",
+"l1": "generic",
+"l10": "listitem",
+"l11": "listitem",
+"l2": "none",
+"l3": "button",
+"l6": "none",
+"l7": "listitem",
+"l9": "listitem",
+"lbl": "generic",
+"w5": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c4\" role=\"DIRECTORY\" title=\"t\"><li id=\"l1\" aria-label=\"n\" role=\"generic\">x</li><li id=\"l2\" aria-describedby=\"lbl\" role=\"option\">x</li><li id=\"l3\" tabindex=\"-1\" role=\"button\">x</li></menu><nav id=\"c8\" role=\" list\"><div id=\"w5\"><li id=\"l6\" role=\"none listitem\">x</li></div><li id=\"l7\" aria-label=\"n\">x</li></nav><ol id=\"c12\" role=\"list\"><li id=\"l9\">x</li><li id=\"l10\" role=\"listitem foo\">x</li><li id=\"l11\" title=\"t\" role=\"foo\">x</li></ol>",
+"id": "p149"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "list",
+"l1": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c2\" role=\"list \"><li id=\"l1\">x</li></span>",
+"id": "p150"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c2": null,
+"c6": null,
+"l1": "c2",
+"l4": "w3",
+"l5": "c6",
+"l8": "w7",
+"l9": "c11",
+"lbl": null,
+"o10": "c11",
+"w3": "c6",
+"w7": "c11"
+},
+"roles": {
+"c11": "none",
+"c2": "list",
+"c6": "generic",
+"l1": "listitem",
+"l4": "listitem",
+"l5": "listitem",
+"l8": "list",
+"l9": "region",
+"lbl": "generic",
+"o10": "generic",
+"w3": "generic",
+"w7": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c2\" role=\" list\"><li id=\"l1\" role=\"LISTITEM\">x</li></ol><span id=\"c6\" role=\"listitem\" tabindex=\"0\"><div id=\"w3\"><li id=\"l4\">x</li></div><li id=\"l5\" role=\"option\">x</li></span><ul id=\"c11\" role=\"none\"><div id=\"w7\"><li id=\"l8\" aria-describedby=\"lbl\" role=\"list\">x</li></div><li id=\"l9\" title=\"t\" role=\"region\">x</li><section id=\"o10\">x</section></ul>",
+"id": "p151"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c7": null,
+"l4": "w3",
+"l5": "c7",
+"l6": "c7",
+"lbl": null,
+"o1": "c2",
+"w3": "c7"
+},
+"roles": {
+"c2": "list",
+"c7": "list",
+"l4": "listitem",
+"l5": "none",
+"l6": "list",
+"lbl": "generic",
+"o1": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c2\" role=\"list\"><div id=\"o1\">x</div></nav><ol id=\"c7\" role=\"listitem\" aria-label=\"n\"><div id=\"w3\"><li id=\"l4\" aria-label=\"n\" role=\"option\">x</li></div><li id=\"l5\" role=\"presentation\">x</li><li id=\"l6\" role=\"list\">x</li></ol>",
+"id": "p152"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"lbl": null,
+"o1": "c2"
+},
+"roles": {
+"c2": "generic",
+"lbl": "generic",
+"o1": "link"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c2\"><a id=\"o1\" href=\"#a\">x</a></div>",
+"id": "p153"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c6": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"l5": "c6",
+"lbl": null
+},
+"roles": {
+"c4": "list",
+"c6": "list",
+"l1": "none",
+"l2": "listitem",
+"l3": "none",
+"l5": "none",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c4\" role=\"listitem\" tabindex=\"0\"><li id=\"l1\" tabindex=\"-1\" role=\"option\">x</li><li id=\"l2\" role=\"listitem\">x</li><li id=\"l3\" role=\"foo\">x</li></ul><ul id=\"c6\" role=\"listitem\"><li id=\"l5\" tabindex=\"-1\" role=\"region\">x</li></ul>",
+"id": "p154"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c4": null,
+"c6": null,
+"l1": "c2",
+"l3": "c4",
+"l5": "c6",
+"lbl": null
+},
+"roles": {
+"c2": "list",
+"c4": "generic",
+"c6": "article",
+"l1": "listitem",
+"l3": "listitem",
+"l5": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c2\" role=\"DIRECTORY\"><li id=\"l1\" tabindex=\"0\">x</li></section><article id=\"c4\" role=\"generic\"><li id=\"l3\" aria-describedby=\"lbl\">x</li></article><article id=\"c6\" role=\"none\" tabindex=\"0\"><li id=\"l5\" role=\"option\">x</li></article>",
+"id": "p155"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c6": null,
+"l1": "c2",
+"l3": "c6",
+"l5": "c6",
+"lbl": null,
+"o4": "c6"
+},
+"roles": {
+"c2": "list",
+"c6": "list",
+"l1": "listitem",
+"l3": "none",
+"l5": "none",
+"lbl": "generic",
+"o4": "button"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c2\"><li id=\"l1\">x</li></ul><ol id=\"c6\" role=\"list foo\"><li id=\"l3\">x</li><button id=\"o4\">x</button><li id=\"l5\">x</li></ol>",
+"id": "p156"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c6": null,
+"l1": "c2",
+"l3": "c6",
+"l4": "c6",
+"l5": "c6",
+"lbl": null
+},
+"roles": {
+"c2": "generic",
+"c6": "list",
+"l1": "tab",
+"l3": "menuitem",
+"l4": "list",
+"l5": "menuitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c2\" role=\"region\"><li id=\"l1\" title=\"t\" role=\"tab\">x</li></div><ol id=\"c6\" role=\" list\"><li id=\"l3\" role=\"menuitem\">x</li><li id=\"l4\" tabindex=\"0\" role=\"list\">x</li><li id=\"l5\" aria-label=\"n\" role=\"menuitem\">x</li></ol>",
+"id": "p157"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c6": null,
+"c9": null,
+"l1": "c2",
+"l3": "c6",
+"l5": "w4",
+"l7": "c9",
+"lbl": null,
+"o8": "c9",
+"w4": "c6"
+},
+"roles": {
+"c2": "list",
+"c6": "navigation",
+"c9": "group",
+"l1": "listitem",
+"l3": "listitem",
+"l5": "none",
+"l7": "none",
+"lbl": "generic",
+"o8": "button",
+"w4": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c2\" role=\"DIRECTORY\"><li id=\"l1\">x</li></nav><nav id=\"c6\" role=\"\"><li id=\"l3\">x</li><div id=\"w4\"><li id=\"l5\" role=\"none\">x</li></div></nav><ol id=\"c9\" role=\"group\"><li id=\"l7\">x</li><button id=\"o8\">x</button></ol>",
+"id": "p158"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c4": null,
+"l3": "c4",
+"lbl": null,
+"o1": "c2"
+},
+"roles": {
+"c2": "group",
+"c4": "menu",
+"l3": "none",
+"lbl": "generic",
+"o1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c2\" role=\"group\"><span id=\"o1\">x</span></span><ul id=\"c4\" role=\"menu\" title=\"t\"><li id=\"l3\" role=\"presentation\">x</li></ul>",
+"id": "p159"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l2": "c3",
+"lbl": null,
+"o1": "c3"
+},
+"roles": {
+"c3": "group",
+"l2": "group",
+"lbl": "generic",
+"o1": "none"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c3\" role=\"group\"><template id=\"o1\"></template><li id=\"l2\" role=\"group\">x</li></ul>",
+"id": "p160"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c6": null,
+"l3": "c6",
+"l4": "c6",
+"l5": "c6",
+"lbl": null,
+"o1": "c2"
+},
+"roles": {
+"c2": "group",
+"c6": "none",
+"l3": "none",
+"l4": "listitem",
+"l5": "none",
+"lbl": "generic",
+"o1": "button"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c2\" role=\"group\"><button id=\"o1\">x</button></span><ul id=\"c6\" role=\"none list\"><li id=\"l3\" tabindex=\"-1\" role=\"presentation\">x</li><li id=\"l4\" role=\"foo listitem\">x</li><li id=\"l5\" role=\"region\">x</li></ul>",
+"id": "p161"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c9": null,
+"l1": "c4",
+"l2": "c4",
+"l6": "w5",
+"l7": "c9",
+"l8": "c9",
+"lbl": null,
+"o3": "c4",
+"w5": "c9"
+},
+"roles": {
+"c4": "list",
+"c9": "navigation",
+"l1": "none",
+"l2": "none",
+"l6": "listitem",
+"l7": "listitem",
+"l8": "listitem",
+"lbl": "generic",
+"o3": "none",
+"w5": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c4\" role=\"list \"><li id=\"l1\">x</li><li id=\"l2\" role=\"none\">x</li><script id=\"o3\"></script></ul><nav id=\"c9\"><div id=\"w5\"><li id=\"l6\" role=\"listitem foo\">x</li></div><li id=\"l7\" tabindex=\"-1\">x</li><li id=\"l8\" role=\"option\">x</li></nav>",
+"id": "p162"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c5": null,
+"l1": "c3",
+"l2": "c3",
+"lbl": null,
+"o4": "c5"
+},
+"roles": {
+"c3": "navigation",
+"c5": "list",
+"l1": "listitem",
+"l2": "listitem",
+"lbl": "generic",
+"o4": "link"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c3\" title=\"t\"><li id=\"l1\" tabindex=\"-1\" role=\"none listitem\">x</li><li id=\"l2\" title=\"t\">x</li></nav><nav id=\"c5\" role=\"list\" aria-label=\"n\"><a id=\"o4\" href=\"#a\">x</a></nav>",
+"id": "p163"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c7": null,
+"l3": "c7",
+"l4": "c7",
+"l6": "w5",
+"lbl": null,
+"o1": "c2",
+"w5": "c7"
+},
+"roles": {
+"c2": "list",
+"c7": "generic",
+"l3": "listitem",
+"l4": "listitem",
+"l6": "tab",
+"lbl": "generic",
+"o1": "none",
+"w5": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c2\" role=\"list\" title=\"t\"><script id=\"o1\"></script></ol><span id=\"c7\" tabindex=\"0\"><li id=\"l3\" tabindex=\"0\" role=\"listitem\">x</li><li id=\"l4\" tabindex=\"-1\" role=\"none\">x</li><div id=\"w5\"><li id=\"l6\" tabindex=\"0\" role=\"tab\">x</li></div></span>",
+"id": "p164"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c4": null,
+"c6": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"l5": "c6",
+"l7": "c10",
+"l9": "c10",
+"lbl": null,
+"o8": "c10"
+},
+"roles": {
+"c10": "navigation",
+"c4": "list",
+"c6": "none",
+"l1": "list",
+"l2": "listitem",
+"l3": "none",
+"l5": "listitem",
+"l7": "listitem",
+"l9": "listitem",
+"lbl": "generic",
+"o8": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c4\" role=\" \" aria-label=\"n\"><li id=\"l1\" tabindex=\"0\" role=\"list\">x</li><li id=\"l2\" aria-describedby=\"lbl\" role=\"listitem foo\">x</li><li id=\"l3\">x</li></ol><ol id=\"c6\" role=\"none\" title=\"t\"><li id=\"l5\" tabindex=\"0\" role=\"LISTITEM\">x</li></ol><nav id=\"c10\" role=\"foo\"><li id=\"l7\" tabindex=\"-1\" role=\"\">x</li><div id=\"o8\">x</div><li id=\"l9\" aria-describedby=\"lbl\">x</li></nav>",
+"id": "p165"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c3": null,
+"c7": null,
+"l1": "c3",
+"l10": "c11",
+"l2": "c3",
+"l4": "c7",
+"l5": "c7",
+"l6": "c7",
+"l8": "c11",
+"l9": "c11",
+"lbl": null
+},
+"roles": {
+"c11": "region",
+"c3": "generic",
+"c7": "none",
+"l1": "listitem",
+"l10": "none",
+"l2": "listitem",
+"l4": "tab",
+"l5": "listitem",
+"l6": "listitem",
+"l8": "list",
+"l9": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c3\" role=\"none\" aria-label=\"n\"><li id=\"l1\">x</li><li id=\"l2\">x</li></div><section id=\"c7\" role=\"presentation\"><li id=\"l4\" role=\"tab\">x</li><li id=\"l5\" title=\"t\">x</li><li id=\"l6\" title=\"t\">x</li></section><section id=\"c11\" role=\"listitem\" aria-label=\"n\"><li id=\"l8\" role=\"list\">x</li><li id=\"l9\" role=\"foo listitem\">x</li><li id=\"l10\" title=\"t\" role=\"none listitem\">x</li></section>",
+"id": "p166"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c5": null,
+"l1": "c3",
+"l2": "c3",
+"l4": "c5",
+"lbl": null
+},
+"roles": {
+"c3": "group",
+"c5": "list",
+"l1": "generic",
+"l2": "none",
+"l4": "group",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c3\" role=\"group\"><li id=\"l1\" tabindex=\"-1\" role=\"generic\">x</li><li id=\"l2\">x</li></ol><article id=\"c5\" role=\" list\"><li id=\"l4\" aria-describedby=\"lbl\" role=\"group\">x</li></article>",
+"id": "p167"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c5": null,
+"l1": "c5",
+"l10": "c11",
+"l3": "w2",
+"l4": "c5",
+"l7": "w6",
+"l9": "w8",
+"lbl": null,
+"w2": "c5",
+"w6": "c11",
+"w8": "c11"
+},
+"roles": {
+"c11": "generic",
+"c5": "list",
+"l1": "listitem",
+"l10": "generic",
+"l3": "list",
+"l4": "listitem",
+"l7": "listitem",
+"l9": "none",
+"lbl": "generic",
+"w2": "generic",
+"w6": "generic",
+"w8": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c5\"><li id=\"l1\" aria-label=\"n\" role=\"foo\">x</li><div id=\"w2\"><li id=\"l3\" role=\"list\">x</li></div><li id=\"l4\" aria-describedby=\"lbl\" role=\"option\">x</li></ol><div id=\"c11\" role=\" \" tabindex=\"0\"><div id=\"w6\"><li id=\"l7\">x</li></div><div id=\"w8\"><li id=\"l9\" role=\"presentation\">x</li></div><li id=\"l10\" role=\"generic\">x</li></div>",
+"id": "p168"
+},
+{
+"chromium": {
+"parents": {
+"c12": null,
+"c4": null,
+"c7": null,
+"l1": "c4",
+"l11": "w10",
+"l2": "c4",
+"l3": "c4",
+"l5": "c7",
+"l6": "c7",
+"l8": "c12",
+"l9": "c12",
+"lbl": null,
+"w10": "c12"
+},
+"roles": {
+"c12": "list",
+"c4": "list",
+"c7": "region",
+"l1": "listitem",
+"l11": "menuitem",
+"l2": "listitem",
+"l3": "listitem",
+"l5": "listitem",
+"l6": "listitem",
+"l8": "none",
+"l9": "generic",
+"lbl": "generic",
+"w10": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c4\" role=\"foo list\"><li id=\"l1\">x</li><li id=\"l2\">x</li><li id=\"l3\" aria-label=\"n\">x</li></span><span id=\"c7\" role=\"region\" aria-label=\"n\"><li id=\"l5\" tabindex=\"-1\">x</li><li id=\"l6\" title=\"t\" role=\"option\">x</li></span><ul id=\"c12\" role=\"list\"><li id=\"l8\" title=\"t\" role=\"none\">x</li><li id=\"l9\" aria-describedby=\"lbl\" role=\"generic\">x</li><div id=\"w10\"><li id=\"l11\" tabindex=\"0\" role=\"menuitem\">x</li></div></ul>",
+"id": "p169"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c4": null,
+"l1": "c2",
+"l3": "c4",
+"lbl": null
+},
+"roles": {
+"c2": "none",
+"c4": "none",
+"l1": "listitem",
+"l3": "none",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c2\" role=\"none\"><li id=\"l1\">x</li></section><ol id=\"c4\" role=\"none\"><li id=\"l3\">x</li></ol>",
+"id": "p170"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"lbl": null,
+"o1": "c2"
+},
+"roles": {
+"c2": "generic",
+"lbl": "generic",
+"o1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c2\" role=\" \" tabindex=\"0\"><div id=\"o1\">x</div></div>",
+"id": "p171"
+},
+{
+"chromium": {
+"parents": {
+"c12": null,
+"c3": null,
+"c7": null,
+"l1": "c3",
+"l11": "w10",
+"l2": "c3",
+"l4": "c7",
+"l5": "c7",
+"l6": "c7",
+"l8": "c12",
+"l9": "c12",
+"lbl": null,
+"w10": "c12"
+},
+"roles": {
+"c12": "none",
+"c3": "list",
+"c7": "list",
+"l1": "listitem",
+"l11": "listitem",
+"l2": "none",
+"l4": "none",
+"l5": "none",
+"l6": "none",
+"l8": "none",
+"l9": "none",
+"lbl": "generic",
+"w10": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c3\" role=\"LIST\"><li id=\"l1\" role=\"LISTITEM\">x</li><li id=\"l2\">x</li></ol><ul id=\"c7\" role=\"list foo\"><li id=\"l4\" role=\"region\">x</li><li id=\"l5\" role=\"option\">x</li><li id=\"l6\">x</li></ul><ul id=\"c12\" role=\"presentation\"><li id=\"l8\">x</li><li id=\"l9\" role=\"foo\">x</li><div id=\"w10\"><li id=\"l11\" title=\"t\">x</li></div></ul>",
+"id": "p172"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c6": null,
+"c9": null,
+"l5": "w4",
+"l7": "c9",
+"lbl": null,
+"o1": "c3",
+"o2": "c3",
+"o8": "c9",
+"w4": "c6"
+},
+"roles": {
+"c3": "list",
+"c6": "list",
+"c9": "list",
+"l5": "listitem",
+"l7": "generic",
+"lbl": "generic",
+"o1": "paragraph",
+"o2": "none",
+"o8": "link",
+"w4": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c3\" tabindex=\"0\"><p id=\"o1\">x</p><template id=\"o2\"></template></ol><ul id=\"c6\" role=\"LIST\"><div id=\"w4\"><li id=\"l5\" role=\"LISTITEM\">x</li></div></ul><ol id=\"c9\" role=\"foo\"><li id=\"l7\" role=\"generic\">x</li><a id=\"o8\" href=\"#a\">x</a></ol>",
+"id": "p173"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c6": null,
+"c9": null,
+"l1": "c2",
+"l4": "c6",
+"l5": "c6",
+"l7": "c9",
+"lbl": null,
+"o3": "c6",
+"o8": "c9"
+},
+"roles": {
+"c2": "generic",
+"c6": "list",
+"c9": "article",
+"l1": "listitem",
+"l4": "listitem",
+"l5": "listitem",
+"l7": "listitem",
+"lbl": "generic",
+"o3": "none",
+"o8": "none"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c2\" role=\"\"><li id=\"l1\" tabindex=\"0\" role=\"region\">x</li></section><menu id=\"c6\" role=\"DIRECTORY\" title=\"t\"><script id=\"o3\"></script><li id=\"l4\" aria-describedby=\"lbl\" role=\"listitem\">x</li><li id=\"l5\" role=\"listitem foo\">x</li></menu><article id=\"c9\"><li id=\"l7\">x</li><template id=\"o8\"></template></article>",
+"id": "p174"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c5": null,
+"c8": null,
+"l3": "c5",
+"l4": "c5",
+"l6": "c8",
+"l7": "c8",
+"lbl": null,
+"o1": "c2"
+},
+"roles": {
+"c2": "region",
+"c5": "list",
+"c8": "generic",
+"l3": "none",
+"l4": "none",
+"l6": "listitem",
+"l7": "listitem",
+"lbl": "generic",
+"o1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c2\" role=\"region\" aria-label=\"n\"><div id=\"o1\">x</div></span><ul id=\"c5\" role=\" \"><li id=\"l3\" aria-label=\"n\">x</li><li id=\"l4\" tabindex=\"0\" role=\"none\">x</li></ul><div id=\"c8\" role=\"generic\" title=\"t\"><li id=\"l6\" role=\"LISTITEM\">x</li><li id=\"l7\" aria-label=\"n\" role=\"none listitem\">x</li></div>",
+"id": "p175"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c8": null,
+"l1": "c4",
+"l3": "c4",
+"l5": "c8",
+"l6": "c8",
+"l7": "c8",
+"lbl": null,
+"o2": "c4"
+},
+"roles": {
+"c4": "group",
+"c8": "list",
+"l1": "listitem",
+"l3": "none",
+"l5": "tab",
+"l6": "listitem",
+"l7": "button",
+"lbl": "generic",
+"o2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c4\" role=\"group\"><li id=\"l1\" tabindex=\"0\" role=\"presentation\">x</li><section id=\"o2\">x</section><li id=\"l3\" role=\"none listitem\">x</li></nav><div id=\"c8\" role=\"list \" title=\"t\"><li id=\"l5\" aria-describedby=\"lbl\" role=\"tab\">x</li><li id=\"l6\" role=\"listitem foo\">x</li><li id=\"l7\" role=\"button\">x</li></div>",
+"id": "p176"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"lbl": null,
+"o1": "c3",
+"o2": "c3"
+},
+"roles": {
+"c3": "list",
+"lbl": "generic",
+"o1": "paragraph",
+"o2": "link"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c3\" role=\"region\"><p id=\"o1\">x</p><a id=\"o2\" href=\"#a\">x</a></ul>",
+"id": "p177"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c4": null,
+"l1": "c2",
+"lbl": null,
+"o3": "c4"
+},
+"roles": {
+"c2": "list",
+"c4": "list",
+"l1": "listitem",
+"lbl": "generic",
+"o3": "button"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c2\" role=\"List\"><li id=\"l1\" aria-label=\"n\" role=\"\">x</li></nav><ul id=\"c4\" role=\"list\"><button id=\"o3\">x</button></ul>",
+"id": "p178"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c8": null,
+"l2": "w1",
+"l3": "c4",
+"l7": "c8",
+"lbl": null,
+"o5": "c8",
+"o6": "c8",
+"w1": "c4"
+},
+"roles": {
+"c4": "list",
+"c8": "list",
+"l2": "listitem",
+"l3": "none",
+"l7": "listitem",
+"lbl": "generic",
+"o5": "generic",
+"o6": "link",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c4\" role=\"DIRECTORY\" title=\"t\"><div id=\"w1\"><li id=\"l2\" aria-label=\"n\" role=\"\">x</li></div><li id=\"l3\" tabindex=\"0\" role=\"\">x</li></ul><article id=\"c8\" role=\"list\"><section id=\"o5\">x</section><a id=\"o6\" href=\"#a\">x</a><li id=\"l7\">x</li></article>",
+"id": "p179"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l2": "c4",
+"l3": "c4",
+"lbl": null,
+"o1": "c4"
+},
+"roles": {
+"c4": "list",
+"l2": "listitem",
+"l3": "menuitem",
+"lbl": "generic",
+"o1": "link"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c4\" role=\"list foo\" title=\"t\"><a id=\"o1\" href=\"#a\">x</a><li id=\"l2\" aria-label=\"n\" role=\"foo\">x</li><li id=\"l3\" role=\"menuitem\">x</li></section>",
+"id": "p180"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c5": null,
+"c8": null,
+"l1": "c5",
+"l10": "w9",
+"l2": "c5",
+"l4": "w3",
+"l7": "c8",
+"lbl": null,
+"o6": "c8",
+"w3": "c5",
+"w9": "c11"
+},
+"roles": {
+"c11": "tablist",
+"c5": "none",
+"c8": "list",
+"l1": "none",
+"l10": "listitem",
+"l2": "listitem",
+"l4": "listitem",
+"l7": "tab",
+"lbl": "generic",
+"o6": "button",
+"w3": "generic",
+"w9": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c5\" role=\"none\"><li id=\"l1\" role=\"presentation\">x</li><li id=\"l2\" aria-label=\"n\" role=\"foo listitem\">x</li><div id=\"w3\"><li id=\"l4\">x</li></div></span><ul id=\"c8\" role=\"list \"><button id=\"o6\">x</button><li id=\"l7\" aria-label=\"n\" role=\"tab\">x</li></ul><ul id=\"c11\" role=\"tablist\"><div id=\"w9\"><li id=\"l10\">x</li></div></ul>",
+"id": "p181"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c4": null,
+"c6": null,
+"l1": "c4",
+"l5": "c6",
+"l7": "c10",
+"l8": "c10",
+"l9": "c10",
+"lbl": null,
+"o2": "c4",
+"o3": "c4"
+},
+"roles": {
+"c10": "list",
+"c4": "list",
+"c6": "list",
+"l1": "listitem",
+"l5": "none",
+"l7": "none",
+"l8": "none",
+"l9": "none",
+"lbl": "generic",
+"o2": "paragraph",
+"o3": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c4\" role=\"List\"><li id=\"l1\" aria-describedby=\"lbl\" role=\"option\">x</li><p id=\"o2\">x</p><span id=\"o3\">x</span></span><ul id=\"c6\" role=\"foo list\"><li id=\"l5\" tabindex=\"-1\">x</li></ul><ul id=\"c10\" role=\"list \" tabindex=\"0\"><li id=\"l7\" tabindex=\"0\" role=\"\">x</li><li id=\"l8\" role=\"region\">x</li><li id=\"l9\">x</li></ul>",
+"id": "p182"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c4": null,
+"c8": null,
+"l2": "c4",
+"l3": "c4",
+"l5": "c8",
+"l7": "w6",
+"l9": "c10",
+"lbl": null,
+"o1": "c4",
+"w6": "c8"
+},
+"roles": {
+"c10": "list",
+"c4": "list",
+"c8": "list",
+"l2": "none",
+"l3": "button",
+"l5": "listitem",
+"l7": "tab",
+"l9": "region",
+"lbl": "generic",
+"o1": "none",
+"w6": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c4\" role=\" list\"><template id=\"o1\"></template><li id=\"l2\">x</li><li id=\"l3\" title=\"t\" role=\"button\">x</li></ol><div id=\"c8\" role=\"list\" tabindex=\"0\"><li id=\"l5\" role=\"LISTITEM\">x</li><div id=\"w6\"><li id=\"l7\" role=\"tab\">x</li></div></div><ol id=\"c10\" role=\"\"><li id=\"l9\" aria-label=\"n\" role=\"region\">x</li></ol>",
+"id": "p183"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c2": null,
+"c7": null,
+"l1": "c2",
+"l10": "c11",
+"l3": "c7",
+"l4": "c7",
+"l6": "w5",
+"l8": "c11",
+"l9": "c11",
+"lbl": null,
+"w5": "c7"
+},
+"roles": {
+"c11": "none",
+"c2": "list",
+"c7": "list",
+"l1": "listitem",
+"l10": "group",
+"l3": "button",
+"l4": "list",
+"l6": "group",
+"l8": "none",
+"l9": "none",
+"lbl": "generic",
+"w5": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c2\" role=\" list\"><li id=\"l1\" role=\"\">x</li></div><ol id=\"c7\" role=\"LIST\"><li id=\"l3\" tabindex=\"-1\" role=\"button\">x</li><li id=\"l4\" role=\"list\">x</li><div id=\"w5\"><li id=\"l6\" aria-label=\"n\" role=\"group\">x</li></div></ol><ul id=\"c11\" role=\"presentation\"><li id=\"l8\" role=\"none listitem\">x</li><li id=\"l9\" role=\"none listitem\">x</li><li id=\"l10\" aria-describedby=\"lbl\" role=\"group\">x</li></ul>",
+"id": "p184"
+},
+{
+"chromium": {
+"parents": {
+"c5": null,
+"c9": null,
+"l1": "c5",
+"l3": "w2",
+"l4": "c5",
+"l6": "c9",
+"l7": "c9",
+"l8": "c9",
+"lbl": null,
+"w2": "c5"
+},
+"roles": {
+"c5": "list",
+"c9": "list",
+"l1": "listitem",
+"l3": "listitem",
+"l4": "listitem",
+"l6": "none",
+"l7": "generic",
+"l8": "none",
+"lbl": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c5\" role=\"list\"><li id=\"l1\" tabindex=\"0\">x</li><div id=\"w2\"><li id=\"l3\" role=\"foo listitem\">x</li></div><li id=\"l4\" tabindex=\"-1\">x</li></ul><ol id=\"c9\" role=\"list \"><li id=\"l6\" role=\"foo\">x</li><li id=\"l7\" role=\"generic\">x</li><li id=\"l8\" role=\"\">x</li></ol>",
+"id": "p185"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c2": null,
+"c6": null,
+"l1": "c2",
+"l3": "c6",
+"l4": "c6",
+"l7": "c10",
+"l8": "c10",
+"l9": "c10",
+"lbl": null,
+"o5": "c6"
+},
+"roles": {
+"c10": "tablist",
+"c2": "list",
+"c6": "list",
+"l1": "listitem",
+"l3": "listitem",
+"l4": "listitem",
+"l7": "tab",
+"l8": "tab",
+"l9": "none",
+"lbl": "generic",
+"o5": "none"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c2\"><li id=\"l1\" aria-label=\"n\" role=\"LISTITEM\">x</li></ul><ul id=\"c6\" role=\"LIST\"><li id=\"l3\" role=\"listitem\">x</li><li id=\"l4\" aria-describedby=\"lbl\" role=\"foo listitem\">x</li><script id=\"o5\"></script></ul><menu id=\"c10\" role=\"tablist\" tabindex=\"0\"><li id=\"l7\" tabindex=\"0\" role=\"tab\">x</li><li id=\"l8\" role=\"tab\">x</li><li id=\"l9\">x</li></menu>",
+"id": "p186"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l1": "c3",
+"l2": "c3",
+"lbl": null
+},
+"roles": {
+"c3": "menu",
+"l1": "group",
+"l2": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c3\" role=\"menu\"><li id=\"l1\" role=\"group\">x</li><li id=\"l2\" role=\"option\">x</li></div>",
+"id": "p187"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l2": "c4",
+"lbl": null,
+"o1": "c4",
+"o3": "c4"
+},
+"roles": {
+"c4": "list",
+"l2": "tab",
+"lbl": "generic",
+"o1": "generic",
+"o3": "link"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c4\" role=\"list \"><span id=\"o1\">x</span><li id=\"l2\" tabindex=\"-1\" role=\"tab\">x</li><a id=\"o3\" href=\"#a\">x</a></section>",
+"id": "p188"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c7": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"l5": "c7",
+"l6": "c7",
+"lbl": null
+},
+"roles": {
+"c4": "list",
+"c7": "list",
+"l1": "listitem",
+"l2": "list",
+"l3": "group",
+"l5": "none",
+"l6": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c4\"><li id=\"l1\" aria-label=\"n\" role=\"foo\">x</li><li id=\"l2\" aria-describedby=\"lbl\" role=\"list\">x</li><li id=\"l3\" aria-label=\"n\" role=\"group\">x</li></ol><menu id=\"c7\" role=\"listitem\"><li id=\"l5\" role=\"\">x</li><li id=\"l6\" aria-describedby=\"lbl\" role=\"listitem\">x</li></menu>",
+"id": "p189"
+},
+{
+"chromium": {
+"parents": {
+"c5": null,
+"l1": "c5",
+"l2": "c5",
+"l4": "w3",
+"lbl": null,
+"w3": "c5"
+},
+"roles": {
+"c5": "list",
+"l1": "listitem",
+"l2": "listitem",
+"l4": "listitem",
+"lbl": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c5\" role=\"list foo\"><li id=\"l1\" tabindex=\"-1\" role=\"region\">x</li><li id=\"l2\">x</li><div id=\"w3\"><li id=\"l4\" title=\"t\">x</li></div></article>",
+"id": "p190"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l1": "c3",
+"lbl": null,
+"o2": "c3"
+},
+"roles": {
+"c3": "list",
+"l1": "group",
+"lbl": "generic",
+"o2": "none"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c3\" role=\"\" tabindex=\"0\"><li id=\"l1\" role=\"group\">x</li><script id=\"o2\"></script></ol>",
+"id": "p191"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"lbl": null,
+"o1": "c2"
+},
+"roles": {
+"c2": "group",
+"lbl": "generic",
+"o1": "paragraph"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c2\" role=\"group\" title=\"t\"><p id=\"o1\">x</p></article>",
+"id": "p192"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c5": null,
+"l3": "c5",
+"l4": "c5",
+"lbl": null,
+"o1": "c2"
+},
+"roles": {
+"c2": "menu",
+"c5": "list",
+"l3": "none",
+"l4": "none",
+"lbl": "generic",
+"o1": "link"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c2\" role=\"menu\" tabindex=\"0\"><a id=\"o1\" href=\"#a\">x</a></div><ul id=\"c5\" role=\"DIRECTORY\"><li id=\"l3\" title=\"t\">x</li><li id=\"l4\">x</li></ul>",
+"id": "p193"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c6": null,
+"l1": "c2",
+"l3": "c6",
+"l4": "c6",
+"lbl": null,
+"o5": "c6"
+},
+"roles": {
+"c2": "generic",
+"c6": "list",
+"l1": "listitem",
+"l3": "none",
+"l4": "listitem",
+"lbl": "generic",
+"o5": "none"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c2\" role=\"none list\" tabindex=\"0\"><li id=\"l1\" role=\"foo listitem\">x</li></span><ul id=\"c6\" role=\"DIRECTORY\"><li id=\"l3\" role=\"region\">x</li><li id=\"l4\" aria-describedby=\"lbl\" role=\"LISTITEM\">x</li><template id=\"o5\"></template></ul>",
+"id": "p194"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c8": null,
+"l3": "w2",
+"l5": "c8",
+"l6": "c8",
+"l7": "c8",
+"lbl": null,
+"o1": "c4",
+"w2": "c4"
+},
+"roles": {
+"c4": "generic",
+"c8": "list",
+"l3": "listitem",
+"l5": "generic",
+"l6": "none",
+"l7": "group",
+"lbl": "generic",
+"o1": "none",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c4\" role=\"generic\"><template id=\"o1\"></template><div id=\"w2\"><li id=\"l3\" aria-label=\"n\" role=\"listitem\">x</li></div></ul><ul id=\"c8\" role=\"List\"><li id=\"l5\" role=\"generic\">x</li><li id=\"l6\" role=\"none listitem\">x</li><li id=\"l7\" role=\"group\">x</li></ul>",
+"id": "p195"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c4": null,
+"l1": "c2",
+"l3": "c4",
+"lbl": null
+},
+"roles": {
+"c2": "list",
+"c4": "generic",
+"l1": "none",
+"l3": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c2\" role=\"LIST\"><li id=\"l1\" tabindex=\"-1\">x</li></ul><span id=\"c4\" role=\"region\"><li id=\"l3\" tabindex=\"0\" role=\"generic\">x</li></span>",
+"id": "p196"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l1": "c3",
+"l2": "c3",
+"lbl": null
+},
+"roles": {
+"c3": "article",
+"l1": "generic",
+"l2": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c3\" role=\"\" aria-label=\"n\"><li id=\"l1\" role=\"generic\">x</li><li id=\"l2\">x</li></article>",
+"id": "p197"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l1": "c4",
+"l3": "c4",
+"lbl": null,
+"o2": "c4"
+},
+"roles": {
+"c4": "list",
+"l1": "listitem",
+"l3": "listitem",
+"lbl": "generic",
+"o2": "none"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c4\" role=\"list\" title=\"t\"><li id=\"l1\">x</li><script id=\"o2\"></script><li id=\"l3\" tabindex=\"-1\">x</li></ul>",
+"id": "p198"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c7": null,
+"l1": "c4",
+"l3": "w2",
+"l5": "c7",
+"l6": "c7",
+"lbl": null,
+"w2": "c4"
+},
+"roles": {
+"c4": "menu",
+"c7": "navigation",
+"l1": "menuitem",
+"l3": "group",
+"l5": "listitem",
+"l6": "listitem",
+"lbl": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c4\" role=\"menu\"><li id=\"l1\" tabindex=\"-1\" role=\"menuitem\">x</li><div id=\"w2\"><li id=\"l3\" role=\"group\">x</li></div></article><nav id=\"c7\" tabindex=\"0\"><li id=\"l5\" title=\"t\">x</li><li id=\"l6\" role=\"LISTITEM\">x</li></nav>",
+"id": "p199"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c4": null,
+"l3": "c4",
+"lbl": null,
+"o1": "c2"
+},
+"roles": {
+"c2": "list",
+"c4": "list",
+"l3": "none",
+"lbl": "generic",
+"o1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c2\" role=\"LIST\"><span id=\"o1\">x</span></ul><ul id=\"c4\" role=\"\"><li id=\"l3\" role=\"none listitem\">x</li></ul>",
+"id": "p200"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c8": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"l6": "w5",
+"l7": "c8",
+"lbl": null,
+"w5": "c8"
+},
+"roles": {
+"c4": "generic",
+"c8": "list",
+"l1": "button",
+"l2": "none",
+"l3": "listitem",
+"l6": "listitem",
+"l7": "listitem",
+"lbl": "generic",
+"w5": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c4\" role=\"generic\" aria-label=\"n\"><li id=\"l1\" aria-describedby=\"lbl\" role=\"button\">x</li><li id=\"l2\" role=\"none\">x</li><li id=\"l3\" aria-describedby=\"lbl\" role=\"listitem\">x</li></div><ul id=\"c8\"><div id=\"w5\"><li id=\"l6\" aria-label=\"n\">x</li></div><li id=\"l7\" tabindex=\"0\" role=\"\">x</li></ul>",
+"id": "p201"
+},
+{
+"chromium": {
+"parents": {
+"c13": null,
+"c4": null,
+"c7": null,
+"l1": "c4",
+"l11": "w10",
+"l12": "c13",
+"l2": "c4",
+"l3": "c4",
+"l5": "c7",
+"l6": "c7",
+"l9": "w8",
+"lbl": null,
+"w10": "c13",
+"w8": "c13"
+},
+"roles": {
+"c13": "group",
+"c4": "list",
+"c7": "list",
+"l1": "listitem",
+"l11": "listitem",
+"l12": "listitem",
+"l2": "list",
+"l3": "listitem",
+"l5": "list",
+"l6": "listitem",
+"l9": "listitem",
+"lbl": "generic",
+"w10": "generic",
+"w8": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c4\" role=\"list\"><li id=\"l1\">x</li><li id=\"l2\" role=\"list\">x</li><li id=\"l3\" tabindex=\"-1\">x</li></section><menu id=\"c7\" role=\"directory\" title=\"t\"><li id=\"l5\" tabindex=\"0\" role=\"list\">x</li><li id=\"l6\" role=\"foo\">x</li></menu><section id=\"c13\" role=\"group\"><div id=\"w8\"><li id=\"l9\" title=\"t\" role=\"LISTITEM\">x</li></div><div id=\"w10\"><li id=\"l11\" aria-describedby=\"lbl\" role=\"LISTITEM\">x</li></div><li id=\"l12\" role=\"foo\">x</li></section>",
+"id": "p202"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c8": null,
+"l1": "c3",
+"l2": "c3",
+"l4": "c8",
+"l6": "w5",
+"l7": "c8",
+"lbl": null,
+"w5": "c8"
+},
+"roles": {
+"c3": "list",
+"c8": "list",
+"l1": "listitem",
+"l2": "generic",
+"l4": "generic",
+"l6": "listitem",
+"l7": "none",
+"lbl": "generic",
+"w5": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c3\" role=\"List\" tabindex=\"0\"><li id=\"l1\" role=\"LISTITEM\">x</li><li id=\"l2\" role=\"generic\">x</li></ul><menu id=\"c8\" role=\" list\"><li id=\"l4\" role=\"generic\">x</li><div id=\"w5\"><li id=\"l6\">x</li></div><li id=\"l7\" title=\"t\">x</li></menu>",
+"id": "p203"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c6": null,
+"l1": "c2",
+"l3": "c6",
+"l5": "c6",
+"lbl": null,
+"o4": "c6"
+},
+"roles": {
+"c2": "generic",
+"c6": "menu",
+"l1": "listitem",
+"l3": "none",
+"l5": "none",
+"lbl": "generic",
+"o4": "none"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c2\" role=\"region\"><li id=\"l1\" role=\"region\">x</li></section><ul id=\"c6\" role=\"menu\" tabindex=\"0\"><li id=\"l3\" tabindex=\"-1\">x</li><script id=\"o4\"></script><li id=\"l5\" aria-label=\"n\">x</li></ul>",
+"id": "p204"
+},
+{
+"chromium": {
+"parents": {
+"c12": null,
+"c5": null,
+"c8": null,
+"l10": "c12",
+"l2": "w1",
+"l3": "c5",
+"l4": "c5",
+"l6": "c8",
+"lbl": null,
+"o11": "c12",
+"o7": "c8",
+"o9": "c12",
+"w1": "c5"
+},
+"roles": {
+"c12": "article",
+"c5": "list",
+"c8": "list",
+"l10": "listitem",
+"l2": "listitem",
+"l3": "generic",
+"l4": "none",
+"l6": "none",
+"lbl": "generic",
+"o11": "button",
+"o7": "paragraph",
+"o9": "generic",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c5\" role=\"List\" aria-label=\"n\"><div id=\"w1\"><li id=\"l2\" title=\"t\">x</li></div><li id=\"l3\" role=\"generic\">x</li><li id=\"l4\" tabindex=\"0\" role=\"none listitem\">x</li></ul><ol id=\"c8\" role=\"list\" aria-label=\"n\"><li id=\"l6\" role=\"none\">x</li><p id=\"o7\">x</p></ol><article id=\"c12\" tabindex=\"0\"><span id=\"o9\">x</span><li id=\"l10\" role=\"foo listitem\">x</li><button id=\"o11\">x</button></article>",
+"id": "p205"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c7": null,
+"l1": "c3",
+"l2": "c3",
+"l4": "c7",
+"l5": "c7",
+"l6": "c7",
+"lbl": null
+},
+"roles": {
+"c3": "list",
+"c7": "list",
+"l1": "listitem",
+"l2": "listitem",
+"l4": "tab",
+"l5": "listitem",
+"l6": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c3\"><li id=\"l1\" aria-label=\"n\" role=\"listitem\">x</li><li id=\"l2\">x</li></ul><ol id=\"c7\" role=\"directory\"><li id=\"l4\" role=\"tab\">x</li><li id=\"l5\" tabindex=\"0\" role=\"presentation\">x</li><li id=\"l6\">x</li></ol>",
+"id": "p206"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c5": null,
+"l1": "c3",
+"l2": "c3",
+"l4": "c5",
+"lbl": null
+},
+"roles": {
+"c3": "group",
+"c5": "none",
+"l1": "none",
+"l2": "option",
+"l4": "none",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c3\" role=\"group\"><li id=\"l1\" title=\"t\" role=\"presentation\">x</li><li id=\"l2\" role=\"option\">x</li></span><ul id=\"c5\" role=\"presentation\"><li id=\"l4\" aria-label=\"n\">x</li></ul>",
+"id": "p207"
+},
+{
+"chromium": {
+"parents": {
+"c5": null,
+"c7": null,
+"l1": "c5",
+"l3": "w2",
+"l4": "c5",
+"l6": "c7",
+"lbl": null,
+"w2": "c5"
+},
+"roles": {
+"c5": "list",
+"c7": "generic",
+"l1": "group",
+"l3": "listitem",
+"l4": "listitem",
+"l6": "none",
+"lbl": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c5\" role=\"DIRECTORY\" title=\"t\"><li id=\"l1\" role=\"group\">x</li><div id=\"w2\"><li id=\"l3\">x</li></div><li id=\"l4\" tabindex=\"-1\" role=\"foo listitem\">x</li></article><ul id=\"c7\" role=\"generic\"><li id=\"l6\" aria-label=\"n\">x</li></ul>",
+"id": "p208"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c6": null,
+"l1": "c2",
+"l3": "c6",
+"l4": "c6",
+"l5": "c6",
+"lbl": null
+},
+"roles": {
+"c2": "list",
+"c6": "list",
+"l1": "menuitem",
+"l3": "listitem",
+"l4": "list",
+"l5": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c2\" role=\"region\"><li id=\"l1\" role=\"menuitem\">x</li></ol><ul id=\"c6\"><li id=\"l3\" role=\"listitem\">x</li><li id=\"l4\" aria-describedby=\"lbl\" role=\"list\">x</li><li id=\"l5\" tabindex=\"-1\" role=\"foo\">x</li></ul>",
+"id": "p209"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c6": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"l5": "c6",
+"lbl": null
+},
+"roles": {
+"c4": "list",
+"c6": "navigation",
+"l1": "none",
+"l2": "menuitem",
+"l3": "listitem",
+"l5": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c4\" role=\"listitem\"><li id=\"l1\" aria-label=\"n\">x</li><li id=\"l2\" role=\"menuitem\">x</li><li id=\"l3\" title=\"t\" role=\"listitem\">x</li></ol><nav id=\"c6\" role=\"region\"><li id=\"l5\" tabindex=\"-1\" role=\"region\">x</li></nav>",
+"id": "p210"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c5": null,
+"c7": null,
+"l2": "c3",
+"l4": "c5",
+"l6": "c7",
+"lbl": null,
+"o1": "c3"
+},
+"roles": {
+"c3": "list",
+"c5": "list",
+"c7": "list",
+"l2": "listitem",
+"l4": "listitem",
+"l6": "list",
+"lbl": "generic",
+"o1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c3\" role=\"List\"><span id=\"o1\">x</span><li id=\"l2\" aria-describedby=\"lbl\" role=\"listitem\">x</li></section><nav id=\"c5\" role=\"list foo\"><li id=\"l4\" tabindex=\"0\" role=\"none\">x</li></nav><ol id=\"c7\" tabindex=\"0\"><li id=\"l6\" aria-label=\"n\" role=\"list\">x</li></ol>",
+"id": "p211"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "list",
+"l1": "none",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c2\" role=\" list\"><li id=\"l1\">x</li></ol>",
+"id": "p212"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c6": null,
+"l1": "c2",
+"l3": "c6",
+"l4": "c6",
+"l5": "c6",
+"lbl": null
+},
+"roles": {
+"c2": "region",
+"c6": "list",
+"l1": "listitem",
+"l3": "listitem",
+"l4": "listitem",
+"l5": "group",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c2\" role=\"region\" title=\"t\"><li id=\"l1\" tabindex=\"0\" role=\"listitem foo\">x</li></ol><ol id=\"c6\" role=\"\" aria-label=\"n\"><li id=\"l3\" aria-describedby=\"lbl\" role=\"presentation\">x</li><li id=\"l4\">x</li><li id=\"l5\" tabindex=\"-1\" role=\"group\">x</li></ol>",
+"id": "p213"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c8": null,
+"l1": "c4",
+"l2": "c4",
+"l7": "w6",
+"lbl": null,
+"o3": "c4",
+"o5": "c8",
+"w6": "c8"
+},
+"roles": {
+"c4": "list",
+"c8": "list",
+"l1": "listitem",
+"l2": "listitem",
+"l7": "menuitem",
+"lbl": "generic",
+"o3": "none",
+"o5": "paragraph",
+"w6": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c4\" role=\"DIRECTORY\"><li id=\"l1\" role=\"listitem\">x</li><li id=\"l2\" role=\"foo\">x</li><script id=\"o3\"></script></article><ul id=\"c8\" title=\"t\"><p id=\"o5\">x</p><div id=\"w6\"><li id=\"l7\" role=\"menuitem\">x</li></div></ul>",
+"id": "p214"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c7": null,
+"l2": "c4",
+"l3": "c4",
+"l6": "c7",
+"lbl": null,
+"o1": "c4",
+"o5": "c7"
+},
+"roles": {
+"c4": "none",
+"c7": "list",
+"l2": "none",
+"l3": "none",
+"l6": "menuitem",
+"lbl": "generic",
+"o1": "link",
+"o5": "none"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c4\" role=\"presentation\"><a id=\"o1\" href=\"#a\">x</a><li id=\"l2\" role=\"region\">x</li><li id=\"l3\" tabindex=\"-1\">x</li></ul><ol id=\"c7\" role=\"list\"><template id=\"o5\"></template><li id=\"l6\" role=\"menuitem\">x</li></ol>",
+"id": "p215"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c4": null,
+"l1": "c2",
+"l3": "c4",
+"lbl": null
+},
+"roles": {
+"c2": "generic",
+"c4": "list",
+"l1": "listitem",
+"l3": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c2\" role=\"generic\"><li id=\"l1\" role=\"foo\">x</li></section><span id=\"c4\" role=\"list\" tabindex=\"0\"><li id=\"l3\" title=\"t\" role=\"listitem foo\">x</li></span>",
+"id": "p216"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l2": "w1",
+"lbl": null,
+"w1": "c3"
+},
+"roles": {
+"c3": "list",
+"l2": "listitem",
+"lbl": "generic",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c3\"><div id=\"w1\"><li id=\"l2\" role=\"region\">x</li></div></ol>",
+"id": "p217"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "none",
+"l1": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c2\" role=\"none list\"><li id=\"l1\" tabindex=\"-1\" role=\"none\">x</li></section>",
+"id": "p218"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c6": null,
+"l1": "c2",
+"l3": "c6",
+"l4": "c6",
+"lbl": null,
+"o5": "c6"
+},
+"roles": {
+"c2": "list",
+"c6": "group",
+"l1": "listitem",
+"l3": "listitem",
+"l4": "listitem",
+"lbl": "generic",
+"o5": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c2\"><li id=\"l1\" role=\"\">x</li></ul><span id=\"c6\" role=\"group\" tabindex=\"0\"><li id=\"l3\">x</li><li id=\"l4\" aria-label=\"n\" role=\"foo listitem\">x</li><span id=\"o5\">x</span></span>",
+"id": "p219"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c7": null,
+"l2": "w1",
+"l5": "w4",
+"l6": "c7",
+"lbl": null,
+"w1": "c3",
+"w4": "c7"
+},
+"roles": {
+"c3": "list",
+"c7": "menu",
+"l2": "listitem",
+"l5": "listitem",
+"l6": "tab",
+"lbl": "generic",
+"w1": "generic",
+"w4": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c3\" role=\" \" title=\"t\"><div id=\"w1\"><li id=\"l2\" role=\"LISTITEM\">x</li></div></ol><ol id=\"c7\" role=\"menu\" title=\"t\"><div id=\"w4\"><li id=\"l5\" tabindex=\"-1\">x</li></div><li id=\"l6\" tabindex=\"0\" role=\"tab\">x</li></ol>",
+"id": "p220"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c8": null,
+"l1": "c4",
+"l3": "c4",
+"l5": "c8",
+"l7": "w6",
+"lbl": null,
+"o2": "c4",
+"w6": "c8"
+},
+"roles": {
+"c4": "list",
+"c8": "generic",
+"l1": "listitem",
+"l3": "button",
+"l5": "listitem",
+"l7": "listitem",
+"lbl": "generic",
+"o2": "generic",
+"w6": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c4\" role=\"list\"><li id=\"l1\" tabindex=\"-1\" role=\"listitem\">x</li><div id=\"o2\">x</div><li id=\"l3\" aria-label=\"n\" role=\"button\">x</li></section><section id=\"c8\" tabindex=\"0\"><li id=\"l5\" title=\"t\" role=\"LISTITEM\">x</li><div id=\"w6\"><li id=\"l7\" aria-describedby=\"lbl\">x</li></div></section>",
+"id": "p221"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c7": null,
+"l2": "w1",
+"l5": "c7",
+"l6": "c7",
+"lbl": null,
+"o4": "c7",
+"w1": "c3"
+},
+"roles": {
+"c3": "article",
+"c7": "list",
+"l2": "listitem",
+"l5": "listitem",
+"l6": "none",
+"lbl": "generic",
+"o4": "paragraph",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c3\" role=\" \"><div id=\"w1\"><li id=\"l2\" title=\"t\">x</li></div></article><ul id=\"c7\" role=\"presentation\" aria-label=\"n\"><p id=\"o4\">x</p><li id=\"l5\" aria-describedby=\"lbl\" role=\"LISTITEM\">x</li><li id=\"l6\" tabindex=\"0\">x</li></ul>",
+"id": "p222"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c5": null,
+"c7": null,
+"l1": "c2",
+"l4": "w3",
+"lbl": null,
+"o6": "c7",
+"w3": "c5"
+},
+"roles": {
+"c2": "tablist",
+"c5": "generic",
+"c7": "tablist",
+"l1": "tab",
+"l4": "listitem",
+"lbl": "generic",
+"o6": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c2\" role=\"tablist\" aria-label=\"n\"><li id=\"l1\" role=\"tab\">x</li></ol><section id=\"c5\" role=\"presentation\" tabindex=\"0\"><div id=\"w3\"><li id=\"l4\" title=\"t\" role=\"LISTITEM\">x</li></div></section><nav id=\"c7\" role=\"tablist\"><section id=\"o6\">x</section></nav>",
+"id": "p223"
+},
+{
+"chromium": {
+"parents": {
+"c5": null,
+"c7": null,
+"l2": "c5",
+"l4": "w3",
+"l6": "c7",
+"lbl": null,
+"o1": "c5",
+"w3": "c5"
+},
+"roles": {
+"c5": "generic",
+"c7": "generic",
+"l2": "listitem",
+"l4": "listitem",
+"l6": "group",
+"lbl": "generic",
+"o1": "none",
+"w3": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c5\" role=\"foo\"><template id=\"o1\"></template><li id=\"l2\" aria-describedby=\"lbl\" role=\"none\">x</li><div id=\"w3\"><li id=\"l4\" role=\"option\">x</li></div></div><div id=\"c7\" role=\" \" title=\"t\"><li id=\"l6\" tabindex=\"0\" role=\"group\">x</li></div>",
+"id": "p224"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c7": null,
+"l1": "c3",
+"l4": "c7",
+"l5": "c7",
+"l6": "c7",
+"lbl": null,
+"o2": "c3"
+},
+"roles": {
+"c3": "list",
+"c7": "generic",
+"l1": "listitem",
+"l4": "button",
+"l5": "none",
+"l6": "group",
+"lbl": "generic",
+"o2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c3\" title=\"t\"><li id=\"l1\" role=\"listitem\">x</li><section id=\"o2\">x</section></menu><ul id=\"c7\" role=\"generic\" title=\"t\"><li id=\"l4\" role=\"button\">x</li><li id=\"l5\" tabindex=\"0\" role=\"\">x</li><li id=\"l6\" tabindex=\"-1\" role=\"group\">x</li></ul>",
+"id": "p225"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l1": "c3",
+"l2": "c3",
+"lbl": null
+},
+"roles": {
+"c3": "tablist",
+"l1": "menuitem",
+"l2": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c3\" role=\"tablist\" aria-label=\"n\"><li id=\"l1\" aria-label=\"n\" role=\"menuitem\">x</li><li id=\"l2\">x</li></span>",
+"id": "p226"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c2": null,
+"c5": null,
+"l1": "c2",
+"l4": "w3",
+"l7": "w6",
+"l8": "c10",
+"l9": "c10",
+"lbl": null,
+"w3": "c5",
+"w6": "c10"
+},
+"roles": {
+"c10": "navigation",
+"c2": "list",
+"c5": "list",
+"l1": "none",
+"l4": "listitem",
+"l7": "listitem",
+"l8": "none",
+"l9": "listitem",
+"lbl": "generic",
+"w3": "generic",
+"w6": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c2\" role=\" \"><li id=\"l1\">x</li></ol><section id=\"c5\" role=\"directory\"><div id=\"w3\"><li id=\"l4\" tabindex=\"-1\">x</li></div></section><nav id=\"c10\"><div id=\"w6\"><li id=\"l7\" aria-label=\"n\" role=\"listitem\">x</li></div><li id=\"l8\" role=\"presentation\">x</li><li id=\"l9\" aria-describedby=\"lbl\">x</li></nav>",
+"id": "p227"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "list",
+"l1": "none",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c2\" role=\"none\" tabindex=\"0\"><li id=\"l1\" aria-describedby=\"lbl\" role=\"none\">x</li></ol>",
+"id": "p228"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c2": null,
+"c6": null,
+"l1": "c2",
+"l10": "c11",
+"l4": "c6",
+"l5": "c6",
+"l8": "w7",
+"l9": "c11",
+"lbl": null,
+"o3": "c6",
+"w7": "c11"
+},
+"roles": {
+"c11": "none",
+"c2": "list",
+"c6": "list",
+"l1": "listitem",
+"l10": "menuitem",
+"l4": "listitem",
+"l5": "generic",
+"l8": "menuitem",
+"l9": "none",
+"lbl": "generic",
+"o3": "none",
+"w7": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c2\" role=\"list foo\"><li id=\"l1\" aria-describedby=\"lbl\" role=\"none\">x</li></section><section id=\"c6\" role=\" list\"><template id=\"o3\"></template><li id=\"l4\" title=\"t\" role=\"foo listitem\">x</li><li id=\"l5\" role=\"generic\">x</li></section><ol id=\"c11\" role=\"none\"><div id=\"w7\"><li id=\"l8\" role=\"menuitem\">x</li></div><li id=\"l9\" title=\"t\" role=\"foo\">x</li><li id=\"l10\" tabindex=\"0\" role=\"menuitem\">x</li></ol>",
+"id": "p229"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c6": null,
+"l1": "c4",
+"l3": "c4",
+"lbl": null,
+"o2": "c4",
+"o5": "c6"
+},
+"roles": {
+"c4": "menu",
+"c6": "list",
+"l1": "list",
+"l3": "listitem",
+"lbl": "generic",
+"o2": "none",
+"o5": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c4\" role=\"menu\" title=\"t\"><li id=\"l1\" role=\"list\">x</li><template id=\"o2\"></template><li id=\"l3\" tabindex=\"0\" role=\"region\">x</li></div><ol id=\"c6\" role=\"foo list\"><section id=\"o5\">x</section></ol>",
+"id": "p230"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "list",
+"l1": "group",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c2\" role=\"\"><li id=\"l1\" role=\"group\">x</li></menu>",
+"id": "p231"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c5": null,
+"l2": "w1",
+"l4": "c5",
+"lbl": null,
+"w1": "c3"
+},
+"roles": {
+"c3": "generic",
+"c5": "generic",
+"l2": "list",
+"l4": "listitem",
+"lbl": "generic",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c3\" role=\"generic\"><div id=\"w1\"><li id=\"l2\" title=\"t\" role=\"list\">x</li></div></div><span id=\"c5\" role=\"region\"><li id=\"l4\" aria-label=\"n\" role=\"none listitem\">x</li></span>",
+"id": "p232"
+},
+{
+"chromium": {
+"parents": {
+"c12": null,
+"c2": null,
+"c6": null,
+"l11": "w10",
+"l4": "c6",
+"l5": "c6",
+"l8": "w7",
+"l9": "c12",
+"lbl": null,
+"o1": "c2",
+"o3": "c6",
+"w10": "c12",
+"w7": "c12"
+},
+"roles": {
+"c12": "list",
+"c2": "menu",
+"c6": "list",
+"l11": "listitem",
+"l4": "generic",
+"l5": "tab",
+"l8": "listitem",
+"l9": "none",
+"lbl": "generic",
+"o1": "link",
+"o3": "paragraph",
+"w10": "generic",
+"w7": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c2\" role=\"menu\" aria-label=\"n\"><a id=\"o1\" href=\"#a\">x</a></ol><menu id=\"c6\" role=\"List\" aria-label=\"n\"><p id=\"o3\">x</p><li id=\"l4\" role=\"generic\">x</li><li id=\"l5\" aria-describedby=\"lbl\" role=\"tab\">x</li></menu><menu id=\"c12\" role=\"foo\" aria-label=\"n\"><div id=\"w7\"><li id=\"l8\" aria-label=\"n\" role=\"option\">x</li></div><li id=\"l9\">x</li><div id=\"w10\"><li id=\"l11\">x</li></div></menu>",
+"id": "p233"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c5": null,
+"l1": "c3",
+"l2": "c3",
+"lbl": null,
+"o4": "c5"
+},
+"roles": {
+"c3": "none",
+"c5": "none",
+"l1": "tab",
+"l2": "listitem",
+"lbl": "generic",
+"o4": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c3\" role=\"presentation\"><li id=\"l1\" aria-label=\"n\" role=\"tab\">x</li><li id=\"l2\">x</li></div><article id=\"c5\" role=\"presentation\" title=\"t\"><section id=\"o4\">x</section></article>",
+"id": "p234"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l3": "c4",
+"lbl": null,
+"o1": "c4",
+"o2": "c4"
+},
+"roles": {
+"c4": "generic",
+"l3": "none",
+"lbl": "generic",
+"o1": "generic",
+"o2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c4\" role=\"generic\"><section id=\"o1\">x</section><div id=\"o2\">x</div><li id=\"l3\" tabindex=\"-1\" role=\"region\">x</li></ol>",
+"id": "p235"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c6": null,
+"l1": "c2",
+"l3": "c6",
+"l4": "c6",
+"l5": "c6",
+"lbl": null
+},
+"roles": {
+"c2": "article",
+"c6": "list",
+"l1": "none",
+"l3": "none",
+"l4": "none",
+"l5": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c2\" role=\"\"><li id=\"l1\" role=\"presentation\">x</li></article><menu id=\"c6\" role=\"foo\"><li id=\"l3\" aria-describedby=\"lbl\">x</li><li id=\"l4\" aria-label=\"n\" role=\"none listitem\">x</li><li id=\"l5\" title=\"t\" role=\"LISTITEM\">x</li></menu>",
+"id": "p236"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "generic",
+"l1": "tab",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c2\"><li id=\"l1\" aria-label=\"n\" role=\"tab\">x</li></div>",
+"id": "p237"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "group",
+"l1": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c2\" role=\"group\" tabindex=\"0\"><li id=\"l1\" tabindex=\"-1\" role=\"none listitem\">x</li></div>",
+"id": "p238"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l3": "w2",
+"lbl": null,
+"o1": "c4",
+"w2": "c4"
+},
+"roles": {
+"c4": "list",
+"l3": "list",
+"lbl": "generic",
+"o1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c4\" role=\" \"><span id=\"o1\">x</span><div id=\"w2\"><li id=\"l3\" aria-describedby=\"lbl\" role=\"list\">x</li></div></menu>",
+"id": "p239"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l1": "c3",
+"l2": "c3",
+"lbl": null
+},
+"roles": {
+"c3": "generic",
+"l1": "listitem",
+"l2": "group",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c3\" role=\"generic\" tabindex=\"0\"><li id=\"l1\" role=\"foo\">x</li><li id=\"l2\" tabindex=\"0\" role=\"group\">x</li></nav>",
+"id": "p240"
+},
+{
+"chromium": {
+"parents": {
+"c5": null,
+"l1": "c5",
+"l2": "c5",
+"l4": "w3",
+"lbl": null,
+"w3": "c5"
+},
+"roles": {
+"c5": "menu",
+"l1": "none",
+"l2": "none",
+"l4": "listitem",
+"lbl": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c5\" role=\"menu\" tabindex=\"0\"><li id=\"l1\">x</li><li id=\"l2\">x</li><div id=\"w3\"><li id=\"l4\" aria-label=\"n\" role=\"foo listitem\">x</li></div></menu>",
+"id": "p241"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c7": null,
+"l1": "c3",
+"l4": "c7",
+"l5": "c7",
+"l6": "c7",
+"lbl": null,
+"o2": "c3"
+},
+"roles": {
+"c3": "navigation",
+"c7": "list",
+"l1": "listitem",
+"l4": "listitem",
+"l5": "listitem",
+"l6": "listitem",
+"lbl": "generic",
+"o2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c3\"><li id=\"l1\" aria-label=\"n\" role=\"listitem\">x</li><section id=\"o2\">x</section></nav><div id=\"c7\" role=\"LIST\" aria-label=\"n\"><li id=\"l4\" tabindex=\"-1\">x</li><li id=\"l5\">x</li><li id=\"l6\">x</li></div>",
+"id": "p242"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c7": null,
+"l2": "w1",
+"l4": "c7",
+"l5": "c7",
+"l6": "c7",
+"lbl": null,
+"w1": "c3"
+},
+"roles": {
+"c3": "none",
+"c7": "list",
+"l2": "listitem",
+"l4": "none",
+"l5": "none",
+"l6": "none",
+"lbl": "generic",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c3\" role=\"none list\"><div id=\"w1\"><li id=\"l2\" tabindex=\"-1\" role=\"option\">x</li></div></ol><ol id=\"c7\" role=\" \"><li id=\"l4\" role=\"foo\">x</li><li id=\"l5\" aria-describedby=\"lbl\">x</li><li id=\"l6\" tabindex=\"0\">x</li></ol>",
+"id": "p243"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l1": "c3",
+"l2": "c3",
+"lbl": null
+},
+"roles": {
+"c3": "list",
+"l1": "button",
+"l2": "button",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c3\" tabindex=\"0\"><li id=\"l1\" tabindex=\"0\" role=\"button\">x</li><li id=\"l2\" role=\"button\">x</li></ul>",
+"id": "p244"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c2": null,
+"c5": null,
+"l4": "c5",
+"l7": "w6",
+"l8": "c10",
+"l9": "c10",
+"lbl": null,
+"o1": "c2",
+"o3": "c5",
+"w6": "c10"
+},
+"roles": {
+"c10": "list",
+"c2": "none",
+"c5": "list",
+"l4": "group",
+"l7": "listitem",
+"l8": "button",
+"l9": "none",
+"lbl": "generic",
+"o1": "generic",
+"o3": "generic",
+"w6": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c2\" role=\"presentation\"><div id=\"o1\">x</div></section><ul id=\"c5\" role=\"LIST\"><div id=\"o3\">x</div><li id=\"l4\" role=\"group\">x</li></ul><ol id=\"c10\" role=\"region\"><div id=\"w6\"><li id=\"l7\" role=\"listitem foo\">x</li></div><li id=\"l8\" aria-label=\"n\" role=\"button\">x</li><li id=\"l9\">x</li></ol>",
+"id": "p245"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"lbl": null
+},
+"roles": {
+"c4": "navigation",
+"l1": "tab",
+"l2": "generic",
+"l3": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c4\"><li id=\"l1\" role=\"tab\">x</li><li id=\"l2\" role=\"generic\">x</li><li id=\"l3\" tabindex=\"-1\" role=\"presentation\">x</li></nav>",
+"id": "p246"
+},
+{
+"chromium": {
+"parents": {
+"c5": null,
+"c9": null,
+"l1": "c5",
+"l3": "w2",
+"l4": "c5",
+"l6": "c9",
+"l7": "c9",
+"l8": "c9",
+"lbl": null,
+"w2": "c5"
+},
+"roles": {
+"c5": "list",
+"c9": "list",
+"l1": "none",
+"l3": "list",
+"l4": "none",
+"l6": "none",
+"l7": "listitem",
+"l8": "none",
+"lbl": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c5\" role=\"presentation\" tabindex=\"0\"><li id=\"l1\" role=\"foo\">x</li><div id=\"w2\"><li id=\"l3\" aria-describedby=\"lbl\" role=\"list\">x</li></div><li id=\"l4\" aria-label=\"n\">x</li></ul><ol id=\"c9\" role=\"listitem\" title=\"t\"><li id=\"l6\" aria-describedby=\"lbl\" role=\"\">x</li><li id=\"l7\" aria-label=\"n\" role=\"listitem\">x</li><li id=\"l8\">x</li></ol>",
+"id": "p247"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c8": null,
+"l1": "c4",
+"l3": "w2",
+"l6": "w5",
+"l7": "c8",
+"lbl": null,
+"w2": "c4",
+"w5": "c8"
+},
+"roles": {
+"c4": "list",
+"c8": "list",
+"l1": "listitem",
+"l3": "listitem",
+"l6": "button",
+"l7": "none",
+"lbl": "generic",
+"w2": "generic",
+"w5": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c4\" role=\"directory\" aria-label=\"n\"><li id=\"l1\" aria-label=\"n\" role=\"none listitem\">x</li><div id=\"w2\"><li id=\"l3\">x</li></div></article><ul id=\"c8\"><div id=\"w5\"><li id=\"l6\" title=\"t\" role=\"button\">x</li></div><li id=\"l7\" role=\"presentation\">x</li></ul>",
+"id": "p248"
+},
+{
+"chromium": {
+"parents": {
+"c5": null,
+"l1": "c5",
+"l3": "w2",
+"l4": "c5",
+"lbl": null,
+"w2": "c5"
+},
+"roles": {
+"c5": "generic",
+"l1": "listitem",
+"l3": "listitem",
+"l4": "listitem",
+"lbl": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c5\"><li id=\"l1\" aria-label=\"n\" role=\"foo\">x</li><div id=\"w2\"><li id=\"l3\" aria-label=\"n\">x</li></div><li id=\"l4\" aria-describedby=\"lbl\" role=\"listitem\">x</li></div>",
+"id": "p249"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "list",
+"l1": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c2\" role=\"list\" tabindex=\"0\"><li id=\"l1\" role=\"option\">x</li></article>",
+"id": "p250"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c4": null,
+"c7": null,
+"l1": "c4",
+"l3": "c4",
+"l5": "c7",
+"l6": "c7",
+"l9": "w8",
+"lbl": null,
+"o10": "c11",
+"o2": "c4",
+"w8": "c11"
+},
+"roles": {
+"c11": "list",
+"c4": "list",
+"c7": "list",
+"l1": "listitem",
+"l3": "listitem",
+"l5": "listitem",
+"l6": "listitem",
+"l9": "listitem",
+"lbl": "generic",
+"o10": "button",
+"o2": "none",
+"w8": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c4\" role=\"DIRECTORY\"><li id=\"l1\" aria-label=\"n\" role=\"LISTITEM\">x</li><script id=\"o2\"></script><li id=\"l3\">x</li></section><ol id=\"c7\" role=\"listitem\" tabindex=\"0\"><li id=\"l5\" aria-label=\"n\" role=\"foo listitem\">x</li><li id=\"l6\" tabindex=\"0\" role=\"listitem\">x</li></ol><ul id=\"c11\" role=\" list\" title=\"t\"><div id=\"w8\"><li id=\"l9\" aria-label=\"n\" role=\"LISTITEM\">x</li></div><button id=\"o10\">x</button></ul>",
+"id": "p251"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l1": "c3",
+"l2": "c3",
+"lbl": null
+},
+"roles": {
+"c3": "generic",
+"l1": "tab",
+"l2": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c3\" role=\"foo\"><li id=\"l1\" role=\"tab\">x</li><li id=\"l2\" tabindex=\"-1\" role=\"LISTITEM\">x</li></div>",
+"id": "p252"
+},
+{
+"chromium": {
+"parents": {
+"c12": null,
+"c4": null,
+"c8": null,
+"l1": "c4",
+"l10": "c12",
+"l11": "c12",
+"l2": "c4",
+"l6": "w5",
+"l7": "c8",
+"l9": "c12",
+"lbl": null,
+"o3": "c4",
+"w5": "c8"
+},
+"roles": {
+"c12": "article",
+"c4": "list",
+"c8": "menu",
+"l1": "none",
+"l10": "group",
+"l11": "button",
+"l2": "none",
+"l6": "group",
+"l7": "listitem",
+"l9": "listitem",
+"lbl": "generic",
+"o3": "generic",
+"w5": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c4\" role=\" \" tabindex=\"0\"><li id=\"l1\" role=\"presentation\">x</li><li id=\"l2\" role=\"presentation\">x</li><span id=\"o3\">x</span></ol><ul id=\"c8\" role=\"menu\"><div id=\"w5\"><li id=\"l6\" role=\"group\">x</li></div><li id=\"l7\" aria-label=\"n\" role=\"listitem\">x</li></ul><article id=\"c12\" title=\"t\"><li id=\"l9\" aria-describedby=\"lbl\">x</li><li id=\"l10\" tabindex=\"-1\" role=\"group\">x</li><li id=\"l11\" role=\"button\">x</li></article>",
+"id": "p253"
+},
+{
+"chromium": {
+"parents": {
+"c12": null,
+"c3": null,
+"c6": null,
+"l1": "c3",
+"l11": "w10",
+"l4": "c6",
+"l5": "c6",
+"l8": "w7",
+"lbl": null,
+"o2": "c3",
+"o9": "c12",
+"w10": "c12",
+"w7": "c12"
+},
+"roles": {
+"c12": "tablist",
+"c3": "menu",
+"c6": "none",
+"l1": "listitem",
+"l11": "listitem",
+"l4": "listitem",
+"l5": "button",
+"l8": "listitem",
+"lbl": "generic",
+"o2": "none",
+"o9": "button",
+"w10": "generic",
+"w7": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c3\" role=\"menu\"><li id=\"l1\" tabindex=\"-1\" role=\"LISTITEM\">x</li><template id=\"o2\"></template></menu><article id=\"c6\" role=\"presentation\"><li id=\"l4\" role=\"foo\">x</li><li id=\"l5\" aria-describedby=\"lbl\" role=\"button\">x</li></article><nav id=\"c12\" role=\"tablist\"><div id=\"w7\"><li id=\"l8\">x</li></div><button id=\"o9\">x</button><div id=\"w10\"><li id=\"l11\">x</li></div></nav>",
+"id": "p254"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "list",
+"l1": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c2\" role=\" list\"><li id=\"l1\" role=\"region\">x</li></div>",
+"id": "p255"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c4": null,
+"c7": null,
+"l1": "c2",
+"l5": "c7",
+"l6": "c7",
+"lbl": null,
+"o3": "c4"
+},
+"roles": {
+"c2": "generic",
+"c4": "navigation",
+"c7": "list",
+"l1": "listitem",
+"l5": "none",
+"l6": "listitem",
+"lbl": "generic",
+"o3": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c2\" role=\"foo\" tabindex=\"0\"><li id=\"l1\" role=\"foo\">x</li></span><nav id=\"c4\"><section id=\"o3\">x</section></nav><ol id=\"c7\" role=\"foo list\"><li id=\"l5\" role=\"presentation\">x</li><li id=\"l6\" role=\"foo listitem\">x</li></ol>",
+"id": "p256"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c6": null,
+"c8": null,
+"l1": "c2",
+"l3": "c6",
+"l5": "w4",
+"lbl": null,
+"o7": "c8",
+"w4": "c6"
+},
+"roles": {
+"c2": "list",
+"c6": "generic",
+"c8": "none",
+"l1": "button",
+"l3": "button",
+"l5": "listitem",
+"lbl": "generic",
+"o7": "paragraph",
+"w4": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c2\" role=\"list foo\"><li id=\"l1\" role=\"button\">x</li></article><section id=\"c6\" role=\"\"><li id=\"l3\" aria-describedby=\"lbl\" role=\"button\">x</li><div id=\"w4\"><li id=\"l5\">x</li></div></section><article id=\"c8\" role=\"presentation\"><p id=\"o7\">x</p></article>",
+"id": "p257"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c5": null,
+"l3": "c5",
+"l4": "c5",
+"lbl": null,
+"o1": "c2"
+},
+"roles": {
+"c2": "list",
+"c5": "list",
+"l3": "listitem",
+"l4": "group",
+"lbl": "generic",
+"o1": "button"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c2\" role=\"\" tabindex=\"0\"><button id=\"o1\">x</button></ul><article id=\"c5\" role=\"directory\"><li id=\"l3\" aria-label=\"n\">x</li><li id=\"l4\" aria-describedby=\"lbl\" role=\"group\">x</li></article>",
+"id": "p258"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c7": null,
+"c9": null,
+"l1": "c4",
+"l3": "c4",
+"l5": "c7",
+"lbl": null,
+"o2": "c4",
+"o6": "c7",
+"o8": "c9"
+},
+"roles": {
+"c4": "list",
+"c7": "list",
+"c9": "navigation",
+"l1": "listitem",
+"l3": "none",
+"l5": "listitem",
+"lbl": "generic",
+"o2": "generic",
+"o6": "none",
+"o8": "button"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c4\" role=\"directory\"><li id=\"l1\" role=\"listitem foo\">x</li><div id=\"o2\">x</div><li id=\"l3\" role=\"presentation\">x</li></ol><article id=\"c7\" role=\"DIRECTORY\"><li id=\"l5\" tabindex=\"-1\" role=\"listitem\">x</li><script id=\"o6\"></script></article><nav id=\"c9\" role=\"\" tabindex=\"0\"><button id=\"o8\">x</button></nav>",
+"id": "p259"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c6": null,
+"l1": "c2",
+"l4": "w3",
+"l5": "c6",
+"lbl": null,
+"w3": "c6"
+},
+"roles": {
+"c2": "list",
+"c6": "list",
+"l1": "none",
+"l4": "listitem",
+"l5": "none",
+"lbl": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c2\" role=\"LIST\" title=\"t\"><li id=\"l1\" aria-describedby=\"lbl\" role=\"foo\">x</li></ol><ul id=\"c6\" role=\"listitem\" aria-label=\"n\"><div id=\"w3\"><li id=\"l4\" tabindex=\"0\">x</li></div><li id=\"l5\" tabindex=\"-1\">x</li></ul>",
+"id": "p260"
+},
+{
+"chromium": {
+"parents": {
+"c5": null,
+"c7": null,
+"l1": "c5",
+"l3": "w2",
+"l6": "c7",
+"lbl": null,
+"o4": "c5",
+"w2": "c5"
+},
+"roles": {
+"c5": "list",
+"c7": "list",
+"l1": "listitem",
+"l3": "listitem",
+"l6": "listitem",
+"lbl": "generic",
+"o4": "paragraph",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c5\" role=\"DIRECTORY\"><li id=\"l1\" role=\"foo listitem\">x</li><div id=\"w2\"><li id=\"l3\" role=\"region\">x</li></div><p id=\"o4\">x</p></span><ol id=\"c7\" role=\"listitem\"><li id=\"l6\" tabindex=\"0\" role=\"listitem\">x</li></ol>",
+"id": "p261"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l1": "c3",
+"l2": "c3",
+"lbl": null
+},
+"roles": {
+"c3": "list",
+"l1": "listitem",
+"l2": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c3\" role=\"LIST\"><li id=\"l1\" tabindex=\"-1\" role=\"LISTITEM\">x</li><li id=\"l2\" tabindex=\"0\" role=\"\">x</li></span>",
+"id": "p262"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c5": null,
+"c8": null,
+"l1": "c3",
+"l2": "c3",
+"l4": "c5",
+"l6": "c8",
+"l7": "c8",
+"lbl": null
+},
+"roles": {
+"c3": "list",
+"c5": "list",
+"c8": "menu",
+"l1": "listitem",
+"l2": "list",
+"l4": "none",
+"l6": "listitem",
+"l7": "none",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c3\" role=\"LIST\"><li id=\"l1\" title=\"t\" role=\"foo\">x</li><li id=\"l2\" role=\"list\">x</li></span><ul id=\"c5\" role=\"list \"><li id=\"l4\">x</li></ul><div id=\"c8\" role=\"menu\"><li id=\"l6\" role=\"LISTITEM\">x</li><li id=\"l7\" role=\"presentation\">x</li></div>",
+"id": "p263"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c3": null,
+"c6": null,
+"l1": "c3",
+"l10": "w9",
+"l2": "c3",
+"l5": "c6",
+"l7": "c11",
+"l8": "c11",
+"lbl": null,
+"o4": "c6",
+"w9": "c11"
+},
+"roles": {
+"c11": "list",
+"c3": "tablist",
+"c6": "list",
+"l1": "listitem",
+"l10": "listitem",
+"l2": "listitem",
+"l5": "list",
+"l7": "listitem",
+"l8": "listitem",
+"lbl": "generic",
+"o4": "generic",
+"w9": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c3\" role=\"tablist\" tabindex=\"0\"><li id=\"l1\">x</li><li id=\"l2\" aria-describedby=\"lbl\" role=\"\">x</li></section><ol id=\"c6\" role=\"list \"><section id=\"o4\">x</section><li id=\"l5\" role=\"list\">x</li></ol><span id=\"c11\" role=\"LIST\" tabindex=\"0\"><li id=\"l7\" role=\"listitem\">x</li><li id=\"l8\" role=\"listitem foo\">x</li><div id=\"w9\"><li id=\"l10\">x</li></div></span>",
+"id": "p264"
+},
+{
+"chromium": {
+"parents": {
+"c12": null,
+"c4": null,
+"c8": null,
+"l1": "c4",
+"l10": "c12",
+"l11": "c12",
+"l2": "c4",
+"l3": "c4",
+"l5": "c8",
+"l6": "c8",
+"l7": "c8",
+"l9": "c12",
+"lbl": null
+},
+"roles": {
+"c12": "article",
+"c4": "list",
+"c8": "list",
+"l1": "listitem",
+"l10": "listitem",
+"l11": "listitem",
+"l2": "listitem",
+"l3": "listitem",
+"l5": "menuitem",
+"l6": "none",
+"l7": "list",
+"l9": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c4\" role=\"list\"><li id=\"l1\">x</li><li id=\"l2\" role=\"foo\">x</li><li id=\"l3\" tabindex=\"0\" role=\"presentation\">x</li></ol><menu id=\"c8\" role=\"foo list\"><li id=\"l5\" role=\"menuitem\">x</li><li id=\"l6\" tabindex=\"-1\" role=\"presentation\">x</li><li id=\"l7\" tabindex=\"-1\" role=\"list\">x</li></menu><article id=\"c12\" role=\" \"><li id=\"l9\" tabindex=\"0\">x</li><li id=\"l10\" role=\"region\">x</li><li id=\"l11\" tabindex=\"0\" role=\"LISTITEM\">x</li></article>",
+"id": "p265"
+},
+{
+"chromium": {
+"parents": {
+"c13": null,
+"c5": null,
+"c8": null,
+"l1": "c5",
+"l10": "w9",
+"l11": "c13",
+"l12": "c13",
+"l2": "c5",
+"l4": "w3",
+"l7": "w6",
+"lbl": null,
+"w3": "c5",
+"w6": "c8",
+"w9": "c13"
+},
+"roles": {
+"c13": "none",
+"c5": "none",
+"c8": "list",
+"l1": "none",
+"l10": "none",
+"l11": "none",
+"l12": "none",
+"l2": "button",
+"l4": "listitem",
+"l7": "generic",
+"lbl": "generic",
+"w3": "generic",
+"w6": "generic",
+"w9": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c5\" role=\"presentation\"><li id=\"l1\" role=\"region\">x</li><li id=\"l2\" tabindex=\"-1\" role=\"button\">x</li><div id=\"w3\"><li id=\"l4\" title=\"t\">x</li></div></ul><section id=\"c8\" role=\"LIST\" aria-label=\"n\"><div id=\"w6\"><li id=\"l7\" role=\"generic\">x</li></div></section><ul id=\"c13\" role=\"presentation\"><div id=\"w9\"><li id=\"l10\" role=\"presentation\">x</li></div><li id=\"l11\">x</li><li id=\"l12\">x</li></ul>",
+"id": "p266"
+},
+{
+"chromium": {
+"parents": {
+"c5": null,
+"l1": "c5",
+"l4": "w3",
+"lbl": null,
+"o2": "c5",
+"w3": "c5"
+},
+"roles": {
+"c5": "list",
+"l1": "listitem",
+"l4": "listitem",
+"lbl": "generic",
+"o2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c5\"><li id=\"l1\" tabindex=\"0\">x</li><section id=\"o2\">x</section><div id=\"w3\"><li id=\"l4\" tabindex=\"0\" role=\"listitem\">x</li></div></menu>",
+"id": "p267"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c3": null,
+"c7": null,
+"l2": "c3",
+"l5": "w4",
+"l6": "c7",
+"l9": "w8",
+"lbl": null,
+"o1": "c3",
+"w4": "c7",
+"w8": "c10"
+},
+"roles": {
+"c10": "none",
+"c3": "none",
+"c7": "article",
+"l2": "button",
+"l5": "none",
+"l6": "listitem",
+"l9": "listitem",
+"lbl": "generic",
+"o1": "generic",
+"w4": "generic",
+"w8": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c3\" role=\"none list\"><section id=\"o1\">x</section><li id=\"l2\" role=\"button\">x</li></span><article id=\"c7\"><div id=\"w4\"><li id=\"l5\" title=\"t\" role=\"none\">x</li></div><li id=\"l6\" role=\"\">x</li></article><article id=\"c10\" role=\"presentation\"><div id=\"w8\"><li id=\"l9\" aria-label=\"n\">x</li></div></article>",
+"id": "p268"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c6": null,
+"c9": null,
+"l1": "c3",
+"l2": "c3",
+"l4": "c6",
+"l5": "c6",
+"l7": "c9",
+"l8": "c9",
+"lbl": null
+},
+"roles": {
+"c3": "list",
+"c6": "tablist",
+"c9": "list",
+"l1": "group",
+"l2": "none",
+"l4": "tab",
+"l5": "menuitem",
+"l7": "listitem",
+"l8": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c3\" role=\" list\" title=\"t\"><li id=\"l1\" aria-describedby=\"lbl\" role=\"group\">x</li><li id=\"l2\" role=\"region\">x</li></ol><ul id=\"c6\" role=\"tablist\"><li id=\"l4\" role=\"tab\">x</li><li id=\"l5\" aria-label=\"n\" role=\"menuitem\">x</li></ul><section id=\"c9\" role=\"list\"><li id=\"l7\" tabindex=\"-1\" role=\"foo\">x</li><li id=\"l8\" aria-label=\"n\" role=\"listitem\">x</li></section>",
+"id": "p269"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l2": "c4",
+"l3": "c4",
+"lbl": null,
+"o1": "c4"
+},
+"roles": {
+"c4": "list",
+"l2": "none",
+"l3": "none",
+"lbl": "generic",
+"o1": "none"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c4\" role=\"foo\" tabindex=\"0\"><template id=\"o1\"></template><li id=\"l2\" role=\"region\">x</li><li id=\"l3\" tabindex=\"-1\" role=\"none listitem\">x</li></ol>",
+"id": "p270"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c7": null,
+"l1": "c2",
+"l5": "w4",
+"l6": "c7",
+"lbl": null,
+"o3": "c7",
+"w4": "c7"
+},
+"roles": {
+"c2": "list",
+"c7": "none",
+"l1": "listitem",
+"l5": "none",
+"l6": "listitem",
+"lbl": "generic",
+"o3": "generic",
+"w4": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c2\" role=\"list foo\" aria-label=\"n\"><li id=\"l1\">x</li></nav><div id=\"c7\" role=\"none list\"><section id=\"o3\">x</section><div id=\"w4\"><li id=\"l5\" role=\"none\">x</li></div><li id=\"l6\" role=\"foo\">x</li></div>",
+"id": "p271"
+},
+{
+"chromium": {
+"parents": {
+"c12": null,
+"c4": null,
+"c8": null,
+"l1": "c4",
+"l10": "w9",
+"l11": "c12",
+"l3": "w2",
+"l6": "c8",
+"lbl": null,
+"o5": "c8",
+"o7": "c8",
+"w2": "c4",
+"w9": "c12"
+},
+"roles": {
+"c12": "navigation",
+"c4": "none",
+"c8": "list",
+"l1": "listitem",
+"l10": "none",
+"l11": "list",
+"l3": "listitem",
+"l6": "listitem",
+"lbl": "generic",
+"o5": "button",
+"o7": "button",
+"w2": "generic",
+"w9": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c4\" role=\"none list\"><li id=\"l1\" tabindex=\"-1\" role=\"listitem foo\">x</li><div id=\"w2\"><li id=\"l3\" aria-describedby=\"lbl\" role=\"listitem\">x</li></div></article><span id=\"c8\" role=\"list\" title=\"t\"><button id=\"o5\">x</button><li id=\"l6\" tabindex=\"0\" role=\"none\">x</li><button id=\"o7\">x</button></span><nav id=\"c12\" role=\"foo\"><div id=\"w9\"><li id=\"l10\" role=\"presentation\">x</li></div><li id=\"l11\" aria-describedby=\"lbl\" role=\"list\">x</li></nav>",
+"id": "p272"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"lbl": null
+},
+"roles": {
+"c4": "list",
+"l1": "listitem",
+"l2": "listitem",
+"l3": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c4\" role=\"List\" aria-label=\"n\"><li id=\"l1\">x</li><li id=\"l2\" aria-describedby=\"lbl\">x</li><li id=\"l3\">x</li></div>",
+"id": "p273"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c7": null,
+"l1": "c2",
+"l4": "w3",
+"l5": "c7",
+"l6": "c7",
+"lbl": null,
+"w3": "c7"
+},
+"roles": {
+"c2": "navigation",
+"c7": "list",
+"l1": "listitem",
+"l4": "tab",
+"l5": "listitem",
+"l6": "listitem",
+"lbl": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c2\" role=\"none list\" tabindex=\"0\"><li id=\"l1\" role=\"option\">x</li></nav><ul id=\"c7\"><div id=\"w3\"><li id=\"l4\" aria-label=\"n\" role=\"tab\">x</li></div><li id=\"l5\" role=\"region\">x</li><li id=\"l6\" tabindex=\"0\">x</li></ul>",
+"id": "p274"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c4": null,
+"l3": "c4",
+"lbl": null,
+"o1": "c2"
+},
+"roles": {
+"c2": "list",
+"c4": "list",
+"l3": "generic",
+"lbl": "generic",
+"o1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c2\" role=\"region\"><span id=\"o1\">x</span></menu><ul id=\"c4\" role=\"list \"><li id=\"l3\" role=\"generic\">x</li></ul>",
+"id": "p275"
+},
+{
+"chromium": {
+"parents": {
+"c5": null,
+"c9": null,
+"l1": "c5",
+"l2": "c5",
+"l4": "w3",
+"l6": "c9",
+"l7": "c9",
+"l8": "c9",
+"lbl": null,
+"w3": "c5"
+},
+"roles": {
+"c5": "list",
+"c9": "none",
+"l1": "button",
+"l2": "generic",
+"l4": "list",
+"l6": "listitem",
+"l7": "none",
+"l8": "none",
+"lbl": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c5\"><li id=\"l1\" tabindex=\"0\" role=\"button\">x</li><li id=\"l2\" tabindex=\"0\" role=\"generic\">x</li><div id=\"w3\"><li id=\"l4\" title=\"t\" role=\"list\">x</li></div></ul><ul id=\"c9\" role=\"none list\"><li id=\"l6\" role=\"listitem\">x</li><li id=\"l7\">x</li><li id=\"l8\" aria-describedby=\"lbl\">x</li></ul>",
+"id": "p276"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c6": null,
+"c9": null,
+"l1": "c3",
+"l4": "c6",
+"l7": "c9",
+"l8": "c9",
+"lbl": null,
+"o2": "c3",
+"o5": "c6"
+},
+"roles": {
+"c3": "list",
+"c6": "list",
+"c9": "article",
+"l1": "none",
+"l4": "listitem",
+"l7": "listitem",
+"l8": "listitem",
+"lbl": "generic",
+"o2": "generic",
+"o5": "paragraph"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c3\" role=\"list \"><li id=\"l1\">x</li><div id=\"o2\">x</div></menu><section id=\"c6\" role=\"foo list\"><li id=\"l4\" tabindex=\"0\" role=\"none listitem\">x</li><p id=\"o5\">x</p></section><article id=\"c9\" role=\"\"><li id=\"l7\">x</li><li id=\"l8\" role=\"foo listitem\">x</li></article>",
+"id": "p277"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "generic",
+"l1": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c2\" role=\"listitem\"><li id=\"l1\" aria-label=\"n\" role=\"listitem\">x</li></section>",
+"id": "p278"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l1": "c4",
+"l3": "w2",
+"lbl": null,
+"w2": "c4"
+},
+"roles": {
+"c4": "list",
+"l1": "none",
+"l3": "button",
+"lbl": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c4\" role=\"list foo\"><li id=\"l1\" aria-describedby=\"lbl\" role=\"option\">x</li><div id=\"w2\"><li id=\"l3\" tabindex=\"-1\" role=\"button\">x</li></div></ul>",
+"id": "p279"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"lbl": null
+},
+"roles": {
+"c4": "list",
+"l1": "menuitem",
+"l2": "listitem",
+"l3": "group",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c4\" role=\"foo list\"><li id=\"l1\" tabindex=\"-1\" role=\"menuitem\">x</li><li id=\"l2\">x</li><li id=\"l3\" role=\"group\">x</li></section>",
+"id": "p280"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "none",
+"l1": "none",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c2\" role=\"none\"><li id=\"l1\">x</li></ol>",
+"id": "p281"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l2": "c4",
+"lbl": null,
+"o1": "c4",
+"o3": "c4"
+},
+"roles": {
+"c4": "generic",
+"l2": "listitem",
+"lbl": "generic",
+"o1": "paragraph",
+"o3": "none"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c4\"><p id=\"o1\">x</p><li id=\"l2\" tabindex=\"-1\" role=\"foo listitem\">x</li><script id=\"o3\"></script></span>",
+"id": "p282"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c5": null,
+"c7": null,
+"l1": "c2",
+"l3": "c5",
+"l4": "c5",
+"lbl": null,
+"o6": "c7"
+},
+"roles": {
+"c2": "generic",
+"c5": "generic",
+"c7": "list",
+"l1": "list",
+"l3": "listitem",
+"l4": "listitem",
+"lbl": "generic",
+"o6": "button"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c2\" role=\"generic\" tabindex=\"0\"><li id=\"l1\" tabindex=\"-1\" role=\"list\">x</li></span><span id=\"c5\" role=\"\"><li id=\"l3\" role=\"option\">x</li><li id=\"l4\" tabindex=\"-1\">x</li></span><ul id=\"c7\" role=\"listitem\"><button id=\"o6\">x</button></ul>",
+"id": "p283"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c8": null,
+"l2": "w1",
+"l3": "c4",
+"l6": "w5",
+"l7": "c8",
+"lbl": null,
+"w1": "c4",
+"w5": "c8"
+},
+"roles": {
+"c4": "group",
+"c8": "generic",
+"l2": "listitem",
+"l3": "listitem",
+"l6": "listitem",
+"l7": "none",
+"lbl": "generic",
+"w1": "generic",
+"w5": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c4\" role=\"group\" title=\"t\"><div id=\"w1\"><li id=\"l2\">x</li></div><li id=\"l3\">x</li></section><section id=\"c8\" role=\" \"><div id=\"w5\"><li id=\"l6\">x</li></div><li id=\"l7\" role=\"presentation\">x</li></section>",
+"id": "p284"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "list",
+"l1": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c2\"><li id=\"l1\" aria-label=\"n\" role=\"generic\">x</li></ol>",
+"id": "p285"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c4": null,
+"c8": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"l6": "w5",
+"l7": "c8",
+"l9": "c10",
+"lbl": null,
+"w5": "c8"
+},
+"roles": {
+"c10": "list",
+"c4": "list",
+"c8": "list",
+"l1": "none",
+"l2": "listitem",
+"l3": "none",
+"l6": "listitem",
+"l7": "none",
+"l9": "listitem",
+"lbl": "generic",
+"w5": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c4\" role=\"DIRECTORY\"><li id=\"l1\" aria-label=\"n\">x</li><li id=\"l2\" role=\"foo listitem\">x</li><li id=\"l3\" role=\"none listitem\">x</li></ul><ul id=\"c8\" role=\"list \"><div id=\"w5\"><li id=\"l6\" tabindex=\"-1\" role=\"foo listitem\">x</li></div><li id=\"l7\" role=\"\">x</li></ul><menu id=\"c10\" role=\"LIST\"><li id=\"l9\" role=\"listitem foo\">x</li></menu>",
+"id": "p286"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l3": "w2",
+"lbl": null,
+"o1": "c4",
+"w2": "c4"
+},
+"roles": {
+"c4": "none",
+"l3": "listitem",
+"lbl": "generic",
+"o1": "link",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c4\" role=\"presentation\"><a id=\"o1\" href=\"#a\">x</a><div id=\"w2\"><li id=\"l3\" aria-label=\"n\" role=\"none\">x</li></div></ol>",
+"id": "p287"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c6": null,
+"l2": "c3",
+"l5": "w4",
+"lbl": null,
+"o1": "c3",
+"w4": "c6"
+},
+"roles": {
+"c3": "list",
+"c6": "list",
+"l2": "none",
+"l5": "listitem",
+"lbl": "generic",
+"o1": "generic",
+"w4": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c3\" role=\"list foo\" aria-label=\"n\"><div id=\"o1\">x</div><li id=\"l2\">x</li></menu><section id=\"c6\" role=\" list\"><div id=\"w4\"><li id=\"l5\" title=\"t\" role=\"\">x</li></div></section>",
+"id": "p288"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c5": null,
+"l1": "c3",
+"l2": "c3",
+"l4": "c5",
+"lbl": null
+},
+"roles": {
+"c3": "region",
+"c5": "article",
+"l1": "listitem",
+"l2": "none",
+"l4": "group",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c3\" role=\"region\" title=\"t\"><li id=\"l1\" role=\"listitem foo\">x</li><li id=\"l2\">x</li></ul><article id=\"c5\"><li id=\"l4\" role=\"group\">x</li></article>",
+"id": "p289"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c8": null,
+"l1": "c3",
+"l5": "c8",
+"l7": "w6",
+"lbl": null,
+"o2": "c3",
+"o4": "c8",
+"w6": "c8"
+},
+"roles": {
+"c3": "navigation",
+"c8": "list",
+"l1": "listitem",
+"l5": "none",
+"l7": "listitem",
+"lbl": "generic",
+"o2": "paragraph",
+"o4": "button",
+"w6": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c3\" role=\"region\"><li id=\"l1\" role=\"LISTITEM\">x</li><p id=\"o2\">x</p></nav><ul id=\"c8\" role=\"list \"><button id=\"o4\">x</button><li id=\"l5\" tabindex=\"-1\">x</li><div id=\"w6\"><li id=\"l7\" aria-describedby=\"lbl\" role=\"presentation\">x</li></div></ul>",
+"id": "p290"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"lbl": null,
+"o1": "c2"
+},
+"roles": {
+"c2": "list",
+"lbl": "generic",
+"o1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c2\" role=\"region\"><span id=\"o1\">x</span></ul>",
+"id": "p291"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l1": "c3",
+"l2": "c3",
+"lbl": null
+},
+"roles": {
+"c3": "none",
+"l1": "generic",
+"l2": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c3\" role=\"presentation\" title=\"t\"><li id=\"l1\" tabindex=\"0\" role=\"generic\">x</li><li id=\"l2\" aria-label=\"n\" role=\"none listitem\">x</li></span>",
+"id": "p292"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c4": null,
+"c9": null,
+"l1": "c2",
+"l3": "c4",
+"l6": "w5",
+"l7": "c9",
+"l8": "c9",
+"lbl": null,
+"w5": "c9"
+},
+"roles": {
+"c2": "list",
+"c4": "list",
+"c9": "generic",
+"l1": "listitem",
+"l3": "none",
+"l6": "tab",
+"l7": "none",
+"l8": "listitem",
+"lbl": "generic",
+"w5": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c2\" role=\"list \"><li id=\"l1\" role=\"listitem\">x</li></span><ul id=\"c4\" role=\"region\"><li id=\"l3\" tabindex=\"-1\" role=\"presentation\">x</li></ul><div id=\"c9\"><div id=\"w5\"><li id=\"l6\" role=\"tab\">x</li></div><li id=\"l7\" role=\"none listitem\">x</li><li id=\"l8\" role=\"region\">x</li></div>",
+"id": "p293"
+},
+{
+"chromium": {
+"parents": {
+"c12": null,
+"c4": null,
+"c7": null,
+"l1": "c4",
+"l10": "c12",
+"l11": "c12",
+"l3": "w2",
+"l5": "c7",
+"l6": "c7",
+"l9": "w8",
+"lbl": null,
+"w2": "c4",
+"w8": "c12"
+},
+"roles": {
+"c12": "list",
+"c4": "list",
+"c7": "list",
+"l1": "group",
+"l10": "none",
+"l11": "none",
+"l3": "listitem",
+"l5": "none",
+"l6": "none",
+"l9": "region",
+"lbl": "generic",
+"w2": "generic",
+"w8": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c4\" role=\"list\"><li id=\"l1\" tabindex=\"-1\" role=\"group\">x</li><div id=\"w2\"><li id=\"l3\" tabindex=\"0\">x</li></div></ul><ul id=\"c7\" role=\" \" tabindex=\"0\"><li id=\"l5\" role=\"foo\">x</li><li id=\"l6\" tabindex=\"0\">x</li></ul><menu id=\"c12\" role=\"presentation\" aria-label=\"n\"><div id=\"w8\"><li id=\"l9\" title=\"t\" role=\"region\">x</li></div><li id=\"l10\" tabindex=\"-1\">x</li><li id=\"l11\">x</li></menu>",
+"id": "p294"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c7": null,
+"l3": "w2",
+"l5": "c7",
+"lbl": null,
+"o1": "c4",
+"o6": "c7",
+"w2": "c4"
+},
+"roles": {
+"c4": "list",
+"c7": "list",
+"l3": "listitem",
+"l5": "none",
+"lbl": "generic",
+"o1": "generic",
+"o6": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c4\" role=\" list\"><section id=\"o1\">x</section><div id=\"w2\"><li id=\"l3\" tabindex=\"0\" role=\"none\">x</li></div></menu><section id=\"c7\" role=\"directory\" aria-label=\"n\"><li id=\"l5\" role=\"presentation\">x</li><div id=\"o6\">x</div></section>",
+"id": "p295"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c7": null,
+"l1": "c2",
+"l3": "c7",
+"l5": "w4",
+"l6": "c7",
+"lbl": null,
+"w4": "c7"
+},
+"roles": {
+"c2": "tablist",
+"c7": "generic",
+"l1": "listitem",
+"l3": "listitem",
+"l5": "listitem",
+"l6": "listitem",
+"lbl": "generic",
+"w4": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c2\" role=\"tablist\"><li id=\"l1\">x</li></article><section id=\"c7\" role=\"region\" tabindex=\"0\"><li id=\"l3\" role=\"region\">x</li><div id=\"w4\"><li id=\"l5\" role=\"listitem foo\">x</li></div><li id=\"l6\" role=\"listitem\">x</li></section>",
+"id": "p296"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c4": null,
+"c6": null,
+"l2": "w1",
+"l3": "c4",
+"l5": "c6",
+"l7": "c10",
+"l8": "c10",
+"l9": "c10",
+"lbl": null,
+"w1": "c4"
+},
+"roles": {
+"c10": "tablist",
+"c4": "list",
+"c6": "list",
+"l2": "menuitem",
+"l3": "listitem",
+"l5": "listitem",
+"l7": "listitem",
+"l8": "menuitem",
+"l9": "listitem",
+"lbl": "generic",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c4\" role=\"list\"><div id=\"w1\"><li id=\"l2\" aria-label=\"n\" role=\"menuitem\">x</li></div><li id=\"l3\" tabindex=\"-1\">x</li></section><span id=\"c6\" role=\"foo list\" title=\"t\"><li id=\"l5\" role=\"\">x</li></span><article id=\"c10\" role=\"tablist\"><li id=\"l7\" role=\"LISTITEM\">x</li><li id=\"l8\" role=\"menuitem\">x</li><li id=\"l9\" aria-describedby=\"lbl\">x</li></article>",
+"id": "p297"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "generic",
+"l1": "none",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c2\" role=\"generic\" aria-label=\"n\"><li id=\"l1\">x</li></ol>",
+"id": "p298"
+},
+{
+"chromium": {
+"parents": {
+"c12": null,
+"c3": null,
+"c7": null,
+"l10": "c12",
+"l11": "c12",
+"l2": "w1",
+"l5": "c7",
+"l6": "c7",
+"l9": "w8",
+"lbl": null,
+"o4": "c7",
+"w1": "c3",
+"w8": "c12"
+},
+"roles": {
+"c12": "list",
+"c3": "generic",
+"c7": "menu",
+"l10": "listitem",
+"l11": "none",
+"l2": "listitem",
+"l5": "none",
+"l6": "none",
+"l9": "listitem",
+"lbl": "generic",
+"o4": "generic",
+"w1": "generic",
+"w8": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c3\" role=\"listitem\"><div id=\"w1\"><li id=\"l2\" title=\"t\">x</li></div></span><ol id=\"c7\" role=\"menu\"><div id=\"o4\">x</div><li id=\"l5\" title=\"t\">x</li><li id=\"l6\" role=\"region\">x</li></ol><ul id=\"c12\" role=\"list foo\"><div id=\"w8\"><li id=\"l9\" role=\"foo\">x</li></div><li id=\"l10\" role=\"listitem foo\">x</li><li id=\"l11\" tabindex=\"-1\" role=\"foo\">x</li></ul>",
+"id": "p299"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c6": null,
+"l2": "c3",
+"lbl": null,
+"o1": "c3",
+"o4": "c6",
+"o5": "c6"
+},
+"roles": {
+"c3": "none",
+"c6": "list",
+"l2": "listitem",
+"lbl": "generic",
+"o1": "button",
+"o4": "link",
+"o5": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c3\" role=\"none\"><button id=\"o1\">x</button><li id=\"l2\" title=\"t\" role=\"listitem foo\">x</li></ol><ul id=\"c6\" role=\"list foo\"><a id=\"o4\" href=\"#a\">x</a><div id=\"o5\">x</div></ul>",
+"id": "p300"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l1": "c4",
+"l3": "c4",
+"lbl": null,
+"o2": "c4"
+},
+"roles": {
+"c4": "article",
+"l1": "group",
+"l3": "listitem",
+"lbl": "generic",
+"o2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c4\" role=\" \"><li id=\"l1\" aria-label=\"n\" role=\"group\">x</li><div id=\"o2\">x</div><li id=\"l3\">x</li></article>",
+"id": "p301"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c5": null,
+"c8": null,
+"l10": "c11",
+"l2": "c5",
+"l4": "w3",
+"l6": "c8",
+"l9": "c11",
+"lbl": null,
+"o1": "c5",
+"o7": "c8",
+"w3": "c5"
+},
+"roles": {
+"c11": "group",
+"c5": "list",
+"c8": "menu",
+"l10": "none",
+"l2": "region",
+"l4": "listitem",
+"l6": "generic",
+"l9": "none",
+"lbl": "generic",
+"o1": "generic",
+"o7": "button",
+"w3": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c5\" role=\" list\"><span id=\"o1\">x</span><li id=\"l2\" aria-label=\"n\" role=\"region\">x</li><div id=\"w3\"><li id=\"l4\" aria-describedby=\"lbl\">x</li></div></menu><article id=\"c8\" role=\"menu\"><li id=\"l6\" title=\"t\" role=\"generic\">x</li><button id=\"o7\">x</button></article><menu id=\"c11\" role=\"group\"><li id=\"l9\">x</li><li id=\"l10\" title=\"t\">x</li></menu>",
+"id": "p302"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c6": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"l5": "c6",
+"lbl": null
+},
+"roles": {
+"c4": "list",
+"c6": "list",
+"l1": "none",
+"l2": "listitem",
+"l3": "none",
+"l5": "none",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c4\" role=\"list foo\" aria-label=\"n\"><li id=\"l1\">x</li><li id=\"l2\" role=\"listitem\">x</li><li id=\"l3\">x</li></ol><ol id=\"c6\" role=\" \" tabindex=\"0\"><li id=\"l5\" role=\"option\">x</li></ol>",
+"id": "p303"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c5": null,
+"l1": "c3",
+"l2": "c3",
+"l4": "c5",
+"lbl": null
+},
+"roles": {
+"c3": "list",
+"c5": "list",
+"l1": "none",
+"l2": "menuitem",
+"l4": "none",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c3\" role=\"list foo\"><li id=\"l1\">x</li><li id=\"l2\" title=\"t\" role=\"menuitem\">x</li></ul><ol id=\"c5\" role=\"foo list\"><li id=\"l4\" aria-describedby=\"lbl\">x</li></ol>",
+"id": "p304"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c3": null,
+"c9": null,
+"l1": "c3",
+"l5": "w4",
+"l6": "c9",
+"l8": "w7",
+"lbl": null,
+"o10": "c11",
+"o2": "c3",
+"w4": "c9",
+"w7": "c9"
+},
+"roles": {
+"c11": "generic",
+"c3": "navigation",
+"c9": "none",
+"l1": "listitem",
+"l5": "button",
+"l6": "generic",
+"l8": "listitem",
+"lbl": "generic",
+"o10": "none",
+"o2": "generic",
+"w4": "generic",
+"w7": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c3\"><li id=\"l1\" aria-label=\"n\">x</li><span id=\"o2\">x</span></nav><span id=\"c9\" role=\"none\"><div id=\"w4\"><li id=\"l5\" role=\"button\">x</li></div><li id=\"l6\" title=\"t\" role=\"generic\">x</li><div id=\"w7\"><li id=\"l8\" role=\"foo listitem\">x</li></div></span><span id=\"c11\" role=\" \"><template id=\"o10\"></template></span>",
+"id": "p305"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c4": null,
+"l1": "c2",
+"l3": "c4",
+"lbl": null
+},
+"roles": {
+"c2": "tablist",
+"c4": "article",
+"l1": "listitem",
+"l3": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"c2\" role=\"tablist\"><li id=\"l1\" aria-describedby=\"lbl\" role=\"presentation\">x</li></span><article id=\"c4\" role=\"foo\" tabindex=\"0\"><li id=\"l3\" aria-describedby=\"lbl\" role=\"generic\">x</li></article>",
+"id": "p306"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c6": null,
+"l10": "w9",
+"l3": "w2",
+"l5": "w4",
+"l7": "c11",
+"l8": "c11",
+"lbl": null,
+"o1": "c6",
+"w2": "c6",
+"w4": "c6",
+"w9": "c11"
+},
+"roles": {
+"c11": "group",
+"c6": "tablist",
+"l10": "listitem",
+"l3": "listitem",
+"l5": "listitem",
+"l7": "menuitem",
+"l8": "listitem",
+"lbl": "generic",
+"o1": "none",
+"w2": "generic",
+"w4": "generic",
+"w9": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c6\" role=\"tablist\" title=\"t\"><script id=\"o1\"></script><div id=\"w2\"><li id=\"l3\" tabindex=\"-1\" role=\"listitem foo\">x</li></div><div id=\"w4\"><li id=\"l5\" aria-describedby=\"lbl\">x</li></div></ul><nav id=\"c11\" role=\"group\" tabindex=\"0\"><li id=\"l7\" aria-describedby=\"lbl\" role=\"menuitem\">x</li><li id=\"l8\" aria-describedby=\"lbl\" role=\"foo listitem\">x</li><div id=\"w9\"><li id=\"l10\" role=\"\">x</li></div></nav>",
+"id": "p307"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"c5": null,
+"c9": null,
+"l1": "c3",
+"l2": "c3",
+"l4": "c5",
+"l6": "c9",
+"lbl": null,
+"o7": "c9",
+"o8": "c9"
+},
+"roles": {
+"c3": "list",
+"c5": "generic",
+"c9": "list",
+"l1": "listitem",
+"l2": "none",
+"l4": "list",
+"l6": "none",
+"lbl": "generic",
+"o7": "generic",
+"o8": "none"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c3\" role=\"list foo\"><li id=\"l1\">x</li><li id=\"l2\" role=\"none\">x</li></div><menu id=\"c5\" role=\"generic\"><li id=\"l4\" role=\"list\">x</li></menu><section id=\"c9\" role=\"list \" tabindex=\"0\"><li id=\"l6\" title=\"t\" role=\"presentation\">x</li><div id=\"o7\">x</div><script id=\"o8\"></script></section>",
+"id": "p308"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c6": null,
+"c9": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"l5": "c6",
+"l7": "c9",
+"l8": "c9",
+"lbl": null
+},
+"roles": {
+"c4": "group",
+"c6": "generic",
+"c9": "none",
+"l1": "listitem",
+"l2": "listitem",
+"l3": "menuitem",
+"l5": "tab",
+"l7": "menuitem",
+"l8": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><article id=\"c4\" role=\"group\"><li id=\"l1\" tabindex=\"0\">x</li><li id=\"l2\" aria-label=\"n\">x</li><li id=\"l3\" role=\"menuitem\">x</li></article><section id=\"c6\" role=\"foo\"><li id=\"l5\" role=\"tab\">x</li></section><span id=\"c9\" role=\"none list\"><li id=\"l7\" role=\"menuitem\">x</li><li id=\"l8\" aria-label=\"n\">x</li></span>",
+"id": "p309"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c5": null,
+"c7": null,
+"l1": "c2",
+"l4": "w3",
+"l6": "c7",
+"lbl": null,
+"w3": "c5"
+},
+"roles": {
+"c2": "list",
+"c5": "list",
+"c7": "generic",
+"l1": "listitem",
+"l4": "listitem",
+"l6": "listitem",
+"lbl": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c2\" role=\"list\" tabindex=\"0\"><li id=\"l1\" role=\"option\">x</li></section><menu id=\"c5\" role=\"list\"><div id=\"w3\"><li id=\"l4\" tabindex=\"-1\" role=\"none\">x</li></div></menu><span id=\"c7\" role=\"foo\"><li id=\"l6\">x</li></span>",
+"id": "p310"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c5": null,
+"c8": null,
+"l1": "c2",
+"l3": "c5",
+"l7": "c8",
+"lbl": null,
+"o4": "c5",
+"o6": "c8"
+},
+"roles": {
+"c2": "none",
+"c5": "list",
+"c8": "list",
+"l1": "listitem",
+"l3": "none",
+"l7": "listitem",
+"lbl": "generic",
+"o4": "generic",
+"o6": "none"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c2\" role=\"none\"><li id=\"l1\" tabindex=\"0\" role=\"listitem\">x</li></div><menu id=\"c5\" role=\"none list\" tabindex=\"0\"><li id=\"l3\" title=\"t\" role=\"presentation\">x</li><section id=\"o4\">x</section></menu><span id=\"c8\" role=\"LIST\"><template id=\"o6\"></template><li id=\"l7\">x</li></span>",
+"id": "p311"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c5": null,
+"l1": "c2",
+"l3": "c5",
+"lbl": null,
+"o4": "c5"
+},
+"roles": {
+"c2": "list",
+"c5": "group",
+"l1": "none",
+"l3": "listitem",
+"lbl": "generic",
+"o4": "button"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c2\" role=\"LIST\"><li id=\"l1\" role=\"none\">x</li></div><article id=\"c5\" role=\"group\"><li id=\"l3\" title=\"t\" role=\"foo\">x</li><button id=\"o4\">x</button></article>",
+"id": "p312"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l1": "c3",
+"lbl": null,
+"o2": "c3"
+},
+"roles": {
+"c3": "list",
+"l1": "tab",
+"lbl": "generic",
+"o2": "link"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c3\" role=\"listitem\"><li id=\"l1\" tabindex=\"-1\" role=\"tab\">x</li><a id=\"o2\" href=\"#a\">x</a></menu>",
+"id": "p313"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l2": "w1",
+"l3": "c4",
+"lbl": null,
+"w1": "c4"
+},
+"roles": {
+"c4": "list",
+"l2": "listitem",
+"l3": "list",
+"lbl": "generic",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c4\" role=\"foo list\" aria-label=\"n\"><div id=\"w1\"><li id=\"l2\" title=\"t\" role=\"option\">x</li></div><li id=\"l3\" aria-label=\"n\" role=\"list\">x</li></ul>",
+"id": "p314"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c5": null,
+"l1": "c2",
+"l3": "c5",
+"lbl": null,
+"o4": "c5"
+},
+"roles": {
+"c2": "list",
+"c5": "list",
+"l1": "none",
+"l3": "listitem",
+"lbl": "generic",
+"o4": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c2\" role=\"list foo\"><li id=\"l1\">x</li></ol><div id=\"c5\" role=\"foo list\" title=\"t\"><li id=\"l3\" aria-label=\"n\" role=\"listitem foo\">x</li><section id=\"o4\">x</section></div>",
+"id": "p315"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c4": null,
+"c8": null,
+"l1": "c2",
+"l3": "c4",
+"l5": "c8",
+"l7": "w6",
+"lbl": null,
+"w6": "c8"
+},
+"roles": {
+"c2": "generic",
+"c4": "list",
+"c8": "tablist",
+"l1": "none",
+"l3": "listitem",
+"l5": "listitem",
+"l7": "group",
+"lbl": "generic",
+"w6": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c2\" role=\"generic\"><li id=\"l1\" aria-label=\"n\">x</li></ol><section id=\"c4\" role=\"list \" tabindex=\"0\"><li id=\"l3\">x</li></section><span id=\"c8\" role=\"tablist\" tabindex=\"0\"><li id=\"l5\" tabindex=\"-1\" role=\"region\">x</li><div id=\"w6\"><li id=\"l7\" title=\"t\" role=\"group\">x</li></div></span>",
+"id": "p316"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c8": null,
+"l1": "c4",
+"l2": "c4",
+"l3": "c4",
+"l6": "c8",
+"l7": "c8",
+"lbl": null,
+"o5": "c8"
+},
+"roles": {
+"c4": "list",
+"c8": "list",
+"l1": "generic",
+"l2": "button",
+"l3": "none",
+"l6": "listitem",
+"l7": "none",
+"lbl": "generic",
+"o5": "button"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c4\" role=\"list \"><li id=\"l1\" role=\"generic\">x</li><li id=\"l2\" title=\"t\" role=\"button\">x</li><li id=\"l3\" aria-describedby=\"lbl\">x</li></ul><menu id=\"c8\" role=\"directory\" tabindex=\"0\"><button id=\"o5\">x</button><li id=\"l6\" tabindex=\"0\">x</li><li id=\"l7\" role=\"none listitem\">x</li></menu>",
+"id": "p317"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"c9": null,
+"l1": "c4",
+"l2": "c4",
+"l5": "c9",
+"l7": "w6",
+"l8": "c9",
+"lbl": null,
+"o3": "c4",
+"w6": "c9"
+},
+"roles": {
+"c4": "list",
+"c9": "list",
+"l1": "listitem",
+"l2": "generic",
+"l5": "menuitem",
+"l7": "listitem",
+"l8": "listitem",
+"lbl": "generic",
+"o3": "link",
+"w6": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><section id=\"c4\" role=\" list\" aria-label=\"n\"><li id=\"l1\">x</li><li id=\"l2\" role=\"generic\">x</li><a id=\"o3\" href=\"#a\">x</a></section><ol id=\"c9\" role=\" \"><li id=\"l5\" tabindex=\"0\" role=\"menuitem\">x</li><div id=\"w6\"><li id=\"l7\" aria-describedby=\"lbl\" role=\"foo\">x</li></div><li id=\"l8\" aria-describedby=\"lbl\" role=\"listitem\">x</li></ol>",
+"id": "p318"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l1": "c3",
+"lbl": null,
+"o2": "c3"
+},
+"roles": {
+"c3": "list",
+"l1": "listitem",
+"lbl": "generic",
+"o2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c3\" role=\"presentation\" aria-label=\"n\"><li id=\"l1\" tabindex=\"-1\" role=\"foo listitem\">x</li><span id=\"o2\">x</span></menu>",
+"id": "p319"
+},
+{
+"chromium": {
+"parents": {
+"c4": null,
+"l2": "w1",
+"l3": "c4",
+"lbl": null,
+"w1": "c4"
+},
+"roles": {
+"c4": "menu",
+"l2": "listitem",
+"l3": "none",
+"lbl": "generic",
+"w1": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ol id=\"c4\" role=\"menu\" aria-label=\"n\"><div id=\"w1\"><li id=\"l2\" aria-label=\"n\">x</li></div><li id=\"l3\" tabindex=\"-1\">x</li></ol>",
+"id": "p320"
+},
+{
+"chromium": {
+"parents": {
+"c3": null,
+"l1": "c3",
+"l2": "c3",
+"lbl": null
+},
+"roles": {
+"c3": "list",
+"l1": "region",
+"l2": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c3\" role=\"LIST\"><li id=\"l1\" aria-label=\"n\" role=\"region\">x</li><li id=\"l2\" role=\"\">x</li></nav>",
+"id": "p321"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"l1": "c2",
+"lbl": null
+},
+"roles": {
+"c2": "list",
+"l1": "listitem",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><nav id=\"c2\" role=\"directory\" title=\"t\"><li id=\"l1\" title=\"t\">x</li></nav>",
+"id": "p322"
+},
+{
+"chromium": {
+"parents": {
+"c10": null,
+"c5": null,
+"c8": null,
+"l1": "c5",
+"l3": "w2",
+"l4": "c5",
+"l6": "c8",
+"l7": "c8",
+"l9": "c10",
+"lbl": null,
+"w2": "c5"
+},
+"roles": {
+"c10": "list",
+"c5": "menu",
+"c8": "navigation",
+"l1": "none",
+"l3": "listitem",
+"l4": "menuitem",
+"l6": "listitem",
+"l7": "listitem",
+"l9": "none",
+"lbl": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c5\" role=\"menu\"><li id=\"l1\" tabindex=\"0\">x</li><div id=\"w2\"><li id=\"l3\">x</li></div><li id=\"l4\" role=\"menuitem\">x</li></ul><nav id=\"c8\" aria-label=\"n\"><li id=\"l6\" tabindex=\"0\">x</li><li id=\"l7\" tabindex=\"0\">x</li></nav><ol id=\"c10\" role=\"foo\"><li id=\"l9\">x</li></ol>",
+"id": "p323"
+},
+{
+"chromium": {
+"parents": {
+"c2": null,
+"c4": null,
+"c7": null,
+"l1": "c2",
+"l5": "c7",
+"l6": "c7",
+"lbl": null,
+"o3": "c4"
+},
+"roles": {
+"c2": "none",
+"c4": "list",
+"c7": "group",
+"l1": "none",
+"l5": "listitem",
+"l6": "listitem",
+"lbl": "generic",
+"o3": "link"
+}
+},
+"html": "<span id=\"lbl\">label</span><menu id=\"c2\" role=\"presentation\"><li id=\"l1\" tabindex=\"0\" role=\"\">x</li></menu><div id=\"c4\" role=\"list\"><a id=\"o3\" href=\"#a\">x</a></div><div id=\"c7\" role=\"group\"><li id=\"l5\" role=\"region\">x</li><li id=\"l6\" aria-describedby=\"lbl\">x</li></div>",
+"id": "p324"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c4": null,
+"c7": null,
+"l1": "c4",
+"l10": "c11",
+"l2": "c4",
+"l3": "c4",
+"l6": "c7",
+"l8": "c11",
+"l9": "c11",
+"lbl": null,
+"o5": "c7"
+},
+"roles": {
+"c11": "group",
+"c4": "list",
+"c7": "article",
+"l1": "tab",
+"l10": "option",
+"l2": "none",
+"l3": "none",
+"l6": "button",
+"l8": "listitem",
+"l9": "listitem",
+"lbl": "generic",
+"o5": "paragraph"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul id=\"c4\" role=\" \" tabindex=\"0\"><li id=\"l1\" tabindex=\"-1\" role=\"tab\">x</li><li id=\"l2\">x</li><li id=\"l3\" tabindex=\"-1\">x</li></ul><article id=\"c7\"><p id=\"o5\">x</p><li id=\"l6\" tabindex=\"0\" role=\"button\">x</li></article><span id=\"c11\" role=\"group\"><li id=\"l8\" aria-label=\"n\" role=\"\">x</li><li id=\"l9\" title=\"t\" role=\"foo\">x</li><li id=\"l10\" title=\"t\" role=\"option\">x</li></span>",
+"id": "p325"
+},
+{
+"chromium": {
+"parents": {
+"c11": null,
+"c3": null,
+"c6": null,
+"l1": "c3",
+"l10": "c11",
+"l4": "c6",
+"l5": "c6",
+"l8": "w7",
+"lbl": null,
+"o2": "c3",
+"o9": "c11",
+"w7": "c11"
+},
+"roles": {
+"c11": "none",
+"c3": "list",
+"c6": "list",
+"l1": "listitem",
+"l10": "listitem",
+"l4": "listitem",
+"l5": "listitem",
+"l8": "listitem",
+"lbl": "generic",
+"o2": "generic",
+"o9": "button",
+"w7": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div id=\"c3\" role=\"foo list\"><li id=\"l1\" role=\"LISTITEM\">x</li><section id=\"o2\">x</section></div><nav id=\"c6\" role=\"directory\"><li id=\"l4\" title=\"t\" role=\"foo\">x</li><li id=\"l5\" tabindex=\"-1\">x</li></nav><section id=\"c11\" role=\"none\" title=\"t\"><div id=\"w7\"><li id=\"l8\" title=\"t\">x</li></div><button id=\"o9\">x</button><li id=\"l10\" aria-describedby=\"lbl\" role=\"option\">x</li></section>",
+"id": "p326"
+}
+],
+"chromium": "159.0.8154.112",
+"generated": 300,
+"generator": "tests/make_list_rule_chromium.py",
+"hand": 27,
+"seed": 20270102
+}

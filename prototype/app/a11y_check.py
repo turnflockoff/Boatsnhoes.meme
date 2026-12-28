@@ -18,7 +18,8 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
   * (`name-role-v1`) a link or button named by `aria-label`/`aria-labelledby` has the words
     it shows inside that name (WCAG 2.5.3, so voice control works: "click Menu"); a
     `<ul>`/`<ol>`/`<menu>` holds only `<li>` items that keep their list-item role, and every
-    `<li>` sits in one;
+    `<li>` sits in one (since `list-v2`, 0.5.315, every role read the way Chromium's tree reads
+    it, so `<div role="directory"><li>` and `<ul><li role="foo">` pass, as they do there);
   * every form field has a label (`<label>` around it or `for=` its id, `aria-label`,
     `aria-labelledby` or `title`); a placeholder is not a label;
   * exactly one `<h1>`, no skipped heading levels on the way down (h2 then h4), exactly one
@@ -1026,8 +1027,10 @@ def check_html(doc: _TreeBuilder) -> list[Finding]:
 #   * a list holding things that aren't list items: the updates carousel was a <ul> whose
 #     <li> slides had role="group", which takes away their list-item role, so a screen reader
 #     announces a list of six with no items in it.
-# Checked here from the HTML alone, the same way axe-core decides them.
+# Checked here from the HTML alone, the same way axe-core decides them (the list part, since
+# `list-v2` in 0.5.315, the way Chromium's tree decides it; see `list_problems`).
 NAME_ROLE_RULE = "name-role-v1"
+LIST_RULE = "list-v2"   # 0.5.315: the list part, roles read the way Chromium reads them
 _LIST_PARENTS = ("ul", "ol", "menu")
 _LIST_CHILD_OK = ("li", "script", "template")
 
@@ -1076,26 +1079,60 @@ def check_names_roles(doc: _TreeBuilder) -> list[Finding]:
                                f"{' '.join(_visible_text(n).split())[:40]!r} but its spoken name is "
                                f"{name[:40]!r}; voice-control users say what they see, so the name "
                                "must contain the visible words (or drop aria-label, so the visible words are the name)"))
+    for kind, n, c in list_problems(nodes):
+        if kind == "holds":
+            out.append(Finding("fail", "list", f"<{n.tag}{_ident(n)}> holds a <{c.tag}>; a "
+                               "list may hold only <li> items (wrap the content in <li>)"))
+        elif kind == "lost":
+            out.append(Finding("fail", "list", f"<li{_ident(c)} role={c.get('role')!r}> in "
+                               f"<{n.tag}{_ident(n)}> is no longer a list item, so screen "
+                               "readers announce a list with nothing in it (drop the role, or "
+                               "use <div>s instead of a list)"))
+        else:
+            out.append(Finding("fail", "list", f"<li{_ident(n)}> isn't inside a <ul>, <ol> or "
+                               "<menu>, so it isn't read as part of a list"))
+    return out
+
+
+def list_problems(nodes: list[Node]) -> list[tuple[str, Node, Node | None]]:
+    """`list-v2` (0.5.315): the list rule of `name-role-v1`, with every role read the way
+    Chromium's tree reads it (`aria_check.chromium_role`, `aria-v8` to `aria-v16`). Until 0.5.314
+    the role attribute was lowercased and compared with `list` as one word, the way axe-core
+    reads it, so `<div role=" list"><li>`, `<div role="directory"><li>` and `<ul><li role="foo">`
+    failed (Chromium: a list item in a list) and a `<ul role="directory">` holding a `<div>`
+    passed (Chromium: a list). Recorded in `tests/list_rule_chromium.json`. Each problem is
+    ("holds", list, child), ("lost", list, li) or ("outside", li, None):
+
+      * a `<ul>`, `<ol>` or `<menu>` Chromium reads as a list holds an element other than
+        `<li>`, `<script>` or `<template>`;
+      * an `<li>` right inside it isn't a list item to Chromium, unless `aria_check.li_dropped`
+        says the list's own role attribute drops it (`aria-v16` names that one, once per list);
+      * an `<li>` Chromium reads as a list item sits in neither a `<ul>`, `<ol>` or `<menu>`
+        nor an element Chromium reads as a list.
+    """
+    ids, _owners = aria_check.index(nodes)
+    taken, _found = aria_check.owns_graph(nodes, ids)
+    roles: dict[int, str | None] = {}
+
+    def role(n: Node) -> str | None:
+        if id(n) not in roles:
+            roles[id(n)] = aria_check.chromium_role(n, ids, taken)
+        return roles[id(n)]
+
+    out: list[tuple[str, Node, Node | None]] = []
     for n in nodes:
-        role = (n.get("role") or "").lower()
-        if n.tag in _LIST_PARENTS and role in ("", "list"):
+        if n.tag in _LIST_PARENTS and role(n) == "list":
             for c in n.children:
                 if not isinstance(c, Node):
                     continue
-                c_role = (c.get("role") or "").lower()
                 if c.tag not in _LIST_CHILD_OK:
-                    out.append(Finding("fail", "list", f"<{n.tag}{_ident(n)}> holds a <{c.tag}>; a "
-                                       "list may hold only <li> items (wrap the content in <li>)"))
-                elif c.tag == "li" and c_role not in ("", "listitem"):
-                    out.append(Finding("fail", "list", f"<li{_ident(c)} role={c_role!r}> in "
-                                       f"<{n.tag}{_ident(n)}> is no longer a list item, so screen "
-                                       "readers announce a list with nothing in it (drop the role, or "
-                                       "use <div>s instead of a list)"))
-        if n.tag == "li" and role in ("", "listitem"):
+                    out.append(("holds", n, c))
+                elif c.tag == "li" and not aria_check.li_dropped(c) and role(c) != "listitem":
+                    out.append(("lost", n, c))
+        if n.tag == "li" and role(n) == "listitem":
             p = n.parent
-            if p is None or not (p.tag in _LIST_PARENTS or (p.get("role") or "").lower() == "list"):
-                out.append(Finding("fail", "list", f"<li{_ident(n)}> isn't inside a <ul>, <ol> or "
-                                   "<menu>, so it isn't read as part of a list"))
+            if p is None or not (p.tag in _LIST_PARENTS or role(p) == "list"):
+                out.append(("outside", n, None))
     return out
 
 

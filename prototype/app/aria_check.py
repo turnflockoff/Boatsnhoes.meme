@@ -977,6 +977,14 @@ def _ax_role(v, ids: dict, taken: dict | None) -> str | None:
     return resolved_role(v, ids)
 
 
+def chromium_role(v, ids: dict, taken: dict | None) -> str | None:
+    """The role Chromium's tree gives `v` (`_ax_role`, with `directory` read as `list`), or None
+    when Chromium ignores it or calls it `generic`. `a11y_check`'s list rule (`list-v2`) reads
+    roles through this."""
+    r = _ax_role(v, ids, taken)
+    return None if r is None else _CHROMIUM_SAME.get(r, r)
+
+
 def _orphan_sentence(n, role: str, ids: dict, taken: dict | None) -> str:
     """Why Chromium reads item `n` as plain text (`aria-v9`): its owner isn't the container, a
     wrapper an aria-owns moved is what reaches the container, or a tag in the page sits between

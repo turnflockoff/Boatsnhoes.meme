@@ -1193,6 +1193,61 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### The site checker's own list rule reads roles the way Chromium does (0.5.315, `list-v2`)
+
+Tested in software, and every finding checked against Chromium's own accessibility tree; no
+screen reader. Closes the limit 0.5.314 wrote down: "`a11y_check`'s own list rule (which
+lowercases the role) is unchanged". That rule (part of `name-role-v1`, 0.5.282) is the one that
+notes the homepage carousel; it lowercased a role attribute and compared it with `list` as one
+word, the way axe-core reads it, while `aria_check` had moved on to Chromium's reading.
+
+- **Found (0.5.314)**, with the real checker on small pages, each compared with Chromium 159:
+  `<div role=" list"><li>`, `"list "`, `"list foo"`, `"foo list"`, `"directory"` and
+  `"DIRECTORY"` failed with "isn't inside a `<ul>`, `<ol>` or `<menu>`", and `<ul><li role="foo">`,
+  `"listitem foo"`, `"foo listitem"`, `role="none" tabindex="0"` and `role="presentation"
+  aria-label="n"` failed with "is no longer a list item", though Chromium reads every one of those
+  `<li>` as a list item in a list. A `<ul role="directory">` holding a `<div>`, and an `<ol>` or
+  `<menu>` whose `role="none"` focus or a name undoes, passed while holding a `<p>` or `<span>`,
+  though Chromium reads each as a list.
+- **Fixed** (`app/a11y_check.py`, `list-v2`, standard library only): new `list_problems` reads
+  every role through new `aria_check.chromium_role` (the reading `aria-v8` to `aria-v16` use,
+  `directory` read as `list`). A `<ul>`, `<ol>` or `<menu>` Chromium calls a list may hold only
+  `<li>`, `<script>` and `<template>`; an `<li>` right inside it must stay a list item to Chromium,
+  except where the list's own role attribute drops it (`aria-v16` already names that list once, so
+  no message per `<li>` is added); an `<li>` Chromium calls a list item must sit in a list tag or an
+  element Chromium calls a list. The messages' words are unchanged.
+
+**Checked against Chromium:** new `tests/make_list_rule_chromium.py` writes 327 pages (27 by
+hand, 300 from a fixed seed: one to three containers of 8 tags with one of 25 role attributes (or
+none) and sometimes focus or a name, each holding one to three children: an `<li>` with one of 20
+roles or none and one of 5 attributes, an `<li>` in a `<div>`, or one of 8 other tags) and records
+2,351 elements in Chromium 159 in about 4 seconds; twice gave the same file byte for byte
+(`tests/list_rule_chromium.json`). The test works out what the rule should say from **Chromium's
+recorded roles alone** (not from this checker): 286 stray `<li>`, 101 lists holding something
+else, 44 `<li>` that lost their role. The rule now says exactly that on **every one of the 327
+pages, and on all 325 pages of 0.5.314's record**. 0.5.314's rule was wrong on **196 of 327**
+(109 false failures, 170 false passes) and on 89 of 0.5.314's 325.
+
+**Proof:** `tests/test_a11y_list_rule.py`, 37 tests: the record is what the maker writes,
+answered in full, parsed the same; `chromium_role` gives every recorded list, list item and
+wrapper Chromium's role; the rule matches the expected findings on both records, 0.5.314's rule
+(kept in the test) wrong on 196 and 89 pages; the 11 false failures and 3 false passes above;
+8 cases that were right before staying right; a list whose role drops its items named once, by
+`aria-v16`; a `role="none"` list left alone; the three messages word for word; the rule's name;
+the real site's answer. Deliberate breaks of the fix: **9 of 9 caught** (the old list test, the
+`aria-v16` clause dropped, `directory` not read as `list`, either half of the parent test dropped,
+`<template>` refused, `aria-owns` ignored, the old `<li>` test, the rule's name).
+
+**The real site** gives the same answer: 12 pass, 17 notes (the homepage carousel's six
+`role="group"` slides are still noted, since Chromium reads them as groups, not list items).
+
+**Not checked (honest limits):** no screen reader was run; Firefox and Safari weren't asked.
+None of the recorded pages uses `aria-owns` (the rule follows it through `chromium_role`, but an
+`<li>` an `aria-owns` moves is still checked against its parent in the page). A list whose
+`role="none"` focus or a name undoes is a list to Chromium whose `<li>` are dropped, so a screen
+reader may announce it empty; neither this rule nor `aria-v16` says so (recorded, not yet
+reported). `<dt>`/`<dd>` in a `<dl>` aren't part of this rule.
+
 ### An `<li>` is read the way Chromium reads it (0.5.314, `aria-v16`)
 
 Tested in software, and every element checked against Chromium's own accessibility tree; no
