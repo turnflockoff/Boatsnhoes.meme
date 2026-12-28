@@ -1,4 +1,4 @@
-"""`aria-v1`/`-v2`/`-v3`/`-v4`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
+"""`aria-v1` to `aria-v6`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
 
     python -m app.aria_check page.html [more.html ...]
 
@@ -93,6 +93,21 @@ missed:
     on): not past `aria-colcount`, its cells not running past it, no cell numbered before it,
     and no cell in that row spanning more than one row or column (the spec allows the row
     form only then).
+
+`aria-v6` closes two gaps `aria-v4`/`aria-v5` left:
+
+  * in a native `<table>`, a cell with `rowspan` takes up columns in the rows below it, within
+    its row group (`<thead>`, `<tbody>`, `<tfoot>`, or a run of `<tr>` straight in the table),
+    the way HTML's table model places cells. A row's width now counts those columns too, so a
+    row that only looks narrow enough because a cell from above is holding part of it fails
+    against `aria-colcount` like any other too-wide row. `tests/table_rows_chromium.json`
+    records how many columns Chromium lays each row out across, for hundreds of tables; the
+    tests prove the count here matches it on every row;
+  * no cell's `aria-colindex` is left of where it sits: the cells before it in its row (with
+    their spans) already reach some column, and Chromium (`ui/accessibility/ax_table_info.cc`)
+    then hands screen readers the next column instead of the written one. `aria-v4` only
+    compared numbered cells with each other, so `<td>a</td><td aria-colindex="1">` and a
+    number inside an earlier cell's `colspan` both slipped through.
 
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
@@ -757,6 +772,119 @@ def _row_colindex_problems(row, row_ci, cells, cc, what, width_told) -> list[tup
     return out
 
 
+_GROUPS = ("thead", "tbody", "tfoot")
+
+
+def _laid_out(n, stop) -> bool:
+    """False when `n`, or anything between it and `stop`, takes no part in a table's layout
+    (the `hidden` attribute or `display:none`): a browser doesn't place it at all, so it holds
+    no columns. `aria-hidden` cells are still laid out (they're only kept from screen readers)."""
+    m = n
+    while m is not None and m is not stop:
+        if _has(m, "hidden") or "display:none" in _STYLE_WS.sub("", (_attr(m, "style") or "").lower()):
+            return False
+        m = m.parent
+    return True
+
+
+def _row_group(n, row):
+    """The `<thead>`/`<tbody>`/`<tfoot>` a native `<tr>` sits in, `n` itself for a `<tr>` straight
+    in the table (a browser wraps each run of those in a `<tbody>` of its own), or None when the
+    row isn't placed by HTML's table model as far as this can tell (not a `<tr>`, or something
+    else between it and the table)."""
+    if row.tag != "tr" or row.parent is None:
+        return None
+    if row.parent is n:
+        return n
+    if row.parent.tag in _GROUPS and row.parent.parent is n:
+        return row.parent
+    return None
+
+
+def _after_tr(n) -> set:
+    """The ids of the `<tr>` straight in a `<table>` that follow another one (scripts and templates
+    between them don't count): a browser puts both in the same `<tbody>`. After anything else
+    (a `<tbody>`, a `<caption>`, ...) it starts a new one."""
+    out, prev = set(), None
+    for c in _elements(n):
+        if c.tag in ("script", "template"):
+            continue
+        if c.tag == "tr" and prev == "tr":
+            out.add(id(c))
+        prev = c.tag
+    return out
+
+
+def row_widths(n, rows: list[tuple]) -> dict:
+    """`aria-v6`: for a native `<table>`, {id(row): how many columns screen-reader-visible cells cover
+    in it}, counting cells from rows above whose `rowspan` reaches down into it. Cells are placed
+    the way HTML's table model does: each in the first free column of its row, a `rowspan`
+    holding columns in the rows below it up to the end of its row group (`0` meaning all of
+    them), never past it. Rows and cells a browser doesn't lay out (`hidden`, `display:none`)
+    hold nothing; `aria-hidden` ones hold columns but aren't counted. Rows this can't place
+    (see `_row_group`) aren't in the result."""
+    if n.tag != "table":
+        return {}
+    groups: list[list[tuple]] = []
+    last = object()
+    joined = _after_tr(n)
+    for row, cells in rows:
+        g = _row_group(n, row)
+        if g is None:
+            continue
+        if g is not last or g is n and id(row) not in joined:
+            groups.append([])
+        last = g
+        if _laid_out(row, n):
+            groups[-1].append((row, cells))
+    out: dict = {}
+    for grp in groups:
+        held: list[list[tuple]] = [[] for _ in grp]   # per row: (first column, past the last, shown?)
+        for y, (row, cells) in enumerate(grp):
+            x, above, i = 0, sorted(held[y]), 0
+            counted = {id(c) for c in cells}
+            for c in _laid_out_cells(row):
+                # HTML: "while the slot is covered by a cell, increase x" (spans from above, by start)
+                while i < len(above) and above[i][0] <= x:
+                    x, i = max(x, above[i][1]), i + 1
+                rs, w = _html_rowspan(c), _html_colspan(c)
+                down = len(grp) - y if rs == 0 else min(rs, len(grp) - y)
+                shown = id(c) in counted and not screen_hidden(c)
+                for dy in range(down):
+                    held[y + dy].append((x, x + w, shown))
+                x += w
+            out[id(row)] = _covered([(a, b) for a, b, shown in held[y] if shown])
+    return out
+
+
+def _laid_out_cells(row) -> list:
+    """The `<td>`/`<th>` a browser places in a `<tr>`, in order, whatever their role. Looks down
+    through other elements, because an HTML parser moves those out of the table and puts the
+    cells inside them straight into the row (`<tr><div><td>` becomes `<div></div>` before the
+    table and `<tr><td>`); stops at another row or table. Cells with `hidden` or `display:none`
+    aren't placed at all."""
+    out, stack = [], list(reversed(_elements(row)))
+    while stack:
+        v = stack.pop()
+        if v.tag in ("td", "th"):
+            if _laid_out(v, v.parent):   # the cell itself: the parser takes it out of what held it
+                out.append(v)
+        elif v.tag not in ("tr", "table"):
+            stack.extend(reversed(_elements(v)))
+    return out
+
+
+def _covered(spans: list[tuple]) -> int:
+    """How many columns a set of (first, past the last) spans covers, overlaps counted once."""
+    total, end = 0, None
+    for a, b in sorted(spans):
+        if end is None or a >= end:
+            total, end = total + b - a, b
+        elif b > end:
+            total, end = total + b - end, b
+    return total
+
+
 def table_problems(n, ids: dict | None = None) -> list[tuple]:
     """`aria-v4`: (element, sentence) for every row or column number in one table, grid or
     treegrid that can't be true, or []. ARIA 1.2 says `aria-rowcount`/`aria-colcount` give the
@@ -778,6 +906,7 @@ def table_problems(n, ids: dict | None = None) -> list[tuple]:
             out.append((n, f"{what} says aria-rowcount={_shown(rc)}, but {len(shown)} rows are on the page; the count "
                            "is the full table's, so it can't be smaller than the rows already there (write "
                            "the full count, or -1 if it isn't known)"))
+    widths = row_widths(n, rows) if cc is not None else {}
     prev_row = None
     for row, cells in rows:
         ri = _number(row, "aria-rowindex")
@@ -789,17 +918,29 @@ def table_problems(n, ids: dict | None = None) -> list[tuple]:
                 out.append((row, f"aria-rowindex={_shown(ri)} comes after a row with aria-rowindex={_shown(prev_row)}; "
                                  "row numbers must go up down the table (a screen reader reads them in page order)"))
             prev_row = ri if prev_row is None else max(prev_row, ri)
+        width_told = False
         if cc is not None:
             shown_cells = [c for c in cells if not screen_hidden(c)]
-            width = sum(_span(c) for c in shown_cells)
+            own = sum(_span(c) for c in shown_cells)
+            width = max(own, widths.get(id(row), 0))
             if width > cc and not screen_hidden(row):
-                out.append((row, f"this row's cells cover {_shown(width)} columns, but its {what} says aria-colcount={_shown(cc)}; "
-                                 "the count is the full table's width (write the full count, or -1 if it isn't known)"))
+                width_told = True
+                held = width - own
+                above = (f" ({_shown(held)} of them held by a cell from a row above whose rowspan reaches down into "
+                         "this one)") if held > 0 else ""
+                out.append((row, f"this row's cells cover {_shown(width)} columns{above}, but its {what} says "
+                                 f"aria-colcount={_shown(cc)}; the count is the full table's width (write the full "
+                                 "count, or -1 if it isn't known)"))
         row_ci = _number(row, "aria-colindex")
         if row_ci is not None and not screen_hidden(row):
-            out.extend(_row_colindex_problems(row, row_ci, cells, cc, what, width_told=(
-                cc is not None and sum(_span(c) for c in cells if not screen_hidden(c)) > cc)))
+            out.extend(_row_colindex_problems(row, row_ci, cells, cc, what, width_told=width_told))
         prev_col = None
+        # aria-v6, after Chromium's ax_table_info.cc: a cell's column is the larger of the number it (or,
+        # for a row's first cell, its row) writes and the column the cells before it reach. `chrome` is
+        # that count; `running` is the same count leaving out cells already named here, so one wrong
+        # number is named once rather than moving every cell after it.
+        running = chrome = 1
+        first = True
         for c in cells:
             out.extend((c, why) for why in span_problems(c))
             cri = _number(c, "aria-rowindex")
@@ -811,8 +952,17 @@ def table_problems(n, ids: dict | None = None) -> list[tuple]:
                                    "a cell starts in the row that holds it (ARIA 1.2: a cell spanning rows takes "
                                    "the number where its span starts), so the two must be the same"))
             ci = _number(c, "aria-colindex")
+            floor = said = None
+            if not screen_hidden(c):
+                written = ci if ci is not None else (row_ci if first else None)
+                floor, first = running, False
+                said = max(written or 0, chrome)
+                chrome = said + _span(c)
+                if ci is None:
+                    running = max(written or 0, running) + _span(c)
             if ci is None:
                 continue
+            told = len(out)
             if row_ci is not None and ci < row_ci:
                 out.append((c, f"aria-colindex={_shown(ci)} is before its row's aria-colindex={_shown(row_ci)}; "
                                "the row's number is the column its first cell sits in"))
@@ -824,9 +974,18 @@ def table_problems(n, ids: dict | None = None) -> list[tuple]:
                 elif last > cc:
                     out.append((c, f"aria-colindex={_shown(ci)} with a span of {_shown(_span(c))} reaches column "
                                    f"{_shown(last)}, past its {what}'s aria-colcount={_shown(cc)}"))
+            misplaced = row_ci is not None and ci < row_ci
             if prev_col is not None and ci <= prev_col:
+                misplaced = True
                 out.append((c, f"aria-colindex={_shown(ci)} comes after a cell with aria-colindex={_shown(prev_col)} "
                                "in the same row; column numbers must go up across a row"))
+            elif floor is not None and ci < floor and not any(m is c for m, _w in out[told:]):
+                misplaced = True
+                out.append((c, f"aria-colindex={_shown(ci)} is left of where this cell sits: the cells before it in "
+                               f"this row, with their spans, already reach column {_shown(floor - 1)}, so Chromium hands "
+                               f"screen readers {_shown(said)} instead (renumber the cells, or leave this number out)"))
+            if floor is not None and not misplaced:
+                running = max(ci, running) + _span(c)
             prev_col = ci if prev_col is None else max(prev_col, ci)
     return out
 
@@ -845,7 +1004,7 @@ def index(nodes) -> tuple[dict, dict]:
 
 
 def check_structure(n, ids: dict, owners: dict) -> list[str]:
-    """`aria-v2`: the roles around and inside one element; `aria-v3`: its numbers; `aria-v4`/`aria-v5`: a
+    """`aria-v2`: the roles around and inside one element; `aria-v3`: its numbers; `aria-v4` to `aria-v6`: a
     table's row and column numbers and spans (named on the row or cell that holds them)."""
     out = []
     where = f"<{n.tag}{_ident(n)}>"
@@ -872,7 +1031,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html

@@ -1193,6 +1193,89 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### A cell from the row above counts, and a column number can't sit left of its cell (0.5.304, `aria-v6`)
+
+Tested in software, and the column counting checked against Chromium's own layout; no screen
+reader. Two gaps 0.5.303 left:
+
+- In a native `<table>`, a cell with `rowspan` takes up columns in the rows below it. 0.5.303
+  wrote this down as a limit ("a `rowspan` from a row above (toward a later row's width) ...
+  aren't followed"): a row was measured by its own cells only, so a row that sat under a
+  spanning cell could be wider than `aria-colcount` and pass.
+- A cell's `aria-colindex` was only compared with other numbered cells in its row. So
+  `<td>a</td><td aria-colindex="1">b</td>` (b sits in column 2 or later, but says 1) and
+  `<td aria-colindex="1" colspan="2">a</td><td aria-colindex="2">b</td>` (b says 2, inside a's
+  span) both passed. Chromium's own code (`ui/accessibility/ax_table_info.cc`, read this
+  session from the Chromium repository on GitHub) takes the larger of the written number and
+  the column the cells before it reach, so the written number never reaches a screen reader.
+
+On 0.5.303 (the real checker, a copy of the site, one edit to mine.html at a time) **7 of 7**
+breaks passed `a11y_check`: a `rowspan="2"` cell under `aria-colcount="2"` with two cells in the
+next row, the same with `rowspan="0"` in a `<tbody>`, a `rowspan="3" colspan="2"` header, an
+unnumbered cell followed by `aria-colindex="1"`, a number inside a `colspan`, a row's
+`aria-colindex="4"` repeated by its second cell, and an ARIA grid whose `aria-colspan="2"` cell
+is followed by a number inside it.
+
+Now `app/aria_check.py`:
+
+- `row_widths` places a native table's cells the way HTML's table model does: each in the first
+  free column of its row; a `rowspan` holds columns in the rows below, up to the end of its row
+  group (`<thead>`, `<tbody>`, `<tfoot>`, or a run of `<tr>` straight in the table; `0` means
+  all of them), never past it; rows and cells with `hidden` or `display:none` hold nothing;
+  `aria-hidden` cells hold columns but aren't counted; a cell inside another element in a row is
+  placed in the row, as an HTML parser would move it there. A row's width is the columns its
+  visible cells cover, its own and those reaching down from above, each column once. A too-wide
+  row says how many columns are held from above (`this row's cells cover 3 columns (1 of them
+  held by a cell from a row above whose rowspan reaches down into this one), but its <table>
+  says aria-colcount=2; ...`). ARIA grids built from `<div>`s keep the old rule (HTML's table
+  model doesn't lay them out);
+- a cell's `aria-colindex` can't be left of where the cells before it reach (a row's own
+  `aria-colindex` counts for its first cell, as in Chromium; hidden cells aren't counted). The
+  message gives the number Chromium hands on instead (`aria-colindex=1 is left of where this
+  cell sits: the cells before it in this row, with their spans, already reach column 1, so
+  Chromium hands screen readers 2 instead`). A cell already named by another column rule isn't
+  named twice, and doesn't push the cells after it along, so one wrong number is one message.
+
+All 7 now fail by name. The real site's three tables write none of these attributes, so
+`a11y_check` gives the same answer as before.
+
+**Checked against Chromium:** `tests/table_rows_chromium.json` records, for 611 tables (11 by
+hand, 600 from a fixed seed: row groups in any order, `<caption>`, scripts between rows,
+`rowspan` of `0` to `4`, huge and not-a-number, `colspan`, hidden and `display:none` rows and
+cells, `aria-hidden` cells), how many columns Chromium 159 lays each of their 3,636 rows across.
+It's measured on screen: each table gets a ruler row of 40 one-column cells in a `<tbody>` of its
+own, and a row's count is the ruler columns covered by the cells whose height takes in the row's.
+`tests/make_table_rows_chromium.py` rebuilds it in about 2 seconds (twice gave the same file byte
+for byte); the tests only read it, so CI needs no browser. `row_widths` gives Chromium's count on
+**all 3,357** rows Chromium lays out and leaves out all 279 it doesn't; on 1,024 of them a cell
+from a row above adds columns.
+
+**Proof:** `tests/test_aria_rowspan.py`, 77 tests: the record matching the generator; every row
+agreeing with Chromium; the record really holding cells from above (at least 1,000 rows) and
+`aria-hidden` cells; the 11 hand-written tables one by one; the width rule (a break named on the
+right row, the held columns said only when there are some, 12 right tables passing, 7 breaks
+failing, ARIA grids left to the old rule, rows HTML wouldn't place skipped, a table inside a
+cell, a `<td role="none">` still pushing the cells after it along, a hidden cell holding
+nothing, one message per row); the column rule (5 breaks with their messages, one wrong number
+named once, the number Chromium hands on counting cells already named, the row's number for its
+first cell, an ARIA grid, 8 good rows, no repeat of the going-up, before-the-row or past-the-count
+messages, a hidden cell not judged); the real pages; 7 breaks failing `a11y_check` on a copy of
+the site; 2,000 odd strings, 400-digit spans and 300 rows of `rowspan="0" colspan="1000"` not
+crashing or taking long; 3,000 rows in under 10 seconds. Deliberate breaks of the fix: **22 of
+22 caught** (the first round caught 19 of 20: a cell inside a `<div>` in a row wasn't placed by
+any test; checking that in a browser showed the parser moves such a cell into the row, so the
+code now places it, a test covers it, and two more breaks about cells with other roles were
+added and caught).
+
+**Limits:** what a screen reader actually says wasn't observed, and Chromium's own column
+numbers for each cell weren't recorded (its DevTools tree doesn't show them); the column rule
+rests on reading Chromium's source, not on a recorded answer. Firefox and Safari weren't asked.
+Chromium's code shows it counts a column held from above toward the next cell's number only in
+some cases; this check doesn't name that (it never claims more than the lower bound). This
+checker's parser doesn't move elements out of a table the way a browser does, so a cell inside
+a hidden `<div>` in a row is treated as hidden (a browser moves it out and shows it). Rows added
+by `aria-owns` and numbers set by scripts still aren't followed.
+
 ### Table spans and row numbers read the way the ARIA spec says (0.5.303, `aria-v5`)
 
 Tested in software; no screen reader, and no browser's own reading of these numbers
@@ -1252,8 +1335,8 @@ its first cell has its own number, now each have a test).
 
 **Limits:** what a screen reader says for a mismatched span or number wasn't observed (no
 screen reader here, and Chromium's DevTools tree doesn't expose these). Rows added by
-`aria-owns`, a `rowspan` from a row above (toward a later row's width) and numbers set by
-scripts still aren't followed. The spec's "contiguous columns" condition for a row-level
+`aria-owns`, a `rowspan` from a row above (toward a later row's width; followed since 0.5.304,
+`aria-v6` above) and numbers set by scripts still aren't followed. The spec's "contiguous columns" condition for a row-level
 `aria-colindex` isn't checked beyond what the rules above catch.
 
 ### A table's row and column numbers agree with its own counts (0.5.302, `aria-v4`)
