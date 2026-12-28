@@ -1193,6 +1193,62 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### A group of radio buttons is one Tab stop, as in Chromium (0.5.319, `radio-groups-v1`)
+
+Tested in software, and every answer checked against what Tab, Shift+Tab and the arrow keys really
+did in Chromium 159; no screen reader. Closes the limit 0.5.318 wrote down: "Radio groups aren't
+modelled (every radio counts as a stop; Chromium stops on one per group)".
+
+- **Asked the real thing first.** A probe of about 30 pages pinned the rules before any code
+  changed. Radios with the same non-empty `name` (letter case and spaces count) and the same form
+  owner are one group. Tab lands on one radio per group: the checked one when Tab could land on
+  it, else the first one Tab reaches (Shift+Tab: the last), even with other stops in between. A
+  disabled, hidden or `tabindex="-1"` checked radio leaves the group as if nothing were checked.
+  From the group's stop the arrow keys go round every radio of the group that isn't disabled or
+  hidden, `tabindex="-1"` and `aria-hidden` ones included. Radios with no name are separate Tab
+  stops but, surprisingly, one ring for the arrow keys.
+- **Found (0.5.318)**, with the real checker against the new record: `tab_order` was wrong on
+  **111 of 320** pages, with **144** extra stops (every one a radio Tab skips; the rest of the
+  order stood). The `aria-hidden` check passed `<div aria-hidden="true"><input type="radio"
+  tabindex="-1">` next to a radio of the same group, though the arrow keys land on it; the
+  record holds **168** radios only the arrow keys reach, **24** with `tabindex="-1"` and **26**
+  inside `aria-hidden`.
+- **Fixed** (`app/a11y_check.py`, standard library only): new `form_owner`, `radio_group`,
+  `radio_groups` and `checked_radio`; `tab_order` keeps one radio per group and takes `back=True`
+  for Shift+Tab's order; new `keyboard_stop` (a Tab stop, or a radio the arrow keys reach from its
+  group's stop), which the `aria-hidden` and scroll-box checks now ask.
+
+**Checked against Chromium:** new `tests/make_radio_groups_chromium.py` writes 320 pages (20 by
+hand, 300 from a fixed seed): three to seven parts (radios with a few names, buttons, checkboxes
+sharing a group's name, and wrappers: `<form>`, `hidden`, `inert`, `aria-hidden`, `<fieldset
+disabled>`, closed or open `<details>`, `<template>`), radios sometimes `checked`, `disabled`,
+`hidden`, `inert`, with a `tabindex`, a `form` attribute or `type` written another way. Each page
+gets a fresh tab for Tab, another for Shift+Tab, and one per radio Tab landed on for `ArrowDown`
+(an arrow key checks the radio it lands on); about 90 seconds, and twice the same file byte for
+byte (`tests/radio_groups_chromium.json`: 3,654 elements, 1,266 Tab stops, 699 arrow walks). The
+checker now matches Tab's order, Shift+Tab's order and every element a keyboard reached **on all
+320 pages**. A second run of 620 new pages (another seed, not kept) matched all three on **all
+620**.
+
+**Proof:** `tests/test_a11y_radio_groups.py`, 54 tests: the record is whole and from Chromium 159;
+the parser builds Chromium's page; Tab's and Shift+Tab's order on all 320 pages; each
+hand-written page by name; 0.5.318's reading got 111 pages wrong and only ever added radios;
+the checked radios match Chromium's on every page but one (below); `keyboard_stop` names exactly
+the elements a keyboard reached; unnamed radios; 12 one-stop-per-group cases; form owners;
+`aria-hidden` now fails around a radio the arrow keys reach (also with no name) and passes when
+no key reaches it (no stop to start from, disabled, another group, another form); the skip-link
+check; scroll boxes; the real site still passes. Deliberate breaks of the fix: **17 of 17
+caught**.
+
+**The real site** has no radio buttons, so the answer is the same: 12 pass, 17 notes.
+
+**Not checked (honest limits):** no screen reader was run; Firefox and Safari weren't asked. A
+checked radio whose `form` attribute is written inside a `<form>` is grouped with that form while
+the page is written, so it unchecks that form's checked radio too (1 page of 320 here, 2 of 620
+in the second run); the checker doesn't read that, and only which radio is checked is wrong
+there. A `form` attribute naming a form written later, and radios inside editable content,
+weren't recorded.
+
 ### The Tab key's stops are read the way Chromium reads them (0.5.318, `tab-stops-v1`)
 
 Tested in software, and every answer checked against what the Tab key really did in Chromium 159;
@@ -1249,8 +1305,8 @@ caught**.
 **The real site** gives the same answer: 12 pass, 17 notes.
 
 **Not checked (honest limits):** no screen reader was run; Firefox and Safari weren't asked.
-Radio groups aren't modelled (every radio counts as a stop; Chromium stops on one per group).
-CSS (`display:none`, `visibility:hidden`, `content-visibility`) isn't read for this, so a link a
+Radio groups weren't modelled here (every radio counted as a stop; Chromium stops on one per
+group); 0.5.319 reads them, see the next section up. CSS (`display:none`, `visibility:hidden`, `content-visibility`) isn't read for this, so a link a
 stylesheet hides still counts; scroll boxes Chromium 159 makes focusable by itself are left to
 `scroll-keys-v1`'s own rule; shadow DOM other than `<details>`' is out. The skip-link check still
 passes over an `aria-hidden` stop, because the `aria-hidden` check already fails that page.

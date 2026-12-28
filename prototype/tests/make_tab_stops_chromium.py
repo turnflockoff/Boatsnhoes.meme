@@ -30,7 +30,8 @@ without a first `<legend>` holding the targets), a closed or open `<details>` (t
 `<summary>` or after it) or a `<template>`; holding one to four targets (`id="t.."`) from a list of
 links, controls, media, summaries, frames, editable boxes and plain elements, each with a
 `tabindex` value or none and sometimes `disabled`, `hidden` or `inert`. Radio buttons are left
-out on purpose (only one radio of a group is a Tab stop, which this checker doesn't model).
+out on purpose (only one radio of a group is a Tab stop); since 0.5.319 they have their own
+record, `tests/make_radio_groups_chromium.py`.
 
 For each page this records the ids `Tab` lands on from the top of the page, in order, until it
 leaves the page (an element without an id is recorded as its tag, such as `"<legend>"`; a

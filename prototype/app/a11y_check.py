@@ -30,6 +30,9 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
     really lands on in Chromium 159: `tabindex` read with HTML's integer rules, editing hosts,
     summaries, frames and media controls counted, disabled controls and anything in `hidden`,
     `inert`, `<template>` or a closed `<details>` not, a `<details>` visited as one group;
+    (`radio-groups-v1`, 0.5.319) a group of radio buttons is one Tab stop (its checked radio,
+    else the first one Tab reaches), and the arrow keys reach the rest of it, so a radio
+    inside `aria-hidden="true"` counts when its group has a stop, even with `tabindex="-1"`;
   * CSS: text colour against its own background (each gradient stop), or the page
     background when it sets none, is at least 4.5:1 (WCAG AA for normal text; we use it
     for large text too); a background with no text colour is checked against the body text
@@ -276,8 +279,8 @@ def _plain(node: Node) -> str:
 # `<button>`, `<select>`, `<textarea>`, `<input>` and a `tabindex` of plain digits, so the skip-link,
 # `aria-hidden` and scroll-box checks missed `contenteditable` (the limit 0.5.317 wrote down),
 # `<summary>`, `<iframe>`, media controls and `tabindex="0abc"`, and counted disabled buttons and
-# things inside `hidden`, `inert`, `<template>` or a closed `<details>`. Radio groups aren't
-# modelled: every radio counts as a Tab stop, though Chromium stops on one radio per group.
+# things inside `hidden`, `inert`, `<template>` or a closed `<details>`. Radio groups (the limit
+# 0.5.318 wrote down) are read since `radio-groups-v1` (0.5.319): see `tab_order`.
 _DISABLES = ("button", "input", "select", "textarea")
 
 
@@ -371,7 +374,9 @@ def _root(n: Node) -> Node:
 
 def tab_stop(n: Node, maps: dict[str, Node] | None = None) -> bool:
     """`tab-stops-v1`: True when the Tab key lands on `n` in Chromium. `maps`: `used_maps` of the
-    page (worked out from `n`'s page when not given)."""
+    page (worked out from `n`'s page when not given). A radio in a named group passes when it
+    may be the group's stop; `tab_order` picks the one Tab lands on, `keyboard_stop` adds the
+    ones the arrow keys reach."""
     if n.tag == "area":
         img = _area_img(n, used_maps(_root(n)) if maps is None else maps)
         if img is None or _out_of_page(img):
@@ -428,11 +433,111 @@ def _scope(children: list, maps: dict[str, Node]) -> list[Node]:
     return [n for _k, g in first + [x for x in e if x[0] == 0] for n in g]
 
 
-def tab_order(root: Node) -> list[Node]:
+# `radio-groups-v1` (0.5.319): radio buttons, read the way Chromium 159 does
+# (`tests/radio_groups_chromium.json`, written by `tests/make_radio_groups_chromium.py`). Until
+# 0.5.319 every radio counted as a Tab stop (the limit 0.5.318 wrote down). In Chromium:
+#   * radios with the same non-empty `name` (letter case and spaces count) and the same form
+#     owner are one group; a radio with no name, or `name=""`, is a group of its own. The form
+#     owner is the `<form>` its `form` attribute names (no such `<form>`: none, even inside
+#     one), else the nearest `<form>` around it;
+#   * the group's checked radio is the last one written with `checked` (any value);
+#   * Tab lands on one radio per group: the checked one when Tab could land on it, else the
+#     first Tab could land on in the direction it travels (Shift+Tab: the last). A disabled,
+#     hidden or `tabindex="-1"` checked radio leaves the group as if nothing were checked;
+#   * from there the arrow keys go round every radio of the group that isn't disabled or out
+#     of the page (`hidden`, `inert`, `<template>`, a closed `<details>`), `tabindex="-1"` and
+#     `aria-hidden` ones included. Radios with no name or `name=""` and the same form owner are
+#     one ring for the arrow keys, though Tab stops on each of them.
+# Not read: a radio whose `form` attribute names a `<form>` written after it (the browser
+# groups it before that form exists), radios inside editable content, Firefox and Safari.
+
+def _is_radio(n: Node) -> bool:
+    kind = n.get("type") or ""
+    return n.tag == "input" and kind.isascii() and kind.lower() == "radio"
+
+
+def _in_document(n: Node) -> bool:
+    """Not inside a `<template>` (its content isn't in the page) or a `<noscript>`."""
+    return not any(a.tag in ("template", "noscript") for a in n.ancestors())
+
+
+def form_owner(n: Node) -> Node | None:
+    """The `<form>` a control belongs to: the one its `form` attribute names, else the nearest
+    `<form>` around it."""
+    want = n.get("form")
+    if want is not None:
+        if not want:
+            return None
+        hit = next((d for d in _root(n).walk() if d.get("id") == want and _in_document(d)), None)
+        return hit if hit is not None and hit.tag == "form" else None
+    return next((a for a in n.ancestors() if a.tag == "form"), None)
+
+
+def radio_group(n: Node) -> tuple[int, str] | None:
+    """`radio-groups-v1`: a key shared by the radios of one named group (form owner and
+    `name`); None for anything else, a radio with no name included."""
+    if not _is_radio(n) or not n.get("name"):
+        return None
+    owner = form_owner(n)
+    return (0 if owner is None else id(owner), n.get("name"))
+
+
+def radio_groups(root: Node) -> dict[tuple[int, str], list[Node]]:
+    """{group key: its radios in page order}, leaving out radios not in the page's document."""
+    out: dict[tuple[int, str], list[Node]] = {}
+    for d in root.walk():
+        k = radio_group(d)
+        if k is not None and _in_document(d):
+            out.setdefault(k, []).append(d)
+    return out
+
+
+def checked_radio(members: list[Node]) -> Node | None:
+    """The radio of a group that is checked when the page loads: the last written with
+    `checked` (writing one unchecks the one before)."""
+    return next((m for m in reversed(members) if m.get("checked") is not None), None)
+
+
+def _one_per_group(stops: list[Node], root: Node) -> list[Node]:
+    groups = radio_groups(root)
+    seen: dict[tuple[int, str], list[Node]] = {}
+    for n in stops:
+        k = radio_group(n)
+        if k is not None:
+            seen.setdefault(k, []).append(n)
+    keep = set()
+    for k, cands in seen.items():
+        on = checked_radio(groups.get(k, []))
+        keep.add(id(on) if any(c is on for c in cands) else id(cands[0]))
+    return [n for n in stops if radio_group(n) is None or id(n) in keep]
+
+
+def tab_order(root: Node, back: bool = False) -> list[Node]:
     """`tab-stops-v1`: the page's Tab stops in the order Chromium visits them: in each scope (the
     page, each `<details>`' summary, each `<details>`' inside), positive `tabindex` first, lowest
-    number first and then in page order, then the rest in page order."""
-    return _scope(root.children, used_maps(root))
+    number first and then in page order, then the rest in page order. `radio-groups-v1`: one
+    radio per group. `back`: the order Shift+Tab visits them (editable content not read)."""
+    stops = _scope(root.children, used_maps(root))
+    return _one_per_group(stops[::-1] if back else stops, root)
+
+
+def keyboard_stop(n: Node, maps: dict[str, Node] | None = None) -> bool:
+    """`radio-groups-v1`: True when a keyboard user can land on `n`: a Tab stop, or a radio the
+    arrow keys reach from its group's Tab stop (`tabindex="-1"` doesn't stop them)."""
+    if tab_stop(n, maps):
+        return True
+    if not _is_radio(n) or _disabled(n) or _out_of_page(n) or not _in_document(n):
+        return False
+    k = _arrow_group(n)
+    return any(tab_stop(m, maps) for m in _root(n).walk()
+               if _is_radio(m) and _in_document(m) and _arrow_group(m) == k)
+
+
+def _arrow_group(n: Node) -> tuple[int, str]:
+    """The radios the arrow keys go round together: like `radio_group`, except that radios with
+    no name or `name=""` and the same form owner are one ring (Tab still stops on each)."""
+    owner = form_owner(n)
+    return (0 if owner is None else id(owner), n.get("name") or "")
 
 
 # ------------------------------------------------------------------ colours
@@ -1172,7 +1277,7 @@ def check_html(doc: _TreeBuilder) -> list[Finding]:
             out.append(Finding("fail", "tabindex", f"<{n.tag}{_ident(n)}> has tabindex={ti}, which "
                                "changes the keyboard order"))
         if n.get("aria-hidden", "").lower() == "true":
-            if any(tab_stop(d, maps) for d in n.walk()):
+            if any(keyboard_stop(d, maps) for d in n.walk()):   # radio-groups-v1: arrows too
                 out.append(Finding("fail", "aria-hidden", f"<{n.tag}{_ident(n)} aria-hidden=\"true\"> "
                                    "contains something keyboard users can still reach"))
     return out
@@ -1459,8 +1564,8 @@ def _region_name(n: Node, ids: dict[str, Node]) -> str:
 
 def _scroll_ok(n: Node, ids: dict[str, Node]) -> bool:
     maps = used_maps(_root(n))
-    if any(tab_stop(d, maps) for d in list(n.walk())[1:]):
-        return True  # Tab lands inside it, and the browser scrolls what it lands on into view
+    if any(keyboard_stop(d, maps) for d in list(n.walk())[1:]):
+        return True  # Tab (or an arrow key in a radio group) lands inside it, and the browser scrolls what it lands on into view
     return ((n.get("tabindex") or "").strip() == "0"
             and (n.get("role") or "").strip().lower() == "region"
             and bool(_region_name(n, ids)))
