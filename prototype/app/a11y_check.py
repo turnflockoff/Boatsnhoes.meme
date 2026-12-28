@@ -26,6 +26,10 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
     `<main>`; a page with a `<nav>` starts with a skip link to an id that exists;
   * ids are unique, and `for`, `aria-controls`, `aria-labelledby`, `aria-describedby` point
     at ids that exist; no `tabindex` above 0; nothing focusable inside `aria-hidden="true"`;
+    (`tab-stops-v1`, 0.5.318) "focusable" and "first Tab stop" here mean what the Tab key
+    really lands on in Chromium 159: `tabindex` read with HTML's integer rules, editing hosts,
+    summaries, frames and media controls counted, disabled controls and anything in `hidden`,
+    `inert`, `<template>` or a closed `<details>` not, a `<details>` visited as one group;
   * CSS: text colour against its own background (each gradient stop), or the page
     background when it sets none, is at least 4.5:1 (WCAG AA for normal text; we use it
     for large text too); a background with no text colour is checked against the body text
@@ -266,13 +270,169 @@ def _plain(node: Node) -> str:
     return " ".join("".join(c if isinstance(c, str) else _plain(c) for c in node.children).split())
 
 
-def _focusable(n: Node) -> bool:
-    if n.tag == "a" and n.get("href") is not None:
+# `tab-stops-v1` (0.5.318): which elements the Tab key lands on, and in what order, read the way
+# Chromium 159 does (`tests/tab_stops_chromium.json`, written by `tests/make_tab_stops_chromium.py`:
+# 318 pages, 1,284 elements, 370 Tab stops). Until 0.5.318 `_focusable` knew only `<a href>`,
+# `<button>`, `<select>`, `<textarea>`, `<input>` and a `tabindex` of plain digits, so the skip-link,
+# `aria-hidden` and scroll-box checks missed `contenteditable` (the limit 0.5.317 wrote down),
+# `<summary>`, `<iframe>`, media controls and `tabindex="0abc"`, and counted disabled buttons and
+# things inside `hidden`, `inert`, `<template>` or a closed `<details>`. Radio groups aren't
+# modelled: every radio counts as a Tab stop, though Chromium stops on one radio per group.
+_DISABLES = ("button", "input", "select", "textarea")
+
+
+html_int = aria_check.html_int   # HTML's rules for parsing integers (`tabindex`)
+
+
+def _summary_of(details: Node) -> Node | None:
+    """A `<details>`' own summary: its first `<summary>` child, wherever it stands among them."""
+    return next((c for c in details.children if isinstance(c, Node) and c.tag == "summary"), None)
+
+
+def _out_of_page(n: Node) -> bool:
+    """`n` can't take focus because of where it is: `hidden` or `inert` on it or above it, inside a
+    `<template>` or `<noscript>` (scripts on), or inside a closed `<details>` but not its summary."""
+    below = None
+    for a in (n, *n.ancestors()):
+        if a.get("hidden") is not None or a.get("inert") is not None:
+            return True
+        if a.tag in ("template", "noscript") and a is not n:
+            return True
+        if (a.tag == "details" and below is not None and a.get("open") is None
+                and below is not _summary_of(a)):
+            return True
+        below = a
+    return False
+
+
+def _disabled(n: Node) -> bool:
+    """A `<button>`, `<input>`, `<select>` or `<textarea>` with `disabled` (any value), or inside a
+    `<fieldset disabled>` but not inside that fieldset's first `<legend>` child."""
+    if n.tag not in _DISABLES:
+        return False
+    if n.get("disabled") is not None:
         return True
-    if n.tag in ("button", "select", "textarea") or (n.tag == "input" and n.get("type", "").lower() != "hidden"):
+    below = n
+    for a in n.ancestors():
+        if a.tag == "fieldset" and a.get("disabled") is not None:
+            legend = next((c for c in a.children if isinstance(c, Node) and c.tag == "legend"), None)
+            if below is not legend:
+                return True
+        below = a
+    return False
+
+
+def used_maps(root: Node) -> dict[str, Node]:
+    """{name: the first `<img usemap="#name">` using it}: a `<map>` with that name (or id) has
+    its links on the page, through that image."""
+    out: dict[str, Node] = {}
+    for d in root.walk():
+        u = (d.get("usemap") or "") if d.tag == "img" else ""
+        if u.startswith("#") and len(u) > 1:
+            out.setdefault(u[1:], d)
+    return out
+
+
+def _hidden_input(n: Node) -> bool:
+    kind = n.get("type") or ""
+    return n.tag == "input" and kind.isascii() and kind.lower() == "hidden"
+
+
+def _area_img(n: Node, maps: dict[str, Node]) -> Node | None:
+    """The image an `<area>` is shown through: its `<map>` must be one an `<img usemap>` uses.
+    Chromium reads `hidden` and `inert` from that image, not from the `<area>` or its `<map>`."""
+    m = next((a for a in n.ancestors() if a.tag == "map"), None)
+    if m is None:
+        return None
+    return maps.get(m.get("name") or "") or maps.get(m.get("id") or "")
+
+
+def _default_stop(n: Node) -> bool:
+    """`n` is a Tab stop with no `tabindex`."""
+    t = n.tag
+    if t in ("a", "area"):
+        return n.get("href") is not None
+    if t in ("button", "select", "textarea", "iframe", "input"):
         return True
-    ti = n.get("tabindex")
-    return ti is not None and ti.strip().lstrip("+").isdigit()
+    if t == "summary":
+        return n.parent is not None and n.parent.tag == "details" and _summary_of(n.parent) is n
+    if t == "details":
+        return _summary_of(n) is None   # its built-in summary takes the stop
+    if t in ("audio", "video"):
+        return n.get("controls") is not None
+    return aria_check._editing_host(n)
+
+
+def _root(n: Node) -> Node:
+    while n.parent is not None:
+        n = n.parent
+    return n
+
+
+def tab_stop(n: Node, maps: dict[str, Node] | None = None) -> bool:
+    """`tab-stops-v1`: True when the Tab key lands on `n` in Chromium. `maps`: `used_maps` of the
+    page (worked out from `n`'s page when not given)."""
+    if n.tag == "area":
+        img = _area_img(n, used_maps(_root(n)) if maps is None else maps)
+        if img is None or _out_of_page(img):
+            return False
+    elif _out_of_page(n):
+        return False
+    if _hidden_input(n) or _disabled(n) or (n.tag == "audio" and n.get("controls") is None):
+        return False   # an <audio> without controls isn't drawn at all
+    if any(a.tag == "details" and (html_int(a.get("tabindex")) or 0) < 0 for a in n.ancestors()):
+        return False   # a <details> with a negative tabindex takes its whole inside out
+    ti = html_int(n.get("tabindex"))
+    if ti is not None and ti < 0:
+        return False
+    # inside editable content (not the box that turns editing on): a positive tabindex and a
+    # link's own stop are dropped; tabindex="0" and form controls stay. `inert` turns editing
+    # off (it only matters for an <area>, the one element `inert` doesn't take out above)
+    inside = (aria_check._editable(n) and not aria_check._editing_host(n)
+              and not any(a.get("inert") is not None for a in (n, *n.ancestors())))
+    if inside and (ti or 0) > 0:
+        return False
+    if ti is not None:
+        return True
+    return not (inside and n.tag in ("a", "area")) and _default_stop(n)
+
+
+def _entries(children: list, maps: dict[str, Node]) -> list[tuple[int, list[Node]]]:
+    """(sort key, stops) for one focus scope, in page order. A `<details>` is a scope of its own
+    (Chromium builds it from a shadow tree): its stop, then its summary's, then its inside's,
+    all kept together where the `<details>`' own tabindex puts them."""
+    out: list[tuple[int, list[Node]]] = []
+    for c in children:
+        if not isinstance(c, Node):
+            continue
+        ti = html_int(c.get("tabindex"))
+        if c.tag == "details":
+            if (ti is not None and ti < 0) or _out_of_page(c):
+                continue
+            summary = _summary_of(c)
+            group = ([c] if tab_stop(c, maps) else []) \
+                + (_scope([summary], maps) if summary is not None else []) \
+                + _scope([k for k in c.children if k is not summary], maps)
+            if group:
+                out.append((max(ti or 0, 0), group))
+            continue
+        if tab_stop(c, maps):
+            out.append((max(ti or 0, 0), [c]))
+        out.extend(_entries(c.children, maps))
+    return out
+
+
+def _scope(children: list, maps: dict[str, Node]) -> list[Node]:
+    e = _entries(children, maps)
+    first = sorted((x for x in e if x[0] > 0), key=lambda x: x[0])
+    return [n for _k, g in first + [x for x in e if x[0] == 0] for n in g]
+
+
+def tab_order(root: Node) -> list[Node]:
+    """`tab-stops-v1`: the page's Tab stops in the order Chromium visits them: in each scope (the
+    page, each `<details>`' summary, each `<details>`' inside), positive `tabindex` first, lowest
+    number first and then in page order, then the rest in page order."""
+    return _scope(root.children, used_maps(root))
 
 
 # ------------------------------------------------------------------ colours
@@ -988,8 +1148,7 @@ def check_html(doc: _TreeBuilder) -> list[Finding]:
         out.append(Finding("fail", "landmarks", f"page has {len(mains)} <main> (needs exactly one)"))
 
     if any(n.tag == "nav" for n in nodes):
-        first = next((n for n in nodes if _focusable(n) and not _hidden(n)
-                      and not (n.get("tabindex") or "").startswith("-")), None)
+        first = next((n for n in tab_order(doc.root) if not _hidden(n)), None)
         href = (first.get("href") or "") if first is not None and first.tag == "a" else ""
         if not href.startswith("#") or len(href) < 2:
             out.append(Finding("fail", "skip-link", "page has a menu but doesn't start with a skip link, so "
@@ -1006,13 +1165,14 @@ def check_html(doc: _TreeBuilder) -> list[Finding]:
                 out.append(Finding("fail", "skip-link", f"skip link points at {href!r}, which isn't the "
                                    "main content"))
 
+    maps = used_maps(doc.root)
     for n in nodes:
         ti = (n.get("tabindex") or "").strip()
-        if ti.lstrip("+").isdigit() and int(ti) > 0:
+        if (html_int(ti) or 0) > 0:
             out.append(Finding("fail", "tabindex", f"<{n.tag}{_ident(n)}> has tabindex={ti}, which "
                                "changes the keyboard order"))
         if n.get("aria-hidden", "").lower() == "true":
-            if any(_focusable(d) and not (d.get("tabindex") or "").startswith("-") for d in n.walk()):
+            if any(tab_stop(d, maps) for d in n.walk()):
                 out.append(Finding("fail", "aria-hidden", f"<{n.tag}{_ident(n)} aria-hidden=\"true\"> "
                                    "contains something keyboard users can still reach"))
     return out
@@ -1298,8 +1458,8 @@ def _region_name(n: Node, ids: dict[str, Node]) -> str:
 
 
 def _scroll_ok(n: Node, ids: dict[str, Node]) -> bool:
-    if any(_focusable(d) and d.get("tabindex", "").strip() != "-1"
-           for d in list(n.walk())[1:]):
+    maps = used_maps(_root(n))
+    if any(tab_stop(d, maps) for d in list(n.walk())[1:]):
         return True  # Tab lands inside it, and the browser scrolls what it lands on into view
     return ((n.get("tabindex") or "").strip() == "0"
             and (n.get("role") or "").strip().lower() == "region"

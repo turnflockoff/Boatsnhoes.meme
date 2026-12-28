@@ -238,6 +238,10 @@ on stays an image even inside an editable parent. Until 0.5.317 a bare or empty
 `contenteditable` counted as off (`<nav role="none" contenteditable>` was taken to be hidden,
 though Chromium reads it as `navigation`) and one inside an editable parent as on.
 
+Since `tab-stops-v1` (0.5.318) `tabindex` is read with HTML's rules for integers (`html_int`):
+`"0abc"`, `"+0"` and `"1.5"` make an element focusable, as they do in Chromium 159 (recorded in
+`tests/tab_stops_chromium.json`), and `"\u00a00"` doesn't.
+
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
 from __future__ import annotations
@@ -291,9 +295,24 @@ def _text(n) -> str:
     return "".join(out)
 
 
+def html_int(value: str | None) -> int | None:
+    """`tab-stops-v1` (0.5.318): HTML's rules for parsing integers, the way a browser reads
+    `tabindex`: ASCII spaces first, then `+` or `-`, then ASCII digits; anything after the digits
+    is ignored. None when there are no digits (`"abc"`, `""`, `"- 1"`). Recorded in
+    `tests/tab_stops_chromium.json`: `"0abc"`, `"+0"` and `"1.5"` make a `<div>` focusable in
+    Chromium 159."""
+    if value is None:
+        return None
+    m = re.match(r"([+-]?)([0-9]+)", value.lstrip(" \t\n\f\r"))
+    if not m:
+        return None
+    return -int(m.group(2)) if m.group(1) == "-" else int(m.group(2))
+
+
 def _focusable(n) -> bool:
-    ti = _attr(n, "tabindex")
-    if ti is not None and re.fullmatch(r"\s*-?\d+\s*", ti):
+    # `tab-stops-v1`: until 0.5.318 only `\s*-?\d+\s*` counted, so `tabindex="0abc"`, `"+0"` and
+    # `"1.5"` (focusable in Chromium) didn't, and `"\u00a00"` (not focusable) did
+    if html_int(_attr(n, "tabindex")) is not None:
         return True
     if n.tag in ("a", "area") and _has(n, "href"):
         return True

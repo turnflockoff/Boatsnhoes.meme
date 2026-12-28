@@ -1193,6 +1193,68 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### The Tab key's stops are read the way Chromium reads them (0.5.318, `tab-stops-v1`)
+
+Tested in software, and every answer checked against what the Tab key really did in Chromium 159;
+no screen reader. Closes the limit 0.5.317 wrote down: "`a11y_check`'s own `_focusable` (focus
+inside `aria-hidden`, the skip-link and scroll-box rules) still doesn't know `contenteditable` at
+all".
+
+- **Found (0.5.317)**, with the real checker against a new Chromium 159 record: the reading the
+  skip-link, `aria-hidden` and scroll-box checks used got **402 of 1,372** recorded elements wrong,
+  on **231 of 318** pages. It missed editing hosts (`<div contenteditable>`), `<summary>`,
+  `<iframe>`, `<audio controls>`, `<video controls>` and `tabindex="0abc"`, `"1.5"` or `"-0"`
+  (HTML reads all three as numbers); it counted disabled buttons and fields (also inside a
+  `<fieldset disabled>`), links inside `hidden`, `inert`, `<template>` or a closed `<details>`,
+  `<input type="hidden" tabindex="0">` and `<audio>` without controls. So `<div aria-hidden="true">
+  <div contenteditable>` passed (a keyboard user lands in text a screen reader can't read), and
+  `<div aria-hidden="true"><button disabled>` failed though Tab never gets there.
+  `aria_check._focusable` read `tabindex` with its own pattern: **11 of 155** plain elements wrong.
+- **Fixed** (`app/a11y_check.py`, `app/aria_check.py`, standard library only): `html_int` reads
+  `tabindex` with HTML's rules for integers (spaces, then `+`/`-`, then digits, the rest ignored);
+  `tab_stop` says whether Tab lands on an element (the default stops above; disabled controls,
+  hidden inputs, `hidden`, `inert`, `<template>`, `<noscript>` and closed `<details>` out; a
+  `<details>` with a negative `tabindex` takes its inside out; an `<area>` only through an image
+  that uses its map; in editable content a link and a positive `tabindex` are dropped); `tab_order`
+  gives the order (positive `tabindex` first, each `<details>` visited as one group, summary first,
+  the way Chromium's shadow tree makes it). The skip-link check now takes the first stop in that
+  order, the `aria-hidden` and scroll-box checks ask `tab_stop`, and the `tabindex` check reads
+  `"1.5"` as 1. `aria_check._focusable` uses `html_int`.
+
+**Checked against Chromium:** new `tests/make_tab_stops_chromium.py` writes 318 pages (18 by
+hand, 300 from a fixed seed): zero to two wrappers (`hidden`, `inert`, `aria-hidden`, editable,
+`<fieldset disabled>` with or without a legend, closed or open `<details>`, `<template>`) around one
+to four of 27 kinds of target with 16 `tabindex` values (or none) and sometimes `disabled`, `hidden` or
+`inert`. Each page gets a fresh tab; Tab is pressed until it leaves the page, and `focus()` is
+tried on every element; about 8 seconds, and twice the same file byte for byte
+(`tests/tab_stops_chromium.json`, 1,284 elements, 370 stops). The checker now gives Chromium's
+stops **in Chromium's order on all 318 pages**. A second run of 600 new pages (another seed, not
+kept) matched on **598**; the 2 others put a positive `tabindex` inside editable content, where
+Chromium hands focus to the editable box and then skips stops before it. A page like that already
+fails the `tabindex` check.
+
+**Proof:** `tests/test_a11y_tab_stops.py`, 74 tests: the record is whole and from Chromium 159; the
+parser builds Chromium's page; order and every element's answer match on all 318 pages; each
+hand-written page by name; 0.5.317's reading got 402 wrong on 231 pages; `aria_check._focusable`
+matches `focus()` on all 155 plain elements (the old pattern got 11 wrong); 21 `html_int` cases;
+`aria-hidden` now fails around an editing host, `tabindex="0abc"`, a summary, a details without
+one, a frame and media controls, and no longer fails around disabled controls, `hidden`, `inert`,
+`<template>`, a hidden input or silent audio, inside a closed `<details>`, or around a link being
+edited; `tabindex="-0"` is a stop; the skip-link check sees an editable box or a positive
+`tabindex` first and skips disabled or hidden things; scroll boxes with a summary, an editable
+box or `tabindex="0abc"` inside pass, and with only a disabled button, a hidden link or a closed
+details' inside fail; the real site still passes. Deliberate breaks of the fix: **19 of 19
+caught**.
+
+**The real site** gives the same answer: 12 pass, 17 notes.
+
+**Not checked (honest limits):** no screen reader was run; Firefox and Safari weren't asked.
+Radio groups aren't modelled (every radio counts as a stop; Chromium stops on one per group).
+CSS (`display:none`, `visibility:hidden`, `content-visibility`) isn't read for this, so a link a
+stylesheet hides still counts; scroll boxes Chromium 159 makes focusable by itself are left to
+`scroll-keys-v1`'s own rule; shadow DOM other than `<details>`' is out. The skip-link check still
+passes over an `aria-hidden` stop, because the `aria-hidden` check already fails that page.
+
 ### `contenteditable` is read the way Chromium reads it (0.5.317, `aria-v18`)
 
 Tested in software, and every finding checked against Chromium's own accessibility tree and
