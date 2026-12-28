@@ -75,7 +75,9 @@ def _mine(case) -> tuple[dict, list]:
     for tid in (case["tables"] or {}):
         got[tid] = [[r.get("id"), [c.get("id") for c in cs if not ar.screen_hidden(c)]]
                     for r, cs in ar.table_parts(ids[tid], ids, taken) if not ar.screen_hidden(r)]
-    return got, problems
+    # since aria-v8, only a broken rule (two owners, a loop) leaves a page in doubt; an aria-owns
+    # listing the element itself or one around it is named but ignored, the way Chromium does
+    return got, sorted(taken.unsure)
 
 
 def test_the_record_says_what_made_it(record):
@@ -99,8 +101,8 @@ def test_every_table_on_a_page_that_keeps_the_rules_matches_chromium(record):
     for case in record["cases"]:
         if case["tables"] is None:
             continue
-        got, problems = _mine(case)
-        if problems:
+        got, unsure = _mine(case)
+        if unsure:
             continue
         for tid, want in case["tables"].items():
             clean += 1
@@ -109,7 +111,7 @@ def test_every_table_on_a_page_that_keeps_the_rules_matches_chromium(record):
             else:
                 differ.add((case["id"], tid))
     assert differ == KNOWN
-    assert clean >= 450 and same == clean - len(KNOWN)
+    assert clean >= 640 and same == clean - len(KNOWN)   # 471 before aria-v8 ignored owning an ancestor
 
 
 def test_the_record_really_exercises_moves(record):
@@ -118,8 +120,8 @@ def test_the_record_really_exercises_moves(record):
     for case in record["cases"]:
         if case["tables"] is None:
             continue
-        got, problems = _mine(case)
-        if problems:
+        got, unsure = _mine(case)
+        if unsure:
             continue
         nodes = list(ac.parse_html(f"<!DOCTYPE html><html><body>{case['html']}</body></html>").root.walk())[1:]
         ids, _o = ar.index(nodes)
@@ -137,23 +139,23 @@ def test_every_page_chromium_gave_no_answer_for_is_named(record):
     silent = [c for c in record["cases"] if c["tables"] is None]
     assert silent
     for case in silent:
-        _got, problems = _mine(case)
+        nodes = list(ac.parse_html(f"<!DOCTYPE html><html><body>{case['html']}</body></html>").root.walk())[1:]
+        _taken, problems = ar.owns_graph(nodes, ar.index(nodes)[0])
         assert any("loop" in p or "aria-owns of" in p for p in problems), case["id"]
 
 
 def test_pages_that_break_the_rules_are_named(record):
     named = sum(1 for c in record["cases"] if _mine(c)[1])
-    assert 100 <= named < len(record["cases"])
+    assert 130 <= named < len(record["cases"])   # 144 since aria-v8 (216 before: owning an ancestor was called a loop)
 
 
 @pytest.mark.parametrize("i", range(12))
 def test_each_hand_case_matches_chromium(record, i):
     case = record["cases"][i]
-    got, problems = _mine(case)
-    if problems:   # hand cases 5 and 12 point aria-owns at the owner or around it, on purpose
-        assert i in (4, 5, 11)
-        if i == 5:   # two owners: named, so not compared
-            return
+    got, unsure = _mine(case)
+    if unsure:   # hand case 6: two owners, named and so not compared (cases 5 and 12, an owner
+        assert i == 5   # listing something around it or itself, are named but ignored, so compared)
+        return
     for tid, want in case["tables"].items():
         assert got[tid] == want, (i, tid)
 
@@ -286,11 +288,14 @@ def test_an_owner_listing_itself_is_named():
     assert len(taken) == 1   # r3 still moves
 
 
-def test_owning_something_around_itself_is_a_loop():
+def test_owning_something_around_itself_is_named_and_ignored():
+    """Until aria-v8 this was called a loop. Chromium ignores it every time (tests/owned_roles_chromium.json),
+    so it's named like an owner listing itself, and nothing is left in doubt."""
     html = f'<div id="w"><div role="grid" id="t"><div role="row" id="r1" aria-owns="w">{C("a")}</div></div></div>'
     _n, _ids, taken, problems = _page(html)
-    assert taken == {}
-    assert len(problems) == 1 and "aria-owns takes <div id='w'>, which already holds this element" in problems[0]
+    assert taken == {} and taken.unsure == set()
+    assert problems == ["<div id='r1'>: aria-owns lists <div id='w'>, which holds this element in the page; "
+                        "a browser ignores that (take its id out of the list)"]
     assert _rows(html) == [["r1", ["a"]]]
 
 

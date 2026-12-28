@@ -1193,6 +1193,80 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### Role checks follow `aria-owns` the way Chromium does (0.5.306, `aria-v8`)
+
+Tested in software, and where each element ends up checked against Chromium's own
+accessibility tree; no screen reader. A limit 0.5.305 wrote down ("the axe-core-style 'what a
+role may hold' check (`aria-v2`) still follows `aria-owns` the way axe-core does"):
+
+- The role checks (a list item outside a list, a list or tab list with nothing in it, a list
+  holding a button) added whatever an `aria-owns` lists to the owner, but never took it away
+  from where the page writes it, and counted a hidden owner, a second owner and an owner
+  listing itself. Chromium does none of that.
+
+On 0.5.305 (the real checker, a copy of the site, one edit to mine.html at a time) **4 of 4**
+broken pages passed `a11y_check`: a list whose only item another list's `aria-owns` took, a
+tab list whose tab a plain `<div>` took, a list item listed only by a `hidden` list (Chromium
+hands it on as plain `generic`), and a menu whose item was taken out of a wrapper inside it.
+And **1 right page failed**: a list blamed for a button another element had taken out of it.
+A list listing itself got a second, wrong message ("holds <div id='za'> (role "list")").
+
+Now `app/aria_check.py`:
+
+- `parent_problem` and `children_problem` take the owner map `owns_graph` makes (`check_nodes`
+  passes it), so they walk up and down the tree the way a screen reader gets it: an element
+  another `aria-owns` takes is under its owner, not where it's written (`_ax_parent`), and an
+  owner's items are its own children minus the ones taken away, plus the ones it takes
+  (`_owned`, through `_ax_kids`, also inside role-less wrappers);
+- where a page breaks ARIA's one-owner or no-loop rule, the elements left in doubt (the
+  contested element, its owners, the element it's written in, and anything inside it) get no
+  role message, so the rule break is the one message (`Owned.unsure`);
+- an `aria-owns` listing an element that holds the owner in the page is named and ignored
+  (`aria-owns lists <div id='c2'>, which holds this element in the page; a browser ignores
+  that ...`), even after another `aria-owns` has moved the owner away. Chromium ignores it
+  every time; `aria-v7` called it a loop, and missed it once the owner had moved;
+- called without the owner map, both checks give the old axe-core answer.
+
+All 4 broken pages now fail by name, the right page passes, and the list listing itself is
+named once. The real site writes no `aria-owns`, so `a11y_check` gives the same answer as
+before (12 pass, 17 notes).
+
+**Checked against Chromium:** `tests/owned_roles_chromium.json` records, for 410 small pages (10
+by hand, 400 from a fixed seed: two or three lists, tab lists, menus, listboxes and trees
+holding their own items, other items, plain `<div>` wrappers, `role="group"`s and buttons, plus
+loose items, with `aria-owns` on containers, wrappers and groups and some elements `hidden`),
+the role Chromium 159 gives each of 3,381 elements and the element above it that has a role,
+read from its accessibility tree. `tests/make_owned_roles_chromium.py` rebuilds it in about 5
+seconds (twice gave the same file byte for byte); the tests only read it. On every page that
+keeps ARIA's rules (349), the checker puts **all 2,813** elements under the element Chromium
+puts them under (793 of them moved by `aria-owns`), and names every list item, option and
+tree item Chromium drops to `generic` for having no container (282 of 287), except 5 listed by name: they
+sit in their container in Chromium's tree too, but Chromium still drops them (most reach it
+through a wrapper another `aria-owns` moved, but most items that do that keep their role, so
+the cause isn't understood). With the ancestor rule, the 0.5.305 table record counts **655**
+tables as rule-keeping (471 before), and 654 agree with Chromium; the one difference is the same
+p100 as before.
+
+**Proof:** `tests/test_aria_owned_roles.py`, 32 tests: the record matching the generator;
+every element on a rule-keeping page where Chromium puts it; nothing Chromium leaves out
+counted; every item Chromium drops named but the 5 listed; the 10 hand pages one by one; the
+breaks above (a list emptied, a tab list emptied, a hidden owner, a button moved out, an owner
+listing itself, an item taken out of a plain wrapper); rule breaks giving one message (two
+owners, a loop, the list a contested button is written in, an item in a contested wrapper);
+owning what holds you (ignored even once moved; a loop made only by moves still a loop); the old
+axe-core answer without the owner map; the real site unchanged. `tests/test_aria_owns.py` now
+compares every page with no rule break left in doubt (655 tables), and its "owning something
+around itself" test expects the new message. Deliberate breaks of the fix: **14 of 14 caught**
+(the first round caught 11 of 14: looking through a wrapper's page children, leaving the
+written parent of a contested element out of the doubt, and checking only the element itself
+for doubt slipped through, so a test now covers each).
+
+**Limits:** what a screen reader actually says wasn't observed; Firefox and Safari weren't
+asked. The 5 dropped items above aren't understood. A hidden container with no items is still
+told it's empty (as before; axe-core skips hidden ones). Where a page breaks ARIA's one-owner
+or no-loop rule, nothing about the elements in doubt is checked except the rule break.
+`aria-owns` set by a script later isn't seen.
+
 ### Rows and cells moved by `aria-owns` count where a screen reader reads them (0.5.305, `aria-v7`)
 
 Tested in software, and which rows and cells each table holds checked against Chromium's own

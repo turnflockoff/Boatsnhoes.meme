@@ -1,4 +1,4 @@
-"""`aria-v1` to `aria-v7`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
+"""`aria-v1` to `aria-v8`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
 
     python -m app.aria_check page.html [more.html ...]
 
@@ -122,6 +122,20 @@ ARIA 1.2 allows each element one owner and no loops; a page that breaks that is 
 in two elements' `aria-owns`, an `aria-owns` listing its own element, or one taking something
 that already holds it), and nothing involved is moved, because Chromium's choice there
 depends on more than the page shows.
+
+`aria-v8` makes the `aria-v2` role checks follow `aria-owns` the same way (recorded in
+`tests/owned_roles_chromium.json`): a list whose items another `aria-owns` took away is empty,
+an item a hidden owner lists has no list, a button taken out of a list no longer counts against
+it, and an owner listing itself doesn't hold itself. Until then they followed it the way
+axe-core does (added to the owner, never taken from where the page writes it). Where a page
+breaks the one-owner or no-loop rule, the elements left in doubt (the contested element, its
+owners, where it's written, and what's inside it) get no role message, so the rule break is the
+one message. Recording it also showed `aria-v7` wrong in one place: an `aria-owns` listing an
+element that holds the owner in the page is ignored by Chromium every time, even after another
+`aria-owns` has moved the owner away, so it's named like an owner listing itself instead of
+being called a loop (655 recorded tables now count as keeping the rules, up from 471; the same
+one still differs). Called without the owner map, `parent_problem` and `children_problem` give
+the old axe-core answer.
 
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
@@ -506,8 +520,14 @@ def _elements(n) -> list:
     return [c for c in getattr(n, "children", []) if not isinstance(c, str)]
 
 
-def _owned(n, ids: dict) -> list:
-    """Children, then whatever `aria-owns` adds (axe-core's `getOwnedVirtual`)."""
+def _owned(n, ids: dict, taken: dict | None = None) -> list:
+    """Children, then whatever `aria-owns` adds. With `taken` (from `owns_graph`, `aria-v8`),
+    the way Chromium builds its accessibility tree (`_ax_kids`): children another element's
+    `aria-owns` takes away are left out, an `aria-owns` that a hidden owner, a second owner or a
+    loop makes void adds nothing, and an element never holds itself. Without it, axe-core's
+    `getOwnedVirtual` (every id in the list added, wherever else it's claimed)."""
+    if taken is not None:
+        return _ax_kids(n, ids, taken) if taken else _elements(n)
     kids = _elements(n)
     refs = _tokens(_attr(n, "aria-owns"))
     if not refs:
@@ -522,10 +542,11 @@ def _owned(n, ids: dict) -> list:
     return [k for k in kids if id(k) not in taken] + owns
 
 
-def _owned_roles(n, ids: dict, required) -> list:
+def _owned_roles(n, ids: dict, required, taken: dict | None = None) -> list:
     """(element, role) for what a screen reader treats as this element's items: elements with
-    no role and nothing focusable or global about them are looked through."""
-    queue = collections.deque(_owned(n, ids))
+    no role and nothing focusable or global about them are looked through (with `taken`, their
+    children are the ones Chromium gives them too, `aria-v8`)."""
+    queue = collections.deque(_owned(n, ids, taken))
     seen: set[int] = set()
     out = []
     while queue:
@@ -538,7 +559,7 @@ def _owned_roles(n, ids: dict, required) -> list:
         role = resolved_role(v, ids)
         flagged = any(a in _GLOBAL for a in v.attrs) or _focusable(v)
         if (role is None and not flagged) or (role in ("group", "rowgroup") and role in required):
-            queue.extend(_elements(v))
+            queue.extend(_elements(v) if taken is None else _owned(v, ids, taken))
         else:
             out.append((v, role))
     return out
@@ -550,13 +571,16 @@ def _say(roles) -> str:
         ", ".join(f'"{r}"' for r in roles[:-1]) + f' or "{roles[-1]}"'
 
 
-def children_problem(n, ids: dict) -> str | None:
-    """Why the items inside a role that needs them are wrong (`aria-v2`), or None."""
+def children_problem(n, ids: dict, taken: dict | None = None) -> str | None:
+    """Why the items inside a role that needs them are wrong (`aria-v2`), or None. With `taken`
+    (from `owns_graph`), the items are the ones Chromium puts there (`aria-v8`)."""
     role = explicit_role(n, dpub=True)
     required = T.REQUIRED_OWNED.get(role or "")
     if not required:
         return None
-    owned = _owned_roles(n, ids, required)
+    if taken is not None and id(n) in getattr(taken, "unsure", ()):
+        return None
+    owned = _owned_roles(n, ids, required, taken)
     wrong = [(v, r) for v, r in owned if r not in required and role not in T.REQUIRED_CONTEXT.get(r or "", ())]
     if wrong:
         what = []
@@ -574,19 +598,27 @@ def children_problem(n, ids: dict) -> str | None:
             "(add them, or set aria-busy=\"true\" while a script fills it)")
 
 
-def _missing_context(start, own_role, ctx: list, include: bool, ids: dict) -> list | None:
-    """axe-core's `getMissingContext`: None when a fitting parent role is found going up."""
+def _ax_parent(v, taken: dict | None):
+    """`aria-v8`: the element a screen reader finds `v` under: its `aria-owns` owner when one
+    takes it (see `owns_graph`), else its parent in the page."""
+    return taken.get(id(v), v.parent) if taken else v.parent
+
+
+def _missing_context(start, own_role, ctx: list, include: bool, ids: dict,
+                     taken: dict | None = None) -> list | None:
+    """axe-core's `getMissingContext`: None when a fitting parent role is found going up (with
+    `taken`, up the way Chromium's accessibility tree goes, `aria-v8`)."""
     allows_group = "group" in ctx
-    v = start if include else start.parent
+    v = start if include else _ax_parent(start, taken)
     while v is not None:
         r = resolved_role(v, ids)
         if r is None:
-            v = v.parent
+            v = _ax_parent(v, taken)
         elif r == "group" and allows_group:
             if own_role in _OWN_GROUP_ROLES:
                 ctx.append(own_role)
             ctx = [c for c in ctx if c != "group"]
-            v = v.parent
+            v = _ax_parent(v, taken)
         elif r in ctx:
             return None
         else:
@@ -594,15 +626,20 @@ def _missing_context(start, own_role, ctx: list, include: bool, ids: dict) -> li
     return ctx
 
 
-def parent_problem(n, ids: dict, owners: dict) -> str | None:
-    """Why a role that must sit inside another doesn't (`aria-v2`), or None."""
+def parent_problem(n, ids: dict, owners: dict, taken: dict | None = None) -> str | None:
+    """Why a role that must sit inside another doesn't (`aria-v2`), or None. With `taken` (from
+    `owns_graph`, `aria-v8`), the parents are the ones Chromium gives it: an `aria-owns` owner
+    that takes it (or anything around it) instead of its place in the page, and a hidden,
+    second or looping owner doesn't count (`owners` is then not used)."""
     role = explicit_role(n)
     ctx = T.REQUIRED_CONTEXT.get(role or "")
     if not ctx:
         return None
-    missing = _missing_context(n, role, list(ctx), False, ids)
-    if missing is None:
+    if taken is not None and _in_doubt(n, taken):
         return None
+    missing = _missing_context(n, role, list(ctx), False, ids, taken)
+    if missing is None or taken is not None:
+        return None if missing is None else _context_sentence(role, missing)
     m = n
     while m is not None:  # an aria-owns pointing at it, or at anything around it, counts too
         i = _attr(m, "id")
@@ -612,6 +649,25 @@ def parent_problem(n, ids: dict, owners: dict) -> str | None:
             if missing is None:
                 return None
         m = m.parent
+    return _context_sentence(role, missing)
+
+
+def _in_doubt(n, taken: dict) -> bool:
+    """`aria-v8`: `n`, or anything a screen reader finds it under, is left in doubt by a broken
+    `aria-owns` rule (see `Owned`)."""
+    unsure = getattr(taken, "unsure", None)
+    if not unsure:
+        return False
+    v, seen = n, set()
+    while v is not None and id(v) not in seen:
+        if id(v) in unsure:
+            return True
+        seen.add(id(v))
+        v = _ax_parent(v, taken)
+    return False
+
+
+def _context_sentence(role: str, missing: list) -> str:
     return (f"role=\"{role}\" must sit inside {_say(dict.fromkeys(missing))}; on its own, a screen "
             "reader can't tell what it belongs to")
 
@@ -680,6 +736,17 @@ _CELLS = frozenset({"cell", "gridcell", "columnheader", "rowheader"})
 _THROUGH = frozenset({None, "rowgroup", "group"})  # looked through between a table and its rows
 
 
+class Owned(dict):
+    """`owns_graph`'s map, {id(element): the element whose `aria-owns` takes it}, plus `unsure`
+    (`aria-v8`): ids of the elements a broken rule leaves in doubt, where Chromium's choice can't
+    be read off the page: an element with two owners or in a loop, its owners, and the element
+    it's written in. The role checks don't guess there; the rule break is the one message."""
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.unsure: set[int] = set()
+
+
 def owns_graph(nodes, ids: dict) -> tuple[dict, list[str]]:
     """`aria-v7`: ({id(element): the element whose `aria-owns` takes it}, [problems]).
 
@@ -704,8 +771,11 @@ def owns_graph(nodes, ids: dict) -> tuple[dict, list[str]]:
             owners_of[id(m)].append(o)
     problems: list[str] = []
     told: set[int] = set()
-    taken: dict = {}
+    taken = Owned()
     elem: dict = {}
+
+    def doubt(m, *who):
+        taken.unsure.update(id(x) for x in (m, m.parent, *who) if x is not None)
     for o, targets in lists:
         drawn = _laid_out(o, None)
         for m in targets:
@@ -715,6 +785,7 @@ def owns_graph(nodes, ids: dict) -> tuple[dict, list[str]]:
                     who = owners_of[id(m)]
                     names = " and ".join(f"<{w.tag}{_ident(w)}>" for w in who[:3]) + \
                         (f" and {len(who) - 3} more" if len(who) > 3 else "")
+                    doubt(m, *who)
                     problems.append(f"<{m.tag}{_ident(m)}> is in the aria-owns of {len(who)} elements ({names}); "
                                     "ARIA 1.2 allows one owner, and browsers don't agree which one wins (Chromium "
                                     "doesn't always keep the first), so list it in only one")
@@ -722,6 +793,12 @@ def owns_graph(nodes, ids: dict) -> tuple[dict, list[str]]:
             if m is o:
                 problems.append(f"<{o.tag}{_ident(o)}>: aria-owns lists this element itself; a browser ignores "
                                 "that (take its id out of the list)")
+                continue
+            if any(x is m for x in _ancestors(o)):
+                # aria-v8: Chromium ignores this by where the page writes the two, even once
+                # another aria-owns has moved the owner away (tests/owned_roles_chromium.json)
+                problems.append(f"<{o.tag}{_ident(o)}>: aria-owns lists <{m.tag}{_ident(m)}>, which holds this "
+                                "element in the page; a browser ignores that (take its id out of the list)")
                 continue
             if drawn:
                 taken[id(m)] = o
@@ -741,7 +818,7 @@ def owns_graph(nodes, ids: dict) -> tuple[dict, list[str]]:
                         "element (in the page, or through another aria-owns), so the two make a loop and browsers "
                         "drop one end of it (move the element in the page instead)")
     for m in looped:
-        taken.pop(id(m), None)
+        doubt(m, taken.pop(id(m), None))
     return taken, problems
 
 
@@ -1122,7 +1199,7 @@ def check_structure(n, ids: dict, owners: dict, taken: dict | None = None) -> li
     table's row and column numbers and spans (named on the row or cell that holds them)."""
     out = []
     where = f"<{n.tag}{_ident(n)}>"
-    for why in (parent_problem(n, ids, owners), children_problem(n, ids)):
+    for why in (parent_problem(n, ids, owners, taken), children_problem(n, ids, taken)):
         if why:
             out.append(f"{where}: {why}")
     out.extend(f"{where}: {why}" for why in range_problems(n))
@@ -1145,7 +1222,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html
