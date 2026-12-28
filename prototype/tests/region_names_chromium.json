@@ -1,0 +1,8109 @@
+{
+"cases": [
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "region list"
+},
+"roles": {
+"x": "region"
+}
+},
+"html": "<div role=\"region list\" title=\"\" id=\"x\"></div>",
+"id": "p0"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "form list"
+},
+"roles": {
+"x": "form"
+}
+},
+"html": "<div role=\"form list\" title id=\"x\"></div>",
+"id": "p1"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "region list"
+},
+"roles": {
+"x": "region"
+}
+},
+"html": "<div role=\"region list\" title=\" \" id=\"x\"></div>",
+"id": "p2"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "region list"
+},
+"roles": {
+"x": "region"
+}
+},
+"html": "<div role=\"region list\" aria-roledescription=\"\" id=\"x\"></div>",
+"id": "p3"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "form list"
+},
+"roles": {
+"x": "form"
+}
+},
+"html": "<div role=\"form list\" aria-roledescription id=\"x\"></div>",
+"id": "p4"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "region"
+},
+"roles": {
+"x": "region"
+}
+},
+"html": "<div role=\"region\" aria-roledescription=\"zone\" id=\"x\">x</div>",
+"id": "p5"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "form none"
+},
+"roles": {
+"x": "form"
+}
+},
+"html": "<button role=\"form none\" aria-roledescription=\"r\" id=\"x\">b</button>",
+"id": "p6"
+},
+{
+"chromium": {
+"parents": {
+"lbl": null,
+"x": null
+},
+"role_attrs": {
+"x": "region list"
+},
+"roles": {
+"lbl": "generic",
+"x": "region"
+}
+},
+"html": "<span id=\"lbl\">L</span><div role=\"region list\" aria-labeledby=\"lbl\" id=\"x\"></div>",
+"id": "p7"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "region list"
+},
+"roles": {
+"x": "list"
+}
+},
+"html": "<div role=\"region list\" aria-labeledby=\"missing\" id=\"x\"></div>",
+"id": "p8"
+},
+{
+"chromium": {
+"parents": {
+"lbl": null,
+"x": null
+},
+"role_attrs": {
+"x": "region list"
+},
+"roles": {
+"lbl": "generic",
+"x": "region"
+}
+},
+"html": "<span id=\"lbl\">L</span><div role=\"region list\" aria-labelledby=\"missing\" aria-labeledby=\"lbl\" id=\"x\"></div>",
+"id": "p9"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "region list"
+},
+"roles": {
+"x": "region"
+}
+},
+"html": "<div role=\"region list\" aria-label=\"&#160;\" id=\"x\"></div>",
+"id": "p10"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "region list"
+},
+"roles": {
+"x": "region"
+}
+},
+"html": "<div role=\"region list\" aria-label=\"&#8195;\" id=\"x\"></div>",
+"id": "p11"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "region list"
+},
+"roles": {
+"x": "region"
+}
+},
+"html": "<div role=\"region list\" aria-label=\"&#133;\" id=\"x\"></div>",
+"id": "p12"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "region list"
+},
+"roles": {
+"x": "region"
+}
+},
+"html": "<div role=\"region list\" aria-label=\"&#28;\" id=\"x\"></div>",
+"id": "p13"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "region list"
+},
+"roles": {
+"x": "list"
+}
+},
+"html": "<div role=\"region list\" aria-label=\"&#11;\" id=\"x\"></div>",
+"id": "p14"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "region list"
+},
+"roles": {
+"x": "list"
+}
+},
+"html": "<div role=\"region list\" aria-label=\"&#12;&#13;&#9;&#10; \" id=\"x\"></div>",
+"id": "p15"
+},
+{
+"chromium": {
+"parents": {
+"e": null,
+"x": null
+},
+"role_attrs": {
+"x": "region list"
+},
+"roles": {
+"e": "generic",
+"x": "region"
+}
+},
+"html": "<span id=\"e\"></span><div role=\"region list\" aria-labelledby=\"e\" id=\"x\"></div>",
+"id": "p16"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "region list"
+},
+"roles": {
+"x": "region"
+}
+},
+"html": "<div role=\"region list\" aria-labelledby=\"x\" id=\"x\"></div>",
+"id": "p17"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "region list"
+},
+"roles": {
+"x": "list"
+}
+},
+"html": "<label for=\"x\">L</label><div role=\"region list\" id=\"x\">text</div>",
+"id": "p18"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "region list"
+},
+"roles": {
+"x": "list"
+}
+},
+"html": "<div role=\"region list\" id=\"x\">own text</div>",
+"id": "p19"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "region list"
+},
+"roles": {
+"x": "list"
+}
+},
+"html": "<div role=\"region list\" aria-describedby=\"x\" id=\"x\"></div>",
+"id": "p20"
+},
+{
+"chromium": {
+"parents": {
+"lbl": null,
+"x": null
+},
+"role_attrs": {
+"x": "region list"
+},
+"roles": {
+"lbl": "generic",
+"x": "list"
+}
+},
+"html": "<span id=\"lbl\">L</span><div role=\"region list\" aria-labelledby=\"LBL\" id=\"x\"></div>",
+"id": "p21"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "region"
+},
+"roles": {
+"x": "region"
+}
+},
+"html": "<div role=\"region\" title=\"\" id=\"x\"></div>",
+"id": "p22"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "region"
+},
+"roles": {
+"x": "generic"
+}
+},
+"html": "<div role=\"region\" id=\"x\"></div>",
+"id": "p23"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "form"
+},
+"roles": {
+"x": "form"
+}
+},
+"html": "<ul><li role=\"form\" title=\"\" id=\"x\">x</li></ul>",
+"id": "p24"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "form"
+},
+"roles": {
+"x": "listitem"
+}
+},
+"html": "<ul><li role=\"form\" id=\"x\">x</li></ul>",
+"id": "p25"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "none"
+},
+"roles": {
+"x": "none"
+}
+},
+"html": "<ul><li role=\"none\" aria-hidden=\"false\" id=\"x\">x</li></ul>",
+"id": "p26"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "none"
+},
+"roles": {
+"x": "none"
+}
+},
+"html": "<ul><li role=\"none\" aria-disabled=\"true\" id=\"x\">x</li></ul>",
+"id": "p27"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "none"
+},
+"roles": {
+"x": "none"
+}
+},
+"html": "<ul><li role=\"none\" aria-invalid=\"true\" id=\"x\">x</li></ul>",
+"id": "p28"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "none"
+},
+"roles": {
+"x": "none"
+}
+},
+"html": "<ul><li role=\"none\" aria-haspopup=\"true\" id=\"x\">x</li></ul>",
+"id": "p29"
+},
+{
+"chromium": {
+"parents": {
+"lbl": null,
+"x": null
+},
+"role_attrs": {
+"x": "none"
+},
+"roles": {
+"lbl": "generic",
+"x": "none"
+}
+},
+"html": "<span id=\"lbl\">L</span><ul><li role=\"none\" aria-errormessage=\"lbl\" id=\"x\">x</li></ul>",
+"id": "p30"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "none"
+},
+"roles": {
+"x": "none"
+}
+},
+"html": "<ul><li role=\"none\" aria-dropeffect=\"copy\" id=\"x\">x</li></ul>",
+"id": "p31"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "presentation"
+},
+"roles": {
+"x": "none"
+}
+},
+"html": "<h2 role=\"presentation\" aria-grabbed=\"true\" id=\"x\">x</h2>",
+"id": "p32"
+},
+{
+"chromium": {
+"parents": {
+"lbl": null,
+"x": null
+},
+"role_attrs": {
+"x": "presentation"
+},
+"roles": {
+"lbl": "generic",
+"x": "none"
+}
+},
+"html": "<span id=\"lbl\">L</span><h2 role=\"presentation\" aria-actions=\"lbl\" id=\"x\">x</h2>",
+"id": "p33"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "none"
+},
+"roles": {
+"x": "listitem"
+}
+},
+"html": "<ul><li role=\"none\" aria-labeledby=\"missing\" id=\"x\">x</li></ul>",
+"id": "p34"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "presentation"
+},
+"roles": {
+"x": "heading"
+}
+},
+"html": "<h2 role=\"presentation\" aria-description=\"d\" id=\"x\">x</h2>",
+"id": "p35"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "none"
+},
+"roles": {
+"x": "listitem"
+}
+},
+"html": "<ul><li role=\"none\" aria-braillelabel=\"b\" id=\"x\">x</li></ul>",
+"id": "p36"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "none"
+},
+"roles": {
+"x": "listitem"
+}
+},
+"html": "<ul><li role=\"none\" aria-label=\"\" id=\"x\">x</li></ul>",
+"id": "p37"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "none"
+},
+"roles": {
+"x": "listitem"
+}
+},
+"html": "<ul><li role=\"none\" aria-atomic=\"true\" id=\"x\">x</li></ul>",
+"id": "p38"
+},
+{
+"chromium": {
+"parents": {
+"x": null
+},
+"role_attrs": {
+"x": "none"
+},
+"roles": {
+"x": "none"
+}
+},
+"html": "<ul><li role=\"none\" aria-foo=\"x\" id=\"x\">x</li></ul>",
+"id": "p39"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region foo",
+"e2": "region list",
+"e3": "region foo",
+"e4": "button form"
+},
+"roles": {
+"e1": "generic",
+"e2": "region",
+"e3": "generic",
+"e4": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span role=\"region foo\" id=\"e1\" aria-describedby=\"lbl\">e1</span><span id=\"empty\"></span><span id=\"lbl\">label</span><div role=\"button form\" id=\"e4\">e4</div><div role=\"region foo\" id=\"e3\" aria-details=\"lbl\">e3</div><label for=\"e2\">L</label><button role=\"region list\" id=\"e2\" aria-labeledby=\"lbl\" aria-label=\"&#31;\">e2</button>",
+"id": "p40"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region presentation",
+"e2": "form navigation"
+},
+"roles": {
+"e1": "none",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"region presentation\" id=\"e1\">e1</a><span id=\"lbl\">label</span><span id=\"empty\"></span><div role=\"form navigation\" id=\"e2\" aria-roledescription=\"zone\" aria-labeledby=\"e2\">e2</div>",
+"id": "p41"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region presentation",
+"e2": "region",
+"e3": "form group"
+},
+"roles": {
+"e1": "none",
+"e2": "listitem",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul><li role=\"region presentation\" id=\"e1\" aria-details=\"lbl\">e1</li></ul><span id=\"empty\"></span><ul><li role=\"region\" id=\"e2\" aria-labeledby=\"missing\" aria-labelledby=\"LBL\">e2</li></ul><div role=\"form group\" id=\"e3\" aria-label=\"&#11;\" title>e3</div>",
+"id": "p42"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region img",
+"e2": "region",
+"e3": "region none",
+"e4": "form button"
+},
+"roles": {
+"e1": "image",
+"e2": "region",
+"e3": "none",
+"e4": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><label for=\"e3\">L</label><a href=\"#\" role=\"region none\" id=\"e3\">e3</a><div role=\"form button\" id=\"e4\" aria-labeledby=\"empty\">e4</div><ul><li role=\"region img\" id=\"e1\">e1</li></ul><span id=\"empty\"></span><div role=\"region\" id=\"e2\" aria-label=\"&#8195;\" aria-roledescription=\"zone\">e2</div>",
+"id": "p43"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "navigation region",
+"e2": "region none"
+},
+"roles": {
+"e1": "navigation",
+"e2": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><ul><li role=\"region none\" id=\"e2\" aria-describedby=\"lbl\" title=\"t\">e2</li></ul><ul><li role=\"navigation region\" id=\"e1\" aria-labelledby=\"LBL\">e1</li></ul><span id=\"lbl\">label</span>",
+"id": "p44"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region",
+"e2": "region listitem",
+"e3": "region none",
+"e4": "none form"
+},
+"roles": {
+"e1": "button",
+"e2": "generic",
+"e3": "none",
+"e4": "link",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"none form\" id=\"e4\" aria-label=\"&#11;\">e4</a><div role=\"region listitem\" id=\"e2\" aria-labelledby=\"LBL\">e2</div><span id=\"empty\"></span><label for=\"e1\">L</label><button role=\"region\" id=\"e1\" name=\"n\">e1</button><div role=\"region none\" id=\"e3\" aria-labeledby=\"\">e3</div><span id=\"lbl\">label</span>",
+"id": "p45"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region button",
+"e2": "none form",
+"e3": "region presentation",
+"e4": "region listitem"
+},
+"roles": {
+"e1": "button",
+"e2": "link",
+"e3": "none",
+"e4": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"region button\" id=\"e1\">e1</div><div role=\"region presentation\" id=\"e3\" aria-labeledby=\"LBL\">e3</div><span id=\"empty\"></span><a href=\"#\" role=\"none form\" id=\"e2\">e2</a><div role=\"region listitem\" id=\"e4\" title=\"t\">e4</div>",
+"id": "p46"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region",
+"e2": "region img",
+"e3": "presentation form",
+"e4": "foo form"
+},
+"roles": {
+"e1": "generic",
+"e2": "region",
+"e3": "none",
+"e4": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"foo form\" id=\"e4\" aria-label=\"&#11;\">e4</div><div role=\"region\" id=\"e1\">e1</div><div role=\"region img\" id=\"e2\" aria-roledescription=\"\">e2</div><div role=\"presentation form\" id=\"e3\">e3</div><span id=\"empty\"></span>",
+"id": "p47"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "region"
+},
+"roles": {
+"e1": "form",
+"e2": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><button role=\"region\" id=\"e2\" name=\"n\">e2</button><span id=\"empty\"></span><ul><li role=\"form\" id=\"e1\" aria-roledescription=\"\">e1</li></ul>",
+"id": "p48"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form group",
+"e2": "form listitem"
+},
+"roles": {
+"e1": "form",
+"e2": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<label for=\"e2\">L</label><div role=\"form listitem\" id=\"e2\">e2</div><div role=\"form group\" id=\"e1\" aria-labelledby=\"missing lbl\">e1</div><span id=\"empty\"></span><span id=\"lbl\">label</span>",
+"id": "p49"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region foo",
+"e2": "form region navigation",
+"e3": "region listitem",
+"e4": "form button"
+},
+"roles": {
+"e1": "button",
+"e2": "navigation",
+"e3": "generic",
+"e4": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span role=\"region listitem\" id=\"e3\" aria-describedby=\"lbl\">e3</span><label for=\"e1\">L</label><button role=\"region foo\" id=\"e1\">e1</button><span role=\"form region navigation\" id=\"e2\">e2</span><span id=\"lbl\">label</span><label for=\"e4\">L</label><a href=\"#\" role=\"form button\" id=\"e4\" aria-label=\"&#133;\">e4</a><span id=\"empty\"></span>",
+"id": "p50"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "none region",
+"e2": "region form img",
+"e3": "region navigation",
+"e4": "region img"
+},
+"roles": {
+"e1": "generic",
+"e2": "region",
+"e3": "navigation",
+"e4": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"region navigation\" id=\"e3\">e3</div><span id=\"empty\"></span><ul><li role=\"region form img\" id=\"e2\" aria-label=\"n\">e2</li></ul><div role=\"none region\" id=\"e1\" aria-labelledby=\"empty\">e1</div><ul><li role=\"region img\" id=\"e4\">e4</li></ul>",
+"id": "p51"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "form navigation"
+},
+"roles": {
+"e1": "button",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"empty\"></span><button role=\"form\" id=\"e1\">e1</button><label for=\"e2\">L</label><span role=\"form navigation\" id=\"e2\" aria-label=\"&#160;\">e2</span>",
+"id": "p52"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "foo region",
+"e2": "form region none"
+},
+"roles": {
+"e1": "generic",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span id=\"lbl\">label</span><a href=\"#\" role=\"form region none\" id=\"e2\" aria-labeledby=\"empty\">e2</a><div role=\"foo region\" id=\"e1\" aria-label=\"&#13;\">e1</div>",
+"id": "p53"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "none region",
+"e2": "form",
+"e3": "region list",
+"e4": "region group"
+},
+"roles": {
+"e1": "listitem",
+"e2": "form",
+"e3": "region",
+"e4": "group",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><ul><li role=\"none region\" id=\"e1\" aria-labeledby=\"missing\">e1</li></ul><label for=\"e2\">L</label><div role=\"form\" id=\"e2\" aria-labeledby=\"missing lbl\" aria-labeledby=\"e2\">e2</div><span id=\"lbl\">label</span><div role=\"region list\" id=\"e3\" aria-label=\"&#173;\" aria-label=\"\t\">e3</div><div role=\"region group\" id=\"e4\" aria-label=\"&#12;\">e4</div>",
+"id": "p54"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form region presentation",
+"e2": "region list"
+},
+"roles": {
+"e1": "none",
+"e2": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"form region presentation\" id=\"e1\" aria-labeledby=\"missing\">e1</a><label for=\"e2\">L</label><div role=\"region list\" id=\"e2\" aria-label=\"&#8195;\">e2</div><span id=\"empty\"></span><span id=\"lbl\">label</span>",
+"id": "p55"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region button",
+"e2": "form"
+},
+"roles": {
+"e1": "button",
+"e2": "listitem",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"form\" id=\"e2\">e2</li></ul><span id=\"empty\"></span><ul><li role=\"region button\" id=\"e1\" aria-label=\"&#13;\">e1</li></ul><span id=\"lbl\">label</span>",
+"id": "p56"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "list form",
+"e2": "form group"
+},
+"roles": {
+"e1": "list",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"list form\" id=\"e1\" aria-label=\"\t\">e1</div><span id=\"lbl\">label</span><span id=\"empty\"></span><ul><li role=\"form group\" id=\"e2\" aria-label=\"&#28;\">e2</li></ul>",
+"id": "p57"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region list",
+"e2": "form list",
+"e3": "region foo"
+},
+"roles": {
+"e1": "region",
+"e2": "list",
+"e3": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form list\" id=\"e2\" aria-label=\"&#13;\">e2</div><span id=\"lbl\">label</span><div role=\"region foo\" id=\"e3\" aria-labeledby=\"lbl\">e3</div><ul><li role=\"region list\" id=\"e1\" aria-label=\"n\">e1</li></ul><span id=\"empty\"></span>",
+"id": "p58"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "group form",
+"e2": "region",
+"e3": "region presentation",
+"e4": "form foo"
+},
+"roles": {
+"e1": "group",
+"e2": "generic",
+"e3": "region",
+"e4": "listitem",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"group form\" id=\"e1\">e1</div><span id=\"empty\"></span><span role=\"region\" id=\"e2\">e2</span><div role=\"region presentation\" id=\"e3\" aria-labelledby=\"empty\" aria-label=\"&#133;\">e3</div><span id=\"lbl\">label</span><label for=\"e4\">L</label><ul><li role=\"form foo\" id=\"e4\">e4</li></ul>",
+"id": "p59"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region presentation",
+"e2": "listitem region",
+"e3": "region listitem"
+},
+"roles": {
+"e1": "none",
+"e2": "generic",
+"e3": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region listitem\" id=\"e3\" aria-labeledby=\" \" aria-description=\"d\">e3</div><span id=\"empty\"></span><label for=\"e1\">L</label><button role=\"region presentation\" id=\"e1\" aria-details=\"lbl\">e1</button><label for=\"e2\">L</label><div role=\"listitem region\" id=\"e2\" aria-labeledby=\"missing\" aria-labelledby=\"missing\">e2</div><span id=\"lbl\">label</span>",
+"id": "p60"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region button",
+"e2": "form form none",
+"e3": "presentation form",
+"e4": "form"
+},
+"roles": {
+"e1": "region",
+"e2": "none",
+"e3": "button",
+"e4": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form form none\" id=\"e2\" aria-label=\"&#11;\">e2</div><span id=\"empty\"></span><span id=\"lbl\">label</span><button role=\"presentation form\" id=\"e3\" aria-label=\"&#160;\">e3</button><button role=\"region button\" id=\"e1\" aria-labelledby=\"\" aria-roledescription=\"\">e1</button><div role=\"form\" id=\"e4\" title=\"&#160;\">e4</div>",
+"id": "p61"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "navigation region",
+"e2": "region navigation",
+"e3": "region list",
+"e4": "form"
+},
+"roles": {
+"e1": "navigation",
+"e2": "region",
+"e3": "region",
+"e4": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul><li role=\"region list\" id=\"e3\" aria-labelledby=\"e3\">e3</li></ul><span id=\"empty\"></span><label for=\"e2\">L</label><span role=\"region navigation\" id=\"e2\" aria-label=\"&#8195;\">e2</span><button role=\"navigation region\" id=\"e1\" aria-labelledby=\" \" aria-label=\"&#173;\">e1</button><span role=\"form\" id=\"e4\">e4</span>",
+"id": "p62"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form presentation",
+"e2": "listitem region",
+"e3": "form img"
+},
+"roles": {
+"e1": "form",
+"e2": "listitem",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"form img\" id=\"e3\" aria-labelledby=\"lbl\">e3</a><ul><li role=\"listitem region\" id=\"e2\" aria-labelledby=\"lbl\">e2</li></ul><ul><li role=\"form presentation\" id=\"e1\" aria-labelledby=\"missing lbl\">e1</li></ul><span id=\"empty\"></span><span id=\"lbl\">label</span>",
+"id": "p63"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region button",
+"e2": "region img",
+"e3": "form navigation",
+"e4": "region img"
+},
+"roles": {
+"e1": "button",
+"e2": "region",
+"e3": "form",
+"e4": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region img\" id=\"e4\" aria-label=\"\">e4</div><button role=\"region button\" id=\"e1\" name=\"n\">e1</button><div role=\"form navigation\" id=\"e3\" aria-label=\"&#8195;\">e3</div><span id=\"empty\"></span><div role=\"region img\" id=\"e2\" aria-label=\"&#8203;\">e2</div><span id=\"lbl\">label</span>",
+"id": "p64"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region presentation",
+"e2": "group region",
+"e3": "region navigation"
+},
+"roles": {
+"e1": "region",
+"e2": "group",
+"e3": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<button role=\"region presentation\" id=\"e1\" aria-labeledby=\"lbl\">e1</button><span id=\"lbl\">label</span><label for=\"e3\">L</label><a href=\"#\" role=\"region navigation\" id=\"e3\" aria-labeledby=\"LBL\">e3</a><span id=\"empty\"></span><span role=\"group region\" id=\"e2\" aria-roledescription>e2</span>",
+"id": "p65"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region none",
+"e2": "region list"
+},
+"roles": {
+"e1": "none",
+"e2": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<button role=\"region list\" id=\"e2\" aria-labelledby=\"lbl\">e2</button><span id=\"lbl\">label</span><span id=\"empty\"></span><ul><li role=\"region none\" id=\"e1\" aria-description=\"d\">e1</li></ul>",
+"id": "p66"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "none form",
+"e2": "region",
+"e3": "form none"
+},
+"roles": {
+"e1": "generic",
+"e2": "generic",
+"e3": "none",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region\" id=\"e2\">e2</div><span role=\"form none\" id=\"e3\">e3</span><span id=\"lbl\">label</span><span id=\"empty\"></span><label for=\"e1\">L</label><div role=\"none form\" id=\"e1\" aria-labelledby=\"empty\" aria-label=\" n \">e1</div>",
+"id": "p67"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region presentation",
+"e2": "region navigation",
+"e3": "form region presentation",
+"e4": "presentation region"
+},
+"roles": {
+"e1": "none",
+"e2": "region",
+"e3": "none",
+"e4": "link",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"empty\"></span><a href=\"#\" role=\"region navigation\" id=\"e2\" title=\"\">e2</a><button role=\"form region presentation\" id=\"e3\" name=\"n\">e3</button><div role=\"region presentation\" id=\"e1\" aria-description=\"d\">e1</div><a href=\"#\" role=\"presentation region\" id=\"e4\">e4</a>",
+"id": "p68"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region group",
+"e2": "listitem region"
+},
+"roles": {
+"e1": "group",
+"e2": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span role=\"region group\" id=\"e1\">e1</span><div role=\"listitem region\" id=\"e2\" aria-label=\"n\" aria-labelledby=\"lbl\">e2</div><span id=\"empty\"></span>",
+"id": "p69"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region none",
+"e2": "listitem form",
+"e3": "region navigation",
+"e4": "form navigation"
+},
+"roles": {
+"e1": "region",
+"e2": "form",
+"e3": "navigation",
+"e4": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"region none\" id=\"e1\" aria-labeledby=\"missing lbl\">e1</div><span role=\"listitem form\" id=\"e2\" title=\"\">e2</span><div role=\"form navigation\" id=\"e4\">e4</div><span id=\"empty\"></span><span role=\"region navigation\" id=\"e3\" aria-labelledby=\"LBL\" aria-labelledby=\"LBL\">e3</span>",
+"id": "p70"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "list region",
+"e2": "region",
+"e3": "form",
+"e4": "region none"
+},
+"roles": {
+"e1": "list",
+"e2": "region",
+"e3": "form",
+"e4": "none",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"list region\" id=\"e1\">e1</a><span id=\"empty\"></span><button role=\"region\" id=\"e2\" aria-label=\"&#8203;\">e2</button><a href=\"#\" role=\"form\" id=\"e3\" title=\"&#160;\">e3</a><label for=\"e4\">L</label><div role=\"region none\" id=\"e4\" aria-label=\"&#12;\" aria-label=\"&#133;\">e4</div><span id=\"lbl\">label</span>",
+"id": "p71"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region foo",
+"e2": "region listitem",
+"e3": "form",
+"e4": "form foo"
+},
+"roles": {
+"e1": "region",
+"e2": "link",
+"e3": "form",
+"e4": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><label for=\"e4\">L</label><a href=\"#\" role=\"form foo\" id=\"e4\" aria-label=\"&#133;\">e4</a><label for=\"e3\">L</label><div role=\"form\" id=\"e3\" aria-label=\"&#160;\">e3</div><div role=\"region foo\" id=\"e1\" aria-labelledby=\"e1\">e1</div><label for=\"e2\">L</label><a href=\"#\" role=\"region listitem\" id=\"e2\" aria-label=\"&#11;\">e2</a><span id=\"empty\"></span>",
+"id": "p72"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region form list",
+"e2": "form foo",
+"e3": "region presentation",
+"e4": "region button"
+},
+"roles": {
+"e1": "region",
+"e2": "generic",
+"e3": "region",
+"e4": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"form foo\" id=\"e2\" aria-label=\" \">e2</div><div role=\"region form list\" id=\"e1\" aria-labelledby=\"e1\">e1</div><span role=\"region presentation\" id=\"e3\" aria-labeledby=\"empty\">e3</span><span id=\"empty\"></span><ul><li role=\"region button\" id=\"e4\" aria-labelledby=\" \">e4</li></ul>",
+"id": "p73"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form form group",
+"e2": "list region",
+"e3": "form navigation"
+},
+"roles": {
+"e1": "form",
+"e2": "list",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span id=\"lbl\">label</span><button role=\"form navigation\" id=\"e3\" title=\" \">e3</button><div role=\"list region\" id=\"e2\" aria-label=\"&#28;\">e2</div><div role=\"form form group\" id=\"e1\" aria-label=\"&#8203;\">e1</div>",
+"id": "p74"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region navigation",
+"e2": "region list",
+"e3": "region navigation",
+"e4": "none form"
+},
+"roles": {
+"e1": "region",
+"e2": "list",
+"e3": "navigation",
+"e4": "none",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<label for=\"e1\">L</label><div role=\"region navigation\" id=\"e1\" aria-labeledby=\"e1\">e1</div><div role=\"region list\" id=\"e2\">e2</div><span id=\"empty\"></span><div role=\"region navigation\" id=\"e3\" aria-label=\"&#10;\">e3</div><span id=\"lbl\">label</span><span role=\"none form\" id=\"e4\" alt=\"a\">e4</span>",
+"id": "p75"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form listitem",
+"e2": "form region presentation"
+},
+"roles": {
+"e1": "form",
+"e2": "none",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"form listitem\" id=\"e1\" aria-labeledby=\"missing lbl\">e1</a><span role=\"form region presentation\" id=\"e2\" aria-labelledby=\"LBL\">e2</span><span id=\"empty\"></span><span id=\"lbl\">label</span>",
+"id": "p76"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region",
+"e2": "region none",
+"e3": "region"
+},
+"roles": {
+"e1": "region",
+"e2": "none",
+"e3": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span role=\"region\" id=\"e1\" aria-label=\"&#8203;\" aria-label=\"&#28;\">e1</span><span role=\"region none\" id=\"e2\" aria-label=\"  \t \">e2</span><span id=\"empty\"></span><span id=\"lbl\">label</span><div role=\"region\" id=\"e3\" aria-labelledby=\"e3\" aria-labeledby=\"empty\">e3</div>",
+"id": "p77"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region navigation",
+"e2": "form navigation",
+"e3": "list form",
+"e4": "form list"
+},
+"roles": {
+"e1": "navigation",
+"e2": "form",
+"e3": "list",
+"e4": "list",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form list\" id=\"e4\">e4</div><span id=\"lbl\">label</span><label for=\"e2\">L</label><ul><li role=\"form navigation\" id=\"e2\" aria-label=\"&#133;\">e2</li></ul><span id=\"empty\"></span><div role=\"list form\" id=\"e3\" aria-label=\"&#173;\" aria-label=\"&#8203;\">e3</div><a href=\"#\" role=\"region navigation\" id=\"e1\" aria-label=\"\" aria-labeledby=\" \">e1</a>",
+"id": "p78"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form group",
+"e2": "form list"
+},
+"roles": {
+"e1": "form",
+"e2": "list",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><a href=\"#\" role=\"form list\" id=\"e2\">e2</a><ul><li role=\"form group\" id=\"e1\" title=\"\">e1</li></ul><span id=\"empty\"></span>",
+"id": "p79"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region list",
+"e2": "region",
+"e3": "form"
+},
+"roles": {
+"e1": "region",
+"e2": "link",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><a href=\"#\" role=\"region\" id=\"e2\">e2</a><div role=\"form\" id=\"e3\" aria-labelledby=\" \" aria-label=\"&#160;\">e3</div><span id=\"empty\"></span><div role=\"region list\" id=\"e1\" aria-label=\"&#12288;\">e1</div>",
+"id": "p80"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region form group",
+"e2": "group region"
+},
+"roles": {
+"e1": "region",
+"e2": "group",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"empty\"></span><div role=\"region form group\" id=\"e1\" aria-roledescription aria-labelledby=\"e1\">e1</div><div role=\"group region\" id=\"e2\" aria-roledescription>e2</div>",
+"id": "p81"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form listitem",
+"e2": "region group",
+"e3": "region navigation",
+"e4": "region none"
+},
+"roles": {
+"e1": "form",
+"e2": "region",
+"e3": "region",
+"e4": "none",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<button role=\"region navigation\" id=\"e3\" aria-label=\"n\">e3</button><span role=\"region group\" id=\"e2\" aria-label=\"&#8203;\" aria-label=\"&#8203;\">e2</span><span id=\"lbl\">label</span><a href=\"#\" role=\"region none\" id=\"e4\">e4</a><ul><li role=\"form listitem\" id=\"e1\" aria-label=\"n\" name=\"n\">e1</li></ul><span id=\"empty\"></span>",
+"id": "p82"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "form navigation",
+"e3": "region",
+"e4": "region"
+},
+"roles": {
+"e1": "generic",
+"e2": "navigation",
+"e3": "listitem",
+"e4": "listitem",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><div role=\"form\" id=\"e1\">e1</div><span id=\"lbl\">label</span><a href=\"#\" role=\"form navigation\" id=\"e2\" alt=\"a\">e2</a><ul><li role=\"region\" id=\"e3\" aria-labeledby=\"LBL\">e3</li></ul><ul><li role=\"region\" id=\"e4\" aria-label=\"\">e4</li></ul>",
+"id": "p83"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form foo",
+"e2": "form img",
+"e3": "form"
+},
+"roles": {
+"e1": "button",
+"e2": "form",
+"e3": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form\" id=\"e3\" aria-label=\"\">e3</div><label for=\"e1\">L</label><button role=\"form foo\" id=\"e1\" aria-label=\"&#13;\">e1</button><span id=\"empty\"></span><span id=\"lbl\">label</span><span role=\"form img\" id=\"e2\" title=\"t\">e2</span>",
+"id": "p84"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form img",
+"e2": "form listitem",
+"e3": "presentation form",
+"e4": "form none"
+},
+"roles": {
+"e1": "image",
+"e2": "form",
+"e3": "generic",
+"e4": "none",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><div role=\"presentation form\" id=\"e3\" aria-label=\"&#160;\">e3</div><span id=\"lbl\">label</span><ul><li role=\"form img\" id=\"e1\" aria-label=\"\">e1</li></ul><span role=\"form listitem\" id=\"e2\" aria-roledescription=\"\">e2</span><ul><li role=\"form none\" id=\"e4\">e4</li></ul>",
+"id": "p85"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region",
+"e2": "form",
+"e3": "region"
+},
+"roles": {
+"e1": "region",
+"e2": "form",
+"e3": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><button role=\"form\" id=\"e2\" aria-labelledby=\"lbl\">e2</button><span id=\"empty\"></span><a href=\"#\" role=\"region\" id=\"e1\" aria-labeledby=\"missing lbl\">e1</a><div role=\"region\" id=\"e3\">e3</div>",
+"id": "p86"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form navigation",
+"e2": "region none",
+"e3": "region"
+},
+"roles": {
+"e1": "form",
+"e2": "none",
+"e3": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form navigation\" id=\"e1\" aria-roledescription=\"\">e1</div><div role=\"region\" id=\"e3\" aria-label=\" \">e3</div><span id=\"lbl\">label</span><span id=\"empty\"></span><button role=\"region none\" id=\"e2\">e2</button>",
+"id": "p87"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "presentation region",
+"e2": "region button"
+},
+"roles": {
+"e1": "listitem",
+"e2": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span id=\"lbl\">label</span><ul><li role=\"presentation region\" id=\"e1\" aria-labeledby=\"lbl\" aria-labelledby=\"missing\">e1</li></ul><a href=\"#\" role=\"region button\" id=\"e2\">e2</a>",
+"id": "p88"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "form form none",
+"e3": "form region img"
+},
+"roles": {
+"e1": "generic",
+"e2": "none",
+"e3": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form region img\" id=\"e3\">e3</div><span id=\"lbl\">label</span><div role=\"form form none\" id=\"e2\" alt=\"a\">e2</div><span id=\"empty\"></span><span role=\"form\" id=\"e1\">e1</span>",
+"id": "p89"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form navigation",
+"e2": "form"
+},
+"roles": {
+"e1": "navigation",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form\" id=\"e2\" aria-label=\"&#173;\">e2</div><div role=\"form navigation\" id=\"e1\" aria-label=\"\">e1</div><span id=\"empty\"></span><span id=\"lbl\">label</span>",
+"id": "p90"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form none",
+"e2": "form list"
+},
+"roles": {
+"e1": "form",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<button role=\"form list\" id=\"e2\" aria-roledescription>e2</button><span role=\"form none\" id=\"e1\" aria-label=\"n\">e1</span><span id=\"lbl\">label</span><span id=\"empty\"></span>",
+"id": "p91"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "form list",
+"e3": "region presentation",
+"e4": "form region list"
+},
+"roles": {
+"e1": "link",
+"e2": "form",
+"e3": "region",
+"e4": "list",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form list\" id=\"e2\" aria-labeledby=\"empty\">e2</div><span id=\"lbl\">label</span><span id=\"empty\"></span><div role=\"region presentation\" id=\"e3\" aria-labeledby=\"empty\">e3</div><a href=\"#\" role=\"form\" id=\"e1\" aria-label=\" \">e1</a><span role=\"form region list\" id=\"e4\">e4</span>",
+"id": "p92"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "region",
+"e3": "region foo",
+"e4": "form"
+},
+"roles": {
+"e1": "form",
+"e2": "region",
+"e3": "generic",
+"e4": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"empty\"></span><div role=\"form\" id=\"e4\" aria-labelledby=\" \">e4</div><span role=\"region foo\" id=\"e3\" aria-label=\"\">e3</span><div role=\"form\" id=\"e1\" aria-labeledby=\"empty\">e1</div><div role=\"region\" id=\"e2\" aria-labeledby=\" \" title=\"\">e2</div>",
+"id": "p93"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form presentation",
+"e2": "region foo"
+},
+"roles": {
+"e1": "none",
+"e2": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><div role=\"region foo\" id=\"e2\" aria-label=\"&#12;\">e2</div><ul><li role=\"form presentation\" id=\"e1\">e1</li></ul><span id=\"lbl\">label</span>",
+"id": "p94"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region navigation",
+"e2": "form group",
+"e3": "form",
+"e4": "form listitem"
+},
+"roles": {
+"e1": "navigation",
+"e2": "form",
+"e3": "generic",
+"e4": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form\" id=\"e3\">e3</div><div role=\"region navigation\" id=\"e1\">e1</div><span id=\"lbl\">label</span><span id=\"empty\"></span><span role=\"form listitem\" id=\"e4\" aria-label=\" \">e4</span><label for=\"e2\">L</label><a href=\"#\" role=\"form group\" id=\"e2\" aria-labeledby=\"LBL\" aria-label=\"n\">e2</a>",
+"id": "p95"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region form presentation",
+"e2": "img form",
+"e3": "region group",
+"e4": "region img"
+},
+"roles": {
+"e1": "none",
+"e2": "image",
+"e3": "region",
+"e4": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"img form\" id=\"e2\" aria-labeledby=\" \" aria-labelledby=\" \">e2</div><span id=\"empty\"></span><ul><li role=\"region form presentation\" id=\"e1\">e1</li></ul><div role=\"region group\" id=\"e3\" aria-labeledby=\"e3\">e3</div><ul><li role=\"region img\" id=\"e4\" aria-labelledby=\"\">e4</li></ul>",
+"id": "p96"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form none",
+"e2": "form listitem",
+"e3": "form none",
+"e4": "form navigation"
+},
+"roles": {
+"e1": "form",
+"e2": "form",
+"e3": "none",
+"e4": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><button role=\"form none\" id=\"e1\" aria-label=\" n \">e1</button><a href=\"#\" role=\"form listitem\" id=\"e2\" aria-label=\"&#160;\">e2</a><span id=\"lbl\">label</span><button role=\"form navigation\" id=\"e4\" aria-label=\"&#11;\">e4</button><label for=\"e3\">L</label><div role=\"form none\" id=\"e3\">e3</div>",
+"id": "p97"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region navigation",
+"e2": "region list",
+"e3": "presentation form"
+},
+"roles": {
+"e1": "navigation",
+"e2": "region",
+"e3": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region list\" id=\"e2\" aria-label=\" n \">e2</div><span id=\"empty\"></span><div role=\"presentation form\" id=\"e3\" aria-labelledby=\"lbl\">e3</div><a href=\"#\" role=\"region navigation\" id=\"e1\">e1</a><span id=\"lbl\">label</span>",
+"id": "p98"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form presentation",
+"e2": "region none",
+"e3": "region img"
+},
+"roles": {
+"e1": "none",
+"e2": "region",
+"e3": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"region img\" id=\"e3\">e3</li></ul><span id=\"empty\"></span><a href=\"#\" role=\"region none\" id=\"e2\" aria-label=\"&#160;\">e2</a><span id=\"lbl\">label</span><div role=\"form presentation\" id=\"e1\" aria-labeledby=\"\">e1</div>",
+"id": "p99"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region navigation",
+"e2": "region group",
+"e3": "form navigation",
+"e4": "region presentation"
+},
+"roles": {
+"e1": "navigation",
+"e2": "region",
+"e3": "navigation",
+"e4": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region group\" id=\"e2\" aria-label=\"&#8203;\">e2</div><span id=\"empty\"></span><div role=\"form navigation\" id=\"e3\" aria-labeledby=\"\" aria-labeledby=\"\">e3</div><span role=\"region presentation\" id=\"e4\" aria-labelledby=\"missing lbl\">e4</span><div role=\"region navigation\" id=\"e1\">e1</div><span id=\"lbl\">label</span>",
+"id": "p100"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region img",
+"e2": "region",
+"e3": "form foo",
+"e4": "region foo"
+},
+"roles": {
+"e1": "image",
+"e2": "generic",
+"e3": "generic",
+"e4": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"form foo\" id=\"e3\" aria-labelledby=\"LBL\">e3</div><span id=\"empty\"></span><div role=\"region\" id=\"e2\" aria-labelledby=\"\">e2</div><label for=\"e1\">L</label><div role=\"region img\" id=\"e1\">e1</div><div role=\"region foo\" id=\"e4\" aria-label=\"&#160;\">e4</div>",
+"id": "p101"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form foo",
+"e2": "form list",
+"e3": "form button",
+"e4": "group region"
+},
+"roles": {
+"e1": "form",
+"e2": "form",
+"e3": "button",
+"e4": "group",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form foo\" id=\"e1\" aria-label=\"n\">e1</div><div role=\"group region\" id=\"e4\" title=\" \">e4</div><span id=\"lbl\">label</span><div role=\"form button\" id=\"e3\">e3</div><label for=\"e2\">L</label><a href=\"#\" role=\"form list\" id=\"e2\" aria-roledescription=\"zone\">e2</a><span id=\"empty\"></span>",
+"id": "p102"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form img",
+"e2": "region foo"
+},
+"roles": {
+"e1": "form",
+"e2": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"empty\"></span><div role=\"region foo\" id=\"e2\" aria-label=\"&#11;\" aria-label=\"\t\">e2</div><div role=\"form img\" id=\"e1\" aria-labeledby=\"\" title=\"\">e1</div>",
+"id": "p103"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "form",
+"e3": "region none",
+"e4": "form button"
+},
+"roles": {
+"e1": "form",
+"e2": "button",
+"e3": "region",
+"e4": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul><li role=\"region none\" id=\"e3\" aria-label=\"&#12288;\">e3</li></ul><button role=\"form\" id=\"e2\" aria-labeledby=\" \" aria-label=\"  \t \">e2</button><span id=\"empty\"></span><a href=\"#\" role=\"form button\" id=\"e4\" aria-labelledby=\"missing lbl\">e4</a><span role=\"form\" id=\"e1\" aria-labeledby=\"lbl\">e1</span>",
+"id": "p104"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "img form",
+"e2": "form listitem",
+"e3": "form",
+"e4": "form group"
+},
+"roles": {
+"e1": "image",
+"e2": "link",
+"e3": "form",
+"e4": "group",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span role=\"img form\" id=\"e1\" aria-roledescription>e1</span><span id=\"lbl\">label</span><span id=\"empty\"></span><div role=\"form group\" id=\"e4\" aria-labeledby=\"LBL\">e4</div><a href=\"#\" role=\"form listitem\" id=\"e2\">e2</a><a href=\"#\" role=\"form\" id=\"e3\" aria-labeledby=\"e3\" aria-label=\"&#12288;\">e3</a>",
+"id": "p105"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region presentation",
+"e2": "form presentation",
+"e3": "form group",
+"e4": "form form listitem"
+},
+"roles": {
+"e1": "none",
+"e2": "none",
+"e3": "group",
+"e4": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region presentation\" id=\"e1\" aria-labeledby=\"\">e1</div><span id=\"lbl\">label</span><div role=\"form form listitem\" id=\"e4\" aria-label=\"&#8203;\" aria-labeledby=\"\">e4</div><span role=\"form group\" id=\"e3\">e3</span><ul><li role=\"form presentation\" id=\"e2\">e2</li></ul><span id=\"empty\"></span>",
+"id": "p106"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region navigation",
+"e2": "region navigation",
+"e3": "form",
+"e4": "form presentation"
+},
+"roles": {
+"e1": "region",
+"e2": "region",
+"e3": "generic",
+"e4": "none",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form presentation\" id=\"e4\">e4</div><span role=\"region navigation\" id=\"e2\" title=\" \">e2</span><div role=\"form\" id=\"e3\" aria-labelledby=\"\">e3</div><span id=\"empty\"></span><div role=\"region navigation\" id=\"e1\" aria-label=\"n\" aria-details=\"lbl\">e1</div><span id=\"lbl\">label</span>",
+"id": "p107"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region list",
+"e2": "navigation region"
+},
+"roles": {
+"e1": "list",
+"e2": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"empty\"></span><ul><li role=\"region list\" id=\"e1\">e1</li></ul><div role=\"navigation region\" id=\"e2\" aria-label=\"n\">e2</div>",
+"id": "p108"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "list region",
+"e2": "region"
+},
+"roles": {
+"e1": "list",
+"e2": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul><li role=\"list region\" id=\"e1\">e1</li></ul><label for=\"e2\">L</label><a href=\"#\" role=\"region\" id=\"e2\" aria-label=\"&#160;\">e2</a><span id=\"empty\"></span>",
+"id": "p109"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region",
+"e2": "region none"
+},
+"roles": {
+"e1": "region",
+"e2": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region none\" id=\"e2\" aria-label=\"&#8195;\">e2</div><span role=\"region\" id=\"e1\" title aria-labeledby=\"empty\">e1</span><span id=\"lbl\">label</span><span id=\"empty\"></span>",
+"id": "p110"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form region group",
+"e2": "region group"
+},
+"roles": {
+"e1": "group",
+"e2": "group",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"region group\" id=\"e2\" aria-labelledby=\"LBL\">e2</li></ul><span id=\"lbl\">label</span><div role=\"form region group\" id=\"e1\">e1</div><span id=\"empty\"></span>",
+"id": "p111"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region form presentation",
+"e2": "region group"
+},
+"roles": {
+"e1": "none",
+"e2": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><button role=\"region form presentation\" id=\"e1\" aria-label=\"&#12;\" aria-label=\"&#173;\">e1</button><span id=\"empty\"></span><div role=\"region group\" id=\"e2\" aria-label=\"&#133;\">e2</div>",
+"id": "p112"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form group",
+"e2": "region region button"
+},
+"roles": {
+"e1": "form",
+"e2": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"empty\"></span><a href=\"#\" role=\"region region button\" id=\"e2\">e2</a><div role=\"form group\" id=\"e1\" aria-label=\"&#31;\">e1</div>",
+"id": "p113"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form img",
+"e2": "form list",
+"e3": "region button",
+"e4": "region img"
+},
+"roles": {
+"e1": "image",
+"e2": "form",
+"e3": "button",
+"e4": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><button role=\"region img\" id=\"e4\" aria-label=\"&#12;\" aria-label=\"n\">e4</button><div role=\"form list\" id=\"e2\" aria-label=\"&#31;\" aria-label=\"&#28;\">e2</div><div role=\"region button\" id=\"e3\" aria-labeledby=\" \">e3</div><button role=\"form img\" id=\"e1\" aria-labeledby=\"LBL\">e1</button><span id=\"empty\"></span>",
+"id": "p114"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region group",
+"e2": "form listitem"
+},
+"roles": {
+"e1": "region",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form listitem\" id=\"e2\" aria-roledescription=\"zone\" aria-labeledby=\"\">e2</div><span id=\"empty\"></span><span id=\"lbl\">label</span><a href=\"#\" role=\"region group\" id=\"e1\" aria-labeledby=\"missing lbl\">e1</a>",
+"id": "p115"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region listitem",
+"e2": "region form presentation",
+"e3": "form group",
+"e4": "form navigation"
+},
+"roles": {
+"e1": "region",
+"e2": "region",
+"e3": "group",
+"e4": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region listitem\" id=\"e1\" aria-labeledby=\"e1\">e1</div><span role=\"region form presentation\" id=\"e2\" aria-label=\"&#160;\">e2</span><span id=\"empty\"></span><label for=\"e4\">L</label><div role=\"form navigation\" id=\"e4\" aria-label=\"\">e4</div><span role=\"form group\" id=\"e3\">e3</span><span id=\"lbl\">label</span>",
+"id": "p116"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "region group"
+},
+"roles": {
+"e1": "listitem",
+"e2": "group",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"form\" id=\"e1\" aria-labelledby=\" \" name=\"n\">e1</li></ul><span id=\"empty\"></span><span id=\"lbl\">label</span><div role=\"region group\" id=\"e2\">e2</div>",
+"id": "p117"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "region listitem",
+"e3": "region foo"
+},
+"roles": {
+"e1": "generic",
+"e2": "link",
+"e3": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form\" id=\"e1\">e1</div><span id=\"lbl\">label</span><button role=\"region foo\" id=\"e3\" aria-label=\"\t\" aria-labeledby=\"lbl\">e3</button><a href=\"#\" role=\"region listitem\" id=\"e2\" aria-labeledby=\"LBL\">e2</a><span id=\"empty\"></span>",
+"id": "p118"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form form presentation",
+"e2": "form list",
+"e3": "form group",
+"e4": "region img"
+},
+"roles": {
+"e1": "none",
+"e2": "list",
+"e3": "group",
+"e4": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span role=\"form group\" id=\"e3\" aria-description=\"d\">e3</span><span id=\"lbl\">label</span><div role=\"region img\" id=\"e4\" aria-label=\"&#8195;\" aria-label=\"\">e4</div><div role=\"form list\" id=\"e2\">e2</div><a href=\"#\" role=\"form form presentation\" id=\"e1\" aria-labelledby=\"LBL\">e1</a>",
+"id": "p119"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form button",
+"e2": "form none",
+"e3": "region form list",
+"e4": "listitem form"
+},
+"roles": {
+"e1": "button",
+"e2": "none",
+"e3": "region",
+"e4": "listitem",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"form button\" id=\"e1\" aria-labelledby=\"\" aria-label=\"\">e1</a><span id=\"empty\"></span><ul><li role=\"listitem form\" id=\"e4\" aria-labeledby=\"empty\">e4</li></ul><div role=\"region form list\" id=\"e3\" aria-labeledby=\"e3\">e3</div><ul><li role=\"form none\" id=\"e2\" aria-label=\" \">e2</li></ul><span id=\"lbl\">label</span>",
+"id": "p120"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region group",
+"e2": "form list",
+"e3": "form img",
+"e4": "form button"
+},
+"roles": {
+"e1": "region",
+"e2": "form",
+"e3": "form",
+"e4": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"form button\" id=\"e4\">e4</a><button role=\"region group\" id=\"e1\" aria-roledescription>e1</button><a href=\"#\" role=\"form img\" id=\"e3\" aria-label=\"&#28;\">e3</a><span id=\"empty\"></span><div role=\"form list\" id=\"e2\" aria-labelledby=\"missing lbl\">e2</div><span id=\"lbl\">label</span>",
+"id": "p121"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region",
+"e2": "region listitem",
+"e3": "form none"
+},
+"roles": {
+"e1": "generic",
+"e2": "region",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"form none\" id=\"e3\" aria-label=\"  \t \" title=\"\">e3</div><span id=\"empty\"></span><div role=\"region\" id=\"e1\" aria-label=\"&#11;\">e1</div><div role=\"region listitem\" id=\"e2\" aria-label=\"&#8203;\">e2</div>",
+"id": "p122"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "navigation region",
+"e2": "form"
+},
+"roles": {
+"e1": "navigation",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"navigation region\" id=\"e1\" aria-label=\" \">e1</div><span id=\"empty\"></span><span id=\"lbl\">label</span><div role=\"form\" id=\"e2\" aria-label=\" \" aria-labelledby=\"lbl\">e2</div>",
+"id": "p123"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form form list",
+"e2": "form listitem",
+"e3": "region group",
+"e4": "region"
+},
+"roles": {
+"e1": "form",
+"e2": "form",
+"e3": "region",
+"e4": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region group\" id=\"e3\" aria-roledescription=\"zone\">e3</div><div role=\"form listitem\" id=\"e2\" title=\"\">e2</div><div role=\"region\" id=\"e4\" aria-labelledby=\"\">e4</div><span id=\"lbl\">label</span><span role=\"form form list\" id=\"e1\" aria-label=\"&#8203;\">e1</span><span id=\"empty\"></span>",
+"id": "p124"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "button region",
+"e2": "region navigation"
+},
+"roles": {
+"e1": "button",
+"e2": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><label for=\"e1\">L</label><ul><li role=\"button region\" id=\"e1\" aria-label=\"\">e1</li></ul><span role=\"region navigation\" id=\"e2\">e2</span><span id=\"lbl\">label</span>",
+"id": "p125"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region img",
+"e2": "form form foo",
+"e3": "form img",
+"e4": "region"
+},
+"roles": {
+"e1": "region",
+"e2": "generic",
+"e3": "form",
+"e4": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region img\" id=\"e1\" aria-roledescription=\"zone\">e1</div><div role=\"form img\" id=\"e3\" aria-labelledby=\"e3\">e3</div><span id=\"lbl\">label</span><span id=\"empty\"></span><div role=\"region\" id=\"e4\" aria-label=\"\">e4</div><label for=\"e2\">L</label><div role=\"form form foo\" id=\"e2\" aria-label=\"&#11;\">e2</div>",
+"id": "p126"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form region presentation",
+"e2": "region foo",
+"e3": "region img"
+},
+"roles": {
+"e1": "none",
+"e2": "button",
+"e3": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form region presentation\" id=\"e1\" aria-labelledby=\"missing\">e1</div><div role=\"region img\" id=\"e3\" aria-label=\"&#12288;\">e3</div><button role=\"region foo\" id=\"e2\">e2</button><span id=\"empty\"></span><span id=\"lbl\">label</span>",
+"id": "p127"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region group",
+"e2": "form form group",
+"e3": "region list"
+},
+"roles": {
+"e1": "region",
+"e2": "group",
+"e3": "list",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"form form group\" id=\"e2\" aria-labeledby=\" \">e2</a><a href=\"#\" role=\"region group\" id=\"e1\" aria-labelledby=\"e1\" aria-label=\" \">e1</a><span id=\"empty\"></span><div role=\"region list\" id=\"e3\">e3</div><span id=\"lbl\">label</span>",
+"id": "p128"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form region img",
+"e2": "form navigation",
+"e3": "presentation form"
+},
+"roles": {
+"e1": "image",
+"e2": "navigation",
+"e3": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"form region img\" id=\"e1\" aria-label=\" \">e1</li></ul><span id=\"lbl\">label</span><div role=\"presentation form\" id=\"e3\" aria-labelledby=\"\">e3</div><span role=\"form navigation\" id=\"e2\">e2</span><span id=\"empty\"></span>",
+"id": "p129"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region list",
+"e2": "region img"
+},
+"roles": {
+"e1": "region",
+"e2": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region list\" id=\"e1\" title>e1</div><ul><li role=\"region img\" id=\"e2\" aria-label=\"&#12;\">e2</li></ul><span id=\"empty\"></span><span id=\"lbl\">label</span>",
+"id": "p130"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form img",
+"e2": "form group"
+},
+"roles": {
+"e1": "image",
+"e2": "group",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span role=\"form group\" id=\"e2\">e2</span><a href=\"#\" role=\"form img\" id=\"e1\" aria-labelledby=\"LBL\">e1</a><span id=\"lbl\">label</span>",
+"id": "p131"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "form none",
+"e3": "region",
+"e4": "region button"
+},
+"roles": {
+"e1": "generic",
+"e2": "form",
+"e3": "link",
+"e4": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span role=\"region button\" id=\"e4\" aria-details=\"lbl\">e4</span><div role=\"form\" id=\"e1\">e1</div><div role=\"form none\" id=\"e2\" aria-label=\"n\" aria-labelledby=\"e2\">e2</div><span id=\"lbl\">label</span><a href=\"#\" role=\"region\" id=\"e3\">e3</a><span id=\"empty\"></span>",
+"id": "p132"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form listitem",
+"e2": "form"
+},
+"roles": {
+"e1": "form",
+"e2": "listitem",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><ul><li role=\"form\" id=\"e2\" aria-label=\"&#10;\">e2</li></ul><span id=\"lbl\">label</span><ul><li role=\"form listitem\" id=\"e1\" aria-label=\"&#133;\">e1</li></ul>",
+"id": "p133"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form presentation",
+"e2": "region group",
+"e3": "form foo",
+"e4": "region button"
+},
+"roles": {
+"e1": "form",
+"e2": "region",
+"e3": "generic",
+"e4": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<button role=\"region button\" id=\"e4\" aria-details=\"lbl\">e4</button><div role=\"form foo\" id=\"e3\" aria-label=\"\t\" aria-label=\"&#12288;\">e3</div><a href=\"#\" role=\"region group\" id=\"e2\" aria-label=\"n\">e2</a><span id=\"lbl\">label</span><span id=\"empty\"></span><button role=\"form presentation\" id=\"e1\" title=\" \" aria-details=\"lbl\">e1</button>",
+"id": "p134"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region listitem",
+"e2": "form foo",
+"e3": "region foo",
+"e4": "region list"
+},
+"roles": {
+"e1": "link",
+"e2": "form",
+"e3": "generic",
+"e4": "list",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region foo\" id=\"e3\" aria-labeledby=\"\">e3</div><span id=\"empty\"></span><a href=\"#\" role=\"region listitem\" id=\"e1\" aria-details=\"lbl\">e1</a><span id=\"lbl\">label</span><div role=\"form foo\" id=\"e2\" aria-labelledby=\"lbl\" title=\"t\">e2</div><ul><li role=\"region list\" id=\"e4\">e4</li></ul>",
+"id": "p135"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "none region",
+"e2": "form list",
+"e3": "form",
+"e4": "form form group"
+},
+"roles": {
+"e1": "generic",
+"e2": "list",
+"e3": "form",
+"e4": "group",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span role=\"form list\" id=\"e2\">e2</span><span id=\"empty\"></span><span id=\"lbl\">label</span><label for=\"e4\">L</label><button role=\"form form group\" id=\"e4\" aria-labelledby=\"LBL\">e4</button><label for=\"e3\">L</label><div role=\"form\" id=\"e3\" aria-roledescription>e3</div><span role=\"none region\" id=\"e1\" aria-label=\"\">e1</span>",
+"id": "p136"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form none",
+"e2": "none region",
+"e3": "region img"
+},
+"roles": {
+"e1": "form",
+"e2": "listitem",
+"e3": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"none region\" id=\"e2\" aria-labeledby=\"\">e2</li></ul><span id=\"empty\"></span><span id=\"lbl\">label</span><span role=\"region img\" id=\"e3\">e3</span><span role=\"form none\" id=\"e1\" aria-label=\"&#8195;\" aria-labelledby=\" \">e1</span>",
+"id": "p137"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form region button",
+"e2": "region group",
+"e3": "region form foo",
+"e4": "form img"
+},
+"roles": {
+"e1": "form",
+"e2": "region",
+"e3": "region",
+"e4": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span role=\"region group\" id=\"e2\" aria-label=\"&#31;\">e2</span><button role=\"form img\" id=\"e4\">e4</button><div role=\"region form foo\" id=\"e3\" aria-label=\"&#8195;\">e3</div><span id=\"lbl\">label</span><span id=\"empty\"></span><div role=\"form region button\" id=\"e1\" title=\"\">e1</div>",
+"id": "p138"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "region foo",
+"e3": "region listitem",
+"e4": "region list"
+},
+"roles": {
+"e1": "form",
+"e2": "region",
+"e3": "region",
+"e4": "list",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"form\" id=\"e1\" aria-label=\"&#10;\" aria-labeledby=\"lbl\">e1</a><span id=\"empty\"></span><div role=\"region list\" id=\"e4\">e4</div><span id=\"lbl\">label</span><div role=\"region foo\" id=\"e2\" aria-labelledby=\"empty\">e2</div><button role=\"region listitem\" id=\"e3\" aria-label=\"&#160;\">e3</button>",
+"id": "p139"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form none",
+"e2": "form group"
+},
+"roles": {
+"e1": "form",
+"e2": "group",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<button role=\"form none\" id=\"e1\" aria-roledescription>e1</button><span id=\"lbl\">label</span><span id=\"empty\"></span><span role=\"form group\" id=\"e2\" alt=\"a\" aria-labelledby=\" \">e2</span>",
+"id": "p140"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "group form",
+"e2": "region",
+"e3": "form button"
+},
+"roles": {
+"e1": "group",
+"e2": "generic",
+"e3": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span role=\"region\" id=\"e2\" aria-labelledby=\"\">e2</span><span id=\"lbl\">label</span><span role=\"form button\" id=\"e3\">e3</span><label for=\"e1\">L</label><div role=\"group form\" id=\"e1\" aria-label=\"&#160;\">e1</div>",
+"id": "p141"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region listitem",
+"e2": "region region none",
+"e3": "img form"
+},
+"roles": {
+"e1": "listitem",
+"e2": "region",
+"e3": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"empty\"></span><ul><li role=\"img form\" id=\"e3\" aria-labelledby=\"\" aria-label=\"\t\">e3</li></ul><ul><li role=\"region listitem\" id=\"e1\" name=\"n\">e1</li></ul><div role=\"region region none\" id=\"e2\" title=\" \">e2</div>",
+"id": "p142"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form img",
+"e2": "form",
+"e3": "region",
+"e4": "region presentation"
+},
+"roles": {
+"e1": "form",
+"e2": "form",
+"e3": "generic",
+"e4": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<button role=\"region presentation\" id=\"e4\" aria-labeledby=\"missing lbl\">e4</button><span id=\"lbl\">label</span><div role=\"region\" id=\"e3\" alt=\"a\">e3</div><div role=\"form img\" id=\"e1\" aria-roledescription=\"zone\">e1</div><div role=\"form\" id=\"e2\" aria-label=\"&#133;\">e2</div><span id=\"empty\"></span>",
+"id": "p143"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region navigation",
+"e2": "form navigation",
+"e3": "listitem region"
+},
+"roles": {
+"e1": "region",
+"e2": "navigation",
+"e3": "link",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"listitem region\" id=\"e3\" aria-describedby=\"lbl\">e3</a><span role=\"region navigation\" id=\"e1\" aria-roledescription=\"\">e1</span><a href=\"#\" role=\"form navigation\" id=\"e2\">e2</a><span id=\"lbl\">label</span><span id=\"empty\"></span>",
+"id": "p144"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "img region",
+"e2": "region navigation",
+"e3": "region img",
+"e4": "region"
+},
+"roles": {
+"e1": "image",
+"e2": "navigation",
+"e3": "image",
+"e4": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><ul><li role=\"region\" id=\"e4\" aria-label=\" n \">e4</li></ul><span id=\"lbl\">label</span><div role=\"region img\" id=\"e3\">e3</div><div role=\"img region\" id=\"e1\" title>e1</div><a href=\"#\" role=\"region navigation\" id=\"e2\" aria-label=\"&#13;\">e2</a>",
+"id": "p145"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "listitem region",
+"e2": "form"
+},
+"roles": {
+"e1": "button",
+"e2": "link",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<button role=\"listitem region\" id=\"e1\">e1</button><span id=\"empty\"></span><a href=\"#\" role=\"form\" id=\"e2\">e2</a><span id=\"lbl\">label</span>",
+"id": "p146"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region group",
+"e2": "region",
+"e3": "form navigation",
+"e4": "form presentation"
+},
+"roles": {
+"e1": "group",
+"e2": "region",
+"e3": "form",
+"e4": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form navigation\" id=\"e3\" aria-label=\"n\">e3</div><label for=\"e4\">L</label><div role=\"form presentation\" id=\"e4\" aria-labeledby=\"missing lbl\">e4</div><ul><li role=\"region\" id=\"e2\" aria-label=\" n \">e2</li></ul><span id=\"empty\"></span><div role=\"region group\" id=\"e1\" aria-label=\"  \t \">e1</div><span id=\"lbl\">label</span>",
+"id": "p147"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region region button",
+"e2": "region"
+},
+"roles": {
+"e1": "button",
+"e2": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"empty\"></span><div role=\"region region button\" id=\"e1\" aria-label=\"&#13;\">e1</div><div role=\"region\" id=\"e2\" aria-label=\"&#13;\">e2</div>",
+"id": "p148"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region listitem",
+"e2": "form button"
+},
+"roles": {
+"e1": "region",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span id=\"lbl\">label</span><label for=\"e2\">L</label><button role=\"form button\" id=\"e2\" aria-label=\"&#31;\">e2</button><button role=\"region listitem\" id=\"e1\" aria-labelledby=\"e1\">e1</button>",
+"id": "p149"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region foo",
+"e2": "region navigation",
+"e3": "form navigation"
+},
+"roles": {
+"e1": "region",
+"e2": "region",
+"e3": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><div role=\"region foo\" id=\"e1\" title=\"\" aria-label=\"n\">e1</div><a href=\"#\" role=\"form navigation\" id=\"e3\" aria-label=\"&#10;\">e3</a><span id=\"lbl\">label</span><div role=\"region navigation\" id=\"e2\" title=\"&#160;\">e2</div>",
+"id": "p150"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region listitem",
+"e2": "form button",
+"e3": "region list",
+"e4": "form listitem"
+},
+"roles": {
+"e1": "button",
+"e2": "button",
+"e3": "region",
+"e4": "listitem",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"form listitem\" id=\"e4\">e4</li></ul><div role=\"region list\" id=\"e3\" aria-label=\"&#31;\" aria-label=\"&#28;\">e3</div><span id=\"lbl\">label</span><span id=\"empty\"></span><label for=\"e1\">L</label><button role=\"region listitem\" id=\"e1\">e1</button><div role=\"form button\" id=\"e2\">e2</div>",
+"id": "p151"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region navigation",
+"e2": "region presentation",
+"e3": "form img"
+},
+"roles": {
+"e1": "navigation",
+"e2": "region",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span id=\"lbl\">label</span><a href=\"#\" role=\"region navigation\" id=\"e1\">e1</a><button role=\"region presentation\" id=\"e2\" aria-label=\"&#31;\">e2</button><div role=\"form img\" id=\"e3\" aria-label=\"&#173;\">e3</div>",
+"id": "p152"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form none",
+"e2": "listitem region",
+"e3": "form region listitem",
+"e4": "form list"
+},
+"roles": {
+"e1": "form",
+"e2": "generic",
+"e3": "generic",
+"e4": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<label for=\"e2\">L</label><div role=\"listitem region\" id=\"e2\" aria-labeledby=\" \">e2</div><div role=\"form none\" id=\"e1\" aria-label=\" n \">e1</div><span id=\"lbl\">label</span><span role=\"form list\" id=\"e4\" aria-label=\"&#173;\">e4</span><span id=\"empty\"></span><div role=\"form region listitem\" id=\"e3\">e3</div>",
+"id": "p153"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form navigation",
+"e2": "presentation region",
+"e3": "region form foo",
+"e4": "region presentation"
+},
+"roles": {
+"e1": "navigation",
+"e2": "link",
+"e3": "generic",
+"e4": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<label for=\"e4\">L</label><button role=\"region presentation\" id=\"e4\" aria-labeledby=\"missing\" aria-label=\"&#8195;\">e4</button><div role=\"form navigation\" id=\"e1\" aria-label=\"&#11;\" aria-labelledby=\" \">e1</div><a href=\"#\" role=\"presentation region\" id=\"e2\" aria-label=\"&#13;\">e2</a><span id=\"lbl\">label</span><div role=\"region form foo\" id=\"e3\" aria-label=\"\t\" aria-label=\"\">e3</div><span id=\"empty\"></span>",
+"id": "p154"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region presentation",
+"e2": "region list",
+"e3": "form"
+},
+"roles": {
+"e1": "region",
+"e2": "list",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region presentation\" id=\"e1\" aria-labeledby=\"lbl\" title=\"t\">e1</div><span id=\"empty\"></span><button role=\"form\" id=\"e3\" aria-labeledby=\"e3\">e3</button><div role=\"region list\" id=\"e2\" aria-labelledby=\"LBL\" aria-labelledby=\"e2\">e2</div><span id=\"lbl\">label</span>",
+"id": "p155"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form region none",
+"e2": "form img"
+},
+"roles": {
+"e1": "none",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"empty\"></span><div role=\"form region none\" id=\"e1\" aria-describedby=\"lbl\">e1</div><div role=\"form img\" id=\"e2\" title>e2</div>",
+"id": "p156"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region listitem",
+"e2": "form foo"
+},
+"roles": {
+"e1": "button",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><button role=\"region listitem\" id=\"e1\" aria-label=\" \">e1</button><label for=\"e2\">L</label><div role=\"form foo\" id=\"e2\" aria-roledescription=\"\" aria-labelledby=\"missing lbl\">e2</div><span id=\"lbl\">label</span>",
+"id": "p157"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region img",
+"e2": "form foo"
+},
+"roles": {
+"e1": "image",
+"e2": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"form foo\" id=\"e2\" aria-describedby=\"lbl\">e2</div><span id=\"empty\"></span><div role=\"region img\" id=\"e1\">e1</div>",
+"id": "p158"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region img",
+"e2": "region listitem",
+"e3": "form none",
+"e4": "region navigation"
+},
+"roles": {
+"e1": "image",
+"e2": "region",
+"e3": "form",
+"e4": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region navigation\" id=\"e4\" aria-labelledby=\"missing\">e4</div><span role=\"region listitem\" id=\"e2\" aria-label=\"&#8195;\" title=\"t\">e2</span><span id=\"lbl\">label</span><ul><li role=\"region img\" id=\"e1\">e1</li></ul><span id=\"empty\"></span><span role=\"form none\" id=\"e3\" title=\"&#160;\">e3</span>",
+"id": "p159"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region none",
+"e2": "form listitem",
+"e3": "region list"
+},
+"roles": {
+"e1": "none",
+"e2": "link",
+"e3": "list",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><a href=\"#\" role=\"form listitem\" id=\"e2\">e2</a><button role=\"region none\" id=\"e1\">e1</button><span id=\"lbl\">label</span><button role=\"region list\" id=\"e3\">e3</button>",
+"id": "p160"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region presentation",
+"e2": "form button",
+"e3": "form region navigation",
+"e4": "navigation form"
+},
+"roles": {
+"e1": "none",
+"e2": "button",
+"e3": "form",
+"e4": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form button\" id=\"e2\" aria-labelledby=\" \">e2</div><a href=\"#\" role=\"form region navigation\" id=\"e3\" title=\" \">e3</a><span id=\"empty\"></span><div role=\"region presentation\" id=\"e1\" aria-label=\"&#11;\">e1</div><span id=\"lbl\">label</span><div role=\"navigation form\" id=\"e4\" alt=\"a\">e4</div>",
+"id": "p161"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region listitem",
+"e2": "region list"
+},
+"roles": {
+"e1": "region",
+"e2": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><div role=\"region list\" id=\"e2\" aria-label=\"&#31;\">e2</div><span id=\"lbl\">label</span><label for=\"e1\">L</label><ul><li role=\"region listitem\" id=\"e1\" aria-label=\"&#12288;\">e1</li></ul>",
+"id": "p162"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form list",
+"e2": "region navigation",
+"e3": "region form none",
+"e4": "form navigation"
+},
+"roles": {
+"e1": "form",
+"e2": "navigation",
+"e3": "region",
+"e4": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"form list\" id=\"e1\" aria-roledescription=\"\">e1</li></ul><div role=\"region navigation\" id=\"e2\" aria-label=\"  \t \">e2</div><ul><li role=\"form navigation\" id=\"e4\" aria-labeledby=\"missing\">e4</li></ul><span id=\"lbl\">label</span><span id=\"empty\"></span><label for=\"e3\">L</label><button role=\"region form none\" id=\"e3\" title=\"\">e3</button>",
+"id": "p163"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form presentation",
+"e2": "form button",
+"e3": "form navigation"
+},
+"roles": {
+"e1": "form",
+"e2": "button",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"form navigation\" id=\"e3\" aria-describedby=\"lbl\" aria-labelledby=\"lbl\">e3</li></ul><div role=\"form presentation\" id=\"e1\" aria-labeledby=\"lbl\">e1</div><span role=\"form button\" id=\"e2\">e2</span><span id=\"lbl\">label</span><span id=\"empty\"></span>",
+"id": "p164"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region img",
+"e2": "form img"
+},
+"roles": {
+"e1": "region",
+"e2": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"region img\" id=\"e1\" title>e1</li></ul><span role=\"form img\" id=\"e2\" name=\"n\">e2</span><span id=\"lbl\">label</span><span id=\"empty\"></span>",
+"id": "p165"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region form button",
+"e2": "form navigation",
+"e3": "region navigation"
+},
+"roles": {
+"e1": "region",
+"e2": "navigation",
+"e3": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"region form button\" id=\"e1\" title=\" \">e1</li></ul><span id=\"lbl\">label</span><span id=\"empty\"></span><label for=\"e2\">L</label><button role=\"form navigation\" id=\"e2\">e2</button><div role=\"region navigation\" id=\"e3\" aria-labelledby=\"missing\">e3</div>",
+"id": "p166"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region form foo",
+"e2": "region list",
+"e3": "form group",
+"e4": "form"
+},
+"roles": {
+"e1": "region",
+"e2": "list",
+"e3": "form",
+"e4": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"form group\" id=\"e3\" aria-label=\"&#28;\">e3</a><span id=\"empty\"></span><span role=\"region list\" id=\"e2\">e2</span><span id=\"lbl\">label</span><div role=\"form\" id=\"e4\">e4</div><a href=\"#\" role=\"region form foo\" id=\"e1\" aria-label=\"&#8195;\">e1</a>",
+"id": "p167"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region group",
+"e2": "form",
+"e3": "form region list",
+"e4": "region navigation"
+},
+"roles": {
+"e1": "group",
+"e2": "button",
+"e3": "list",
+"e4": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region navigation\" id=\"e4\">e4</div><span role=\"region group\" id=\"e1\" aria-details=\"lbl\">e1</span><button role=\"form\" id=\"e2\">e2</button><a href=\"#\" role=\"form region list\" id=\"e3\" aria-labeledby=\" \">e3</a><span id=\"empty\"></span><span id=\"lbl\">label</span>",
+"id": "p168"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region img",
+"e2": "button form",
+"e3": "form none",
+"e4": "form img"
+},
+"roles": {
+"e1": "image",
+"e2": "button",
+"e3": "form",
+"e4": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><a href=\"#\" role=\"form none\" id=\"e3\" aria-label=\"&#8195;\">e3</a><span id=\"empty\"></span><div role=\"form img\" id=\"e4\" aria-label=\"&#11;\">e4</div><ul><li role=\"button form\" id=\"e2\" aria-label=\"&#11;\">e2</li></ul><ul><li role=\"region img\" id=\"e1\">e1</li></ul>",
+"id": "p169"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "region img",
+"e3": "form foo"
+},
+"roles": {
+"e1": "listitem",
+"e2": "image",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"region img\" id=\"e2\" aria-labelledby=\"missing\">e2</li></ul><button role=\"form foo\" id=\"e3\" aria-label=\"&#12288;\">e3</button><span id=\"lbl\">label</span><span id=\"empty\"></span><ul><li role=\"form\" id=\"e1\" aria-labeledby=\" \">e1</li></ul>",
+"id": "p170"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "button form",
+"e2": "region group",
+"e3": "form presentation",
+"e4": "region presentation"
+},
+"roles": {
+"e1": "button",
+"e2": "group",
+"e3": "form",
+"e4": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"form presentation\" id=\"e3\" aria-label=\"&#12288;\">e3</li></ul><span id=\"lbl\">label</span><div role=\"region presentation\" id=\"e4\" aria-roledescription=\"zone\">e4</div><label for=\"e1\">L</label><a href=\"#\" role=\"button form\" id=\"e1\" title=\"&#160;\">e1</a><span id=\"empty\"></span><div role=\"region group\" id=\"e2\">e2</div>",
+"id": "p171"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region",
+"e2": "form presentation",
+"e3": "form"
+},
+"roles": {
+"e1": "generic",
+"e2": "none",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<label for=\"e1\">L</label><span role=\"region\" id=\"e1\" aria-labeledby=\"LBL\">e1</span><span id=\"lbl\">label</span><span id=\"empty\"></span><div role=\"form\" id=\"e3\" aria-labelledby=\"missing lbl\">e3</div><a href=\"#\" role=\"form presentation\" id=\"e2\" aria-label=\"\t\">e2</a>",
+"id": "p172"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form presentation",
+"e2": "none form",
+"e3": "region form none",
+"e4": "region listitem"
+},
+"roles": {
+"e1": "none",
+"e2": "generic",
+"e3": "none",
+"e4": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form presentation\" id=\"e1\">e1</div><span id=\"lbl\">label</span><ul><li role=\"region form none\" id=\"e3\" name=\"n\">e3</li></ul><span role=\"none form\" id=\"e2\" aria-label=\"\t\" aria-labeledby=\"\">e2</span><span id=\"empty\"></span><div role=\"region listitem\" id=\"e4\" title=\"\" aria-label=\"  \t \">e4</div>",
+"id": "p173"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "group form",
+"e2": "form presentation"
+},
+"roles": {
+"e1": "group",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"group form\" id=\"e1\" aria-label=\"n\">e1</a><div role=\"form presentation\" id=\"e2\" title aria-label=\"n\">e2</div><span id=\"empty\"></span><span id=\"lbl\">label</span>",
+"id": "p174"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region foo",
+"e2": "form button",
+"e3": "region img",
+"e4": "region none"
+},
+"roles": {
+"e1": "button",
+"e2": "form",
+"e3": "image",
+"e4": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span role=\"region none\" id=\"e4\" aria-labelledby=\"empty\">e4</span><span id=\"lbl\">label</span><ul><li role=\"region img\" id=\"e3\">e3</li></ul><a href=\"#\" role=\"form button\" id=\"e2\" aria-label=\"&#173;\">e2</a><label for=\"e1\">L</label><button role=\"region foo\" id=\"e1\">e1</button>",
+"id": "p175"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form list",
+"e2": "list form"
+},
+"roles": {
+"e1": "list",
+"e2": "list",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"list form\" id=\"e2\" aria-labelledby=\"\">e2</a><label for=\"e1\">L</label><a href=\"#\" role=\"form list\" id=\"e1\">e1</a><span id=\"empty\"></span><span id=\"lbl\">label</span>",
+"id": "p176"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region listitem",
+"e2": "region region listitem"
+},
+"roles": {
+"e1": "region",
+"e2": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"region region listitem\" id=\"e2\" aria-labelledby=\"empty\">e2</li></ul><a href=\"#\" role=\"region listitem\" id=\"e1\" aria-labelledby=\"e1\" aria-roledescription>e1</a><span id=\"lbl\">label</span><span id=\"empty\"></span>",
+"id": "p177"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "listitem form",
+"e2": "region none",
+"e3": "form form none"
+},
+"roles": {
+"e1": "form",
+"e2": "region",
+"e3": "none",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span id=\"lbl\">label</span><button role=\"listitem form\" id=\"e1\" aria-label=\"&#173;\">e1</button><div role=\"form form none\" id=\"e3\" aria-label=\"&#13;\">e3</div><ul><li role=\"region none\" id=\"e2\" aria-label=\"&#31;\" aria-labeledby=\"empty\">e2</li></ul>",
+"id": "p178"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form listitem",
+"e2": "form img"
+},
+"roles": {
+"e1": "generic",
+"e2": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form img\" id=\"e2\" aria-labelledby=\"\">e2</div><span id=\"lbl\">label</span><span id=\"empty\"></span><div role=\"form listitem\" id=\"e1\" aria-labelledby=\"\" aria-labelledby=\"\">e1</div>",
+"id": "p179"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "region listitem",
+"e3": "region region group"
+},
+"roles": {
+"e1": "form",
+"e2": "region",
+"e3": "group",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region listitem\" id=\"e2\" aria-roledescription aria-labeledby=\"lbl\">e2</div><span id=\"lbl\">label</span><a href=\"#\" role=\"form\" id=\"e1\" aria-label=\"&#173;\" aria-label=\"&#13;\">e1</a><span id=\"empty\"></span><div role=\"region region group\" id=\"e3\" aria-description=\"d\" aria-labeledby=\"\">e3</div>",
+"id": "p180"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form region listitem",
+"e2": "form list"
+},
+"roles": {
+"e1": "form",
+"e2": "list",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"form list\" id=\"e2\" aria-label=\" \">e2</li></ul><span id=\"lbl\">label</span><span role=\"form region listitem\" id=\"e1\" aria-label=\"n\">e1</span><span id=\"empty\"></span>",
+"id": "p181"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region form list",
+"e2": "region presentation"
+},
+"roles": {
+"e1": "list",
+"e2": "none",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"region presentation\" id=\"e2\" aria-label=\"&#13;\" aria-label=\"\t\">e2</li></ul><span id=\"lbl\">label</span><a href=\"#\" role=\"region form list\" id=\"e1\" aria-label=\"&#10;\">e1</a><span id=\"empty\"></span>",
+"id": "p182"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region img",
+"e2": "group form"
+},
+"roles": {
+"e1": "image",
+"e2": "group",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><div role=\"region img\" id=\"e1\">e1</div><span id=\"lbl\">label</span><ul><li role=\"group form\" id=\"e2\">e2</li></ul>",
+"id": "p183"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "navigation form",
+"e2": "form presentation",
+"e3": "region img"
+},
+"roles": {
+"e1": "navigation",
+"e2": "none",
+"e3": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span id=\"lbl\">label</span><a href=\"#\" role=\"region img\" id=\"e3\" aria-label=\"&#13;\">e3</a><div role=\"form presentation\" id=\"e2\">e2</div><div role=\"navigation form\" id=\"e1\" aria-labeledby=\"\" aria-labeledby=\"LBL\">e1</div>",
+"id": "p184"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form foo",
+"e2": "form",
+"e3": "form foo"
+},
+"roles": {
+"e1": "generic",
+"e2": "generic",
+"e3": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"form foo\" id=\"e1\" aria-label=\" \">e1</div><div role=\"form\" id=\"e2\" aria-labeledby=\" \">e2</div><span id=\"empty\"></span><div role=\"form foo\" id=\"e3\" aria-label=\"&#10;\">e3</div>",
+"id": "p185"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region region button",
+"e2": "region presentation",
+"e3": "region group"
+},
+"roles": {
+"e1": "region",
+"e2": "region",
+"e3": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<label for=\"e2\">L</label><div role=\"region presentation\" id=\"e2\" aria-label=\"&#133;\">e2</div><ul><li role=\"region region button\" id=\"e1\" title=\"&#160;\">e1</li></ul><span id=\"lbl\">label</span><ul><li role=\"region group\" id=\"e3\" aria-label=\" n \">e3</li></ul><span id=\"empty\"></span>",
+"id": "p186"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region",
+"e2": "form group",
+"e3": "form img"
+},
+"roles": {
+"e1": "generic",
+"e2": "group",
+"e3": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span role=\"form img\" id=\"e3\" aria-labelledby=\"missing\">e3</span><div role=\"region\" id=\"e1\" aria-label=\"&#10;\">e1</div><span id=\"lbl\">label</span><a href=\"#\" role=\"form group\" id=\"e2\" aria-describedby=\"lbl\">e2</a><span id=\"empty\"></span>",
+"id": "p187"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "foo region",
+"e2": "form",
+"e3": "region"
+},
+"roles": {
+"e1": "generic",
+"e2": "form",
+"e3": "listitem",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"foo region\" id=\"e1\" aria-labelledby=\" \">e1</div><span id=\"lbl\">label</span><div role=\"form\" id=\"e2\" title>e2</div><span id=\"empty\"></span><ul><li role=\"region\" id=\"e3\" aria-labeledby=\" \" aria-label=\"&#13;\">e3</li></ul>",
+"id": "p188"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region navigation",
+"e2": "form group"
+},
+"roles": {
+"e1": "region",
+"e2": "group",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region navigation\" id=\"e1\" aria-label=\"&#8203;\" aria-labelledby=\"missing\">e1</div><span role=\"form group\" id=\"e2\">e2</span><span id=\"empty\"></span><span id=\"lbl\">label</span>",
+"id": "p189"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "region form navigation",
+"e3": "form form foo"
+},
+"roles": {
+"e1": "link",
+"e2": "navigation",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span role=\"region form navigation\" id=\"e2\">e2</span><a href=\"#\" role=\"form form foo\" id=\"e3\" aria-label=\"&#31;\">e3</a><span id=\"lbl\">label</span><a href=\"#\" role=\"form\" id=\"e1\" aria-label=\"&#11;\">e1</a><span id=\"empty\"></span>",
+"id": "p190"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form listitem",
+"e2": "form listitem",
+"e3": "region navigation",
+"e4": "form none"
+},
+"roles": {
+"e1": "form",
+"e2": "form",
+"e3": "region",
+"e4": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"region navigation\" id=\"e3\" aria-labelledby=\" \" aria-labeledby=\"lbl\">e3</div><span role=\"form listitem\" id=\"e1\" aria-labelledby=\"empty\">e1</span><ul><li role=\"form listitem\" id=\"e2\" aria-label=\"&#8195;\">e2</li></ul><span role=\"form none\" id=\"e4\" aria-roledescription=\"zone\" aria-label=\"&#12;\">e4</span><span id=\"empty\"></span>",
+"id": "p191"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region presentation",
+"e2": "region listitem"
+},
+"roles": {
+"e1": "region",
+"e2": "link",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"region listitem\" id=\"e2\" aria-label=\"\t\">e2</a><div role=\"region presentation\" id=\"e1\" aria-roledescription=\"zone\">e1</div><span id=\"empty\"></span><span id=\"lbl\">label</span>",
+"id": "p192"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "foo region",
+"e2": "listitem form",
+"e3": "form"
+},
+"roles": {
+"e1": "region",
+"e2": "form",
+"e3": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form\" id=\"e3\">e3</div><div role=\"listitem form\" id=\"e2\" aria-label=\" n \" aria-labeledby=\"missing lbl\">e2</div><div role=\"foo region\" id=\"e1\" aria-label=\"&#160;\">e1</div><span id=\"lbl\">label</span><span id=\"empty\"></span>",
+"id": "p193"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region list",
+"e2": "region list"
+},
+"roles": {
+"e1": "list",
+"e2": "list",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><label for=\"e1\">L</label><ul><li role=\"region list\" id=\"e1\" aria-labelledby=\" \">e1</li></ul><span id=\"lbl\">label</span><a href=\"#\" role=\"region list\" id=\"e2\" aria-label=\"&#12;\">e2</a>",
+"id": "p194"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form listitem",
+"e2": "form form none",
+"e3": "region group"
+},
+"roles": {
+"e1": "form",
+"e2": "form",
+"e3": "group",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><div role=\"region group\" id=\"e3\" aria-label=\"\t\">e3</div><span id=\"lbl\">label</span><button role=\"form listitem\" id=\"e1\" aria-labeledby=\"e1\">e1</button><button role=\"form form none\" id=\"e2\" aria-labeledby=\"lbl\">e2</button>",
+"id": "p195"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region group",
+"e2": "region presentation",
+"e3": "form listitem"
+},
+"roles": {
+"e1": "region",
+"e2": "none",
+"e3": "link",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><label for=\"e2\">L</label><a href=\"#\" role=\"region presentation\" id=\"e2\" alt=\"a\">e2</a><a href=\"#\" role=\"form listitem\" id=\"e3\" aria-labelledby=\"LBL\" aria-labeledby=\"missing\">e3</a><div role=\"region group\" id=\"e1\" aria-label=\"&#173;\">e1</div><span id=\"lbl\">label</span>",
+"id": "p196"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "region group",
+"e3": "region none"
+},
+"roles": {
+"e1": "link",
+"e2": "region",
+"e3": "none",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"empty\"></span><div role=\"region none\" id=\"e3\">e3</div><a href=\"#\" role=\"form\" id=\"e1\" aria-labeledby=\"LBL\">e1</a><button role=\"region group\" id=\"e2\" aria-label=\"&#8195;\">e2</button>",
+"id": "p197"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form none",
+"e2": "form",
+"e3": "form button",
+"e4": "form"
+},
+"roles": {
+"e1": "none",
+"e2": "generic",
+"e3": "form",
+"e4": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form\" id=\"e4\" aria-label=\"&#11;\" title>e4</div><span id=\"lbl\">label</span><div role=\"form button\" id=\"e3\" aria-labelledby=\"LBL\" aria-label=\"&#28;\">e3</div><button role=\"form none\" id=\"e1\" aria-labelledby=\"\" aria-description=\"d\">e1</button><span id=\"empty\"></span><span role=\"form\" id=\"e2\" aria-label=\"\t\">e2</span>",
+"id": "p198"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form presentation",
+"e2": "form none",
+"e3": "region img",
+"e4": "form form img"
+},
+"roles": {
+"e1": "none",
+"e2": "form",
+"e3": "region",
+"e4": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><div role=\"form none\" id=\"e2\" aria-labeledby=\"lbl\">e2</div><div role=\"form presentation\" id=\"e1\">e1</div><span id=\"lbl\">label</span><span role=\"region img\" id=\"e3\" title=\"t\">e3</span><ul><li role=\"form form img\" id=\"e4\">e4</li></ul>",
+"id": "p199"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region none",
+"e2": "region navigation"
+},
+"roles": {
+"e1": "region",
+"e2": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><ul><li role=\"region navigation\" id=\"e2\" aria-label=\"\">e2</li></ul><span id=\"lbl\">label</span><span role=\"region none\" id=\"e1\" aria-labelledby=\"e1\">e1</span>",
+"id": "p200"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form navigation",
+"e2": "region foo",
+"e3": "region presentation"
+},
+"roles": {
+"e1": "form",
+"e2": "region",
+"e3": "none",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul><li role=\"region presentation\" id=\"e3\" aria-labelledby=\" \">e3</li></ul><div role=\"form navigation\" id=\"e1\" aria-details=\"lbl\" aria-roledescription>e1</div><button role=\"region foo\" id=\"e2\" title=\" \">e2</button><span id=\"empty\"></span>",
+"id": "p201"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region region navigation",
+"e2": "form button",
+"e3": "form navigation",
+"e4": "region listitem"
+},
+"roles": {
+"e1": "navigation",
+"e2": "form",
+"e3": "navigation",
+"e4": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"form button\" id=\"e2\" aria-details=\"lbl\" title=\"t\">e2</div><button role=\"region region navigation\" id=\"e1\" name=\"n\" aria-labelledby=\"\">e1</button><button role=\"form navigation\" id=\"e3\" aria-label=\" \" aria-label=\"&#28;\">e3</button><button role=\"region listitem\" id=\"e4\" aria-description=\"d\">e4</button><span id=\"empty\"></span>",
+"id": "p202"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form foo",
+"e2": "region navigation",
+"e3": "form region presentation",
+"e4": "region listitem"
+},
+"roles": {
+"e1": "generic",
+"e2": "navigation",
+"e3": "none",
+"e4": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"region listitem\" id=\"e4\" aria-labelledby=\"LBL\" aria-label=\"&#31;\">e4</li></ul><span id=\"lbl\">label</span><div role=\"form region presentation\" id=\"e3\" aria-labelledby=\" \">e3</div><span role=\"region navigation\" id=\"e2\" aria-label=\"&#13;\">e2</span><span id=\"empty\"></span><span role=\"form foo\" id=\"e1\">e1</span>",
+"id": "p203"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "foo region",
+"e2": "region navigation"
+},
+"roles": {
+"e1": "region",
+"e2": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<label for=\"e1\">L</label><ul><li role=\"foo region\" id=\"e1\" aria-labelledby=\"missing lbl\">e1</li></ul><span id=\"lbl\">label</span><span id=\"empty\"></span><div role=\"region navigation\" id=\"e2\" title=\"&#160;\">e2</div>",
+"id": "p204"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region button",
+"e2": "form presentation",
+"e3": "region foo"
+},
+"roles": {
+"e1": "region",
+"e2": "form",
+"e3": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span id=\"lbl\">label</span><div role=\"region foo\" id=\"e3\" aria-labeledby=\"\">e3</div><a href=\"#\" role=\"region button\" id=\"e1\" aria-label=\"&#31;\">e1</a><label for=\"e2\">L</label><ul><li role=\"form presentation\" id=\"e2\" aria-labeledby=\"e2\">e2</li></ul>",
+"id": "p205"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region listitem",
+"e2": "form img",
+"e3": "navigation region"
+},
+"roles": {
+"e1": "region",
+"e2": "image",
+"e3": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul><li role=\"region listitem\" id=\"e1\" aria-labelledby=\"missing lbl\">e1</li></ul><span id=\"empty\"></span><label for=\"e3\">L</label><div role=\"navigation region\" id=\"e3\" aria-label=\"n\">e3</div><ul><li role=\"form img\" id=\"e2\">e2</li></ul>",
+"id": "p206"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form group",
+"e2": "region presentation",
+"e3": "region",
+"e4": "form"
+},
+"roles": {
+"e1": "group",
+"e2": "region",
+"e3": "region",
+"e4": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><div role=\"form\" id=\"e4\">e4</div><div role=\"form group\" id=\"e1\">e1</div><span id=\"lbl\">label</span><ul><li role=\"region\" id=\"e3\" aria-label=\"&#12288;\">e3</li></ul><a href=\"#\" role=\"region presentation\" id=\"e2\" aria-labelledby=\"lbl\">e2</a>",
+"id": "p207"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form foo",
+"e2": "region foo"
+},
+"roles": {
+"e1": "form",
+"e2": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><label for=\"e1\">L</label><div role=\"form foo\" id=\"e1\" title=\" \">e1</div><span id=\"empty\"></span><div role=\"region foo\" id=\"e2\">e2</div>",
+"id": "p208"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "region foo"
+},
+"roles": {
+"e1": "form",
+"e2": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<button role=\"region foo\" id=\"e2\" aria-label=\"&#8203;\">e2</button><div role=\"form\" id=\"e1\" aria-roledescription>e1</div><span id=\"lbl\">label</span><span id=\"empty\"></span>",
+"id": "p209"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region button",
+"e2": "form none",
+"e3": "region",
+"e4": "button region"
+},
+"roles": {
+"e1": "button",
+"e2": "none",
+"e3": "region",
+"e4": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"region button\" id=\"e1\" alt=\"a\">e1</li></ul><div role=\"button region\" id=\"e4\" aria-labelledby=\"lbl\">e4</div><span id=\"empty\"></span><div role=\"form none\" id=\"e2\">e2</div><ul><li role=\"region\" id=\"e3\" aria-labeledby=\"empty\">e3</li></ul><span id=\"lbl\">label</span>",
+"id": "p210"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "region img",
+"e3": "region foo"
+},
+"roles": {
+"e1": "button",
+"e2": "region",
+"e3": "link",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><a href=\"#\" role=\"region foo\" id=\"e3\" aria-description=\"d\">e3</a><button role=\"form\" id=\"e1\" aria-label=\"&#13;\">e1</button><div role=\"region img\" id=\"e2\" aria-label=\"&#12288;\">e2</div><span id=\"empty\"></span>",
+"id": "p211"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form none",
+"e2": "region region img",
+"e3": "region list"
+},
+"roles": {
+"e1": "form",
+"e2": "region",
+"e3": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"region list\" id=\"e3\" aria-label=\"\" title>e3</li></ul><span role=\"region region img\" id=\"e2\" aria-labelledby=\"empty\" alt=\"a\">e2</span><span id=\"lbl\">label</span><ul><li role=\"form none\" id=\"e1\" aria-label=\"&#31;\">e1</li></ul><span id=\"empty\"></span>",
+"id": "p212"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form presentation",
+"e2": "form navigation",
+"e3": "form none",
+"e4": "form button"
+},
+"roles": {
+"e1": "none",
+"e2": "form",
+"e3": "form",
+"e4": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span role=\"form presentation\" id=\"e1\">e1</span><span id=\"empty\"></span><div role=\"form button\" id=\"e4\" aria-label=\"&#11;\">e4</div><div role=\"form navigation\" id=\"e2\" aria-label=\"&#173;\">e2</div><div role=\"form none\" id=\"e3\" title=\"t\">e3</div>",
+"id": "p213"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form foo",
+"e2": "form",
+"e3": "listitem form"
+},
+"roles": {
+"e1": "button",
+"e2": "generic",
+"e3": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><button role=\"form foo\" id=\"e1\" aria-label=\"&#11;\" aria-labelledby=\"LBL\">e1</button><div role=\"form\" id=\"e2\" aria-labelledby=\"\">e2</div><div role=\"listitem form\" id=\"e3\">e3</div><span id=\"lbl\">label</span>",
+"id": "p214"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region group",
+"e2": "form foo",
+"e3": "region group"
+},
+"roles": {
+"e1": "group",
+"e2": "listitem",
+"e3": "group",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region group\" id=\"e1\" aria-labelledby=\" \">e1</div><ul><li role=\"form foo\" id=\"e2\" aria-label=\"&#12;\" aria-details=\"lbl\">e2</li></ul><span id=\"empty\"></span><a href=\"#\" role=\"region group\" id=\"e3\" aria-label=\"\" aria-label=\"&#160;\">e3</a><span id=\"lbl\">label</span>",
+"id": "p215"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region button",
+"e2": "region list",
+"e3": "form region foo"
+},
+"roles": {
+"e1": "button",
+"e2": "list",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><a href=\"#\" role=\"form region foo\" id=\"e3\" title=\"\">e3</a><div role=\"region button\" id=\"e1\">e1</div><span id=\"empty\"></span><a href=\"#\" role=\"region list\" id=\"e2\" aria-labelledby=\" \" aria-label=\" \">e2</a>",
+"id": "p216"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "list region",
+"e2": "region presentation",
+"e3": "region none",
+"e4": "region navigation"
+},
+"roles": {
+"e1": "list",
+"e2": "region",
+"e3": "region",
+"e4": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"region none\" id=\"e3\" aria-label=\" n \">e3</li></ul><button role=\"list region\" id=\"e1\" title=\"&#160;\">e1</button><span id=\"empty\"></span><a href=\"#\" role=\"region navigation\" id=\"e4\" aria-labelledby=\"empty\" aria-labeledby=\"e4\">e4</a><span id=\"lbl\">label</span><button role=\"region presentation\" id=\"e2\" title>e2</button>",
+"id": "p217"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form none",
+"e2": "form"
+},
+"roles": {
+"e1": "form",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"form none\" id=\"e1\" aria-labelledby=\"missing lbl\">e1</li></ul><span id=\"empty\"></span><span role=\"form\" id=\"e2\" aria-label=\"&#31;\">e2</span><span id=\"lbl\">label</span>",
+"id": "p218"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region none",
+"e2": "region list",
+"e3": "region"
+},
+"roles": {
+"e1": "none",
+"e2": "list",
+"e3": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span role=\"region none\" id=\"e1\" name=\"n\">e1</span><div role=\"region\" id=\"e3\" aria-labelledby=\"LBL\">e3</div><ul><li role=\"region list\" id=\"e2\">e2</li></ul><span id=\"empty\"></span>",
+"id": "p219"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region navigation",
+"e2": "form button",
+"e3": "region presentation",
+"e4": "form group"
+},
+"roles": {
+"e1": "region",
+"e2": "button",
+"e3": "region",
+"e4": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><div role=\"region navigation\" id=\"e1\" aria-label=\"&#12288;\">e1</div><button role=\"form button\" id=\"e2\" aria-labelledby=\"LBL\">e2</button><span role=\"form group\" id=\"e4\" aria-labelledby=\"lbl\">e4</span><span id=\"lbl\">label</span><ul><li role=\"region presentation\" id=\"e3\" title>e3</li></ul>",
+"id": "p220"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region group",
+"e2": "form",
+"e3": "region region list",
+"e4": "region"
+},
+"roles": {
+"e1": "group",
+"e2": "form",
+"e3": "list",
+"e4": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><div role=\"region region list\" id=\"e3\">e3</div><div role=\"region\" id=\"e4\" aria-label=\"  \t \">e4</div><span id=\"lbl\">label</span><div role=\"form\" id=\"e2\" aria-labelledby=\"\" aria-label=\"&#8195;\">e2</div><a href=\"#\" role=\"region group\" id=\"e1\">e1</a>",
+"id": "p221"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region none",
+"e2": "form button",
+"e3": "region region foo"
+},
+"roles": {
+"e1": "none",
+"e2": "form",
+"e3": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><button role=\"region region foo\" id=\"e3\" aria-labelledby=\"missing\">e3</button><a href=\"#\" role=\"region none\" id=\"e1\">e1</a><a href=\"#\" role=\"form button\" id=\"e2\" aria-labelledby=\"lbl\" aria-label=\"&#133;\">e2</a><span id=\"empty\"></span>",
+"id": "p222"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "none form",
+"e2": "button region",
+"e3": "region list",
+"e4": "region region button"
+},
+"roles": {
+"e1": "link",
+"e2": "button",
+"e3": "region",
+"e4": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span role=\"button region\" id=\"e2\" aria-labelledby=\"\">e2</span><span id=\"empty\"></span><span id=\"lbl\">label</span><label for=\"e4\">L</label><div role=\"region region button\" id=\"e4\" title>e4</div><label for=\"e3\">L</label><div role=\"region list\" id=\"e3\" title=\"t\">e3</div><a href=\"#\" role=\"none form\" id=\"e1\" aria-label=\"&#10;\">e1</a>",
+"id": "p223"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form presentation",
+"e2": "region list",
+"e3": "listitem form"
+},
+"roles": {
+"e1": "form",
+"e2": "list",
+"e3": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<button role=\"form presentation\" id=\"e1\" aria-roledescription aria-label=\"&#12;\">e1</button><div role=\"region list\" id=\"e2\" aria-describedby=\"lbl\">e2</div><button role=\"listitem form\" id=\"e3\" aria-labelledby=\"missing\" aria-details=\"lbl\">e3</button><span id=\"lbl\">label</span><span id=\"empty\"></span>",
+"id": "p224"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region region foo",
+"e2": "form foo"
+},
+"roles": {
+"e1": "region",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form foo\" id=\"e2\" aria-label=\"&#12288;\">e2</div><span id=\"empty\"></span><button role=\"region region foo\" id=\"e1\" title=\"\">e1</button><span id=\"lbl\">label</span>",
+"id": "p225"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region region foo",
+"e2": "region region navigation"
+},
+"roles": {
+"e1": "listitem",
+"e2": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span id=\"lbl\">label</span><ul><li role=\"region region foo\" id=\"e1\" aria-description=\"d\" aria-details=\"lbl\">e1</li></ul><a href=\"#\" role=\"region region navigation\" id=\"e2\" aria-labelledby=\" \" aria-roledescription=\"\">e2</a>",
+"id": "p226"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region presentation",
+"e2": "form foo",
+"e3": "navigation region",
+"e4": "form navigation"
+},
+"roles": {
+"e1": "none",
+"e2": "form",
+"e3": "navigation",
+"e4": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><button role=\"region presentation\" id=\"e1\" aria-labeledby=\"missing\" aria-labelledby=\"\">e1</button><span id=\"empty\"></span><ul><li role=\"form navigation\" id=\"e4\">e4</li></ul><label for=\"e3\">L</label><div role=\"navigation region\" id=\"e3\" aria-label=\"&#10;\">e3</div><span role=\"form foo\" id=\"e2\" aria-labeledby=\"lbl\">e2</span>",
+"id": "p227"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "region img"
+},
+"roles": {
+"e1": "form",
+"e2": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><a href=\"#\" role=\"form\" id=\"e1\" aria-labeledby=\"e1\" aria-label=\"&#10;\">e1</a><span id=\"lbl\">label</span><div role=\"region img\" id=\"e2\" aria-labeledby=\"\" aria-label=\"&#12288;\">e2</div>",
+"id": "p228"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region list",
+"e2": "form button"
+},
+"roles": {
+"e1": "region",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span role=\"region list\" id=\"e1\" aria-labeledby=\"empty\" title=\"\">e1</span><div role=\"form button\" id=\"e2\" aria-label=\" n \" title=\"t\">e2</div><span id=\"empty\"></span><span id=\"lbl\">label</span>",
+"id": "p229"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form region navigation",
+"e2": "form"
+},
+"roles": {
+"e1": "form",
+"e2": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span id=\"lbl\">label</span><span role=\"form region navigation\" id=\"e1\" aria-labeledby=\"missing\" aria-label=\"&#28;\">e1</span><div role=\"form\" id=\"e2\" aria-labeledby=\"\">e2</div>",
+"id": "p230"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region none",
+"e2": "region list",
+"e3": "region navigation",
+"e4": "form img"
+},
+"roles": {
+"e1": "none",
+"e2": "list",
+"e3": "region",
+"e4": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"form img\" id=\"e4\" title=\"&#160;\">e4</li></ul><a href=\"#\" role=\"region list\" id=\"e2\" aria-label=\"\t\" aria-label=\"&#31;\">e2</a><a href=\"#\" role=\"region none\" id=\"e1\" aria-label=\"\">e1</a><span id=\"lbl\">label</span><span id=\"empty\"></span><div role=\"region navigation\" id=\"e3\" aria-labelledby=\"empty\" aria-labeledby=\"empty\">e3</div>",
+"id": "p231"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region region group",
+"e2": "form form listitem"
+},
+"roles": {
+"e1": "group",
+"e2": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"region region group\" id=\"e1\">e1</div><span id=\"empty\"></span><div role=\"form form listitem\" id=\"e2\">e2</div>",
+"id": "p232"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region img",
+"e2": "form none",
+"e3": "presentation region",
+"e4": "region img"
+},
+"roles": {
+"e1": "image",
+"e2": "none",
+"e3": "none",
+"e4": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"presentation region\" id=\"e3\">e3</li></ul><button role=\"region img\" id=\"e1\" aria-labelledby=\"LBL\" aria-label=\"&#11;\">e1</button><span id=\"lbl\">label</span><span role=\"region img\" id=\"e4\" aria-label=\"&#160;\">e4</span><div role=\"form none\" id=\"e2\" aria-labeledby=\" \">e2</div><span id=\"empty\"></span>",
+"id": "p233"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form list",
+"e2": "list form"
+},
+"roles": {
+"e1": "list",
+"e2": "list",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form list\" id=\"e1\" aria-label=\"&#13;\">e1</div><ul><li role=\"list form\" id=\"e2\" aria-labeledby=\"missing lbl\">e2</li></ul><span id=\"lbl\">label</span><span id=\"empty\"></span>",
+"id": "p234"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region presentation",
+"e2": "form form foo"
+},
+"roles": {
+"e1": "region",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span id=\"lbl\">label</span><button role=\"form form foo\" id=\"e2\" aria-label=\"&#173;\">e2</button><div role=\"region presentation\" id=\"e1\" alt=\"a\" aria-label=\"&#12288;\">e1</div>",
+"id": "p235"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region region none",
+"e2": "region group",
+"e3": "region img"
+},
+"roles": {
+"e1": "none",
+"e2": "group",
+"e3": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"region group\" id=\"e2\" aria-labelledby=\"LBL\">e2</li></ul><span id=\"empty\"></span><a href=\"#\" role=\"region img\" id=\"e3\" aria-labeledby=\" \">e3</a><button role=\"region region none\" id=\"e1\" aria-labeledby=\"missing\">e1</button><span id=\"lbl\">label</span>",
+"id": "p236"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form img",
+"e2": "form navigation"
+},
+"roles": {
+"e1": "image",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<button role=\"form img\" id=\"e1\">e1</button><span id=\"lbl\">label</span><button role=\"form navigation\" id=\"e2\" title aria-label=\"  \t \">e2</button><span id=\"empty\"></span>",
+"id": "p237"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region foo",
+"e2": "region",
+"e3": "region region group",
+"e4": "form list"
+},
+"roles": {
+"e1": "generic",
+"e2": "region",
+"e3": "region",
+"e4": "list",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul><li role=\"form list\" id=\"e4\" aria-label=\" \">e4</li></ul><div role=\"region\" id=\"e2\" title=\"&#160;\" aria-label=\"&#8195;\">e2</div><div role=\"region foo\" id=\"e1\">e1</div><span id=\"empty\"></span><label for=\"e3\">L</label><div role=\"region region group\" id=\"e3\" aria-label=\"&#28;\">e3</div>",
+"id": "p238"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "navigation region",
+"e2": "form form group",
+"e3": "region img"
+},
+"roles": {
+"e1": "navigation",
+"e2": "form",
+"e3": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"navigation region\" id=\"e1\" aria-label=\"&#173;\">e1</a><span id=\"lbl\">label</span><button role=\"form form group\" id=\"e2\" aria-label=\"n\" aria-labelledby=\"LBL\">e2</button><div role=\"region img\" id=\"e3\" aria-label=\" \">e3</div><span id=\"empty\"></span>",
+"id": "p239"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region listitem",
+"e2": "form foo"
+},
+"roles": {
+"e1": "region",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><label for=\"e2\">L</label><span role=\"form foo\" id=\"e2\" aria-label=\"&#8203;\">e2</span><span id=\"empty\"></span><span role=\"region listitem\" id=\"e1\" aria-label=\" n \">e1</span>",
+"id": "p240"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form foo",
+"e2": "foo form",
+"e3": "listitem region"
+},
+"roles": {
+"e1": "listitem",
+"e2": "generic",
+"e3": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul><li role=\"form foo\" id=\"e1\" aria-label=\"&#12;\">e1</li></ul><span role=\"foo form\" id=\"e2\">e2</span><div role=\"listitem region\" id=\"e3\">e3</div><span id=\"empty\"></span>",
+"id": "p241"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region foo",
+"e2": "form form presentation",
+"e3": "form foo",
+"e4": "form form none"
+},
+"roles": {
+"e1": "region",
+"e2": "none",
+"e3": "form",
+"e4": "none",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form form presentation\" id=\"e2\">e2</div><button role=\"region foo\" id=\"e1\" aria-roledescription=\"zone\">e1</button><div role=\"form foo\" id=\"e3\" aria-labelledby=\"e3\">e3</div><span id=\"empty\"></span><span id=\"lbl\">label</span><a href=\"#\" role=\"form form none\" id=\"e4\" aria-labeledby=\" \">e4</a>",
+"id": "p242"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region button",
+"e2": "form listitem"
+},
+"roles": {
+"e1": "region",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><div role=\"form listitem\" id=\"e2\" aria-label=\"n\">e2</div><a href=\"#\" role=\"region button\" id=\"e1\" aria-label=\"&#12288;\">e1</a><span id=\"lbl\">label</span>",
+"id": "p243"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form navigation",
+"e2": "region navigation",
+"e3": "region foo",
+"e4": "form navigation"
+},
+"roles": {
+"e1": "navigation",
+"e2": "region",
+"e3": "generic",
+"e4": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"empty\"></span><label for=\"e2\">L</label><div role=\"region navigation\" id=\"e2\" title>e2</div><div role=\"form navigation\" id=\"e4\" aria-label=\"&#11;\">e4</div><label for=\"e3\">L</label><div role=\"region foo\" id=\"e3\">e3</div><div role=\"form navigation\" id=\"e1\" aria-describedby=\"lbl\">e1</div>",
+"id": "p244"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region group",
+"e2": "form presentation",
+"e3": "region navigation"
+},
+"roles": {
+"e1": "region",
+"e2": "form",
+"e3": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span id=\"lbl\">label</span><a href=\"#\" role=\"region navigation\" id=\"e3\" aria-labeledby=\"LBL\">e3</a><ul><li role=\"form presentation\" id=\"e2\" aria-label=\"&#12288;\">e2</li></ul><div role=\"region group\" id=\"e1\" title=\"\">e1</div>",
+"id": "p245"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form presentation",
+"e2": "region button"
+},
+"roles": {
+"e1": "none",
+"e2": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><ul><li role=\"region button\" id=\"e2\" aria-labeledby=\"empty\">e2</li></ul><span id=\"lbl\">label</span><div role=\"form presentation\" id=\"e1\" name=\"n\">e1</div>",
+"id": "p246"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region presentation",
+"e2": "region presentation",
+"e3": "form group"
+},
+"roles": {
+"e1": "none",
+"e2": "none",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"region presentation\" id=\"e2\">e2</a><div role=\"form group\" id=\"e3\" aria-label=\" n \">e3</div><span id=\"lbl\">label</span><a href=\"#\" role=\"region presentation\" id=\"e1\" aria-label=\"  \t \">e1</a><span id=\"empty\"></span>",
+"id": "p247"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "region",
+"e3": "form img"
+},
+"roles": {
+"e1": "form",
+"e2": "generic",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<label for=\"e1\">L</label><div role=\"form\" id=\"e1\" aria-label=\"&#133;\">e1</div><div role=\"region\" id=\"e2\" aria-labelledby=\"missing\">e2</div><span id=\"empty\"></span><span id=\"lbl\">label</span><div role=\"form img\" id=\"e3\" aria-label=\"&#173;\" aria-label=\"&#31;\">e3</div>",
+"id": "p248"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region presentation",
+"e2": "none region"
+},
+"roles": {
+"e1": "region",
+"e2": "none",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"region presentation\" id=\"e1\" aria-labelledby=\"lbl\">e1</li></ul><span id=\"lbl\">label</span><div role=\"none region\" id=\"e2\">e2</div><span id=\"empty\"></span>",
+"id": "p249"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form list",
+"e2": "region button",
+"e3": "form group"
+},
+"roles": {
+"e1": "list",
+"e2": "region",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"empty\"></span><div role=\"region button\" id=\"e2\" aria-label=\"&#31;\" aria-label=\"\t\">e2</div><div role=\"form list\" id=\"e1\">e1</div><a href=\"#\" role=\"form group\" id=\"e3\" aria-labelledby=\"e3\">e3</a>",
+"id": "p250"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "none form",
+"e2": "form region button"
+},
+"roles": {
+"e1": "none",
+"e2": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"form region button\" id=\"e2\" aria-description=\"d\">e2</div><span id=\"empty\"></span><div role=\"none form\" id=\"e1\">e1</div>",
+"id": "p251"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region presentation",
+"e2": "region none"
+},
+"roles": {
+"e1": "none",
+"e2": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul><li role=\"region none\" id=\"e2\" aria-labeledby=\"missing lbl\">e2</li></ul><span id=\"empty\"></span><span role=\"region presentation\" id=\"e1\" name=\"n\">e1</span>",
+"id": "p252"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region foo",
+"e2": "region foo",
+"e3": "form form navigation"
+},
+"roles": {
+"e1": "region",
+"e2": "button",
+"e3": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<button role=\"region foo\" id=\"e1\" aria-labeledby=\"e1\">e1</button><span id=\"empty\"></span><button role=\"region foo\" id=\"e2\" aria-label=\"&#12;\" aria-labeledby=\"\">e2</button><span id=\"lbl\">label</span><span role=\"form form navigation\" id=\"e3\" aria-label=\"&#11;\">e3</span>",
+"id": "p253"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region",
+"e2": "form listitem",
+"e3": "region",
+"e4": "form"
+},
+"roles": {
+"e1": "listitem",
+"e2": "link",
+"e3": "link",
+"e4": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><label for=\"e4\">L</label><ul><li role=\"form\" id=\"e4\" aria-roledescription=\"zone\">e4</li></ul><ul><li role=\"region\" id=\"e1\">e1</li></ul><a href=\"#\" role=\"region\" id=\"e3\" aria-describedby=\"lbl\">e3</a><a href=\"#\" role=\"form listitem\" id=\"e2\" aria-label=\"&#10;\">e2</a><span id=\"empty\"></span>",
+"id": "p254"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region group",
+"e2": "region",
+"e3": "form form list"
+},
+"roles": {
+"e1": "group",
+"e2": "region",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<label for=\"e2\">L</label><a href=\"#\" role=\"region\" id=\"e2\" aria-label=\"&#12288;\" aria-label=\"&#11;\">e2</a><button role=\"form form list\" id=\"e3\" aria-roledescription>e3</button><span id=\"empty\"></span><span id=\"lbl\">label</span><div role=\"region group\" id=\"e1\" aria-labeledby=\"missing\">e1</div>",
+"id": "p255"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "navigation region",
+"e2": "region presentation",
+"e3": "form img",
+"e4": "form form presentation"
+},
+"roles": {
+"e1": "navigation",
+"e2": "region",
+"e3": "image",
+"e4": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><ul><li role=\"form img\" id=\"e3\" name=\"n\">e3</li></ul><span id=\"lbl\">label</span><div role=\"form form presentation\" id=\"e4\" aria-roledescription=\"\">e4</div><div role=\"region presentation\" id=\"e2\" aria-label=\"&#8203;\" aria-labelledby=\"missing lbl\">e2</div><div role=\"navigation region\" id=\"e1\" aria-label=\"&#160;\">e1</div>",
+"id": "p256"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "presentation region",
+"e2": "region img"
+},
+"roles": {
+"e1": "generic",
+"e2": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"presentation region\" id=\"e1\" aria-label=\"  \t \" aria-label=\"&#12288;\">e1</div><span id=\"empty\"></span><ul><li role=\"region img\" id=\"e2\">e2</li></ul><span id=\"lbl\">label</span>",
+"id": "p257"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region list",
+"e2": "region foo",
+"e3": "form region navigation"
+},
+"roles": {
+"e1": "list",
+"e2": "generic",
+"e3": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span role=\"region foo\" id=\"e2\" aria-labeledby=\"LBL\">e2</span><span id=\"empty\"></span><a href=\"#\" role=\"form region navigation\" id=\"e3\">e3</a><span role=\"region list\" id=\"e1\" aria-label=\"&#11;\">e1</span><span id=\"lbl\">label</span>",
+"id": "p258"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region none",
+"e2": "region",
+"e3": "img region"
+},
+"roles": {
+"e1": "none",
+"e2": "region",
+"e3": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"region none\" id=\"e1\" aria-label=\"&#10;\">e1</div><div role=\"region\" id=\"e2\" aria-labeledby=\"e2\">e2</div><span id=\"empty\"></span><button role=\"img region\" id=\"e3\" aria-label=\"&#12;\">e3</button>",
+"id": "p259"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region group",
+"e2": "region group"
+},
+"roles": {
+"e1": "group",
+"e2": "group",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span role=\"region group\" id=\"e1\">e1</span><span id=\"lbl\">label</span><span id=\"empty\"></span><ul><li role=\"region group\" id=\"e2\" aria-labelledby=\" \">e2</li></ul>",
+"id": "p260"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form img",
+"e2": "button form",
+"e3": "form navigation"
+},
+"roles": {
+"e1": "image",
+"e2": "button",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<button role=\"form img\" id=\"e1\">e1</button><span id=\"empty\"></span><span id=\"lbl\">label</span><div role=\"form navigation\" id=\"e3\" aria-label=\"&#31;\">e3</div><span role=\"button form\" id=\"e2\" aria-labelledby=\"lbl\">e2</span>",
+"id": "p261"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form listitem",
+"e2": "form none",
+"e3": "region button"
+},
+"roles": {
+"e1": "link",
+"e2": "none",
+"e3": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"region button\" id=\"e3\" title=\"\">e3</div><span id=\"empty\"></span><div role=\"form none\" id=\"e2\" aria-labelledby=\"missing\">e2</div><label for=\"e1\">L</label><a href=\"#\" role=\"form listitem\" id=\"e1\" aria-labelledby=\"missing\">e1</a>",
+"id": "p262"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "region list",
+"e3": "form"
+},
+"roles": {
+"e1": "form",
+"e2": "list",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span id=\"lbl\">label</span><ul><li role=\"region list\" id=\"e2\">e2</li></ul><div role=\"form\" id=\"e3\" aria-labeledby=\"e3\">e3</div><label for=\"e1\">L</label><span role=\"form\" id=\"e1\" title>e1</span>",
+"id": "p263"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "region none",
+"e3": "button region",
+"e4": "form button"
+},
+"roles": {
+"e1": "form",
+"e2": "region",
+"e3": "button",
+"e4": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region none\" id=\"e2\" aria-labelledby=\"\" aria-label=\"&#28;\">e2</div><button role=\"form\" id=\"e1\" aria-labelledby=\"missing lbl\">e1</button><a href=\"#\" role=\"form button\" id=\"e4\">e4</a><span id=\"empty\"></span><div role=\"button region\" id=\"e3\">e3</div><span id=\"lbl\">label</span>",
+"id": "p264"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region none",
+"e2": "navigation form"
+},
+"roles": {
+"e1": "none",
+"e2": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><label for=\"e1\">L</label><button role=\"region none\" id=\"e1\" aria-label=\"\t\">e1</button><ul><li role=\"navigation form\" id=\"e2\" aria-label=\"&#31;\">e2</li></ul><span id=\"empty\"></span>",
+"id": "p265"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form img",
+"e2": "region list",
+"e3": "region foo"
+},
+"roles": {
+"e1": "image",
+"e2": "region",
+"e3": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region list\" id=\"e2\" aria-label=\"&#160;\" title=\"t\">e2</div><span id=\"lbl\">label</span><span id=\"empty\"></span><span role=\"region foo\" id=\"e3\" aria-label=\"&#31;\">e3</span><div role=\"form img\" id=\"e1\" aria-details=\"lbl\">e1</div>",
+"id": "p266"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region none",
+"e2": "form presentation",
+"e3": "form navigation"
+},
+"roles": {
+"e1": "none",
+"e2": "form",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form navigation\" id=\"e3\" aria-labeledby=\"missing lbl\">e3</div><span id=\"empty\"></span><span id=\"lbl\">label</span><a href=\"#\" role=\"region none\" id=\"e1\" aria-labelledby=\"\">e1</a><div role=\"form presentation\" id=\"e2\" aria-label=\"&#28;\" aria-label=\"&#28;\">e2</div>",
+"id": "p267"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region group",
+"e2": "region listitem",
+"e3": "region img",
+"e4": "region"
+},
+"roles": {
+"e1": "region",
+"e2": "region",
+"e3": "region",
+"e4": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"region listitem\" id=\"e2\" aria-label=\"&#173;\">e2</a><div role=\"region img\" id=\"e3\" aria-label=\"&#160;\">e3</div><span id=\"lbl\">label</span><ul><li role=\"region group\" id=\"e1\" aria-labelledby=\"lbl\">e1</li></ul><span id=\"empty\"></span><ul><li role=\"region\" id=\"e4\" aria-labelledby=\"lbl\">e4</li></ul>",
+"id": "p268"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form none",
+"e2": "region foo",
+"e3": "region navigation",
+"e4": "img region"
+},
+"roles": {
+"e1": "form",
+"e2": "link",
+"e3": "region",
+"e4": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"region foo\" id=\"e2\" aria-labeledby=\" \">e2</a><span id=\"lbl\">label</span><div role=\"img region\" id=\"e4\" title>e4</div><ul><li role=\"region navigation\" id=\"e3\" aria-label=\"&#28;\" aria-roledescription=\"\">e3</li></ul><span role=\"form none\" id=\"e1\" title=\" \">e1</span><span id=\"empty\"></span>",
+"id": "p269"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form presentation",
+"e2": "region foo",
+"e3": "img form"
+},
+"roles": {
+"e1": "form",
+"e2": "region",
+"e3": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span role=\"form presentation\" id=\"e1\" aria-labeledby=\"empty\">e1</span><span id=\"empty\"></span><label for=\"e3\">L</label><a href=\"#\" role=\"img form\" id=\"e3\" aria-label=\"&#13;\">e3</a><span role=\"region foo\" id=\"e2\" aria-label=\" n \">e2</span>",
+"id": "p270"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region listitem",
+"e2": "img region"
+},
+"roles": {
+"e1": "region",
+"e2": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region listitem\" id=\"e1\" aria-label=\"&#8195;\">e1</div><span id=\"lbl\">label</span><span id=\"empty\"></span><a href=\"#\" role=\"img region\" id=\"e2\">e2</a>",
+"id": "p271"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form navigation",
+"e2": "foo region",
+"e3": "form presentation"
+},
+"roles": {
+"e1": "navigation",
+"e2": "button",
+"e3": "none",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><a href=\"#\" role=\"form presentation\" id=\"e3\">e3</a><button role=\"foo region\" id=\"e2\" aria-description=\"d\">e2</button><div role=\"form navigation\" id=\"e1\" aria-label=\"&#13;\">e1</div><span id=\"lbl\">label</span>",
+"id": "p272"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form group",
+"e2": "form group",
+"e3": "form form button",
+"e4": "form"
+},
+"roles": {
+"e1": "group",
+"e2": "form",
+"e3": "form",
+"e4": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form form button\" id=\"e3\" aria-label=\"n\" aria-details=\"lbl\">e3</div><span role=\"form group\" id=\"e2\" aria-label=\"&#160;\">e2</span><span role=\"form group\" id=\"e1\" aria-label=\"  \t \">e1</span><span id=\"lbl\">label</span><a href=\"#\" role=\"form\" id=\"e4\" title=\"\">e4</a><span id=\"empty\"></span>",
+"id": "p273"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region button",
+"e2": "form img"
+},
+"roles": {
+"e1": "region",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form img\" id=\"e2\" title=\"&#160;\" aria-label=\"&#13;\">e2</div><div role=\"region button\" id=\"e1\" aria-label=\"&#28;\">e1</div><span id=\"empty\"></span><span id=\"lbl\">label</span>",
+"id": "p274"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "navigation form",
+"e2": "region",
+"e3": "form region listitem",
+"e4": "form navigation"
+},
+"roles": {
+"e1": "navigation",
+"e2": "region",
+"e3": "form",
+"e4": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span role=\"navigation form\" id=\"e1\" aria-label=\"\" aria-labeledby=\"empty\">e1</span><span role=\"form navigation\" id=\"e4\" aria-labeledby=\"missing lbl\">e4</span><a href=\"#\" role=\"form region listitem\" id=\"e3\" aria-labelledby=\"lbl\">e3</a><span id=\"empty\"></span><div role=\"region\" id=\"e2\" title=\"&#160;\" aria-label=\"&#12288;\">e2</div>",
+"id": "p275"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region",
+"e2": "form list",
+"e3": "region group"
+},
+"roles": {
+"e1": "region",
+"e2": "form",
+"e3": "group",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span id=\"lbl\">label</span><ul><li role=\"region group\" id=\"e3\">e3</li></ul><span role=\"region\" id=\"e1\" aria-describedby=\"lbl\" aria-label=\"&#173;\">e1</span><button role=\"form list\" id=\"e2\" aria-label=\"&#31;\">e2</button>",
+"id": "p276"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region",
+"e2": "form list",
+"e3": "form img"
+},
+"roles": {
+"e1": "generic",
+"e2": "list",
+"e3": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><div role=\"form img\" id=\"e3\">e3</div><div role=\"form list\" id=\"e2\" aria-details=\"lbl\">e2</div><div role=\"region\" id=\"e1\">e1</div><span id=\"lbl\">label</span>",
+"id": "p277"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region presentation",
+"e2": "region navigation"
+},
+"roles": {
+"e1": "region",
+"e2": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"region presentation\" id=\"e1\" aria-label=\"  \t \" aria-labeledby=\"missing lbl\">e1</li></ul><div role=\"region navigation\" id=\"e2\" aria-label=\"&#160;\">e2</div><span id=\"empty\"></span><span id=\"lbl\">label</span>",
+"id": "p278"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region listitem",
+"e2": "form button",
+"e3": "list region",
+"e4": "form img"
+},
+"roles": {
+"e1": "generic",
+"e2": "button",
+"e3": "list",
+"e4": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form img\" id=\"e4\" aria-label=\"&#12288;\" aria-label=\"&#8195;\">e4</div><div role=\"list region\" id=\"e3\" aria-labelledby=\"missing lbl\">e3</div><div role=\"region listitem\" id=\"e1\" alt=\"a\">e1</div><button role=\"form button\" id=\"e2\">e2</button><span id=\"empty\"></span><span id=\"lbl\">label</span>",
+"id": "p279"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region img",
+"e2": "form navigation"
+},
+"roles": {
+"e1": "image",
+"e2": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span role=\"form navigation\" id=\"e2\" aria-label=\" \" aria-label=\"n\">e2</span><span id=\"lbl\">label</span><button role=\"region img\" id=\"e1\" aria-labeledby=\"LBL\" aria-labeledby=\"missing lbl\">e1</button>",
+"id": "p280"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region listitem",
+"e2": "foo region",
+"e3": "region"
+},
+"roles": {
+"e1": "listitem",
+"e2": "region",
+"e3": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"region listitem\" id=\"e1\">e1</li></ul><span id=\"empty\"></span><div role=\"region\" id=\"e3\">e3</div><button role=\"foo region\" id=\"e2\" aria-roledescription>e2</button><span id=\"lbl\">label</span>",
+"id": "p281"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form none",
+"e2": "presentation region",
+"e3": "form foo",
+"e4": "presentation form"
+},
+"roles": {
+"e1": "none",
+"e2": "generic",
+"e3": "form",
+"e4": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"presentation form\" id=\"e4\" aria-labelledby=\"empty\">e4</div><div role=\"presentation region\" id=\"e2\" aria-label=\"&#8195;\">e2</div><span role=\"form foo\" id=\"e3\" aria-roledescription=\"zone\">e3</span><span id=\"lbl\">label</span><label for=\"e1\">L</label><div role=\"form none\" id=\"e1\" aria-label=\" \" name=\"n\">e1</div><span id=\"empty\"></span>",
+"id": "p282"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region none",
+"e2": "form",
+"e3": "region",
+"e4": "region form listitem"
+},
+"roles": {
+"e1": "region",
+"e2": "form",
+"e3": "generic",
+"e4": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<button role=\"region none\" id=\"e1\" aria-label=\"&#8203;\">e1</button><div role=\"region\" id=\"e3\" aria-label=\"&#12;\">e3</div><div role=\"form\" id=\"e2\" aria-roledescription=\"\" aria-label=\" n \">e2</div><span id=\"lbl\">label</span><span id=\"empty\"></span><div role=\"region form listitem\" id=\"e4\" title=\"&#160;\" title=\"t\">e4</div>",
+"id": "p283"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form button",
+"e2": "region none",
+"e3": "region none"
+},
+"roles": {
+"e1": "button",
+"e2": "none",
+"e3": "none",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form button\" id=\"e1\" name=\"n\">e1</div><span id=\"empty\"></span><span role=\"region none\" id=\"e3\">e3</span><span id=\"lbl\">label</span><div role=\"region none\" id=\"e2\">e2</div>",
+"id": "p284"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region navigation",
+"e2": "region none",
+"e3": "form none"
+},
+"roles": {
+"e1": "navigation",
+"e2": "none",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span role=\"form none\" id=\"e3\" aria-labelledby=\"e3\">e3</span><span id=\"empty\"></span><div role=\"region navigation\" id=\"e1\">e1</div><span id=\"lbl\">label</span><div role=\"region none\" id=\"e2\">e2</div>",
+"id": "p285"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region img",
+"e2": "form",
+"e3": "region button",
+"e4": "form presentation"
+},
+"roles": {
+"e1": "region",
+"e2": "button",
+"e3": "button",
+"e4": "none",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region button\" id=\"e3\" aria-label=\"&#11;\" aria-label=\"&#173;\">e3</div><label for=\"e4\">L</label><span role=\"form presentation\" id=\"e4\">e4</span><a href=\"#\" role=\"region img\" id=\"e1\" aria-labeledby=\"empty\">e1</a><span id=\"empty\"></span><span id=\"lbl\">label</span><button role=\"form\" id=\"e2\">e2</button>",
+"id": "p286"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region button",
+"e2": "region listitem",
+"e3": "region img",
+"e4": "region list"
+},
+"roles": {
+"e1": "region",
+"e2": "region",
+"e3": "image",
+"e4": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region button\" id=\"e1\" aria-labelledby=\"empty\" aria-description=\"d\">e1</div><ul><li role=\"region listitem\" id=\"e2\" aria-label=\"&#173;\" aria-label=\"n\">e2</li></ul><span id=\"lbl\">label</span><div role=\"region img\" id=\"e3\" aria-labelledby=\"\">e3</div><div role=\"region list\" id=\"e4\" aria-labelledby=\"LBL\" title=\" \">e4</div><span id=\"empty\"></span>",
+"id": "p287"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form group",
+"e2": "form button",
+"e3": "form list"
+},
+"roles": {
+"e1": "group",
+"e2": "button",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"form button\" id=\"e2\" aria-label=\" \">e2</li></ul><div role=\"form list\" id=\"e3\" aria-label=\"&#173;\">e3</div><span id=\"empty\"></span><div role=\"form group\" id=\"e1\" aria-describedby=\"lbl\">e1</div><span id=\"lbl\">label</span>",
+"id": "p288"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region",
+"e2": "region form listitem"
+},
+"roles": {
+"e1": "generic",
+"e2": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><div role=\"region form listitem\" id=\"e2\">e2</div><span role=\"region\" id=\"e1\" aria-labelledby=\"missing\">e1</span><span id=\"lbl\">label</span>",
+"id": "p289"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form list",
+"e2": "img region",
+"e3": "region img",
+"e4": "form"
+},
+"roles": {
+"e1": "form",
+"e2": "image",
+"e3": "image",
+"e4": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"img region\" id=\"e2\" aria-labeledby=\"e2\">e2</div><span role=\"region img\" id=\"e3\" aria-labelledby=\"\">e3</span><span id=\"empty\"></span><label for=\"e1\">L</label><div role=\"form list\" id=\"e1\" title=\"&#160;\">e1</div><div role=\"form\" id=\"e4\">e4</div><span id=\"lbl\">label</span>",
+"id": "p290"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form listitem",
+"e2": "form presentation"
+},
+"roles": {
+"e1": "form",
+"e2": "none",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"form listitem\" id=\"e1\" aria-labelledby=\"lbl\">e1</li></ul><span id=\"empty\"></span><span id=\"lbl\">label</span><label for=\"e2\">L</label><div role=\"form presentation\" id=\"e2\" name=\"n\">e2</div>",
+"id": "p291"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region button",
+"e2": "form button"
+},
+"roles": {
+"e1": "button",
+"e2": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"empty\"></span><span role=\"form button\" id=\"e2\">e2</span><div role=\"region button\" id=\"e1\" aria-label=\"&#12;\">e1</div>",
+"id": "p292"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "listitem region",
+"e2": "region listitem",
+"e3": "form"
+},
+"roles": {
+"e1": "link",
+"e2": "region",
+"e3": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><a href=\"#\" role=\"listitem region\" id=\"e1\" aria-description=\"d\">e1</a><span id=\"lbl\">label</span><a href=\"#\" role=\"region listitem\" id=\"e2\" title=\"t\">e2</a><div role=\"form\" id=\"e3\">e3</div>",
+"id": "p293"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region",
+"e2": "form"
+},
+"roles": {
+"e1": "generic",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region\" id=\"e1\">e1</div><span id=\"empty\"></span><label for=\"e2\">L</label><a href=\"#\" role=\"form\" id=\"e2\" aria-label=\"&#12288;\" aria-label=\"\t\">e2</a><span id=\"lbl\">label</span>",
+"id": "p294"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form none",
+"e2": "form navigation"
+},
+"roles": {
+"e1": "form",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"form none\" id=\"e1\" aria-labelledby=\"lbl\">e1</div><span id=\"empty\"></span><div role=\"form navigation\" id=\"e2\" aria-labelledby=\"e2\">e2</div>",
+"id": "p295"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region navigation",
+"e2": "region button",
+"e3": "region presentation",
+"e4": "form none"
+},
+"roles": {
+"e1": "navigation",
+"e2": "region",
+"e3": "region",
+"e4": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form none\" id=\"e4\" title=\"&#160;\">e4</div><span id=\"empty\"></span><div role=\"region presentation\" id=\"e3\" aria-roledescription=\"zone\">e3</div><span id=\"lbl\">label</span><span role=\"region navigation\" id=\"e1\">e1</span><ul><li role=\"region button\" id=\"e2\" aria-label=\"n\" title=\"&#160;\">e2</li></ul>",
+"id": "p296"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form button",
+"e2": "form img"
+},
+"roles": {
+"e1": "form",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"form img\" id=\"e2\" aria-label=\"n\">e2</div><div role=\"form button\" id=\"e1\" aria-label=\"&#28;\" aria-describedby=\"lbl\">e1</div><span id=\"empty\"></span>",
+"id": "p297"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "region foo",
+"e3": "form none"
+},
+"roles": {
+"e1": "link",
+"e2": "region",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span role=\"region foo\" id=\"e2\" aria-roledescription=\"\" aria-labelledby=\" \">e2</span><a href=\"#\" role=\"form\" id=\"e1\" aria-label=\"&#11;\">e1</a><span id=\"lbl\">label</span><a href=\"#\" role=\"form none\" id=\"e3\" aria-labeledby=\"empty\" aria-labelledby=\"empty\">e3</a>",
+"id": "p298"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region button",
+"e2": "region",
+"e3": "form foo"
+},
+"roles": {
+"e1": "region",
+"e2": "region",
+"e3": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"form foo\" id=\"e3\">e3</div><button role=\"region button\" id=\"e1\" aria-label=\"&#31;\">e1</button><span id=\"empty\"></span><div role=\"region\" id=\"e2\" aria-label=\"&#133;\" aria-label=\"  \t \">e2</div>",
+"id": "p299"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form none",
+"e2": "region group",
+"e3": "form listitem"
+},
+"roles": {
+"e1": "form",
+"e2": "group",
+"e3": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"form none\" id=\"e1\" aria-labelledby=\"missing lbl\">e1</li></ul><span role=\"form listitem\" id=\"e3\" aria-describedby=\"lbl\">e3</span><span id=\"lbl\">label</span><div role=\"region group\" id=\"e2\">e2</div><span id=\"empty\"></span>",
+"id": "p300"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form listitem",
+"e2": "region listitem"
+},
+"roles": {
+"e1": "form",
+"e2": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"empty\"></span><button role=\"form listitem\" id=\"e1\" title=\"&#160;\">e1</button><div role=\"region listitem\" id=\"e2\" alt=\"a\">e2</div>",
+"id": "p301"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form button",
+"e2": "form navigation",
+"e3": "region"
+},
+"roles": {
+"e1": "button",
+"e2": "form",
+"e3": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"empty\"></span><span role=\"region\" id=\"e3\" aria-label=\"&#10;\" aria-label=\"\t\">e3</span><ul><li role=\"form button\" id=\"e1\">e1</li></ul><span role=\"form navigation\" id=\"e2\" title=\" \">e2</span>",
+"id": "p302"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region group",
+"e2": "form listitem",
+"e3": "form none"
+},
+"roles": {
+"e1": "region",
+"e2": "generic",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<label for=\"e2\">L</label><div role=\"form listitem\" id=\"e2\" aria-details=\"lbl\">e2</div><span id=\"empty\"></span><span id=\"lbl\">label</span><div role=\"form none\" id=\"e3\" aria-labeledby=\"empty\">e3</div><ul><li role=\"region group\" id=\"e1\" aria-labeledby=\"e1\">e1</li></ul>",
+"id": "p303"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region none",
+"e2": "form form navigation",
+"e3": "form"
+},
+"roles": {
+"e1": "region",
+"e2": "form",
+"e3": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span id=\"lbl\">label</span><a href=\"#\" role=\"form form navigation\" id=\"e2\" aria-labelledby=\"lbl\" aria-label=\"&#11;\">e2</a><div role=\"form\" id=\"e3\" aria-label=\"  \t \">e3</div><span role=\"region none\" id=\"e1\" aria-roledescription=\"zone\" aria-labelledby=\"\">e1</span>",
+"id": "p304"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form foo",
+"e2": "form region listitem",
+"e3": "form list"
+},
+"roles": {
+"e1": "form",
+"e2": "form",
+"e3": "list",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form foo\" id=\"e1\" aria-labeledby=\"e1\">e1</div><span id=\"empty\"></span><span id=\"lbl\">label</span><button role=\"form region listitem\" id=\"e2\" aria-label=\"&#160;\">e2</button><div role=\"form list\" id=\"e3\" aria-labeledby=\"missing\">e3</div>",
+"id": "p305"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region img",
+"e2": "region img",
+"e3": "form listitem"
+},
+"roles": {
+"e1": "image",
+"e2": "image",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"region img\" id=\"e2\">e2</a><span id=\"empty\"></span><button role=\"form listitem\" id=\"e3\" aria-labelledby=\"empty\" name=\"n\">e3</button><a href=\"#\" role=\"region img\" id=\"e1\" aria-label=\"&#12;\" aria-label=\"n\">e1</a><span id=\"lbl\">label</span>",
+"id": "p306"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form presentation",
+"e2": "region region list",
+"e3": "form region navigation"
+},
+"roles": {
+"e1": "none",
+"e2": "region",
+"e3": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<button role=\"form presentation\" id=\"e1\" aria-label=\"&#10;\">e1</button><span role=\"form region navigation\" id=\"e3\">e3</span><label for=\"e2\">L</label><div role=\"region region list\" id=\"e2\" title=\"&#160;\">e2</div><span id=\"empty\"></span><span id=\"lbl\">label</span>",
+"id": "p307"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form none",
+"e2": "form none"
+},
+"roles": {
+"e1": "none",
+"e2": "none",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span role=\"form none\" id=\"e2\">e2</span><span id=\"empty\"></span><div role=\"form none\" id=\"e1\" aria-labeledby=\"missing\">e1</div><span id=\"lbl\">label</span>",
+"id": "p308"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region",
+"e2": "form button"
+},
+"roles": {
+"e1": "region",
+"e2": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"form button\" id=\"e2\" aria-label=\"\">e2</div><div role=\"region\" id=\"e1\" aria-roledescription=\"zone\">e1</div><span id=\"empty\"></span>",
+"id": "p309"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region",
+"e2": "region presentation"
+},
+"roles": {
+"e1": "link",
+"e2": "none",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span role=\"region presentation\" id=\"e2\">e2</span><a href=\"#\" role=\"region\" id=\"e1\" aria-labelledby=\"missing\">e1</a><span id=\"empty\"></span>",
+"id": "p310"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form listitem",
+"e2": "form list"
+},
+"roles": {
+"e1": "listitem",
+"e2": "list",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><label for=\"e2\">L</label><ul><li role=\"form list\" id=\"e2\" aria-label=\"&#11;\">e2</li></ul><ul><li role=\"form listitem\" id=\"e1\">e1</li></ul><span id=\"lbl\">label</span>",
+"id": "p311"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region listitem",
+"e2": "form presentation",
+"e3": "form img",
+"e4": "region form group"
+},
+"roles": {
+"e1": "region",
+"e2": "none",
+"e3": "image",
+"e4": "group",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><div role=\"region form group\" id=\"e4\">e4</div><a href=\"#\" role=\"form presentation\" id=\"e2\" name=\"n\">e2</a><div role=\"form img\" id=\"e3\" aria-label=\"\t\">e3</div><span role=\"region listitem\" id=\"e1\" title=\"&#160;\">e1</span><span id=\"empty\"></span>",
+"id": "p312"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form listitem",
+"e2": "form region img"
+},
+"roles": {
+"e1": "generic",
+"e2": "image",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><div role=\"form listitem\" id=\"e1\" aria-labeledby=\"\">e1</div><span id=\"lbl\">label</span><div role=\"form region img\" id=\"e2\">e2</div>",
+"id": "p313"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region form none",
+"e2": "form group"
+},
+"roles": {
+"e1": "region",
+"e2": "group",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<label for=\"e2\">L</label><ul><li role=\"form group\" id=\"e2\" aria-describedby=\"lbl\" aria-label=\"\t\">e2</li></ul><span id=\"lbl\">label</span><div role=\"region form none\" id=\"e1\" aria-label=\"&#8203;\">e1</div><span id=\"empty\"></span>",
+"id": "p314"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "foo region",
+"e2": "button region",
+"e3": "region foo",
+"e4": "form list"
+},
+"roles": {
+"e1": "region",
+"e2": "button",
+"e3": "link",
+"e4": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"button region\" id=\"e2\" aria-label=\"&#12288;\" aria-label=\"&#31;\">e2</div><span id=\"empty\"></span><a href=\"#\" role=\"region foo\" id=\"e3\">e3</a><div role=\"foo region\" id=\"e1\" aria-labeledby=\"LBL\" aria-label=\"&#8203;\">e1</div><div role=\"form list\" id=\"e4\" aria-label=\"&#31;\">e4</div><span id=\"lbl\">label</span>",
+"id": "p315"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region presentation",
+"e2": "form group",
+"e3": "region listitem",
+"e4": "navigation form"
+},
+"roles": {
+"e1": "none",
+"e2": "group",
+"e3": "generic",
+"e4": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region listitem\" id=\"e3\" aria-label=\"\t\">e3</div><span id=\"lbl\">label</span><a href=\"#\" role=\"form group\" id=\"e2\" aria-label=\"\t\">e2</a><span id=\"empty\"></span><ul><li role=\"navigation form\" id=\"e4\" aria-label=\"&#10;\">e4</li></ul><a href=\"#\" role=\"region presentation\" id=\"e1\">e1</a>",
+"id": "p316"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region listitem",
+"e2": "region group"
+},
+"roles": {
+"e1": "region",
+"e2": "group",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"region group\" id=\"e2\">e2</li></ul><span id=\"empty\"></span><ul><li role=\"region listitem\" id=\"e1\" title=\"&#160;\">e1</li></ul><span id=\"lbl\">label</span>",
+"id": "p317"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region foo",
+"e2": "group region"
+},
+"roles": {
+"e1": "generic",
+"e2": "group",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><button role=\"group region\" id=\"e2\" aria-labelledby=\"empty\">e2</button><div role=\"region foo\" id=\"e1\">e1</div><span id=\"empty\"></span>",
+"id": "p318"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form list",
+"e2": "region",
+"e3": "form listitem",
+"e4": "form button"
+},
+"roles": {
+"e1": "list",
+"e2": "listitem",
+"e3": "generic",
+"e4": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"region\" id=\"e2\">e2</li></ul><button role=\"form list\" id=\"e1\" aria-labeledby=\"missing\">e1</button><div role=\"form listitem\" id=\"e3\">e3</div><span id=\"lbl\">label</span><span id=\"empty\"></span><div role=\"form button\" id=\"e4\" aria-details=\"lbl\">e4</div>",
+"id": "p319"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "navigation region",
+"e2": "form foo",
+"e3": "form navigation",
+"e4": "region region group"
+},
+"roles": {
+"e1": "navigation",
+"e2": "generic",
+"e3": "form",
+"e4": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form foo\" id=\"e2\">e2</div><span id=\"empty\"></span><div role=\"form navigation\" id=\"e3\" aria-label=\"&#12288;\" aria-label=\"&#28;\">e3</div><div role=\"region region group\" id=\"e4\" aria-label=\"n\">e4</div><div role=\"navigation region\" id=\"e1\">e1</div><span id=\"lbl\">label</span>",
+"id": "p320"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form presentation",
+"e2": "form foo"
+},
+"roles": {
+"e1": "none",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span role=\"form foo\" id=\"e2\" aria-roledescription=\"\">e2</span><div role=\"form presentation\" id=\"e1\" alt=\"a\">e1</div><span id=\"empty\"></span><span id=\"lbl\">label</span>",
+"id": "p321"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form presentation",
+"e2": "form none",
+"e3": "form button"
+},
+"roles": {
+"e1": "none",
+"e2": "form",
+"e3": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<label for=\"e3\">L</label><span role=\"form button\" id=\"e3\">e3</span><span role=\"form presentation\" id=\"e1\" aria-labeledby=\"missing\" aria-label=\"&#13;\">e1</span><span id=\"lbl\">label</span><ul><li role=\"form none\" id=\"e2\" aria-label=\"&#12288;\">e2</li></ul><span id=\"empty\"></span>",
+"id": "p322"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region",
+"e2": "region foo"
+},
+"roles": {
+"e1": "region",
+"e2": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<label for=\"e1\">L</label><button role=\"region\" id=\"e1\" aria-labeledby=\"missing lbl\">e1</button><span id=\"lbl\">label</span><div role=\"region foo\" id=\"e2\" aria-label=\"&#12;\">e2</div><span id=\"empty\"></span>",
+"id": "p323"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form",
+"e2": "region img",
+"e3": "form foo"
+},
+"roles": {
+"e1": "generic",
+"e2": "image",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><span id=\"empty\"></span><label for=\"e2\">L</label><button role=\"region img\" id=\"e2\" aria-details=\"lbl\">e2</button><div role=\"form\" id=\"e1\" aria-description=\"d\">e1</div><div role=\"form foo\" id=\"e3\" title>e3</div>",
+"id": "p324"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region group",
+"e2": "region form img",
+"e3": "form region list"
+},
+"roles": {
+"e1": "region",
+"e2": "image",
+"e3": "list",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<button role=\"region form img\" id=\"e2\" aria-label=\"\t\">e2</button><label for=\"e1\">L</label><a href=\"#\" role=\"region group\" id=\"e1\" aria-labeledby=\"empty\">e1</a><span id=\"empty\"></span><span id=\"lbl\">label</span><div role=\"form region list\" id=\"e3\" aria-labeledby=\"\" aria-labeledby=\"e3\">e3</div>",
+"id": "p325"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "img region",
+"e2": "form foo"
+},
+"roles": {
+"e1": "image",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<ul><li role=\"img region\" id=\"e1\" aria-label=\"&#173;\">e1</li></ul><ul><li role=\"form foo\" id=\"e2\" aria-labelledby=\"e2\">e2</li></ul><span id=\"empty\"></span><span id=\"lbl\">label</span>",
+"id": "p326"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region button",
+"e2": "region list",
+"e3": "form foo"
+},
+"roles": {
+"e1": "region",
+"e2": "list",
+"e3": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region button\" id=\"e1\" aria-labeledby=\"missing lbl\">e1</div><ul><li role=\"region list\" id=\"e2\">e2</li></ul><span id=\"lbl\">label</span><div role=\"form foo\" id=\"e3\" aria-label=\"&#8195;\" aria-labeledby=\"empty\">e3</div><span id=\"empty\"></span>",
+"id": "p327"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form navigation",
+"e2": "form group"
+},
+"roles": {
+"e1": "navigation",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"form navigation\" id=\"e1\" aria-labelledby=\" \">e1</div><span id=\"empty\"></span><span id=\"lbl\">label</span><span role=\"form group\" id=\"e2\" aria-labelledby=\"lbl\">e2</span>",
+"id": "p328"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region img",
+"e2": "region"
+},
+"roles": {
+"e1": "image",
+"e2": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<a href=\"#\" role=\"region img\" id=\"e1\" aria-labeledby=\"missing\" aria-labelledby=\"\">e1</a><span id=\"empty\"></span><span role=\"region\" id=\"e2\">e2</span><span id=\"lbl\">label</span>",
+"id": "p329"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region listitem",
+"e2": "form form group",
+"e3": "region form none"
+},
+"roles": {
+"e1": "generic",
+"e2": "group",
+"e3": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region listitem\" id=\"e1\">e1</div><span id=\"lbl\">label</span><label for=\"e3\">L</label><button role=\"region form none\" id=\"e3\" aria-labelledby=\"empty\">e3</button><div role=\"form form group\" id=\"e2\">e2</div><span id=\"empty\"></span>",
+"id": "p330"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"e4": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region listitem",
+"e2": "region",
+"e3": "form listitem",
+"e4": "region"
+},
+"roles": {
+"e1": "generic",
+"e2": "generic",
+"e3": "form",
+"e4": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><button role=\"region\" id=\"e4\" aria-describedby=\"lbl\">e4</button><ul><li role=\"form listitem\" id=\"e3\" aria-labeledby=\"missing lbl\" aria-details=\"lbl\">e3</li></ul><div role=\"region listitem\" id=\"e1\" aria-describedby=\"lbl\">e1</div><span id=\"empty\"></span><div role=\"region\" id=\"e2\">e2</div>",
+"id": "p331"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region",
+"e2": "form"
+},
+"roles": {
+"e1": "link",
+"e2": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<button role=\"form\" id=\"e2\" aria-label=\"&#10;\">e2</button><a href=\"#\" role=\"region\" id=\"e1\" aria-labelledby=\"missing\">e1</a><span id=\"lbl\">label</span><span id=\"empty\"></span>",
+"id": "p332"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region form listitem",
+"e2": "form navigation"
+},
+"roles": {
+"e1": "generic",
+"e2": "form",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region form listitem\" id=\"e1\">e1</div><span role=\"form navigation\" id=\"e2\" aria-label=\"&#31;\">e2</span><span id=\"lbl\">label</span><span id=\"empty\"></span>",
+"id": "p333"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region listitem",
+"e2": "form"
+},
+"roles": {
+"e1": "region",
+"e2": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<label for=\"e1\">L</label><a href=\"#\" role=\"region listitem\" id=\"e1\" title=\"t\">e1</a><span id=\"lbl\">label</span><span id=\"empty\"></span><button role=\"form\" id=\"e2\" aria-details=\"lbl\">e2</button>",
+"id": "p334"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region listitem",
+"e2": "foo region"
+},
+"roles": {
+"e1": "listitem",
+"e2": "generic",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span id=\"lbl\">label</span><label for=\"e1\">L</label><ul><li role=\"region listitem\" id=\"e1\" aria-labelledby=\"LBL\">e1</li></ul><label for=\"e2\">L</label><div role=\"foo region\" id=\"e2\">e2</div>",
+"id": "p335"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region foo",
+"e2": "region",
+"e3": "region navigation"
+},
+"roles": {
+"e1": "region",
+"e2": "link",
+"e3": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><span id=\"lbl\">label</span><a href=\"#\" role=\"region\" id=\"e2\">e2</a><label for=\"e3\">L</label><div role=\"region navigation\" id=\"e3\">e3</div><div role=\"region foo\" id=\"e1\" alt=\"a\" aria-label=\"&#8203;\">e1</div>",
+"id": "p336"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"e3": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "form none",
+"e2": "form navigation",
+"e3": "region button"
+},
+"roles": {
+"e1": "form",
+"e2": "form",
+"e3": "button",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<div role=\"region button\" id=\"e3\">e3</div><span id=\"empty\"></span><span id=\"lbl\">label</span><ul><li role=\"form navigation\" id=\"e2\" title=\"t\">e2</li></ul><div role=\"form none\" id=\"e1\" title>e1</div>",
+"id": "p337"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region none",
+"e2": "region group"
+},
+"roles": {
+"e1": "region",
+"e2": "region",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"empty\"></span><a href=\"#\" role=\"region none\" id=\"e1\" aria-labeledby=\"lbl\">e1</a><div role=\"region group\" id=\"e2\" aria-labelledby=\"lbl\" aria-label=\"&#31;\">e2</div><span id=\"lbl\">label</span>",
+"id": "p338"
+},
+{
+"chromium": {
+"parents": {
+"e1": null,
+"e2": null,
+"empty": null,
+"lbl": null
+},
+"role_attrs": {
+"e1": "region presentation",
+"e2": "form navigation"
+},
+"roles": {
+"e1": "none",
+"e2": "navigation",
+"empty": "generic",
+"lbl": "generic"
+}
+},
+"html": "<span id=\"lbl\">label</span><ul><li role=\"form navigation\" id=\"e2\" aria-label=\"&#12;\">e2</li></ul><div role=\"region presentation\" id=\"e1\" aria-labelledby=\"\">e1</div><span id=\"empty\"></span>",
+"id": "p339"
+}
+],
+"chromium": "159.0.8154.112",
+"generated": 300,
+"generator": "tests/make_region_names_chromium.py",
+"hand": 40,
+"seed": 20261229
+}

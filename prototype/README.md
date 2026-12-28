@@ -1193,6 +1193,87 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### What names a region or form, and what undoes `role="none"`, read the way Chromium reads it (0.5.309, `aria-v11`)
+
+Tested in software, and every element's role checked against Chromium's own accessibility
+tree; no screen reader. A limit 0.5.308 wrote down ("whether Chromium counts a name from the
+element's own text or a `<label>` for the `region`/`form` rule wasn't recorded"). Read from
+Chromium's source first (`ax_object.cc`: `DetermineAriaRole`, `IsNameFromAuthorAttribute`,
+`IsNameFromAriaAttribute`, `HasAriaLabelledbyElements`, `DoesUndoRolePresentation`), then
+recorded in Chromium 159:
+
+- Chromium keeps `region` or `form` when the page wrote a name for the element itself: an
+  `aria-label` holding anything but ASCII whitespace (space, tab, line feed, vertical tab, form
+  feed, carriage return; a no-break space or an em space **is** a name), a `title` attribute at
+  all (**even `title=""`**), an `aria-labelledby` **or the misspelled `aria-labeledby`** naming
+  at least one id on the page (even an empty element, or itself). It also keeps them with no
+  name at all when the element has an **`aria-roledescription`** attribute (even empty). A
+  `<label for>`, the element's own text, `aria-describedby`, `aria-description` and
+  `aria-details` don't count, as 0.5.308 assumed.
+- `role="none"`/`"presentation"` gives way to the tag's own role for focus or Chromium's own
+  list of global attributes. That list leaves out eight that axe-core counts as global
+  (`aria-hidden`, `aria-disabled`, `aria-invalid`, `aria-haspopup`, `aria-errormessage`,
+  `aria-dropeffect`, `aria-grabbed`, `aria-actions`) and holds `aria-labeledby`.
+- And Chromium reads `aria-labeledby` as a name everywhere (a button with
+  `aria-labeledby="lbl"` is named "Label text" in its tree), so "screen readers ignore it" was
+  the wrong consequence for Chrome users.
+
+On 0.5.308 (the real checker, small pages): `role="region list"` with `title=""` holding a list
+item said "Chromium reads it as list" and then, about the item, that it has no list around it
+(the two messages contradicted each other); the same with `aria-label="&#160;"` on a form;
+`role="region tablist"` named by `aria-labeledby`, or kept by `aria-roledescription`, got a false
+"holds no tab, so a screen reader announces it empty" (Chromium reads a region). Read with
+0.5.308's rules, **254 of the 936** recorded elements with a role got another role than
+Chromium's: 69 named only by an `aria-label` made of characters Python's `strip()` removes and
+Chromium keeps (no-break space, em space, ideographic space, U+0085, U+001C to U+001F), 50 only
+by a blank or bare `title`, 47 only by `aria-labeledby`, 30 kept only by `aria-roledescription`,
+49 with a mix of attributes, and 9 of the 14 `role="none"` pages.
+
+Now `app/aria_check.py` (`aria-v11`):
+
+- `_chromium_named` follows Chromium's rule above, and `_keeps_unnamed` (an
+  `aria-roledescription` attribute) keeps a region or form with no name; `role_pick`,
+  `none_sticks` and every check that reads a role use them;
+- `_conflict` uses `_UNDOES_NONE`, Chromium's list, instead of axe-core's global attributes;
+- `aria-labeledby` still fails as a misspelling (it isn't in the ARIA standard), but the message
+  says Chromium reads it anyway and other browsers and checkers may not, instead of "screen
+  readers ignore it".
+
+The structure checks' other axe-core rules (which children count, `<section>` and `<form>`
+tags' own roles) are unchanged. The real site has no element where the old and new rules differ
+(the home page's carousel has `aria-roledescription` and an `aria-label`, but no region or form
+role to keep), so `a11y_check` gives the same answer as before (12 pass, 17 notes).
+
+**Checked against Chromium:** `tests/region_names_chromium.json` records, for 340 small pages
+(40 by hand, 300 from a fixed seed: two to four elements whose role lists `region` or `form`
+before or after another word, on `<div>`, `<span>`, `<button>`, a link or an `<li>`, each with
+zero to two naming attributes drawn from values on both sides of the rule, sometimes with a
+`<label for>`), Chromium 159's role for each of 1,542 elements, each element's parent and its
+role text as Chromium's DOM holds it. `tests/make_region_names_chromium.py` rebuilds it in about
+3 seconds (twice gave the same file byte for byte); the tests only read it. The checker now
+gives **all 936** elements with a role the role Chromium gives them.
+
+**Proof:** `tests/test_aria_region_names.py`, 78 tests: the record matching the generator; the
+parser agreeing with Chromium's DOM; every element's role; the 0.5.308 rules, kept in the test,
+getting 254 wrong (so the record can tell them apart); the record holding more than 20 of each
+case (blank `title`, `aria-labeledby`, non-ASCII spaces, ASCII spaces, `aria-roledescription`,
+missing ids); 28 name cases; 11 picks; `aria-roledescription` keeping `form` over `none`;
+Chromium's list against axe-core's (each of the eight left out, each of the 18 kept); focus; the
+messages; `--help`; the real site reading the same under both rules. Deliberate breaks of the
+fix: **12 of 12 caught** (Python's `strip()` for ASCII spaces, a blank title not counting,
+`aria-labeledby` dropped from either list, `aria-roledescription` ignored, axe-core's list back,
+the vertical tab dropped from the whitespace, the old message, `or` for `and`, every id required,
+an extra or a missing attribute in Chromium's list).
+
+**Limits:** what a screen reader actually says wasn't observed; Firefox and Safari weren't
+asked (whether they read `aria-labeledby` wasn't checked), and only Chromium 159 was recorded.
+Chromium reads an element's own `ElementInternals` ARIA (custom elements from script); a static
+checker can't see that. `<section>` and `<form>` tags still take axe-core's rule for their own
+role (a name from `aria-label`, `aria-labelledby` or a non-blank `title`); Chromium reports a
+`<section>` without a role differently, and that wasn't recorded here. The required-children
+walk still counts an element with one of axe-core's global attributes as a child (axe-core's
+rule). Shadow DOM isn't modelled.
+
 ### A role with several words, read the way Chromium reads it (0.5.308, `aria-v10`, `charref-v1`)
 
 Tested in software, and every element's role checked against Chromium's own accessibility

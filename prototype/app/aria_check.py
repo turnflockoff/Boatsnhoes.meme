@@ -151,6 +151,17 @@ stays a button). This is stricter than axe-core, which looks through those tags.
 empty only by such items isn't told it's empty too (the item's message says why). Tabs and menu
 items aren't affected (Chromium keeps them).
 
+`aria-v11` reads two more of Chromium's role rules its own way (`ax_object.cc`; recorded in
+`tests/region_names_chromium.json`). A `region` or `form` keeps its role when the page wrote a
+name for the element itself: an `aria-label` holding anything but ASCII whitespace (a no-break
+space is a name to Chromium), a `title` attribute at all (even `title=""`), an
+`aria-labelledby` or the misspelled `aria-labeledby` naming an id on the page; or when it has
+an `aria-roledescription` attribute at all. And `role="none"`/`"presentation"` gives way to the
+element's own role only for focus or Chromium's list of global attributes, which leaves out
+aria-hidden, aria-disabled, aria-invalid, aria-haspopup, aria-errormessage, aria-dropeffect,
+aria-grabbed and aria-actions (axe-core counts them) and holds aria-labeledby. `aria-labeledby`
+still fails as a misspelling, but the message no longer says screen readers ignore it.
+
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
 from __future__ import annotations
@@ -362,6 +373,11 @@ def check_element(n, ids: dict | None = None) -> list[str]:
     aria = [a for a in n.attrs if a.startswith("aria-")]
     known = []
     for a in aria:
+        if a == "aria-labeledby":   # aria-v11: Chromium reads it as a name, so it isn't ignored there
+            out.append(f"{where}: 'aria-labeledby' isn't an ARIA attribute (did you mean 'aria-labelledby'?); "
+                       "Chromium reads it as aria-labelledby anyway, but it isn't in the ARIA standard, so "
+                       "other browsers and checkers may not")
+            continue
         if a not in T.ATTRS:
             out.append(f"{where}: '{a}' isn't an ARIA attribute{_near(a, T.ATTRS)}; screen readers ignore it")
             continue
@@ -512,16 +528,34 @@ def _page_ids(n) -> dict | None:
     return got
 
 
+# `aria-v11`: what Chromium counts as a name when it decides whether to keep `region` or `form`
+# (`ax_object.cc`: `DetermineAriaRole`, `IsNameFromAuthorAttribute`, `IsNameFromAriaAttribute`,
+# `HasAriaLabelledbyElements`, `StringImpl::ContainsOnlyWhitespaceOrEmpty`). Recorded in
+# `tests/region_names_chromium.json`.
+_ASCII_WS = " \t\n\v\f\r"
+_LABELLEDBY = ("aria-labelledby", "aria-labeledby")
+
+
 def _chromium_named(n) -> bool:
-    """Whether Chromium finds a name the page wrote for `n`: aria-label or title with something
-    other than spaces in it, or an aria-labelledby with at least one id that is on the page."""
-    if (_attr(n, "aria-label") or "").strip() or (_attr(n, "title") or "").strip():
+    """`aria-v11`: whether Chromium finds a name the page wrote for `n` itself: an `aria-label`
+    holding anything but ASCII whitespace (a no-break space or an em space is a name to Chromium,
+    though Python's `str.strip` removes it), a `title` attribute at all (even `title=""`), or an
+    `aria-labelledby` (or the misspelled `aria-labeledby`, which Chromium also reads) with at
+    least one id that is on the page. Until 0.5.309 a blank `title`, `aria-labeledby` and a label
+    of Unicode spaces didn't count here."""
+    if (_attr(n, "aria-label") or "").strip(_ASCII_WS) or _has(n, "title"):
         return True
-    refs = _tokens(_attr(n, "aria-labelledby"))
+    refs = [r for a in _LABELLEDBY for r in _tokens(_attr(n, a))]
     if not refs:
         return False
     ids = _page_ids(n)
     return ids is None or any(r in ids for r in refs)
+
+
+def _keeps_unnamed(n) -> bool:
+    """`aria-v11`: Chromium keeps `region` or `form` with no name when the element has an
+    `aria-roledescription` attribute at all (even an empty one), so the description is spoken."""
+    return _has(n, "aria-roledescription")
 
 
 def _skip_why(n, w: str) -> str | None:
@@ -530,7 +564,7 @@ def _skip_why(n, w: str) -> str | None:
         return "is abstract"
     if not known_word(w):
         return f"isn't a role it knows{_near(w, T.ROLES)}"
-    if w in _NEEDS_NAME and not _chromium_named(n):
+    if w in _NEEDS_NAME and not _chromium_named(n) and not _keeps_unnamed(n):
         return "needs a name first"
     return None
 
@@ -576,9 +610,23 @@ def explicit_role(n, dpub: bool = False) -> str | None:
     return r
 
 
+# `aria-v11`: the attributes that bring an element's own role back over `role="none"` or
+# `"presentation"` in Chromium (`ax_object.cc`: `DoesUndoRolePresentation`). axe-core's list of
+# global attributes (`_GLOBAL`) also holds aria-disabled, aria-errormessage, aria-haspopup,
+# aria-hidden, aria-invalid, aria-dropeffect, aria-grabbed and aria-actions, which Chromium
+# doesn't count here, and lacks the misspelled aria-labeledby, which it does. Recorded in
+# `tests/region_names_chromium.json`.
+_UNDOES_NONE = frozenset({
+    "aria-atomic", "aria-braillelabel", "aria-brailleroledescription", "aria-busy", "aria-controls",
+    "aria-current", "aria-describedby", "aria-description", "aria-details", "aria-flowto",
+    "aria-keyshortcuts", "aria-label", "aria-labeledby", "aria-labelledby", "aria-live", "aria-owns",
+    "aria-relevant", "aria-roledescription"})
+
+
 def _conflict(n) -> bool:
-    """A global ARIA attribute or focus overrides `role="none"`/`"presentation"`."""
-    return any(a in _GLOBAL for a in n.attrs) or _focusable(n)
+    """Focus or one of Chromium's global attributes (`_UNDOES_NONE`, `aria-v11`; until 0.5.309
+    axe-core's list) overrides `role="none"`/`"presentation"`: the element keeps its own role."""
+    return any(a in _UNDOES_NONE for a in n.attrs) or _focusable(n)
 
 
 def _inherited(n) -> str | None:
@@ -1481,7 +1529,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html
