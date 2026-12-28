@@ -1193,6 +1193,60 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### An `<img alt="">` is kept an image where Chromium keeps it (0.5.320, `aria-v19`)
+
+Tested in software, and every answer checked against Chromium's own accessibility tree; no screen
+reader. Closes the note 0.5.317 wrote down as found, not fixed: "Chromium reads `<img alt=""
+title="t">` as an image; the checker (axe-core's rule) calls it decoration."
+
+- **Asked the real thing first.** Two small probes in Chromium 159 (about 45 pages) pinned the
+  rule before any code changed. An `<img alt="">` stays an image when its `title` has anything in
+  it (one space, a tab or a newline is enough; `title=""` isn't), or when it has an `onclick`,
+  `onmousedown` or `onmouseup` attribute, even an empty one (`ondblclick`, `onkeydown`,
+  `onmouseover` and `onpointerdown` don't count). Neither undoes an explicit
+  `role="none"`/`"presentation"`. An `alt` of spaces only is already a name, so that one was right.
+- **Found (0.5.319)**, with the real checker against the new record: the role of **124 of 621**
+  recorded images was wrong (every one an image taken to be decoration), and the checker's
+  messages were wrong on **33 of 320** pages. `<div role="list"><img alt="" title="Logo"></div>`
+  got "holds no "listitem", so a screen reader announces it empty", though a screen reader finds an
+  image there; a menu holding `<img alt="" onclick="go()">` next to its items got no message at
+  all.
+- **Fixed** (`app/aria_check.py`, `aria-v19`, standard library only): new `_img_kept` (a non-empty
+  `title`, or one of `_CLICK_ATTRS`), which `implicit_role` now asks alongside ARIA, focus and the
+  image's own `contenteditable`. Everything that reads an element's role follows (the
+  required-children and attribute checks, `chromium_role`).
+
+**Checked against Chromium:** new `tests/make_img_roles_chromium.py` writes 320 pages (20 by hand,
+300 from a fixed seed): no wrapper or one (`<div>`, `<div role="list">`, `<div role="menu">`, `<a
+href>`, `<div contenteditable>`, `<ul>`) around one to three images, each with an `alt` (none,
+empty, a space, a word), a `title` (8 shapes), an event attribute (14 shapes) and sometimes an ARIA
+attribute, a `tabindex` or a `role`. It records Chromium's role and the parent for 1,153 elements
+in about 3 seconds; twice gave the same file byte for byte (`tests/img_roles_chromium.json`). The
+checker now matches Chromium's role on **all 621** images. A second run of 600 new pages (another
+seed, not kept, so the fix wasn't only tuned to the kept file) matched on **all 1,193** images.
+
+**Proof:** `tests/test_aria_img_roles.py`, 44 tests: the record is whole, from Chromium 159, and
+its pages are the generator's pages; the parser builds Chromium's page; Chromium's own answers on
+the hand pages show the rule; the role matches on every recorded image; 0.5.319's reading got 124
+wrong and changed the messages on 33 pages; six titles keep the image and three don't; six click
+handlers keep it and five other handlers don't; `role="none"`/`"presentation"` still wins over a
+title and a click handler; ARIA, focus and `contenteditable` still keep it; a plain `alt=""` is
+still decoration; a titled image inside an editable parent stays an image; a list or menu holding
+such an image is told so (0.5.319 called the list empty and said nothing about the menu); the
+attribute check reads a titled image as an image; `--help` names `aria-v19`. Deliberate breaks of
+the fix: **10 of 10 caught** (title trimmed, `title=""` counted, title ignored, `onmouseup`
+dropped, `onpointerdown` counted, `onclick` dropped, an empty `onclick` ignored, the rule off, a
+title undoing `role="none"`, `--help` without `aria-v19`).
+
+**The real site** gives the same answer: 12 pass, 17 notes (no image there has a `title` or a
+click handler).
+
+**Not checked (honest limits):** no screen reader was run; Firefox and Safari weren't asked. A
+click handler added from a script (`addEventListener("click", ...)`) keeps the image in Chromium
+too, but can't be seen in the HTML, so the checker doesn't know about it. `<img usemap>` and
+`<img ismap>` weren't modelled (both stayed out of Chromium's tree with `alt=""` in the probe, as
+the checker already reads them).
+
 ### A group of radio buttons is one Tab stop, as in Chromium (0.5.319, `radio-groups-v1`)
 
 Tested in software, and every answer checked against what Tab, Shift+Tab and the arrow keys really

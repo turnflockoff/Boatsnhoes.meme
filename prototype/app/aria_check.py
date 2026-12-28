@@ -1,4 +1,4 @@
-"""`aria-v1` to `aria-v18`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
+"""`aria-v1` to `aria-v19`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
 
     python -m app.aria_check page.html [more.html ...]
 
@@ -242,6 +242,15 @@ Since `tab-stops-v1` (0.5.318) `tabindex` is read with HTML's rules for integers
 `"0abc"`, `"+0"` and `"1.5"` make an element focusable, as they do in Chromium 159 (recorded in
 `tests/tab_stops_chromium.json`), and `"\u00a00"` doesn't.
 
+`aria-v19` keeps an `<img alt="">` an image where Chromium 159 does (recorded in
+`tests/img_roles_chromium.json`): a `title` with anything in it (one space, a tab or a newline is
+enough; `title=""` isn't), or an `onclick`, `onmousedown` or `onmouseup` attribute (even empty;
+`ondblclick`, `onkeydown`, `onmouseover` and `onpointerdown` don't count). Neither undoes an
+explicit `role="none"`/`"presentation"`. Until 0.5.319 only a global ARIA attribute, focus or
+its own `contenteditable` kept it (axe-core's rule), so `<div role="list"><img alt=""
+title="Logo"></div>` was taken to hold nothing, though a screen reader finds an image there.
+A click handler added from a script (`addEventListener`) can't be seen in the HTML, so it isn't.
+
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
 from __future__ import annotations
@@ -357,6 +366,19 @@ def _editing_host(n) -> bool:
     return _editable_own(n) is True and (n.parent is None or not _editable(n.parent))
 
 
+# `aria-v19`: the event attributes that keep an `<img alt="">` an image in Chromium 159 (it reads
+# a mouse click handler as a sign the image does something), recorded in
+# `tests/img_roles_chromium.json`
+_CLICK_ATTRS = ("onclick", "onmousedown", "onmouseup")
+
+
+def _img_kept(n) -> bool:
+    """`aria-v19`: True when Chromium keeps an `<img alt="">` an image for a reason other than
+    ARIA, focus or `contenteditable`: a non-empty `title` (whitespace counts) or a click handler
+    attribute."""
+    return bool(_attr(n, "title")) or any(_has(n, a) for a in _CLICK_ATTRS)
+
+
 def _named(n) -> bool:
     return bool((_attr(n, "aria-label") or "").strip() or (_attr(n, "aria-labelledby") or "").strip()
                 or (_attr(n, "title") or "").strip())
@@ -394,6 +416,8 @@ def implicit_role(n, ids: dict | None = None) -> str | None:
         # aria-v18: its own contenteditable turning editing on keeps it an image even where it
         # isn't focusable (inside an editable parent), as Chromium 159 does
         kept = _focusable(n) or _editable_own(n) is True
+        # aria-v19: so does a title with anything in it, or a click handler attribute
+        kept = kept or _img_kept(n)
         return "presentation" if empty_alt and not global_aria and not kept else "img"
     if t == "select":
         size = (_attr(n, "size") or "").strip()
@@ -1793,7 +1817,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17, aria-v18).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17, aria-v18, aria-v19).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html
