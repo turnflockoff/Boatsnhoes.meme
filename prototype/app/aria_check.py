@@ -1,4 +1,4 @@
-"""`aria-v1` to `aria-v17`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
+"""`aria-v1` to `aria-v18`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
 
     python -m app.aria_check page.html [more.html ...]
 
@@ -228,6 +228,16 @@ but still drops its `<li>` (recorded in `tests/list_item_roles_chromium.json` an
 screen reader announces a list with nothing in it. Until 0.5.315 nothing said so: the list was
 taken to be hidden, as its author meant. The message names what undoes the role.
 
+`aria-v18` reads `contenteditable` the way Chromium 159 does (recorded in
+`tests/contenteditable_chromium.json`). An element is focusable through it only when it is an
+editing host: its own attribute is bare, empty, `true` or `plaintext-only` (any letter case;
+`" true"`, `"yes"`, `"inherit"` and `"false"` aren't) and its parent isn't editable. Such a host
+undoes `role="none"`/`"presentation"` like `tabindex`, and a `role="separator"` that is one is
+focusable (so it needs its value attributes). An `<img alt="">` whose own attribute turns editing
+on stays an image even inside an editable parent. Until 0.5.317 a bare or empty
+`contenteditable` counted as off (`<nav role="none" contenteditable>` was taken to be hidden,
+though Chromium reads it as `navigation`) and one inside an editable parent as on.
+
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
 from __future__ import annotations
@@ -291,7 +301,41 @@ def _focusable(n) -> bool:
         return True
     if n.tag == "input" and (_attr(n, "type") or "").lower() != "hidden":
         return True
-    return (_attr(n, "contenteditable") or "x").lower() in ("", "true", "plaintext-only")
+    return _editing_host(n)
+
+
+# `aria-v18`: the `contenteditable` values HTML reads as "editable" (any letter case, no spaces
+# trimmed; bare or empty is "true"), recorded in `tests/contenteditable_chromium.json`
+_EDITABLE_ON = ("", "true", "plaintext-only")
+
+
+def _editable_own(n) -> bool | None:
+    """`aria-v18`: what `n`'s own `contenteditable` says: True (bare, empty, `true` or
+    `plaintext-only`, any letter case), False (`false`), or None (no attribute, or a value HTML
+    doesn't know, such as `inherit`, `yes` or `" true"`: the parent decides)."""
+    v = _attr(n, "contenteditable")
+    if v is None:
+        return None
+    v = v.lower()
+    return True if v in _EDITABLE_ON else False if v == "false" else None
+
+
+def _editable(n) -> bool:
+    """`aria-v18`: True when `n` is editable: the nearest `contenteditable` that says yes or no,
+    on `n` or above it, says yes."""
+    for v in (n, *_ancestors(n)):
+        own = _editable_own(v)
+        if own is not None:
+            return own
+    return False
+
+
+def _editing_host(n) -> bool:
+    """`aria-v18`: True when `contenteditable` makes `n` focusable in Chromium: its own attribute
+    turns editing on and its parent isn't editable. Until 0.5.317 a bare or empty attribute was
+    read as off (`<nav role="none" contenteditable>` kept `none`, though Chromium reads it as
+    `navigation`), and one inside an editable parent as on (Chromium leaves it unfocusable)."""
+    return _editable_own(n) is True and (n.parent is None or not _editable(n.parent))
 
 
 def _named(n) -> bool:
@@ -328,7 +372,10 @@ def implicit_role(n, ids: dict | None = None) -> str | None:
     if t == "img":
         empty_alt = _has(n, "alt") and not _attr(n, "alt")
         global_aria = any(a in _GLOBAL for a in n.attrs)
-        return "presentation" if empty_alt and not global_aria and not _focusable(n) else "img"
+        # aria-v18: its own contenteditable turning editing on keeps it an image even where it
+        # isn't focusable (inside an editable parent), as Chromium 159 does
+        kept = _focusable(n) or _editable_own(n) is True
+        return "presentation" if empty_alt and not global_aria and not kept else "img"
     if t == "select":
         size = (_attr(n, "size") or "").strip()
         return "listbox" if _has(n, "multiple") or (size.isdigit() and int(size) > 1) else "combobox"
@@ -1727,7 +1774,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17, aria-v18).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html

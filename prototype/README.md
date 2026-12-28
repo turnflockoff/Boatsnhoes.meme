@@ -1193,6 +1193,61 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### `contenteditable` is read the way Chromium reads it (0.5.317, `aria-v18`)
+
+Tested in software, and every finding checked against Chromium's own accessibility tree and
+focus; no screen reader. Closes the bug 0.5.316 wrote down as found, not fixed: "`_focusable`
+reads a bare or empty `contenteditable` (which HTML treats as "true") as not focusable".
+
+- **Found (0.5.316)**, with the real checker against a new Chromium 159 record: `_focusable` got
+  **203 of 1,269** recorded elements wrong and the role of **85 of 780** targets. Two causes. A
+  bare or empty `contenteditable` was read as off (`_attr(...) or "x"` turned `""` into `"x"`), so
+  `<nav role="none" contenteditable>` (Chromium: `navigation`), `<ul role="none" contenteditable>`
+  (a list with nothing in it, which `aria-v17` should report) and `<img alt="" contenteditable>`
+  (an image) were taken to be hidden, and `<div role="separator" contenteditable>` (focusable, so
+  it needs `aria-valuenow`) passed. And only the element's own attribute was read, so an element
+  inside an editable parent counted as focusable, which Chromium doesn't do.
+- **Fixed** (`app/aria_check.py`, `aria-v18`, standard library only): new `_editable_own`,
+  `_editable` and `_editing_host`. An element is focusable through `contenteditable` only when it
+  is an editing host: its own attribute is bare, empty, `true` or `plaintext-only` (any letter
+  case; `" true"`, `"yes"`, `"inherit"`, `"1"` and `"false"` aren't) and its parent isn't editable
+  (the nearest `contenteditable` that says yes or no, going up, says no). An `<img alt="">` whose
+  own attribute turns editing on stays an image even inside an editable parent, where it isn't
+  focusable (recorded). Everything that asks `_focusable` (the `role="none"` undo, `_undoers`,
+  the separator rule, the range check, the wrapper count) follows.
+
+**Checked against Chromium:** new `tests/make_contenteditable_chromium.py` writes 316 pages (16
+by hand, 300 from a fixed seed): zero to three `<div>`/`<span>` wrappers with a `contenteditable`
+value or none, around one to four targets (`<nav role="none">`, `<ul role="none">`, `<h2
+role="presentation">`, `<img alt="">`, `<div role="separator">`) with 18 different values and
+sometimes a `tabindex`. It records, for 1,269 elements, Chromium's role, whether `focus()` took
+and the parent, in about 5 seconds; twice gave the same file byte for byte
+(`tests/contenteditable_chromium.json`). The checker now matches Chromium's focus on **all 1,269**
+and its role on **all 780** targets; 0.5.316's reading (kept in the test) got 203 and 85 wrong.
+
+**Proof:** `tests/test_aria_contenteditable.py`, 45 tests: the record is whole, from Chromium 159,
+and its pages are the generator's pages; the parser builds Chromium's page; focus and role match
+on every recorded element; 0.5.316's reading got 203 and 85 wrong; seven values turn editing on
+and nine don't; an editable parent (seven shapes) takes focus away and four other parents don't;
+`tabindex` still counts inside an editable parent; `<body contenteditable>` counts as a parent;
+`role="none"` undone by a bare attribute and kept inside an editable parent; `_undoers` names it;
+`aria-v17`'s empty-list message now reaches `<ul role="none" contenteditable>` (0.5.316 said
+nothing); a focusable separator needs its value; the image rule; `--help` names `aria-v18`.
+Deliberate breaks of the fix: **10 of 10 caught** (bare read as off, the parent ignored, spaces
+trimmed, letter case kept, `false` read as "ask the parent", only the parent looked at, the image
+rule dropped, `plaintext-only` dropped, an unknown value read as off, `--help` without
+`aria-v18`).
+
+**The real site** gives the same answer: 12 pass, 17 notes (no page uses `contenteditable`).
+
+**Not checked (honest limits):** no screen reader was run; Firefox and Safari weren't asked.
+`designMode`, CSS `-webkit-user-modify`, `inert`, hidden and disabled elements weren't probed.
+`a11y_check`'s own `_focusable` (focus inside `aria-hidden`, the skip-link and scroll-box rules)
+still doesn't know `contenteditable` at all; left for its own pass. Found, not fixed: Chromium
+reads `<img alt="" title="t">` as an image, while the checker (axe-core's rule) calls it
+presentation; recorded in the probe, not yet in a file. The prohibited-attribute message on a
+name that undoes `role="none"` (0.5.316's limit) is unchanged.
+
 ### A `role="none"` list that focus or a name undoes is reported empty (0.5.316, `aria-v17`)
 
 Tested in software, and every finding checked against Chromium's own accessibility tree (the
