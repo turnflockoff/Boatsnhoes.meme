@@ -215,12 +215,24 @@ def _chromium_differs(html: str, eid: str) -> bool:
     return any("role" in m.attrs and ar.role_pick(m) != _axe_reads(m) for m in near)
 
 
+def _li_dropped_near(html: str, eid: str) -> bool:
+    """`aria-v16`: the element, something around it or something inside it is an `<li>` with no
+    role attribute that Chromium drops because its list's role isn't written `list`
+    (`tests/test_aria_list_item_roles.py`); axe-core keeps it a list item."""
+    n = next(x for x in _nodes(html) if x.get("id") == eid)
+    near = [n, *n.ancestors(), *list(n.walk())[1:]]
+    return any(m.tag == "li" and "role" not in m.attrs and ar.li_dropped(m) for m in near)
+
+
 def test_nothing_passed_that_axe_core_refuses():
     looser, _ = _compare()
     differs = [x for x in looser if _chromium_differs(x[0], x[1])]
-    assert [x for x in looser if x not in differs] == []
+    dropped = [x for x in looser if x not in differs and _li_dropped_near(x[0], x[1])]
+    assert [x for x in looser if x not in differs and x not in dropped] == []
     # aria-v10: two lists written as role="region" with no name, which Chromium reads as lists
     assert sorted(e for _h, e, _r in differs) == ["t1202-7", "t2391-3"]
+    # aria-v16: a <ul role="menu"> whose <li> Chromium drops, so the menu item in it counts
+    assert sorted((e, r) for _h, e, r in dropped) == [("t2038-1", CHILDREN), ("t2038-4", PARENT)]
 
 
 def test_stricter_than_axe_core_only_on_empty_containers_and_hidden_elements():
@@ -263,7 +275,9 @@ def test_every_empty_container_axe_core_asks_about_is_failed():
     ('<div id="x" role="widget tab">a</div>', "tab"), ('<div id="x" role="widget">a</div>', None),
     ('<div id="x" role="region">a</div>', None), ('<div id="x" role="region" title="r">a</div>', "region"),
     ('<ul role="none"><li id="x">a</li></ul>', None),  # an <li> in a "none" list is no item
-    ('<ul role="none" aria-label="a"><li id="x">a</li></ul>', "listitem"),
+    # aria-v16: the list is back, but Chromium still drops its <li> (until 0.5.313 "listitem",
+    # axe-core's answer; recorded in tests/list_item_roles_chromium.json)
+    ('<ul role="none" aria-label="a"><li id="x">a</li></ul>', None),
     ('<table role="none"><tbody><tr id="x"><td>a</td></tr></tbody></table>', None),
     ('<table role="grid"><tbody><tr><td id="x">a</td></tr></tbody></table>', "gridcell"),
     ('<dl role="none"><div><dt id="x">a</dt></div></dl>', None),

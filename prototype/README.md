@@ -1193,6 +1193,74 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### An `<li>` is read the way Chromium reads it (0.5.314, `aria-v16`)
+
+Tested in software, and every element checked against Chromium's own accessibility tree; no
+screen reader. A code audit pass on a very common pattern: a menu, menu bar or tab list built
+from a list (`<ul role="menu"><li><a role="menuitem">`). axe-core gives every `<li>` the role
+`listitem` unless its list is `role="none"`/`"presentation"`, so it fails that pattern, and so
+did this checker. Chromium 159's tree doesn't.
+
+- **What Chromium does** (probed, then recorded): it keeps an `<li>` a list item only when its
+  parent `<ul>`, `<ol>` or `<menu>` has **no role attribute, an empty one, or one written exactly
+  `list` or `directory`**. Any other role attribute (`menu`, `tablist`, `tree`, `none` even when
+  focus or a name undoes it, and also `LIST`, `List`, `" list"`, `"list "`, `"list foo"`, `" "`
+  or `"foo"`, which Chromium still reads as a list) makes Chromium mark the `<li>` ignored. The
+  `<li>`'s own `tabindex`, `aria-label`, `title` or other global attributes don't bring it back;
+  a role word of its own Chromium takes (`listitem`, `tab`, `group`, `generic`, ...) does. Only
+  an `<li>` right inside the list is affected (not one inside a `<div>` in it, not one in a
+  `role="tablist"` `<div>`, not one taken in by `aria-owns`). Blink's source for this wasn't
+  read: the rule is what the recorded tree shows.
+- On 0.5.313 (the real checker, small pages) `<ul role="menu"><li><a role="menuitem">` and the
+  same for a tab list or menu bar got **two false messages**: "may only hold ... items, but holds
+  `<li>` (role "listitem"); screen readers lose count of the items" and "role="menuitem" must sit
+  inside "menu" ...".
+
+Now `app/aria_check.py` (`aria-v16`, standard library only): `li_dropped` says when Chromium drops
+an `<li>`, and the role an `<li>` inherits (`_inherited`) is `none` then, so the list's items are
+the menu items or tabs inside it. A tree item or option inside such an `<li>` still gets
+`aria-v9`'s "plain text" message (Chromium reads it as `generic`: its item check stops at the
+`<li>`). A new message, `dropped_items_problem`, names a `<ul>`, `<ol>` or `<menu>` that is still
+a list to Chromium but whose role isn't written exactly `list` (`role="LIST"`, `"list "`, ...): it
+says Chromium drops its `<li>` and a screen reader announces a list with nothing in it, and
+replaces the vaguer "announces it empty" there. The real site has no `<ul>`, `<ol>` or `<menu>`
+with a role, so `a11y_check` gives the same answer.
+
+**Checked against Chromium:** new `tests/make_list_item_roles_chromium.py` writes 325 pages (25
+by hand, 300 from a fixed seed: one to three lists of the three tags with one of 32 role
+attributes (or none) and sometimes focus or a name, each holding one to three `<li>` with zero or
+one of 7 attributes and sometimes one of 16 roles, holding text or an item of the list's kind) and
+records 2,658 elements in Chromium 159 in about 5 seconds; twice gave the same file byte for byte
+(`tests/list_item_roles_chromium.json`). The checker gives **every one of the 2,358 recorded
+elements (lists, list items, the items in them, one wrapper) Chromium's role**; 0.5.313's rule gets **553 of the 1,283 `<li>`**
+wrong.
+
+**Proof:** `tests/test_aria_list_item_roles.py`, 75 tests: the record is what the maker writes,
+answered in full, parsed the same; every recorded element's role is Chromium's, 0.5.313's rule
+(kept in the test) getting 553 wrong; every `<li>` with no role is ignored exactly when
+`li_dropped` says so (351) and a list item otherwise (88); focus or attributes on the `<li>`
+don't bring it back; 21 `li_dropped` cases; 10 cases of the `<li>`'s own role deciding first;
+menus, tab lists, menu bars and toolbars built from lists passing, and 0.5.313's two false
+messages for them; tree items and options there still plain text; `role="none"` on each `<li>`
+still passing; a menu of plain `<li>` still empty; the new message for 9 spellings, once, in
+place of "announces it empty"; 10 lists that get no such message; only the `<li>` that lose their
+role counted; `--help`. `tests/test_aria_tree.py` changed on purpose: `<ul role="none"
+aria-label="a"><li>` is no list item now (recorded), and the axe-core comparison names the one
+recorded menu (`t2038`) where axe-core's list item and Chromium differ. Deliberate breaks of the
+fix: **13 of 13 caught** (the rule off, any case, spaces trimmed, `directory` dropped, `<menu>`
+dropped, an empty role dropping items, any ancestor list, the message on `role="none"`, the empty
+message kept beside it, an `<li>` with its own role counted, a hidden `<li>` counted, the wrong
+inherited role, `--help` without `aria-v16`).
+
+**Not checked (honest limits):** Blink's source for the rule wasn't read (a fetch of Chromium's
+source needed an approval nobody was there to give, so the recorded tree stands in for it); no
+screen reader was run; Firefox and Safari weren't asked. `<dt>`/`<dd>` in a `<dl>` with a role
+weren't probed and keep axe-core's rule. An `<li>` Chromium keeps a list item inside a
+`role="tablist"` `<div>` still counts as a stray child of the tab list, though Chromium's count
+walks through `kListItem` (`ax_node.cc`, read in 0.5.312); not recorded with items inside.
+`IsEmbeddedGroup()` is still unread. `a11y_check`'s own list rule (which lowercases the role) is
+unchanged.
+
 ### A `<details>` is looked through when a list's items are counted (0.5.313, `aria-v15`)
 
 Tested in software, and every container checked against Chromium's own accessibility tree; no

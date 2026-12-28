@@ -1,4 +1,4 @@
-"""`aria-v1` to `aria-v15`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
+"""`aria-v1` to `aria-v16`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
 
     python -m app.aria_check page.html [more.html ...]
 
@@ -205,6 +205,20 @@ a list item, option or tree item there still gets `aria-v9`'s "plain text" messa
 item check stops at a `<details>`). A `<details role="group">` is `kGroup` and still counts as a
 child; its `<summary>` (`DisclosureTriangle`) does too. Recorded in
 `tests/wrapper_attrs_chromium.json`.
+
+`aria-v16` reads an `<li>` the way Chromium 159's tree does (recorded in
+`tests/list_item_roles_chromium.json`): it stays a list item only when its parent `<ul>`, `<ol>` or
+`<menu>` has no role attribute, an empty one, or one written exactly `list` or `directory`.
+Otherwise (`role="menu"`, `"tablist"`, `"tree"`, `"none"` even when focus undoes it, but also
+`"LIST"`, `" list"`, `"list foo"`, `" "` or `"foo"`, which Chromium still reads as a list) Chromium
+marks the `<li>` ignored, whatever focus or global attributes it has, unless a role word of its own
+takes over (`role="listitem"`, `"tab"`, `"generic"`, ...). axe-core keeps it a `listitem` unless
+the list is `role="none"`/`"presentation"`. So `<ul role="menu"><li><a role="menuitem">` and
+`<ul role="tablist"><li><button role="tab">` pass: until 0.5.313 each got two false messages
+("may only hold ... items, but holds <li> (role "listitem")" and "must sit inside"). A tree item
+or option in such an `<li>` still gets `aria-v9`'s "plain text" message (Chromium's item check
+stops at the `<li>`). A list that is still a list but whose role isn't written exactly `list`
+gets its own message (`dropped_items_problem`) in place of "announces it empty".
 
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
@@ -673,9 +687,57 @@ def _conflict(n) -> bool:
     return any(a in _UNDOES_NONE for a in n.attrs) or _focusable(n)
 
 
+# `aria-v16`: Chromium keeps an `<li>` a list item only when its parent `<ul>`, `<ol>` or `<menu>` has
+# no role attribute, an empty one, or one written exactly `list` or `directory` (recorded in
+# `tests/list_item_roles_chromium.json`)
+_LIST_TAGS = ("ul", "ol", "menu")
+_LIST_KEEPS = ("list", "directory")
+
+
+def li_dropped(n) -> bool:
+    """`aria-v16`: True when `n` is an `<li>` whose parent `<ul>`, `<ol>` or `<menu>` has a role
+    attribute that isn't empty and isn't, character for character, `list` or `directory`
+    (`role="menu"`, `"tablist"`, `"none"`, but also `"LIST"`, `" list"` or `"list foo"`, which
+    Chromium reads as a list). Chromium then marks the `<li>` ignored, whatever focus or global
+    attributes it has, unless a role word of its own takes over (`resolved_role` reads that first).
+    axe-core keeps it a `listitem` unless the list is `role="none"`/`"presentation"`."""
+    p = n.parent
+    if n.tag != "li" or p is None or p.tag not in _LIST_TAGS:
+        return False
+    raw = _attr(p, "role")
+    return bool(raw) and raw not in _LIST_KEEPS
+
+
+def dropped_items_problem(n, ids: dict | None = None, taken: dict | None = None) -> str | None:
+    """`aria-v16`: why a `<ul>`, `<ol>` or `<menu>` that is still a list to Chromium has list
+    items Chromium drops (`li_dropped`): its role attribute reads as `list` or `directory`, or as
+    no role at all (`"LIST"`, `" list"`, `"list foo"`, `" "`, `"foo"`), but isn't written exactly
+    `list` or `directory`. A list with `role="none"`/`"presentation"` isn't one of these (its items
+    are meant to go). None when no `<li>` right inside it loses its role."""
+    if n.tag not in _LIST_TAGS:
+        return None
+    raw = _attr(n, "role")
+    if not raw or raw in _LIST_KEEPS:
+        return None
+    e = explicit_role(n)
+    if e is not None and _CHROMIUM_SAME.get(e, e) != "list":
+        return None
+    lost = [c for c in _elements(n) if c.tag == "li" and not screen_hidden(c) and li_dropped(c)
+            and _ax_role(c, ids or {}, taken) is None]
+    if not lost:
+        return None
+    many = f"the {len(lost)} <li>" if len(lost) > 1 else "its <li>"
+    return (f"role=\"{raw}\" isn't written exactly \"list\", so Chromium drops the list-item role of "
+            f"{many} in this <{n.tag}> and a screen reader announces a list with nothing in it; write "
+            f"role=\"list\" exactly (lowercase, one word, no spaces) or drop the role attribute")
+
+
 def _inherited(n) -> str | None:
     names = _INHERITS.get(n.tag)
     p = n.parent
+    if li_dropped(n):   # aria-v16: Chromium drops an <li> whose list's role isn't written "list"
+        pr = explicit_role(p)
+        return pr if pr in _PRESENTATIONAL and not _conflict(p) else "none"
     if not names or p is None or p.tag not in names:
         return None
     pr = explicit_role(p)
@@ -982,6 +1044,8 @@ def children_problem(n, ids: dict, taken: dict | None = None) -> str | None:
     if (_attr(n, "aria-busy") or "").strip() == "true":
         return None
     if demoted:   # aria-v9: it holds items Chromium reads as plain text; each has its own message
+        return None
+    if dropped_items_problem(n, ids, taken):   # aria-v16: that message says why it's empty
         return None
     return (f"role=\"{role}\" holds no {_say(required)}, so a screen reader announces it empty "
             "(add them, or set aria-busy=\"true\" while a script fills it)")
@@ -1601,7 +1665,8 @@ def check_structure(n, ids: dict, owners: dict, taken: dict | None = None) -> li
     table's row and column numbers and spans (named on the row or cell that holds them)."""
     out = []
     where = f"<{n.tag}{_ident(n)}>"
-    for why in (parent_problem(n, ids, owners, taken), children_problem(n, ids, taken)):
+    for why in (parent_problem(n, ids, owners, taken), children_problem(n, ids, taken),
+                dropped_items_problem(n, ids, taken)):
         if why:
             out.append(f"{where}: {why}")
     out.extend(f"{where}: {why}" for why in range_problems(n))
@@ -1624,7 +1689,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html
