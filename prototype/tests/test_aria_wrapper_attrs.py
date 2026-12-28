@@ -10,10 +10,11 @@ items". Chromium counts a set's items (`ui/accessibility/ax_tree.cc`,
 `kGenericContainer` whatever attributes it has, so the item inside is counted. Until 0.5.311 a
 `<div aria-describedby="x">` or `<span tabindex="0">` around a list item got that false message.
 `tests/wrapper_attrs_chromium.json` (written by `tests/make_wrapper_attrs_chromium.py`) records
-Chromium 159's tree for 421 small pages; these tests prove the checker finds the same items and
+Chromium 159's tree for 427 small pages; these tests prove the checker finds the same items and
 stray children for every container, and name the one kind of place where it keeps axe-core's
-rule on purpose (a tag Chromium gives a role of its own, like `<em>` or `<label>`, with nothing
-on it). See the 0.5.311 BUILD-LOG entry."""
+rule on purpose (a tag Chromium gives a role of its own, like `<em>` or `<code>`, with nothing
+on it). See the 0.5.311 BUILD-LOG entry; since 0.5.312 (`aria-v14`, the BUILD-LOG entry and
+`tests/test_aria_label_wrappers.py`) a `<label>` is looked through as well."""
 from __future__ import annotations
 
 import collections
@@ -32,6 +33,7 @@ MAKER = Path(__file__).with_name("make_wrapper_attrs_chromium.py")
 PROTO = Path(__file__).resolve().parents[1]
 SITE = PROTO.parent
 PLAIN = ("generic", "none")
+THROUGH = PLAIN + ("LabelText",)   # what Chromium's count walks through, of the roles here (0.5.312)
 
 
 def _nodes(html: str) -> list:
@@ -57,7 +59,7 @@ def _flagged(v) -> bool:
 def old_rule(monkeypatch):
     """The 0.5.310 rule (axe-core's: a global attribute or focus stops the walk), kept here to
     show the record tells the two apart."""
-    monkeypatch.setattr(ar, "_chromium_generic", lambda v: False)
+    monkeypatch.setattr(ar, "_counted_through", lambda v: False)
 
 
 # ------------------------------------------------------------------ the recorded Chromium answers
@@ -83,15 +85,16 @@ def _containers(pages):
             if not required or not cid.startswith("c"):
                 continue
             mine = {v.attrs["id"] for v, _r in ar._owned_roles(c, ids, required, taken)}
-            theirs = {e for e, (r, ctx) in case["chromium"]["elements"].items() if ctx == cid and r not in PLAIN}
+            theirs = {e for e, (r, ctx) in case["chromium"]["elements"].items() if ctx == cid and r not in THROUGH}
             yield case, c, ids, taken, mine, theirs
 
 
 def _own_role_unflagged(c, ids, taken, case) -> list:
     """Elements under `c` this checker gives no role and looks through by axe-core's rule (no
-    global attribute, no focus) that Chromium gives a role of its own (`<em>`, `<label>`, ...)."""
-    return [v for v in c.walk() if v is not c and ar._ax_role(v, ids, taken) is None and not ar._chromium_generic(v)
-            and not _flagged(v) and case["chromium"]["elements"][v.attrs["id"]][0] not in PLAIN]
+    global attribute, no focus) that Chromium gives a role its count stops at (`<em>`, `<p>`, ...;
+    since 0.5.312 not a `<label>`, whose `LabelText` the count walks through)."""
+    return [v for v in c.walk() if v is not c and ar._ax_role(v, ids, taken) is None and not ar._counted_through(v)
+            and not _flagged(v) and case["chromium"]["elements"][v.attrs["id"]][0] not in THROUGH]
 
 
 def _differences(pages) -> tuple[int, list]:
@@ -106,8 +109,8 @@ def _differences(pages) -> tuple[int, list]:
 def test_the_record_says_what_made_it(record):
     assert record["generator"] == "tests/make_wrapper_attrs_chromium.py"
     assert record["chromium"].startswith("159.")
-    assert record["hand"] == 21 and record["generated"] == 400
-    assert len(record["cases"]) == 421
+    assert record["hand"] == 27 and record["generated"] == 400
+    assert len(record["cases"]) == 427
     assert all(c["chromium"] is not None for c in record["cases"])   # Chromium answered every page
 
 
@@ -139,20 +142,21 @@ def test_every_element_with_no_role_is_generic_exactly_when_the_checker_says_so(
 
 def test_every_container_holds_what_chromium_counts_but_axe_core_s_own_role_tags(pages):
     n, wrong = _differences(pages)
-    assert n == 844
+    assert n == 850
     explained = [d for d in wrong if _own_role_unflagged(d[1], d[2], d[3], d[0])]
     assert explained == wrong   # every difference left is the axe-core rule kept on purpose
-    assert len(wrong) == 38
+    assert len(wrong) == 27   # 38 until 0.5.312, when the record still stopped at a <label>
     tags = collections.Counter(v.tag for d in wrong for v in _own_role_unflagged(d[1], d[2], d[3], d[0]))
-    assert set(tags) == {"label", "em", "code", "strong", "p"}
+    assert set(tags) == {"em", "code", "strong", "p"}
 
 
-def test_the_0_5_310_rule_gets_490_containers_wrong(pages, old_rule):
-    """The record isn't easy to pass: with axe-core's rule, 452 more containers hold a wrapper
-    as a child "with no role" where Chromium counts the items inside it."""
+def test_the_0_5_310_rule_gets_504_containers_wrong(pages, old_rule):
+    """The record isn't easy to pass: with axe-core's rule, 477 more containers hold a wrapper
+    as a child "with no role" where Chromium counts the items inside it (490 of 844 when the
+    record was made, 0.5.311; the 0.5.312 record also counts through a `<label>`)."""
     n, wrong = _differences(pages)
-    assert n == 844
-    assert len(wrong) == 490
+    assert n == 850
+    assert len(wrong) == 504
 
 
 def test_the_record_holds_the_cases_that_matter(pages):
@@ -203,7 +207,7 @@ def test_every_generic_tag_is_looked_through_with_focus(tag):
     assert not [m for m in _all(_list(f'<{tag} id="w" tabindex="0"><span role="listitem">b</span></{tag}>')) if LOSE in m]
 
 
-@pytest.mark.parametrize("tag", ["em", "strong", "code", "label", "p", "mark", "time"])
+@pytest.mark.parametrize("tag", ["em", "strong", "code", "p", "mark", "time"])
 def test_a_tag_with_its_own_role_in_chromium_keeps_axe_core_s_rule(tag):
     flagged = _all(_list(f'<{tag} id="w" tabindex="0"><span role="listitem">b</span></{tag}>'))
     assert any(LOSE in m and f"<{tag} id='w'> (no role)" in m for m in flagged)
@@ -277,6 +281,6 @@ def test_the_real_site_reads_the_same_under_both_rules(monkeypatch):
     pages = sorted(SITE.glob("*.html"))
     assert len(pages) > 10
     new = {p.name: ar.check_nodes(list(ac.parse_html(p.read_text("utf-8")).root.walk())[1:]) for p in pages}
-    monkeypatch.setattr(ar, "_chromium_generic", lambda v: False)
+    monkeypatch.setattr(ar, "_counted_through", lambda v: False)
     old = {p.name: ar.check_nodes(list(ac.parse_html(p.read_text("utf-8")).root.walk())[1:]) for p in pages}
     assert new == old

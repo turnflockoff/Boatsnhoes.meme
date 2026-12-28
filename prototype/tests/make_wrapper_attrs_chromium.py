@@ -22,8 +22,9 @@ with zero to two attributes drawn from axe-core's global ARIA attributes, Chromi
 another. No `aria-owns` names anything and nothing is hidden, so only the wrappers decide. For
 each element with an id this records Chromium's role (`Accessibility.getFullAXTree`; an element
 left out or marked ignored is `"none"`), and the id of the nearest element above it in
-Chromium's tree with a role other than `generic`/`none` (its "context", `null` when there is
-none), and its parent element's id in Chromium's DOM (`DOM.getDocument`), so the tests can check
+Chromium's tree that the count doesn't look through: a role other than `generic`, `none` or,
+since 0.5.312, `LabelText` (its "context", `null` when there is none; until 0.5.312 a `<label>`
+was a context, though the count walks through it), and its parent element's id in Chromium's DOM (`DOM.getDocument`), so the tests can check
 this checker's HTML parser builds the same page. A page Chromium gives no answer for within
 `WAIT` seconds is recorded as `null`.
 """
@@ -56,6 +57,11 @@ ATTRS = (
     ' lang="fr"',
 )
 ROLES = (None,) * 8 + ("none", "presentation", "foo", "none foo")
+# Roles `AXNode::IsIgnoredContainerForOrderedSet()` (`ax_node.cc`) looks through that these pages
+# hold: a generic, an ignored node and, since 0.5.312, a `<label>` (`kLabelText`). Its other roles
+# (cell, row, grid cell, list item, details, scroll view, the layout-table ones, unknown) hold no
+# items here: every item on these pages is a leaf.
+THROUGH = ("generic", "none", "LabelText")
 
 HAND = [
     # a wrapper with nothing on it: looked through by both
@@ -91,6 +97,14 @@ HAND = [
     '<div role="list" id="c"><em id="w" role="region none" tabindex="0"><span role="listitem" id="i1">a</span></em></div>',
     # two wrappers, one inside the other, both flagged
     '<div role="tree" id="c"><div id="w1" aria-current="false"><span id="w2" title="t"><div role="treeitem" id="i1">a</div></span></div></div>',
+    # a <label> is `LabelText` to Chromium, which its count looks through too, flagged or not
+    # (added 0.5.312, after the 21 above and before the generated pages)
+    '<div role="tablist" id="c"><label id="w" tabindex="0"><span role="tab" id="i1">a</span><span role="tab" id="i2">b</span></label></div>',
+    '<div role="menu" id="c"><div role="menuitem" id="i1">a</div><label id="w" aria-busy="false"><div role="menuitem" id="i2">b</div></label></div>',
+    '<div role="tree" id="c"><label id="w" aria-describedby="lbl"><div id="w2" aria-current="false"><div role="treeitem" id="i1">a</div></div></label></div>',
+    '<div role="list" id="c"><div role="listitem" id="i1">a</div><label id="w" aria-hidden="false"><div role="listitem" id="i2">b</div></label></div>',
+    '<div role="tablist" id="c"><div role="tab" id="i1">a</div><label id="w" aria-live="off"><button id="b1">b</button></label></div>',
+    '<div role="tablist" id="c"><label id="w" role="presentation" tabindex="0"><span role="tab" id="i1">a</span></label></div>',
 ]
 
 
@@ -161,8 +175,8 @@ def _elements(nodes: list[dict], ids: dict) -> dict:
     """{id: [role, context id]} for every element with an id in Chromium's tree."""
     by = {n["nodeId"]: n for n in nodes}
 
-    def plain(n) -> bool:
-        return n.get("ignored") or (n.get("role") or {}).get("value") in ("generic", "none")
+    def plain(n) -> bool:   # what `IsIgnoredContainerForOrderedSet()` looks through, of the roles here
+        return n.get("ignored") or (n.get("role") or {}).get("value") in THROUGH
 
     out = {}
     for n in nodes:

@@ -1193,6 +1193,65 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### A `<label>` is looked through when a list's items are counted (0.5.312, `aria-v14`)
+
+Tested in software, and every container checked against Chromium's own accessibility tree; no
+screen reader. A limit 0.5.311 wrote down ("tags with their own Chromium role keep axe-core's
+rule"), checked against Chromium's source before anything was changed. `ax_node.cc`'s
+`AXNode::IsIgnoredContainerForOrderedSet()`, the list of nodes Chromium's count of a set's items
+walks down through, holds `kLabelText` beside `kGenericContainer` (and `kCell`, `kRow`,
+`kListItem`, `kDetails`, ...). Chromium's tree calls a `<label>` `LabelText`, so:
+
+- A `<label tabindex="0">`, `<label aria-busy="false">` or a `<label>` with any other global
+  attribute **around the tabs of a tab list, the items of a menu or a tree** is walked through:
+  Chromium counts the items inside it.
+- On 0.5.311 (the real checker, small pages) such a label was a child "(no role)" and the set
+  got a false "**screen readers lose count of the items**". The `aria-v13` record had made the
+  same mistake: its "context" stopped at the first role other than `generic`/`none`, so a
+  `LabelText` looked like an item of its own.
+- Probed in Chromium 159 with `tabindex="0"` inside a tab list, 16 other tags (`<legend>`,
+  `<mark>`, `<time>`, `<abbr>`, `<ins>`, `<del>`, `<s>`, `<em>`, `<code>`, `<strong>`, `<p>`,
+  `<dfn>`, `<sub>`, `<sup>`, `<blockquote>`, `<address>`) get roles that list doesn't hold; only
+  `<label>` was `LabelText`.
+
+Now `app/aria_check.py` (`aria-v14`): `_counted_through` is `_chromium_generic` plus a
+`<label>` the checker gives no role, and `_owned_roles` uses it when it follows Chromium's tree.
+A list item or option inside a `<label>` is still plain text to Chromium (`aria-v9`: its item
+check stops at a `<label>`), so that message stays and the list still has nothing there. The walk
+without Chromium's tree is unchanged. The real site has no `<label>` inside a role that needs
+items, so `a11y_check` gives the same answer (12 pass, 17 notes).
+
+**Checked against Chromium:** `tests/make_wrapper_attrs_chromium.py` now walks through
+`LabelText` too (`THROUGH`) and has 6 new hand-written label pages (27 by hand, 400 from the same
+seed); re-recorded, `tests/wrapper_attrs_chromium.json` holds 427 pages and 4,799 elements in
+about 4 seconds, twice byte for byte. Chromium's roles for the 421 earlier pages didn't change;
+only 89 contexts moved, every one from a `<label>` to the container above it. The checker now
+finds Chromium's children for **823 of the 850** containers; the other 27 all hold an unflagged
+`<em>`, `<code>`, `<strong>` or `<p>` (axe-core's rule kept on purpose). With 0.5.311's rule,
+73 are wrong; with 0.5.310's, 504.
+
+**Proof:** `tests/test_aria_label_wrappers.py`, 70 tests: every `<label>` the checker gives no
+role is `LabelText` or left out in Chromium (67 recorded); the 6 label pages are the ones added;
+every recorded context is the nearest element the count stops at; the 0.5.311 rule, kept in the
+test, getting 73 wrong and the new rule leaving only `<em>`/`<code>`/`<strong>`/`<p>`
+containers; 10 attributes on a label in a tab list, menu, menu bar and tree; the 0.5.311 false
+message; a tab list whose only tabs sit in a focusable label; a list item in a label still plain
+text; a label holding a button naming the button; a label with a role of its own still stopping
+the walk; 15 tags whose role the count stops at keeping axe-core's rule; axe-core's walk
+unchanged; `--help`; the real site reading the same under both rules.
+`tests/test_aria_wrapper_attrs.py` changed with the record (427 pages, 850 containers, 27 left,
+0.5.310's rule 504 wrong; `<label>` left its list of own-role tags). Deliberate breaks of the
+fix: **6 of 6 caught** (the label clause dropped, `<em>` or `<p>` added, the rule used without
+Chromium's tree, `--help` without `aria-v14`, `<legend>` added; the last was caught only after
+the 15-tag test was added).
+
+**Not checked (honest limits):** Chromium's set count itself still isn't exposed by the DevTools
+protocol (the source shows the walk; the record shows the roles); no screen reader was run;
+Firefox and Safari weren't asked. The count's other walk-through roles (`cell`, `row`,
+`details`, `listitem`, ...) aren't recorded with items inside them: a `<details>` (a `group` to
+this checker) in a tab list keeps axe-core's rule. Tags whose role the count stops at keep
+axe-core's rule when unflagged. `draggable="true"` and shadow DOM are still out.
+
 ### A list's items are counted through any wrapper Chromium calls generic (0.5.311, `aria-v13`)
 
 Tested in software, and every container checked against Chromium's own accessibility tree; no
@@ -1261,7 +1320,8 @@ platform layer computes them) isn't exposed by the DevTools protocol, so the rec
 wrapper's role in Chromium's tree and the source proves the count walks through it; no screen
 reader was run. Firefox and Safari weren't asked. `draggable="true"` makes a `<div>` a `group`
 in Chromium 159 (left out of the record). Tags with their own Chromium role keep axe-core's rule
-(above). Shadow DOM isn't modelled.
+(above). Shadow DOM isn't modelled. *(0.5.312: a `<label>` was wrongly among those tags; its
+`LabelText` is one the count walks through, and the record now says so. See the section above.)*
 
 ### A `<section>` is a region the way Chromium decides it (0.5.310, `aria-v12`)
 

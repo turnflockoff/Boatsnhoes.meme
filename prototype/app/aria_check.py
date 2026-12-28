@@ -1,4 +1,4 @@
-"""`aria-v1` to `aria-v13`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
+"""`aria-v1` to `aria-v14`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
 
     python -m app.aria_check page.html [more.html ...]
 
@@ -181,8 +181,16 @@ forms to each platform's accessibility layer, which this checker can't see.
 `_GENERIC_TAGS`) is looked through even when it has one of axe-core's global ARIA attributes or
 can take focus, so the items inside it count. Until 0.5.310 such a wrapper was a child "with no
 role" (axe-core's rule), and a list holding one got a false "screen readers lose count of the
-items". A tag Chromium gives a role of its own (`<p>`, `<em>`, `<label>`, ...) keeps axe-core's
+items". A tag Chromium gives a role of its own (`<p>`, `<em>`, `<code>`, ...) keeps axe-core's
 rule: counted as a child when it has a global attribute or focus, looked through when not.
+
+`aria-v14` looks through a `<label>` the same way. Chromium's tree calls it `LabelText`, and
+`IsIgnoredContainerForOrderedSet()` holds `kLabelText` beside `kGenericContainer`, so the tabs
+or menu items inside a `<label tabindex="0">` or `<label title="...">` are counted. Until 0.5.311
+such a label was a child "with no role" and its set got a false "screen readers lose count of
+the items"; `aria-v13`'s record had called `LabelText` a context, which the count never stops at.
+A list item or option inside a `<label>` is still read as plain text (`aria-v9`: Chromium's item
+check stops at a `<label>`), so its list still has nothing in it there.
 
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
@@ -757,13 +765,22 @@ def _chromium_generic(v) -> bool:
     return v.tag in _GENERIC_TAGS or "-" in v.tag
 
 
+def _counted_through(v) -> bool:
+    """`aria-v13`/`aria-v14`: an element this checker gives no role that Chromium's count of a
+    set's items walks down through, whatever global ARIA attributes or focus it has: a `generic`
+    (`_chromium_generic`) or, since `aria-v14`, a `<label>`, which Chromium's tree calls
+    `LabelText` (`kLabelText`, on `AXNode::IsIgnoredContainerForOrderedSet()`'s list in
+    `ax_node.cc`; recorded in `tests/wrapper_attrs_chromium.json`)."""
+    return _chromium_generic(v) or v.tag == "label"
+
+
 def _owned_roles(n, ids: dict, required, taken: dict | None = None, demoted: list | None = None) -> list:
     """(element, role) for what a screen reader treats as this element's items: elements with
     no role and nothing focusable or global about them are looked through (with `taken`, their
     children are the ones Chromium gives them too, `aria-v8`, and an item Chromium reads as plain
     text has the role its tag gives it, `aria-v9`; such items are added to `demoted`). With
     `taken`, an element with no role that Chromium calls `generic` is looked through even with a
-    global attribute or focus (`aria-v13`, `_chromium_generic`)."""
+    global attribute or focus (`aria-v13`), and so is a `<label>` (`aria-v14`, `_counted_through`)."""
     queue = collections.deque(_owned(n, ids, taken))
     seen: set[int] = set()
     out = []
@@ -778,8 +795,8 @@ def _owned_roles(n, ids: dict, required, taken: dict | None = None, demoted: lis
         if demoted is not None and taken is not None and role != resolved_role(v, ids):
             demoted.append(v)
         flagged = any(a in _GLOBAL for a in v.attrs) or _focusable(v)
-        if taken is not None and role is None and _chromium_generic(v):
-            flagged = False   # aria-v13: Chromium counts a set's items through any generic
+        if taken is not None and role is None and _counted_through(v):
+            flagged = False   # aria-v13/v14: Chromium counts a set's items through any generic or <label>
         if (role is None and not flagged) or (role in ("group", "rowgroup") and role in required):
             queue.extend(_elements(v) if taken is None else _owned(v, ids, taken))
         else:
@@ -1577,7 +1594,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html
