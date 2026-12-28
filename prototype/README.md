@@ -1193,6 +1193,76 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### A `<details>` is looked through when a list's items are counted (0.5.313, `aria-v15`)
+
+Tested in software, and every container checked against Chromium's own accessibility tree; no
+screen reader. A limit 0.5.312 wrote down ("a `<details>` (a `group` to this checker) in a tab
+list keeps axe-core's rule"). `ax_node.cc`'s `AXNode::IsIgnoredContainerForOrderedSet()`, read
+verbatim on Chromium's main branch, names `kDetails`; both the count of a set's items and
+`AXNode::GetOrderedSet()` (how an item finds its set) walk past every node on that list.
+
+- **Is a `<details>` really `kDetails`?** The DevTools protocol's `role` says `group` for a
+  `<details>` and for a real `role="group"` alike, so the role alone can't tell. Its
+  `chromeRole` (Chromium's raw role number) can: a bare `<details>` is **34**, a
+  `<div role="group">` and a `<fieldset>` **93**, a `<dialog>` 35, a `<summary>`
+  (`DisclosureTriangle`) 37. Chromium's role list is alphabetical (`kDetails`, `kDialog`, ...,
+  `kDisclosureTriangle`), so 34 is `kDetails`. A `role="foo"`, an unnamed `role="region"` and a
+  `role="none"` undone by focus keep 34; `role="group"`, `"group foo"` and `"foo group"` give 93.
+  (Blink's own source for the `<details>` mapping couldn't be fetched this session.)
+- On 0.5.312 (the real checker, small pages) a tab list holding tabs in a `<details open>` got
+  **two false messages**: "holds `<details>` (role "group"); **screen readers lose count of the
+  items**" and "role="tab" **must sit inside "tablist"**". Menus, list boxes and trees take a
+  `group` as an item, so axe-core's rule already looked through it there.
+
+Now `app/aria_check.py` (`aria-v15`): `_chromium_details` is true for a `<details>` the checker
+reads as `group` whose own role attribute doesn't say `group`. With Chromium's tree,
+`_owned_roles` looks through it (whatever attributes or focus it has) and `_missing_context` (the
+parent walk) goes past it. Its `<summary>` still counts as a child (Chromium stops at a
+`DisclosureTriangle`). A list item, option or tree item inside a `<details>` is plain text to
+Chromium (recorded: `generic`; `aria-v9`'s item check stops there), so a list item there now gets
+the "plain text" message instead of "must sit inside "list"". The walks without Chromium's tree
+are unchanged. The real site has 30 `<details>`, none inside a role that needs items, so
+`a11y_check` gives the same answer (12 pass, 17 notes).
+
+**Checked against Chromium:** `tests/make_wrapper_attrs_chromium.py` first opens a page with a
+bare `<details>` and a `<div role="group">`, takes the `<details>`'s raw role number (refusing to
+go on if the two match), records that role as `"Details"` and walks through it (`THROUGH`); 14
+new hand-written `<details>` pages (41 by hand, 400 from the same seed). Re-recorded,
+`tests/wrapper_attrs_chromium.json` holds 441 pages and 4,852 elements, twice byte for byte, and
+Chromium's answers for every earlier page are unchanged. The checker finds Chromium's children
+for **837 of the 864** containers, all 14 `<details>` containers among them; the other 27 are
+the same `<em>`/`<code>`/`<strong>`/`<p>` ones (axe-core's rule kept on purpose). With 0.5.312's
+rule 35 are wrong (8 of them `<details>`), with 0.5.311's 81, with 0.5.310's 512.
+
+**Proof:** `tests/test_aria_details_wrappers.py`, 49 tests: the recorded raw role (34); the 14
+pages are the ones added; every recorded `<details>` is `Details` exactly when
+`_chromium_details` says so (12) and `group` otherwise (2); a `<summary>` is a
+`DisclosureTriangle` the count stops at; every `<details>` container right, 0.5.312's rule (kept
+in the test) getting 8 of them and 35 in all wrong; the maker's `_role` and `_elements` on
+hand-built protocol nodes; 9 attributes on a `<details>` in a tab list; the two 0.5.312 false
+messages; menus passing either way; four passed-over roles; three `group` roles and a named
+region still stopping the walk; the summary still a child, open or closed; a button inside named
+by itself; list items, options and tree items still plain text; a `<details>` in a focusable
+label holding a flagged wrapper; a tab in a `<details>` with no tab list still told to sit inside
+one; both walks unchanged without Chromium's tree; `<fieldset>`/`<optgroup>` not `<details>`;
+`--help`; the real site the same under both rules. `tests/test_aria_wrapper_attrs.py` and
+`tests/test_aria_label_wrappers.py` changed with the record (441 pages, 864 containers; their
+old-rule fixtures switch the new rule off too). Deliberate breaks of the fix: **9 of 9 caught**
+(the rule off, the `group` attribute ignored, any tag read as `group`, any role on a `<details>`,
+either walk's clause dropped, either walk used without Chromium's tree, `--help` without
+`aria-v15`).
+
+**Not checked (honest limits):** Chromium's set count itself still isn't exposed by the DevTools
+protocol (the source shows the walk; the record shows the roles); no screen reader was run;
+Firefox and Safari weren't asked. Blink's `<details>`-to-`kDetails` line wasn't read (the raw
+role numbers stand in for it). `IsIgnoredContainerForOrderedSet()` also holds
+`IsEmbeddedGroup()`, which (read only in a summary, not verbatim) is a `kGroup` right under a
+set: a `role="group"` directly in a tab list may be walked through by Chromium too; not recorded,
+so axe-core's rule stays. Chromium's `SetRoleMatchesItemRole()` counts a `<summary>` as an item
+of any set, so the "lose count" wording is loose for a stray `<summary>`. `cell`, `row` and
+`listitem` wrappers still aren't recorded with items inside them. `draggable="true"` and shadow
+DOM are still out.
+
 ### A `<label>` is looked through when a list's items are counted (0.5.312, `aria-v14`)
 
 Tested in software, and every container checked against Chromium's own accessibility tree; no
@@ -1249,7 +1319,8 @@ the 15-tag test was added).
 protocol (the source shows the walk; the record shows the roles); no screen reader was run;
 Firefox and Safari weren't asked. The count's other walk-through roles (`cell`, `row`,
 `details`, `listitem`, ...) aren't recorded with items inside them: a `<details>` (a `group` to
-this checker) in a tab list keeps axe-core's rule. Tags whose role the count stops at keep
+this checker) in a tab list keeps axe-core's rule. *(0.5.313: now recorded and looked through; see the section
+above.)* Tags whose role the count stops at keep
 axe-core's rule when unflagged. `draggable="true"` and shadow DOM are still out.
 
 ### A list's items are counted through any wrapper Chromium calls generic (0.5.311, `aria-v13`)

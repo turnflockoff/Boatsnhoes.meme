@@ -24,9 +24,17 @@ each element with an id this records Chromium's role (`Accessibility.getFullAXTr
 left out or marked ignored is `"none"`), and the id of the nearest element above it in
 Chromium's tree that the count doesn't look through: a role other than `generic`, `none` or,
 since 0.5.312, `LabelText` (its "context", `null` when there is none; until 0.5.312 a `<label>`
-was a context, though the count walks through it), and its parent element's id in Chromium's DOM (`DOM.getDocument`), so the tests can check
+was a context, though the count walks through it; since 0.5.313 a `<details>` isn't either), and
+its parent element's id in Chromium's DOM (`DOM.getDocument`), so the tests can check
 this checker's HTML parser builds the same page. A page Chromium gives no answer for within
 `WAIT` seconds is recorded as `null`.
+
+Since 0.5.313 an element Chromium gives the internal role `kDetails` is recorded as `"Details"`.
+The DevTools protocol names it `group`, the same as a real `role="group"` (`kGroup`, which the
+count stops at), but its `chromeRole` (Chromium's raw role number) differs. The run first opens a
+page holding a bare `<details>` and a `<div role="group">`, takes the `<details>`'s number (34 in
+Chromium 159, just before `<dialog>`'s 35, as in Chromium's alphabetical role list) and refuses
+to go on if the two are the same.
 """
 from __future__ import annotations
 
@@ -58,10 +66,12 @@ ATTRS = (
 )
 ROLES = (None,) * 8 + ("none", "presentation", "foo", "none foo")
 # Roles `AXNode::IsIgnoredContainerForOrderedSet()` (`ax_node.cc`) looks through that these pages
-# hold: a generic, an ignored node and, since 0.5.312, a `<label>` (`kLabelText`). Its other roles
-# (cell, row, grid cell, list item, details, scroll view, the layout-table ones, unknown) hold no
-# items here: every item on these pages is a leaf.
-THROUGH = ("generic", "none", "LabelText")
+# hold: a generic, an ignored node, since 0.5.312 a `<label>` (`kLabelText`) and since 0.5.313 a
+# `<details>` (`kDetails`, recorded as "Details"). Its other roles (cell, row, grid cell, list
+# item, scroll view, the layout-table ones, unknown) hold no items here: every item on these pages
+# is a leaf. `IsEmbeddedGroup()` (a `kGroup` right under a set) is on that list too, but no page
+# here puts a group right under a set.
+THROUGH = ("generic", "none", "LabelText", "Details")
 
 HAND = [
     # a wrapper with nothing on it: looked through by both
@@ -105,6 +115,23 @@ HAND = [
     '<div role="list" id="c"><div role="listitem" id="i1">a</div><label id="w" aria-hidden="false"><div role="listitem" id="i2">b</div></label></div>',
     '<div role="tablist" id="c"><div role="tab" id="i1">a</div><label id="w" aria-live="off"><button id="b1">b</button></label></div>',
     '<div role="tablist" id="c"><label id="w" role="presentation" tabindex="0"><span role="tab" id="i1">a</span></label></div>',
+    # a <details> is `kDetails` to Chromium (the protocol says "group"), which its count walks
+    # through too, flagged or not; its <summary> is a `DisclosureTriangle`, which it stops at
+    # (added 0.5.313, after the 27 above and before the generated pages)
+    '<div role="tablist" id="c"><div role="tab" id="i1">a</div><details id="w" open><span role="tab" id="i2">b</span><span role="tab" id="i3">c</span></details></div>',
+    '<div role="tablist" id="c"><details id="w" open><summary id="s1">s</summary><span role="tab" id="i1">a</span></details></div>',
+    '<div role="tablist" id="c"><details id="w"><summary id="s1">s</summary><span role="tab" id="i1">a</span></details></div>',
+    '<div role="menu" id="c"><details id="w" open aria-label="n" tabindex="0"><div role="menuitem" id="i1">a</div><div role="menuitem" id="i2">b</div></details></div>',
+    '<div role="tree" id="c"><details id="w" open title="t" aria-describedby="lbl"><div role="treeitem" id="i1">a</div></details></div>',
+    '<div role="tablist" id="c"><details id="w" open role="foo"><span role="tab" id="i1">a</span></details></div>',
+    '<div role="tablist" id="c"><details id="w" open role="region"><span role="tab" id="i1">a</span></details></div>',
+    '<div role="menu" id="c"><details id="w" open role="none" tabindex="0"><div role="menuitem" id="i1">a</div></details></div>',
+    '<div role="tablist" id="c"><div id="w0"><details id="w" open role="group"><span role="tab" id="i1">a</span></details></div></div>',
+    '<div role="tablist" id="c"><div id="w0"><details id="w" open role="foo group"><span role="tab" id="i1">a</span></details></div></div>',
+    '<div role="list" id="c"><div role="listitem" id="i1">a</div><details id="w" open><div role="listitem" id="i2">b</div></details></div>',
+    '<div role="listbox" id="c"><div role="option" id="i1">a</div><details id="w" open><div role="option" id="i2">b</div></details></div>',
+    '<div role="tablist" id="c"><label id="w0" tabindex="0"><details id="w" open><div id="w2" aria-live="off"><span role="tab" id="i1">a</span></div></details></label></div>',
+    '<div role="tablist" id="c"><details id="w" open aria-hidden="false"><button id="b1">b</button></details></div>',
 ]
 
 
@@ -171,19 +198,26 @@ def _dom(doc: dict) -> tuple[dict, dict]:
     return ids, parents
 
 
-def _elements(nodes: list[dict], ids: dict) -> dict:
+def _role(n: dict, details) -> str | None:
+    """The role the protocol gives, or "Details" for Chromium's raw `kDetails` (0.5.313)."""
+    if (n.get("chromeRole") or {}).get("value") == details:
+        return "Details"
+    return (n.get("role") or {}).get("value")
+
+
+def _elements(nodes: list[dict], ids: dict, details=None) -> dict:
     """{id: [role, context id]} for every element with an id in Chromium's tree."""
     by = {n["nodeId"]: n for n in nodes}
 
     def plain(n) -> bool:   # what `IsIgnoredContainerForOrderedSet()` looks through, of the roles here
-        return n.get("ignored") or (n.get("role") or {}).get("value") in THROUGH
+        return n.get("ignored") or _role(n, details) in THROUGH
 
     out = {}
     for n in nodes:
         eid = ids.get(n.get("backendDOMNodeId"))
         if eid is None:
             continue
-        role = "none" if n.get("ignored") else (n.get("role") or {}).get("value")
+        role = "none" if n.get("ignored") else _role(n, details)
         up, ctx = by.get(n.get("parentId")), None
         while up is not None:
             if not plain(up):
@@ -192,6 +226,19 @@ def _elements(nodes: list[dict], ids: dict) -> dict:
             up = by.get(up.get("parentId"))
         out[eid] = [role, ctx]
     return out
+
+
+async def _details_role(page, cdp):
+    """Chromium's raw role number for a bare `<details>` (`kDetails`), checked against a real
+    `role="group"` (`kGroup`), which must differ."""
+    await page.set_content('<!DOCTYPE html><html lang="en"><head><title>t</title></head><body>'
+                           '<details id="d" open>x</details><div role="group" id="g">x</div></body></html>')
+    tree = await cdp.send("Accessibility.getFullAXTree")
+    ids, _parents = _dom(await cdp.send("DOM.getDocument", {"depth": -1}))
+    raw = {ids.get(n.get("backendDOMNodeId")): (n.get("chromeRole") or {}).get("value") for n in tree["nodes"]}
+    if raw.get("d") is None or raw.get("d") == raw.get("g"):
+        raise SystemExit(f"this Chromium doesn't tell a <details> from a group: {raw.get('d')!r} {raw.get('g')!r}")
+    return raw["d"]
 
 
 async def _run() -> dict:
@@ -208,6 +255,7 @@ async def _run() -> dict:
             return page, cdp
 
         page, cdp = await fresh()
+        details = await _details_role(page, cdp)
         for html in every:
             try:
                 await asyncio.wait_for(page.set_content(
@@ -215,7 +263,7 @@ async def _run() -> dict:
                 tree = await asyncio.wait_for(cdp.send("Accessibility.getFullAXTree"), WAIT)
                 doc = await asyncio.wait_for(cdp.send("DOM.getDocument", {"depth": -1}), WAIT)
                 ids, parents = _dom(doc)
-                elements = _elements(tree["nodes"], ids)
+                elements = _elements(tree["nodes"], ids, details)
                 for eid in parents:   # left out of the tree entirely: Chromium read it as none
                     elements.setdefault(eid, ["none", None])
                 results.append({"elements": elements, "parents": parents})
@@ -225,7 +273,7 @@ async def _run() -> dict:
                 page, cdp = await fresh()
         version = browser.version
         await browser.close()
-    return {"chromium": version, "results": results, "cases": every}
+    return {"chromium": version, "results": results, "cases": every, "details": details}
 
 
 def main(argv: list[str]) -> int:
@@ -235,7 +283,7 @@ def main(argv: list[str]) -> int:
     got = asyncio.run(_run())
     out = [{"id": f"p{i}", "html": h, "chromium": got["results"][i]} for i, h in enumerate(got["cases"])]
     data = {"generator": "tests/make_wrapper_attrs_chromium.py", "chromium": got["chromium"], "seed": SEED,
-            "hand": len(HAND), "generated": GENERATED, "cases": out}
+            "hand": len(HAND), "generated": GENERATED, "details_role": got["details"], "cases": out}
     OUT.write_text(json.dumps(data, indent=0, sort_keys=True) + "\n", "utf-8")
     done = [c for c in out if c["chromium"] is not None]
     print(f"wrote {OUT} ({len(out)} pages, {len(out) - len(done)} with no answer, "

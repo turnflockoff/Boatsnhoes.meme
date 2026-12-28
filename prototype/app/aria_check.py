@@ -1,4 +1,4 @@
-"""`aria-v1` to `aria-v14`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
+"""`aria-v1` to `aria-v15`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
 
     python -m app.aria_check page.html [more.html ...]
 
@@ -191,6 +191,20 @@ such a label was a child "with no role" and its set got a false "screen readers 
 the items"; `aria-v13`'s record had called `LabelText` a context, which the count never stops at.
 A list item or option inside a `<label>` is still read as plain text (`aria-v9`: Chromium's item
 check stops at a `<label>`), so its list still has nothing in it there.
+
+`aria-v15` looks through a `<details>` the same way. This checker reads it as a `group`, and so
+does the DevTools protocol, but Chromium's own raw role for it is `kDetails` (number 34 in
+Chromium 159; a real `role="group"` is `kGroup`, 93), and `IsIgnoredContainerForOrderedSet()`
+holds `kDetails`. So the tabs, menu items or tree items inside an open `<details>` are counted,
+whatever attributes it has, and a role Chromium passes over to the tag (`role="foo"`, a
+`role="region"` with no name, a `role="none"` undone by focus) keeps it a `<details>`. Until
+0.5.312 such a `<details>` was a child with role "group" and its set got a false "screen readers
+lose count of the items". Going up from an item (`GetOrderedSet()`, the same list) a `<details>`
+is passed the same way, so a tab inside one no longer gets a false "must sit inside "tablist"";
+a list item, option or tree item there still gets `aria-v9`'s "plain text" message (Chromium's
+item check stops at a `<details>`). A `<details role="group">` is `kGroup` and still counts as a
+child; its `<summary>` (`DisclosureTriangle`) does too. Recorded in
+`tests/wrapper_attrs_chromium.json`.
 
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
@@ -774,13 +788,23 @@ def _counted_through(v) -> bool:
     return _chromium_generic(v) or v.tag == "label"
 
 
+def _chromium_details(v, role: str | None) -> bool:
+    """`aria-v15`: a `<details>` this checker reads as `group` that Chromium's tree gives its own
+    raw role `kDetails`, which its count of a set's items walks down through (on
+    `AXNode::IsIgnoredContainerForOrderedSet()`'s list in `ax_node.cc`): every one but a
+    `<details>` whose own role attribute says `group` (`kGroup`). Recorded, by Chromium's raw role
+    number, in `tests/wrapper_attrs_chromium.json`."""
+    return v.tag == "details" and role == "group" and explicit_role(v) != "group"
+
+
 def _owned_roles(n, ids: dict, required, taken: dict | None = None, demoted: list | None = None) -> list:
     """(element, role) for what a screen reader treats as this element's items: elements with
     no role and nothing focusable or global about them are looked through (with `taken`, their
     children are the ones Chromium gives them too, `aria-v8`, and an item Chromium reads as plain
     text has the role its tag gives it, `aria-v9`; such items are added to `demoted`). With
     `taken`, an element with no role that Chromium calls `generic` is looked through even with a
-    global attribute or focus (`aria-v13`), and so is a `<label>` (`aria-v14`, `_counted_through`)."""
+    global attribute or focus (`aria-v13`), and so is a `<label>` (`aria-v14`, `_counted_through`)
+    and a `<details>` Chromium calls `kDetails` (`aria-v15`, `_chromium_details`)."""
     queue = collections.deque(_owned(n, ids, taken))
     seen: set[int] = set()
     out = []
@@ -797,6 +821,8 @@ def _owned_roles(n, ids: dict, required, taken: dict | None = None, demoted: lis
         flagged = any(a in _GLOBAL for a in v.attrs) or _focusable(v)
         if taken is not None and role is None and _counted_through(v):
             flagged = False   # aria-v13/v14: Chromium counts a set's items through any generic or <label>
+        if taken is not None and _chromium_details(v, role):
+            role, flagged = None, False   # aria-v15: and through a <details> (kDetails)
         if (role is None and not flagged) or (role in ("group", "rowgroup") and role in required):
             queue.extend(_elements(v) if taken is None else _owned(v, ids, taken))
         else:
@@ -970,11 +996,15 @@ def _ax_parent(v, taken: dict | None):
 def _missing_context(start, own_role, ctx: list, include: bool, ids: dict,
                      taken: dict | None = None) -> list | None:
     """axe-core's `getMissingContext`: None when a fitting parent role is found going up (with
-    `taken`, up the way Chromium's accessibility tree goes, `aria-v8`)."""
+    `taken`, up the way Chromium's accessibility tree goes, `aria-v8`, and through a `<details>`
+    Chromium calls `kDetails`, `aria-v15`: `AXNode::GetOrderedSet()` finds an item's set by
+    walking up past every node `IsIgnoredContainerForOrderedSet()`)."""
     allows_group = "group" in ctx
     v = start if include else _ax_parent(start, taken)
     while v is not None:
         r = _ax_role(v, ids, taken)
+        if taken is not None and _chromium_details(v, r):
+            r = None   # aria-v15: Chromium's `GetOrderedSet()` walks up through a kDetails
         if r is None:
             v = _ax_parent(v, taken)
         elif r == "group" and allows_group:
@@ -1594,7 +1624,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html

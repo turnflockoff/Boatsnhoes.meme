@@ -28,7 +28,7 @@ RECORD = TESTS / "wrapper_attrs_chromium.json"
 OLD = TESTS.parent / "tests" / "test_aria_wrapper_attrs.py"
 PROTO = TESTS.parent
 SITE = PROTO.parent
-THROUGH = ("generic", "none", "LabelText")
+THROUGH = ("generic", "none", "LabelText", "Details")   # "Details" since 0.5.313 (aria-v15)
 LOSE = "screen readers lose count of the items"
 GLOBALS = ['aria-hidden="false"', 'aria-describedby="lbl"', 'aria-live="off"', 'aria-current="false"',
            'aria-roledescription="x"', 'aria-grabbed="false"', 'aria-label="n"', 'title="t"',
@@ -54,6 +54,7 @@ def _set(role: str, wrapper_attrs: str, tag: str = "label") -> str:
 def rule_0_5_311(monkeypatch):
     """The 0.5.311 rule (`aria-v13`): only what Chromium calls `generic` is looked through."""
     monkeypatch.setattr(ar, "_counted_through", ar._chromium_generic)
+    monkeypatch.setattr(ar, "_chromium_details", lambda v, role: False)
 
 
 @pytest.fixture(scope="module")
@@ -98,19 +99,19 @@ def test_every_label_the_checker_gives_no_role_is_labeltext_or_left_out(record):
                 seen.add(case["chromium"]["elements"][v.attrs["id"]][0])
                 assert ar._counted_through(v)
     assert seen == {"LabelText", "none"}
-    assert n == 67
+    assert n == 68   # 67 until 0.5.313 added a <label> holding a <details>
 
 
 def test_the_record_s_label_pages_are_the_ones_added(record):
     hand = [c["html"] for c in record["cases"][:record["hand"]]]
-    assert record["hand"] == 27
-    assert sum("<label" in h for h in hand) == 6
-    assert all("<label" in h for h in hand[21:])
+    assert record["hand"] == 41   # 27 until 0.5.313 added 14 <details> pages after them
+    assert sum("<label" in h for h in hand) == 7   # one of the <details> pages holds a <label>
+    assert all("<label" in h for h in hand[21:27])
 
 
 def test_every_recorded_context_is_the_nearest_element_the_count_stops_at(record):
     """Going up Chromium's DOM from each element in Chromium's tree, past every element whose
-    role the count walks through (`generic`, `none`, `LabelText`), reaches its recorded context
+    role the count walks through (`generic`, `none`, `LabelText`, since 0.5.313 `Details`), reaches its recorded context
     (elements left out of the tree entirely are recorded with none)."""
     n = 0
     for case in record["cases"]:
@@ -126,9 +127,9 @@ def test_every_recorded_context_is_the_nearest_element_the_count_stops_at(record
     assert n > 4500
 
 
-def test_the_0_5_311_rule_gets_46_more_containers_wrong(record, rule_0_5_311):
+def test_the_0_5_311_rule_gets_54_more_containers_wrong(record, rule_0_5_311):
     wrong = [(h, cid) for h, cid, mine, theirs in _containers(record) if mine != theirs]
-    assert len(wrong) == 73   # 27 with this rule (the <em>, <code>, <strong>, <p> ones)
+    assert len(wrong) == 81   # 27 with this rule (the <em>, <code>, <strong>, <p> ones); 73 until 0.5.313's <details> pages
     assert sum("<label" in h for h, _cid in wrong) >= 46
 
 

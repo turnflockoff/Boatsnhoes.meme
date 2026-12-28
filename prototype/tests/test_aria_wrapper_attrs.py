@@ -10,11 +10,12 @@ items". Chromium counts a set's items (`ui/accessibility/ax_tree.cc`,
 `kGenericContainer` whatever attributes it has, so the item inside is counted. Until 0.5.311 a
 `<div aria-describedby="x">` or `<span tabindex="0">` around a list item got that false message.
 `tests/wrapper_attrs_chromium.json` (written by `tests/make_wrapper_attrs_chromium.py`) records
-Chromium 159's tree for 427 small pages; these tests prove the checker finds the same items and
+Chromium 159's tree for 441 small pages (427 until 0.5.313); these tests prove the checker finds the same items and
 stray children for every container, and name the one kind of place where it keeps axe-core's
 rule on purpose (a tag Chromium gives a role of its own, like `<em>` or `<code>`, with nothing
 on it). See the 0.5.311 BUILD-LOG entry; since 0.5.312 (`aria-v14`, the BUILD-LOG entry and
-`tests/test_aria_label_wrappers.py`) a `<label>` is looked through as well."""
+`tests/test_aria_label_wrappers.py`) a `<label>` is looked through as well, and since 0.5.313
+(`aria-v15`, `tests/test_aria_details_wrappers.py`) a `<details>`."""
 from __future__ import annotations
 
 import collections
@@ -33,7 +34,7 @@ MAKER = Path(__file__).with_name("make_wrapper_attrs_chromium.py")
 PROTO = Path(__file__).resolve().parents[1]
 SITE = PROTO.parent
 PLAIN = ("generic", "none")
-THROUGH = PLAIN + ("LabelText",)   # what Chromium's count walks through, of the roles here (0.5.312)
+THROUGH = PLAIN + ("LabelText", "Details")   # what Chromium's count walks through, of the roles here (0.5.312, 0.5.313)
 
 
 def _nodes(html: str) -> list:
@@ -60,6 +61,7 @@ def old_rule(monkeypatch):
     """The 0.5.310 rule (axe-core's: a global attribute or focus stops the walk), kept here to
     show the record tells the two apart."""
     monkeypatch.setattr(ar, "_counted_through", lambda v: False)
+    monkeypatch.setattr(ar, "_chromium_details", lambda v, role: False)
 
 
 # ------------------------------------------------------------------ the recorded Chromium answers
@@ -109,8 +111,8 @@ def _differences(pages) -> tuple[int, list]:
 def test_the_record_says_what_made_it(record):
     assert record["generator"] == "tests/make_wrapper_attrs_chromium.py"
     assert record["chromium"].startswith("159.")
-    assert record["hand"] == 27 and record["generated"] == 400
-    assert len(record["cases"]) == 427
+    assert record["hand"] == 41 and record["generated"] == 400
+    assert len(record["cases"]) == 441
     assert all(c["chromium"] is not None for c in record["cases"])   # Chromium answered every page
 
 
@@ -142,7 +144,7 @@ def test_every_element_with_no_role_is_generic_exactly_when_the_checker_says_so(
 
 def test_every_container_holds_what_chromium_counts_but_axe_core_s_own_role_tags(pages):
     n, wrong = _differences(pages)
-    assert n == 850
+    assert n == 864   # 850 until 0.5.313's 14 <details> pages
     explained = [d for d in wrong if _own_role_unflagged(d[1], d[2], d[3], d[0])]
     assert explained == wrong   # every difference left is the axe-core rule kept on purpose
     assert len(wrong) == 27   # 38 until 0.5.312, when the record still stopped at a <label>
@@ -150,13 +152,14 @@ def test_every_container_holds_what_chromium_counts_but_axe_core_s_own_role_tags
     assert set(tags) == {"em", "code", "strong", "p"}
 
 
-def test_the_0_5_310_rule_gets_504_containers_wrong(pages, old_rule):
+def test_the_0_5_310_rule_gets_512_containers_wrong(pages, old_rule):
     """The record isn't easy to pass: with axe-core's rule, 477 more containers hold a wrapper
     as a child "with no role" where Chromium counts the items inside it (490 of 844 when the
-    record was made, 0.5.311; the 0.5.312 record also counts through a `<label>`)."""
+    record was made, 0.5.311; the 0.5.312 record also counts through a `<label>`, the 0.5.313
+    one through a `<details>` too: 504 of 850 until then)."""
     n, wrong = _differences(pages)
-    assert n == 850
-    assert len(wrong) == 504
+    assert n == 864
+    assert len(wrong) == 512
 
 
 def test_the_record_holds_the_cases_that_matter(pages):
