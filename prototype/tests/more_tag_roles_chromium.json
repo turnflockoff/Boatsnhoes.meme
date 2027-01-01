@@ -1,0 +1,7479 @@
+{
+"cases": [
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "blockquote"
+}
+},
+"html": "<blockquote id=\"t1\">x</blockquote>",
+"id": "p0"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "caption"
+}
+},
+"html": "<table><caption id=\"t1\">x</caption><tr><td>c</td></tr></table>",
+"id": "p1"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "code"
+}
+},
+"html": "<code id=\"t1\">x</code>",
+"id": "p2"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "deletion"
+}
+},
+"html": "<del id=\"t1\">x</del>",
+"id": "p3"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "deletion"
+}
+},
+"html": "<s id=\"t1\">x</s>",
+"id": "p4"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "emphasis"
+}
+},
+"html": "<em id=\"t1\">x</em>",
+"id": "p5"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "group"
+}
+},
+"html": "<hgroup id=\"t1\">x</hgroup>",
+"id": "p6"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "group"
+}
+},
+"html": "<address id=\"t1\">x</address>",
+"id": "p7"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "insertion"
+}
+},
+"html": "<ins id=\"t1\">x</ins>",
+"id": "p8"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "mark"
+}
+},
+"html": "<mark id=\"t1\">x</mark>",
+"id": "p9"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "strong"
+}
+},
+"html": "<strong id=\"t1\">x</strong>",
+"id": "p10"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "subscript"
+}
+},
+"html": "<sub id=\"t1\">x</sub>",
+"id": "p11"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "superscript"
+}
+},
+"html": "<sup id=\"t1\">x</sup>",
+"id": "p12"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "time"
+}
+},
+"html": "<time id=\"t1\">x</time>",
+"id": "p13"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "strong"
+}
+},
+"html": "<strong id=\"t1\"></strong>",
+"id": "p14"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "time"
+}
+},
+"html": "<time id=\"t1\"></time>",
+"id": "p15"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "code"
+}
+},
+"html": "<code role=\"foo\" id=\"t1\">x</code>",
+"id": "p16"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "blockquote"
+}
+},
+"html": "<blockquote role=\"region\" id=\"t1\">x</blockquote>",
+"id": "p17"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "emphasis"
+}
+},
+"html": "<em role=\"form\" id=\"t1\">x</em>",
+"id": "p18"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "mark"
+}
+},
+"html": "<mark role=\"listitem\" id=\"t1\">x</mark>",
+"id": "p19"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<strong role=\"none\" id=\"t1\">x</strong>",
+"id": "p20"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<del role=\"presentation\" id=\"t1\">x</del>",
+"id": "p21"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "strong"
+}
+},
+"html": "<strong role=\"none\" tabindex=\"-1\" id=\"t1\">x</strong>",
+"id": "p22"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "superscript"
+}
+},
+"html": "<sup role=\"none\" aria-live=\"polite\" id=\"t1\">x</sup>",
+"id": "p23"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "Lbl"
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "emphasis"
+}
+},
+"html": "<em role=\"none\" aria-label=\"Lbl\" id=\"t1\">x</em>",
+"id": "p24"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "group"
+}
+},
+"html": "<address role=\"none\" aria-describedby=\"\" id=\"t1\">x</address>",
+"id": "p25"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<code role=\"region none\" tabindex=\"0\" id=\"t1\">x</code>",
+"id": "p26"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "generic"
+}
+},
+"html": "<strong role=\"generic\" id=\"t1\">x</strong>",
+"id": "p27"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "note"
+}
+},
+"html": "<blockquote role=\"note\" id=\"t1\">x</blockquote>",
+"id": "p28"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "paragraph"
+}
+},
+"html": "<time role=\"paragraph\" id=\"t1\">x</time>",
+"id": "p29"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "code"
+}
+},
+"html": "<ul><li><code id=\"t1\">x</code></li></ul>",
+"id": "p30"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "strong"
+}
+},
+"html": "<button><strong id=\"t1\">x</strong></button>",
+"id": "p31"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "caption"
+}
+},
+"html": "<table role=\"none\"><caption id=\"t1\">x</caption><tr><td>c</td></tr></table>",
+"id": "p32"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t3": null,
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t3": "none",
+"t5": "form"
+}
+},
+"html": "<div role=\"list\"><code role=\"none\" title=\"T\" id=\"t1\">x</code></div><em role=\"presentation\" id=\"t3\">x</em><div role=\"listbox\"><em role=\"form none\" aria-roledescription=\"R\" aria-describedby=\"\" id=\"t5\">x</em></div>",
+"id": "p33"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": null,
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "none",
+"t1": "emphasis",
+"t3": "caption"
+}
+},
+"html": "<em role=\"none\" contenteditable=\"true\" tabindex=\"-1\" id=\"t1\">x</em><div role=\"none\" id=\"k4\"><table><caption role=\"option\" aria-owns=\"zz\" id=\"t3\">x</caption><tr><td>c</td></tr></table></div>",
+"id": "p34"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k6": "x",
+"t1": "",
+"t3": null,
+"t5": ""
+},
+"parents": {
+"L": null,
+"k6": null,
+"t1": null,
+"t3": null,
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k6": "LayoutTableCell",
+"t1": "group",
+"t3": "none",
+"t5": "deletion"
+}
+},
+"html": "<div role=\"listbox\"><address id=\"t1\">x</address></div><sup role=\"none\" tabindex=\"\" id=\"t3\">x</sup><table><tr><td id=\"k6\"><del role=\"form\" aria-labelledby=\"zz\" aria-hidden=\"false\" id=\"t5\">x</del></td></tr></table>",
+"id": "p35"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "group"
+}
+},
+"html": "<hgroup aria-label=\"\" id=\"t1\"></hgroup>",
+"id": "p36"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"k4": "x",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k4": null,
+"t1": "k2",
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"k4": "LayoutTableCell",
+"t1": "emphasis",
+"t3": "deletion",
+"t5": "region"
+}
+},
+"html": "<button id=\"k2\"><em role=\"foo none\" class=\"c\" tabindex=\"0\" id=\"t1\">x</em></button><table><tr><td id=\"k4\"><s role=\"region\" aria-keyshortcuts=\"Alt+X\" id=\"t3\">x</s></td></tr></table><blockquote role=\"region none\" aria-roledescription=\"R\" id=\"t5\">x</blockquote>",
+"id": "p37"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "note"
+}
+},
+"html": "<ul><sup role=\"note\" id=\"t1\">x</sup></ul>",
+"id": "p38"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"t1": "",
+"t3": null,
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"t1": "time",
+"t3": "none",
+"t5": "code"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><time role=\" \" id=\"t1\">x</time></div><code role=\"presentation\" id=\"t3\">x</code><div role=\"listbox\"><code role=\"form\" id=\"t5\">x</code></div>",
+"id": "p39"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "caption"
+}
+},
+"html": "<table><caption role=\"foo\" id=\"t1\">x</caption><tr><td>c</td></tr></table>",
+"id": "p40"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "code"
+}
+},
+"html": "<section aria-label=\"S\"><code id=\"t1\">x</code></section>",
+"id": "p41"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "superscript"
+}
+},
+"html": "<div role=\"list\"><span role=\"listitem\"><sup role=\"region\" id=\"t1\">x</sup></span></div>",
+"id": "p42"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "subscript",
+"t3": "paragraph"
+}
+},
+"html": "<sub role=\"form\" aria-describedby=\"\" id=\"t1\">x</sub><strong role=\"paragraph\" tabindex=\"0\" id=\"t3\">x</strong>",
+"id": "p43"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"k6": "",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k6": null,
+"t1": "k2",
+"t3": null,
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"k6": "LabelText",
+"t1": "group",
+"t3": "group",
+"t5": "blockquote"
+}
+},
+"html": "<table><tr><td id=\"k2\"><hgroup role=\"listitem\" id=\"t1\">x</hgroup></td></tr></table><hgroup role=\" \" id=\"t3\">x</hgroup><label id=\"k6\"><blockquote lang=\"en\" id=\"t5\">x</blockquote></label>",
+"id": "p44"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t3": "emphasis"
+}
+},
+"html": "<em role=\"region none\" aria-hidden=\"false\" id=\"t1\">x</em><section aria-label=\"S\"><em role=\"presentation\" aria-label=\"\" id=\"t3\">x</em></section>",
+"id": "p45"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": null,
+"t3": "T"
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"t1": "none",
+"t3": "form"
+}
+},
+"html": "<table><tr><td id=\"k2\"><mark role=\"none\" title=\"T\" id=\"t1\"></mark></td></tr></table><blockquote role=\"form listitem\" title=\"T\" id=\"t3\">x</blockquote>",
+"id": "p46"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "group"
+}
+},
+"html": "<div role=\"list\"><span role=\"listitem\"><address role=\"form listitem\" lang=\"en\" id=\"t1\"></address></span></div>",
+"id": "p47"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "blockquote"
+}
+},
+"html": "<div role=\"list\"><span role=\"listitem\"><blockquote role=\"treeitem\" aria-labelledby=\"zz\" aria-labelledby=\"zz\" id=\"t1\">x</blockquote></span></div>",
+"id": "p48"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "",
+"t1": "From L",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k4": "LabelText",
+"t1": "group",
+"t3": "mark"
+}
+},
+"html": "<hgroup role=\"listitem\" class=\"c\" aria-labelledby=\"L\" id=\"t1\">x</hgroup><label id=\"k4\"><mark role=\" \" dir=\"rtl\" id=\"t3\">x</mark></label>",
+"id": "p49"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "subscript"
+}
+},
+"html": "<div role=\"listbox\"><sub role=\"foo none\" aria-keyshortcuts=\"Alt+X\" id=\"t1\">x</sub></div>",
+"id": "p50"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k6": "x",
+"t1": "",
+"t3": "",
+"t5": "Lbl"
+},
+"parents": {
+"L": null,
+"k6": null,
+"t1": null,
+"t3": null,
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k6": "button",
+"t1": "time",
+"t3": "group",
+"t5": "strong"
+}
+},
+"html": "<ul><time role=\"foo\" aria-roledescription=\"R\" id=\"t1\">x</time></ul><address role=\"foo none\" aria-current=\"page\" id=\"t3\">x</address><button id=\"k6\"><strong role=\"\" aria-label=\"Lbl\" contenteditable id=\"t5\">x</strong></button>",
+"id": "p51"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"t1": "none",
+"t3": "group"
+}
+},
+"html": "<label id=\"k2\"><table><caption role=\"none\" id=\"t1\"></caption><tr><td>c</td></tr></table></label><div role=\"listbox\"><address role=\"region\" id=\"t3\">x</address></div>",
+"id": "p52"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "Lbl"
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "blockquote"
+}
+},
+"html": "<blockquote aria-label=\"Lbl\" id=\"t1\">x</blockquote>",
+"id": "p53"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"t1": "blockquote"
+}
+},
+"html": "<label id=\"k2\"><blockquote role=\"listitem\" aria-label=\"\" id=\"t1\">x</blockquote></label>",
+"id": "p54"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"t1": "",
+"t3": "",
+"t5": "Lbl"
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"t1": "subscript",
+"t3": "strong",
+"t5": "region"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><sub role=\"foo\" title=\"T\" id=\"t1\">x</sub></div><div role=\"list\"><strong id=\"t3\">x</strong></div><s role=\"region none\" aria-label=\"Lbl\" aria-busy=\"false\" id=\"t5\">x</s>",
+"id": "p55"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"t1": "group"
+}
+},
+"html": "<button id=\"k2\"><hgroup role=\"none\" tabindex=\"0\" id=\"t1\"></hgroup></button>",
+"id": "p56"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "insertion",
+"t3": "insertion"
+}
+},
+"html": "<ins role=\"region\" id=\"t1\">x</ins><ul><ins role=\"\" id=\"t3\">x</ins></ul>",
+"id": "p57"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "",
+"t1": "Lbl",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k4": "LayoutTableCell",
+"t1": "blockquote",
+"t3": "group"
+}
+},
+"html": "<blockquote role=\"listitem\" aria-label=\"Lbl\" id=\"t1\">x</blockquote><table><tr><td id=\"k4\"><hgroup role=\"listitem\" id=\"t3\">x</hgroup></td></tr></table>",
+"id": "p58"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "subscript"
+}
+},
+"html": "<sub id=\"t1\">x</sub>",
+"id": "p59"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "time",
+"t3": "group"
+}
+},
+"html": "<section aria-label=\"S\"><time role=\"foo\" id=\"t1\">x</time></section><address role=\"form listitem\" aria-describedby=\"\" contenteditable=\"true\" id=\"t3\">x</address>",
+"id": "p60"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"t1": "group",
+"t3": "blockquote",
+"t5": "code"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><hgroup role=\"listitem\" data-x=\"1\" id=\"t1\">x</hgroup></div><div role=\"list\"><blockquote id=\"t3\">x</blockquote></div><code role=\"listitem\" contenteditable=\"false\" aria-roledescription=\"R\" id=\"t5\">x</code>",
+"id": "p61"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "emphasis"
+}
+},
+"html": "<em id=\"t1\">x</em>",
+"id": "p62"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "deletion"
+}
+},
+"html": "<del role=\"form\" aria-keyshortcuts=\"Alt+X\" id=\"t1\">x</del>",
+"id": "p63"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"t1": "none",
+"t3": "emphasis"
+}
+},
+"html": "<button id=\"k2\"><s role=\"presentation\" id=\"t1\">x</s></button><em role=\"foo\" id=\"t3\">x</em>",
+"id": "p64"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "note"
+}
+},
+"html": "<section aria-label=\"S\"><code role=\"note\" aria-labelledby=\"zz\" aria-labelledby=\"L\" id=\"t1\">x</code></section>",
+"id": "p65"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"t1": "superscript"
+}
+},
+"html": "<label id=\"k2\"><sup role=\"presentation\" aria-live=\"polite\" id=\"t1\">x</sup></label>",
+"id": "p66"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "mark",
+"t3": "blockquote"
+}
+},
+"html": "<mark role=\"foo none\" aria-roledescription=\"R\" id=\"t1\">x</mark><div role=\"list\"><blockquote role=\"treeitem\" aria-roledescription=\"R\" id=\"t3\"></blockquote></div>",
+"id": "p67"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "Lbl"
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "superscript"
+}
+},
+"html": "<sup aria-label=\"Lbl\" id=\"t1\"></sup>",
+"id": "p68"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "strong",
+"t3": "subscript"
+}
+},
+"html": "<strong role=\"none\" aria-label=\"\" id=\"t1\">x</strong><ul><sub aria-hidden=\"false\" id=\"t3\">x</sub></ul>",
+"id": "p69"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"t1": "subscript",
+"t3": "paragraph"
+}
+},
+"html": "<button id=\"k2\"><sub id=\"t1\">x</sub></button><sub role=\"paragraph\" aria-busy=\"false\" id=\"t3\">x</sub>",
+"id": "p70"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "x",
+"t1": "T",
+"t3": null,
+"t5": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "LayoutTableCell",
+"t1": "subscript",
+"t3": "none",
+"t5": "caption"
+}
+},
+"html": "<section aria-label=\"S\"><sub tabindex=\"-1\" title=\"T\" id=\"t1\">x</sub></section><table><tr><td id=\"k4\"><sub role=\"region none\" id=\"t3\">x</sub></td></tr></table><ul><table><caption role=\"none\" aria-busy=\"false\" id=\"t5\">x</caption><tr><td>c</td></tr></table></ul>",
+"id": "p71"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "",
+"t1": "",
+"t3": "",
+"t5": null
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "button",
+"t1": "emphasis",
+"t3": "group",
+"t5": "none"
+}
+},
+"html": "<div role=\"list\"><span role=\"listitem\"><em role=\"none\" aria-describedby=\"L\" id=\"t1\">x</em></span></div><button id=\"k4\"><hgroup role=\"listitem\" data-x=\"1\" tabindex=\"0\" id=\"t3\">x</hgroup></button><del role=\"presentation\" id=\"t5\">x</del>",
+"id": "p72"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"k4": "",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k4": null,
+"t1": "k2",
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"k4": "LabelText",
+"t1": "strong",
+"t3": "generic",
+"t5": "paragraph"
+}
+},
+"html": "<table><tr><td id=\"k2\"><strong id=\"t1\">x</strong></td></tr></table><label id=\"k4\"><address role=\"generic\" contenteditable=\"true\" id=\"t3\">x</address></label><code role=\"paragraph\" id=\"t5\">x</code>",
+"id": "p73"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t3": "subscript",
+"t5": "strong"
+}
+},
+"html": "<div role=\"listbox\"><code role=\"foo none\" id=\"t1\">x</code></div><sub tabindex=\"-1\" id=\"t3\">x</sub><ul><strong role=\"none\" contenteditable=\"false\" aria-label=\"\" id=\"t5\">x</strong></ul>",
+"id": "p74"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"k4": "",
+"t1": "Lbl",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k4": null,
+"t1": "k2",
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"k4": "LabelText",
+"t1": "form",
+"t3": "paragraph",
+"t5": "code"
+}
+},
+"html": "<button id=\"k2\"><ins role=\"form listitem\" aria-label=\"Lbl\" contenteditable id=\"t1\">x</ins></button><label id=\"k4\"><sup role=\"paragraph\" class=\"c\" id=\"t3\">x</sup></label><code role=\"\" aria-describedby=\"\" id=\"t5\">x</code>",
+"id": "p75"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t3": "none"
+}
+},
+"html": "<section aria-label=\"S\"><code role=\"form none\" contenteditable=\"true\" id=\"t1\">x</code></section><s role=\"region none\" id=\"t3\">x</s>",
+"id": "p76"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": null,
+"t5": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "subscript",
+"t3": "none",
+"t5": "none"
+}
+},
+"html": "<sub aria-describedby=\"\" aria-roledescription=\"R\" id=\"t1\">x</sub><address role=\"form none\" lang=\"en\" id=\"t3\">x</address><time role=\"NONE\" aria-disabled=\"true\" id=\"t5\">x</time>",
+"id": "p77"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<div role=\"list\"><blockquote role=\"region none\" aria-describedby=\"\" id=\"t1\"></blockquote></div>",
+"id": "p78"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": null,
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "none",
+"t1": "superscript",
+"t3": "strong",
+"t5": "group"
+}
+},
+"html": "<div role=\"list\"><sup role=\" \" contenteditable=\"true\" id=\"t1\">x</sup></div><div role=\"none\" id=\"k4\"><strong role=\"\" aria-describedby=\"\" id=\"t3\">x</strong></div><address id=\"t5\">x</address>",
+"id": "p79"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "strong"
+}
+},
+"html": "<strong role=\"form\" dir=\"rtl\" tabindex=\"\" id=\"t1\">x</strong>",
+"id": "p80"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "caption",
+"t3": "strong"
+}
+},
+"html": "<table><caption tabindex=\"-1\" id=\"t1\">x</caption><tr><td>c</td></tr></table><strong role=\"foo none\" tabindex=\"-1\" id=\"t3\">x</strong>",
+"id": "p81"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"t1": "",
+"t3": null,
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"t1": "group",
+"t3": "none",
+"t5": "form"
+}
+},
+"html": "<button id=\"k2\"><address id=\"t1\">x</address></button><ul><s role=\"NONE\" id=\"t3\">x</s></ul><div role=\"list\"><time role=\"form\" aria-owns=\"zz\" aria-roledescription=\"R\" id=\"t5\">x</time></div>",
+"id": "p82"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k6": "x",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k6": null,
+"t1": null,
+"t3": null,
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k6": "button",
+"t1": "paragraph",
+"t3": "listitem",
+"t5": "strong"
+}
+},
+"html": "<div role=\"list\"><strong role=\"paragraph\" tabindex=\"0\" id=\"t1\">x</strong></div><ul><del role=\"listitem\" class=\"c\" id=\"t3\">x</del></ul><button id=\"k6\"><strong role=\"form listitem\" id=\"t5\">x</strong></button>",
+"id": "p83"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "time"
+}
+},
+"html": "<div role=\"list\"><span role=\"listitem\"><time id=\"t1\"></time></span></div>",
+"id": "p84"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t3": null,
+"t5": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t3": "none",
+"t5": "none"
+}
+},
+"html": "<strong role=\"region none\" id=\"t1\">x</strong><time role=\"none\" id=\"t3\">x</time><em role=\"none\" id=\"t5\"></em>",
+"id": "p85"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": "",
+"t3": null
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"t1": "deletion",
+"t3": "none"
+}
+},
+"html": "<label id=\"k2\"><del class=\"c\" tabindex=\"-1\" id=\"t1\">x</del></label><sup role=\"NONE\" lang=\"en\" id=\"t3\">x</sup>",
+"id": "p86"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k6": "x",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k6": null,
+"t1": null,
+"t3": null,
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k6": "button",
+"t1": "paragraph",
+"t3": "listitem",
+"t5": "deletion"
+}
+},
+"html": "<del role=\"paragraph\" id=\"t1\">x</del><div role=\"list\"><code role=\"listitem\" id=\"t3\">x</code></div><button id=\"k6\"><s data-x=\"1\" aria-busy=\"false\" id=\"t5\">x</s></button>",
+"id": "p87"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"t1": "none",
+"t3": "subscript"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><blockquote role=\"none\" id=\"t1\">x</blockquote></div><sub role=\"option\" tabindex=\"-1\" id=\"t3\">x</sub>",
+"id": "p88"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"t1": "group",
+"t3": "deletion"
+}
+},
+"html": "<table><tr><td id=\"k2\"><address aria-busy=\"false\" id=\"t1\">x</address></td></tr></table><del role=\"presentation\" aria-describedby=\"L\" id=\"t3\"></del>",
+"id": "p89"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "deletion",
+"t3": "listitem",
+"t5": "subscript"
+}
+},
+"html": "<del role=\"\" id=\"t1\">x</del><div role=\"list\"><strong role=\"listitem\" id=\"t3\">x</strong></div><ul><sub id=\"t5\">x</sub></ul>",
+"id": "p90"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "From L",
+"k4": null,
+"t1": "From L",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k4": null,
+"t1": "k2",
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"k4": "none",
+"t1": "paragraph",
+"t3": "group",
+"t5": "deletion"
+}
+},
+"html": "<button id=\"k2\"><blockquote role=\"paragraph\" aria-labelledby=\"L\" id=\"t1\">x</blockquote></button><div role=\"none\" id=\"k4\"><hgroup role=\"option\" aria-describedby=\"L\" id=\"t3\">x</hgroup></div><section aria-label=\"S\"><del role=\"form listitem\" id=\"t5\">x</del></section>",
+"id": "p91"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "T"
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "blockquote"
+}
+},
+"html": "<ul><blockquote role=\"\" title=\"T\" id=\"t1\">x</blockquote></ul>",
+"id": "p92"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "deletion",
+"t3": "deletion"
+}
+},
+"html": "<s aria-busy=\"false\" tabindex=\"-1\" id=\"t1\">x</s><del role=\"none\" tabindex=\"0\" id=\"t3\">x</del>",
+"id": "p93"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "group"
+}
+},
+"html": "<div role=\"list\"><span role=\"listitem\"><hgroup role=\"option\" id=\"t1\">x</hgroup></span></div>",
+"id": "p94"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "x",
+"t1": "From L",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k4": "button",
+"t1": "group",
+"t3": "paragraph"
+}
+},
+"html": "<div role=\"list\"><span role=\"listitem\"><hgroup role=\"option\" aria-labelledby=\"L\" id=\"t1\">x</hgroup></span></div><button id=\"k4\"><sup role=\"paragraph\" id=\"t3\">x</sup></button>",
+"id": "p95"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"t1": "",
+"t3": null
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"t1": "caption",
+"t3": "none"
+}
+},
+"html": "<button id=\"k2\"><table><caption aria-label=\"\" id=\"t1\">x</caption><tr><td>c</td></tr></table></button><del role=\"NONE\" id=\"t3\">x</del>",
+"id": "p96"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"t1": "emphasis",
+"t3": "caption"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><em role=\"region\" class=\"c\" tabindex=\"0\" id=\"t1\">x</em></div><table><caption role=\"option\" aria-label=\"\" id=\"t3\">x</caption><tr><td>c</td></tr></table>",
+"id": "p97"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "code",
+"t3": "deletion"
+}
+},
+"html": "<code role=\" \" aria-labelledby=\"zz\" id=\"t1\"></code><div role=\"list\"><s tabindex=\"-1\" id=\"t3\">x</s></div>",
+"id": "p98"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": null,
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "none",
+"t1": "emphasis",
+"t3": "subscript",
+"t5": "insertion"
+}
+},
+"html": "<div role=\"list\"><span role=\"listitem\"><em role=\"none\" tabindex=\"-1\" id=\"t1\">x</em></span></div><div role=\"none\" id=\"k4\"><sub id=\"t3\"></sub></div><div role=\"list\"><span role=\"listitem\"><ins role=\"region\" id=\"t5\">x</ins></span></div>",
+"id": "p99"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"t1": "subscript"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><sub tabindex=\"-1\" id=\"t1\">x</sub></div>",
+"id": "p100"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "T"
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "group"
+}
+},
+"html": "<address title=\"T\" id=\"t1\">x</address>",
+"id": "p101"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "generic",
+"t3": "deletion"
+}
+},
+"html": "<code role=\"generic\" id=\"t1\">x</code><del aria-describedby=\"\" class=\"c\" id=\"t3\">x</del>",
+"id": "p102"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "insertion",
+"t3": "insertion"
+}
+},
+"html": "<ins id=\"t1\">x</ins><ins aria-live=\"polite\" title=\"T\" id=\"t3\">x</ins>",
+"id": "p103"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "caption",
+"t3": "strong",
+"t5": "emphasis"
+}
+},
+"html": "<table><caption role=\"NONE\" tabindex=\"-1\" id=\"t1\"></caption><tr><td>c</td></tr></table><strong id=\"t3\">x</strong><em role=\"\" id=\"t5\">x</em>",
+"id": "p104"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": null,
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "mark",
+"t3": "none",
+"t5": "caption"
+}
+},
+"html": "<ul><mark aria-hidden=\"false\" aria-disabled=\"true\" id=\"t1\">x</mark></ul><section aria-label=\"S\"><blockquote role=\"presentation\" id=\"t3\"></blockquote></section><table><caption role=\"region\" aria-owns=\"zz\" tabindex=\"0\" id=\"t5\">x</caption><tr><td>c</td></tr></table>",
+"id": "p105"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "From L",
+"t1": "From L",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"t1": "region",
+"t3": "deletion"
+}
+},
+"html": "<table><tr><td id=\"k2\"><time role=\"region none\" aria-labelledby=\"L\" id=\"t1\"></time></td></tr></table><del role=\"region\" tabindex=\"-1\" id=\"t3\"></del>",
+"id": "p106"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": null,
+"t5": "x"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "caption",
+"t3": "none",
+"t5": "option"
+}
+},
+"html": "<table><caption aria-keyshortcuts=\"Alt+X\" id=\"t1\">x</caption><tr><td>c</td></tr></table><div role=\"list\"><span role=\"listitem\"><del role=\"NONE\" id=\"t3\"></del></span></div><div role=\"listbox\"><sub role=\"option\" id=\"t5\">x</sub></div>",
+"id": "p107"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"k6": null,
+"t1": "",
+"t3": null,
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k6": null,
+"t1": "k2",
+"t3": null,
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"k6": "none",
+"t1": "superscript",
+"t3": "none",
+"t5": "emphasis"
+}
+},
+"html": "<label id=\"k2\"><sup role=\"form listitem\" aria-disabled=\"true\" tabindex=\"\" id=\"t1\">x</sup></label><code role=\"region none\" id=\"t3\">x</code><div role=\"none\" id=\"k6\"><em role=\"form\" id=\"t5\">x</em></div>",
+"id": "p108"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"t1": "strong",
+"t3": "superscript"
+}
+},
+"html": "<label id=\"k2\"><strong id=\"t1\">x</strong></label><div role=\"list\"><span role=\"listitem\"><sup aria-busy=\"false\" id=\"t3\">x</sup></span></div>",
+"id": "p109"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<em role=\"none\" aria-hidden=\"false\" id=\"t1\">x</em>",
+"id": "p110"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "",
+"t1": null,
+"t3": "",
+"t5": null
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "LabelText",
+"t1": "none",
+"t3": "code",
+"t5": "none"
+}
+},
+"html": "<time role=\"none\" id=\"t1\">x</time><label id=\"k4\"><code id=\"t3\">x</code></label><sup role=\"NONE\" id=\"t5\">x</sup>",
+"id": "p111"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "generic"
+}
+},
+"html": "<div role=\"list\"><span role=\"listitem\"><strong role=\"generic\" title=\"T\" contenteditable=\"false\" id=\"t1\">x</strong></span></div>",
+"id": "p112"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"t1": "subscript"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><sub role=\"listitem\" aria-label=\"\" id=\"t1\">x</sub></div>",
+"id": "p113"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "insertion",
+"t3": "none"
+}
+},
+"html": "<ul><ins id=\"t1\"></ins></ul><ul><sup role=\"none\" id=\"t3\">x</sup></ul>",
+"id": "p114"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "x",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k4": "button",
+"t1": "subscript",
+"t3": "code"
+}
+},
+"html": "<sub role=\"region\" lang=\"en\" id=\"t1\">x</sub><button id=\"k4\"><code dir=\"rtl\" contenteditable=\"true\" id=\"t3\">x</code></button>",
+"id": "p115"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "emphasis"
+}
+},
+"html": "<em role=\"listitem\" dir=\"rtl\" title=\"T\" id=\"t1\">x</em>",
+"id": "p116"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "insertion"
+}
+},
+"html": "<ins role=\"foo\" id=\"t1\">x</ins>",
+"id": "p117"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"t1": "paragraph"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><time role=\"paragraph\" tabindex=\"-1\" id=\"t1\">x</time></div>",
+"id": "p118"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "T",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "paragraph",
+"t3": "region",
+"t5": "deletion"
+}
+},
+"html": "<div role=\"list\"><s role=\"paragraph\" aria-busy=\"false\" id=\"t1\">x</s></div><s role=\"region\" title=\"T\" id=\"t3\">x</s><div role=\"list\"><del role=\"none\" aria-owns=\"zz\" aria-hidden=\"false\" id=\"t5\">x</del></div>",
+"id": "p119"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"k4": "x",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"k4": "button",
+"t1": "caption",
+"t3": "generic",
+"t5": "deletion"
+}
+},
+"html": "<table><tr><td id=\"k2\"><table><caption role=\"foo\" id=\"t1\">x</caption><tr><td>c</td></tr></table></td></tr></table><button id=\"k4\"><sub role=\"generic\" id=\"t3\">x</sub></button><s role=\"region\" aria-busy=\"false\" id=\"t5\">x</s>",
+"id": "p120"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "blockquote"
+}
+},
+"html": "<blockquote id=\"t1\">x</blockquote>",
+"id": "p121"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "Lbl"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "note",
+"t3": "subscript"
+}
+},
+"html": "<table><caption role=\"note\" contenteditable=\"true\" contenteditable=\"true\" id=\"t1\">x</caption><tr><td>c</td></tr></table><ul><sub aria-label=\"Lbl\" aria-current=\"page\" id=\"t3\"></sub></ul>",
+"id": "p122"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"k4": null,
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k4": null,
+"t1": "k2",
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"k4": "none",
+"t1": "group",
+"t3": "emphasis"
+}
+},
+"html": "<label id=\"k2\"><hgroup role=\" \" id=\"t1\">x</hgroup></label><div role=\"none\" id=\"k4\"><em role=\"region\" contenteditable id=\"t3\">x</em></div>",
+"id": "p123"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "T"
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "group"
+}
+},
+"html": "<hgroup role=\"option\" title=\"T\" id=\"t1\">x</hgroup>",
+"id": "p124"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t3": "T",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t3": "form",
+"t5": "deletion"
+}
+},
+"html": "<section aria-label=\"S\"><sub role=\"none\" lang=\"en\" id=\"t1\">x</sub></section><em role=\"form\" title=\"T\" id=\"t3\">x</em><s role=\"none\" contenteditable=\"true\" id=\"t5\">x</s>",
+"id": "p125"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"t1": null
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"t1": "none"
+}
+},
+"html": "<button id=\"k2\"><hgroup role=\"presentation\" id=\"t1\">x</hgroup></button>",
+"id": "p126"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "emphasis"
+}
+},
+"html": "<em role=\"listitem\" id=\"t1\">x</em>",
+"id": "p127"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "strong"
+}
+},
+"html": "<strong role=\"foo none\" aria-keyshortcuts=\"Alt+X\" id=\"t1\">x</strong>",
+"id": "p128"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k6": "",
+"t1": null,
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k6": null,
+"t1": null,
+"t3": null,
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k6": "button",
+"t1": "none",
+"t3": "blockquote",
+"t5": "paragraph"
+}
+},
+"html": "<address role=\"none\" data-x=\"1\" id=\"t1\">x</address><blockquote id=\"t3\">x</blockquote><button id=\"k6\"><code role=\"paragraph\" id=\"t5\"></code></button>",
+"id": "p129"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"k4": "x",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k4": null,
+"t1": "k2",
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"k4": "button",
+"t1": "code",
+"t3": "code"
+}
+},
+"html": "<table><tr><td id=\"k2\"><code aria-owns=\"zz\" contenteditable=\"true\" id=\"t1\">x</code></td></tr></table><button id=\"k4\"><code role=\"region\" aria-busy=\"false\" id=\"t3\">x</code></button>",
+"id": "p130"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"t1": "deletion",
+"t3": "blockquote",
+"t5": "region"
+}
+},
+"html": "<table><tr><td id=\"k2\"><s role=\"region\" lang=\"en\" aria-describedby=\"L\" id=\"t1\"></s></td></tr></table><blockquote role=\"form listitem\" aria-describedby=\"L\" id=\"t3\"></blockquote><div role=\"listbox\"><strong role=\"region\" aria-roledescription=\"R\" id=\"t5\">x</strong></div>",
+"id": "p131"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "group"
+}
+},
+"html": "<address contenteditable id=\"t1\">x</address>",
+"id": "p132"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "",
+"t1": "",
+"t3": "",
+"t5": "From L"
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "LayoutTableCell",
+"t1": "group",
+"t3": "caption",
+"t5": "region"
+}
+},
+"html": "<address aria-owns=\"zz\" id=\"t1\">x</address><table><tr><td id=\"k4\"><table><caption tabindex=\"-1\" lang=\"en\" id=\"t3\"></caption><tr><td>c</td></tr></table></td></tr></table><sub role=\"region\" aria-labelledby=\"L\" contenteditable=\"true\" id=\"t5\">x</sub>",
+"id": "p133"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "x",
+"t1": null,
+"t3": null
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k4": "button",
+"t1": "none",
+"t3": "none"
+}
+},
+"html": "<strong role=\"region none\" aria-live=\"polite\" id=\"t1\">x</strong><button id=\"k4\"><hgroup role=\"none\" id=\"t3\">x</hgroup></button>",
+"id": "p134"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "superscript",
+"t3": "paragraph"
+}
+},
+"html": "<div role=\"listbox\"><sup role=\"\" id=\"t1\">x</sup></div><hgroup role=\"paragraph\" aria-disabled=\"true\" aria-keyshortcuts=\"Alt+X\" id=\"t3\">x</hgroup>",
+"id": "p135"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "x",
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k4": "LayoutTableCell",
+"t1": "none",
+"t3": "mark"
+}
+},
+"html": "<div role=\"list\"><s role=\"none\" class=\"c\" id=\"t1\"></s></div><table><tr><td id=\"k4\"><mark id=\"t3\">x</mark></td></tr></table>",
+"id": "p136"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "group",
+"t3": "code"
+}
+},
+"html": "<section aria-label=\"S\"><hgroup role=\"region\" id=\"t1\">x</hgroup></section><code id=\"t3\">x</code>",
+"id": "p137"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "",
+"t1": null,
+"t3": null,
+"t5": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "LabelText",
+"t1": "none",
+"t3": "none",
+"t5": "code"
+}
+},
+"html": "<hgroup role=\"none\" id=\"t1\">x</hgroup><label id=\"k4\"><time role=\"none\" id=\"t3\">x</time></label><code role=\"region\" id=\"t5\">x</code>",
+"id": "p138"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"k4": "",
+"k6": null,
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k4": null,
+"k6": null,
+"t1": "k2",
+"t3": "k4",
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"k4": "LabelText",
+"k6": "none",
+"t1": "insertion",
+"t3": "mark",
+"t5": "mark"
+}
+},
+"html": "<button id=\"k2\"><ins id=\"t1\">x</ins></button><label id=\"k4\"><mark aria-disabled=\"true\" id=\"t3\">x</mark></label><div role=\"none\" id=\"k6\"><mark contenteditable id=\"t5\">x</mark></div>",
+"id": "p139"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "group",
+"t3": "superscript"
+}
+},
+"html": "<div role=\"list\"><span role=\"listitem\"><address id=\"t1\">x</address></span></div><div role=\"list\"><sup id=\"t3\">x</sup></div>",
+"id": "p140"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "time"
+}
+},
+"html": "<div role=\"list\"><time role=\"treeitem\" data-x=\"1\" aria-labelledby=\"zz\" id=\"t1\">x</time></div>",
+"id": "p141"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<ul><code role=\"region none\" aria-describedby=\"\" contenteditable=\"false\" id=\"t1\">x</code></ul>",
+"id": "p142"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "subscript",
+"t3": "superscript"
+}
+},
+"html": "<div role=\"listbox\"><sub role=\"region\" id=\"t1\">x</sub></div><sup role=\"treeitem\" data-x=\"1\" id=\"t3\">x</sup>",
+"id": "p143"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "subscript",
+"t3": "deletion",
+"t5": "emphasis"
+}
+},
+"html": "<div role=\"list\"><sub id=\"t1\">x</sub></div><s role=\"listitem\" tabindex=\"\" aria-owns=\"zz\" id=\"t3\">x</s><div role=\"listbox\"><em role=\"treeitem\" aria-owns=\"zz\" id=\"t5\">x</em></div>",
+"id": "p144"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"t1": "group",
+"t3": "insertion",
+"t5": "strong"
+}
+},
+"html": "<label id=\"k2\"><address role=\"form\" aria-owns=\"zz\" id=\"t1\">x</address></label><div role=\"listbox\"><ins role=\"presentation\" aria-labelledby=\"zz\" id=\"t3\">x</ins></div><strong role=\"none\" tabindex=\"0\" id=\"t5\">x</strong>",
+"id": "p145"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": null,
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k4": "none",
+"t1": "deletion",
+"t3": "group"
+}
+},
+"html": "<del role=\"\" id=\"t1\">x</del><div role=\"none\" id=\"k4\"><address role=\"region\" id=\"t3\">x</address></div>",
+"id": "p146"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t3": "insertion"
+}
+},
+"html": "<strong role=\"NONE\" id=\"t1\"></strong><ins role=\"none\" aria-current=\"page\" id=\"t3\">x</ins>",
+"id": "p147"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "subscript",
+"t3": "note",
+"t5": "generic"
+}
+},
+"html": "<section aria-label=\"S\"><sub id=\"t1\">x</sub></section><div role=\"list\"><em role=\"note\" contenteditable=\"false\" id=\"t3\">x</em></div><address role=\"generic\" id=\"t5\">x</address>",
+"id": "p148"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"k6": "",
+"t1": "",
+"t3": null,
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k6": null,
+"t1": null,
+"t3": null,
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"k6": "button",
+"t1": "caption",
+"t3": "none",
+"t5": "blockquote"
+}
+},
+"html": "<label id=\"k2\"><table><caption role=\"region\" id=\"t1\">x</caption><tr><td>c</td></tr></table></label><div role=\"list\"><sup role=\"presentation\" id=\"t3\">x</sup></div><button id=\"k6\"><blockquote aria-labelledby=\"zz\" aria-labelledby=\"L\" id=\"t5\">x</blockquote></button>",
+"id": "p149"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "insertion",
+"t3": "insertion"
+}
+},
+"html": "<ins role=\"form\" aria-owns=\"zz\" id=\"t1\">x</ins><section aria-label=\"S\"><ins role=\"presentation\" contenteditable id=\"t3\">x</ins></section>",
+"id": "p150"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "strong",
+"t3": "superscript",
+"t5": "mark"
+}
+},
+"html": "<strong role=\"foo none\" tabindex=\"\" aria-owns=\"zz\" id=\"t1\">x</strong><sup contenteditable=\"true\" class=\"c\" id=\"t3\">x</sup><mark role=\"listitem\" id=\"t5\">x</mark>",
+"id": "p151"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k6": "",
+"t1": "",
+"t3": "",
+"t5": "Lbl"
+},
+"parents": {
+"L": null,
+"k6": null,
+"t1": null,
+"t3": null,
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k6": "LabelText",
+"t1": "paragraph",
+"t3": "strong",
+"t5": "strong"
+}
+},
+"html": "<section aria-label=\"S\"><hgroup role=\"paragraph\" id=\"t1\">x</hgroup></section><strong role=\"form listitem\" aria-owns=\"zz\" id=\"t3\">x</strong><label id=\"k6\"><strong role=\"option\" aria-label=\"Lbl\" title=\"\" id=\"t5\">x</strong></label>",
+"id": "p152"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"t1": "",
+"t3": "",
+"t5": "T"
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"t1": "superscript",
+"t3": "note",
+"t5": "note"
+}
+},
+"html": "<button id=\"k2\"><sup role=\"\" contenteditable=\"false\" contenteditable=\"true\" id=\"t1\">x</sup></button><strong role=\"note\" id=\"t3\">x</strong><strong role=\"note\" title=\"T\" id=\"t5\"></strong>",
+"id": "p153"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": "",
+"t3": null
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"t1": "insertion",
+"t3": "none"
+}
+},
+"html": "<label id=\"k2\"><ins role=\"NONE\" aria-keyshortcuts=\"Alt+X\" id=\"t1\">x</ins></label><hgroup role=\"presentation\" id=\"t3\">x</hgroup>",
+"id": "p154"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "deletion"
+}
+},
+"html": "<s id=\"t1\">x</s>",
+"id": "p155"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"k4": "",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"k4": "LayoutTableCell",
+"t1": "caption",
+"t3": "group",
+"t5": "mark"
+}
+},
+"html": "<label id=\"k2\"><table><caption role=\"foo\" tabindex=\"\" contenteditable id=\"t1\">x</caption><tr><td>c</td></tr></table></label><table><tr><td id=\"k4\"><hgroup role=\"form\" id=\"t3\">x</hgroup></td></tr></table><mark role=\"listitem\" aria-roledescription=\"R\" id=\"t5\">x</mark>",
+"id": "p156"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"t1": "",
+"t3": null
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"t1": "generic",
+"t3": "none"
+}
+},
+"html": "<table><tr><td id=\"k2\"><mark role=\"generic\" id=\"t1\">x</mark></td></tr></table><ins role=\"form none\" contenteditable id=\"t3\">x</ins>",
+"id": "p157"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "insertion",
+"t3": "superscript"
+}
+},
+"html": "<ul><ins role=\"foo\" id=\"t1\">x</ins></ul><div role=\"list\"><span role=\"listitem\"><sup role=\" \" aria-disabled=\"true\" id=\"t3\">x</sup></span></div>",
+"id": "p158"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k6": "",
+"t1": "",
+"t3": "",
+"t5": null
+},
+"parents": {
+"L": null,
+"k6": null,
+"t1": null,
+"t3": null,
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k6": "LabelText",
+"t1": "strong",
+"t3": "mark",
+"t5": "none"
+}
+},
+"html": "<strong title=\"\" aria-labelledby=\"zz\" id=\"t1\">x</strong><mark id=\"t3\">x</mark><label id=\"k6\"><hgroup role=\"region none\" id=\"t5\">x</hgroup></label>",
+"id": "p159"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "group"
+}
+},
+"html": "<section aria-label=\"S\"><address role=\"treeitem\" aria-busy=\"false\" id=\"t1\">x</address></section>",
+"id": "p160"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "",
+"t5": "Lbl"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "superscript",
+"t3": "emphasis",
+"t5": "blockquote"
+}
+},
+"html": "<sup role=\" \" id=\"t1\">x</sup><em role=\"presentation\" contenteditable=\"true\" id=\"t3\">x</em><blockquote role=\"option\" aria-labelledby=\"zz\" aria-label=\"Lbl\" id=\"t5\">x</blockquote>",
+"id": "p161"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "",
+"t5": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "emphasis",
+"t3": "superscript",
+"t5": "none"
+}
+},
+"html": "<ul><em role=\"foo\" aria-labelledby=\"zz\" aria-describedby=\"\" id=\"t1\">x</em></ul><sup aria-current=\"page\" id=\"t3\">x</sup><div role=\"listbox\"><blockquote role=\"none\" contenteditable=\"false\" id=\"t5\">x</blockquote></div>",
+"id": "p162"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "x",
+"t1": null,
+"t3": null,
+"t5": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "button",
+"t1": "none",
+"t3": "none",
+"t5": "time"
+}
+},
+"html": "<div role=\"list\"><span role=\"listitem\"><code role=\"none\" id=\"t1\">x</code></span></div><button id=\"k4\"><em role=\"NONE\" tabindex=\"\" id=\"t3\">x</em></button><ul><time id=\"t5\">x</time></ul>",
+"id": "p163"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t3": "group"
+}
+},
+"html": "<div role=\"list\"><span role=\"listitem\"><del role=\"none\" title=\"\" id=\"t1\">x</del></span></div><address role=\"region\" aria-live=\"polite\" tabindex=\"-1\" id=\"t3\">x</address>",
+"id": "p164"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "code",
+"t3": "time"
+}
+},
+"html": "<code role=\" \" id=\"t1\"></code><div role=\"list\"><span role=\"listitem\"><time id=\"t3\">x</time></span></div>",
+"id": "p165"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"k4": null,
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k4": null,
+"t1": "k2",
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"k4": "none",
+"t1": "none",
+"t3": "emphasis"
+}
+},
+"html": "<button id=\"k2\"><blockquote role=\"region none\" id=\"t1\">x</blockquote></button><div role=\"none\" id=\"k4\"><em aria-live=\"polite\" title=\"T\" id=\"t3\">x</em></div>",
+"id": "p166"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": null,
+"t1": "From L",
+"t3": "",
+"t5": null
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "none",
+"t1": "region",
+"t3": "deletion",
+"t5": "none"
+}
+},
+"html": "<del role=\"region\" aria-labelledby=\"L\" id=\"t1\">x</del><div role=\"none\" id=\"k4\"><s id=\"t3\">x</s></div><hgroup role=\"foo none\" id=\"t5\">x</hgroup>",
+"id": "p167"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t3": "subscript",
+"t5": "blockquote"
+}
+},
+"html": "<sup role=\"none\" aria-disabled=\"true\" id=\"t1\">x</sup><sub role=\"foo none\" aria-busy=\"false\" id=\"t3\">x</sub><blockquote role=\"presentation\" contenteditable=\"true\" id=\"t5\">x</blockquote>",
+"id": "p168"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"t1": "deletion"
+}
+},
+"html": "<label id=\"k2\"><del role=\"foo\" id=\"t1\">x</del></label>",
+"id": "p169"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "blockquote"
+}
+},
+"html": "<blockquote role=\"treeitem\" id=\"t1\">x</blockquote>",
+"id": "p170"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"t1": "emphasis",
+"t3": "region",
+"t5": "insertion"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><em role=\"foo none\" aria-label=\"\" contenteditable=\"true\" id=\"t1\">x</em></div><em role=\"region\" title=\"\" id=\"t3\">x</em><section aria-label=\"S\"><ins role=\"none\" aria-roledescription=\"R\" tabindex=\"-1\" id=\"t5\">x</ins></section>",
+"id": "p171"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"t1": null
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"t1": "none"
+}
+},
+"html": "<button id=\"k2\"><table><caption role=\"presentation\" id=\"t1\">x</caption><tr><td>c</td></tr></table></button>",
+"id": "p172"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "note"
+}
+},
+"html": "<div role=\"list\"><s role=\"note\" id=\"t1\">x</s></div>",
+"id": "p173"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"k4": null,
+"t1": "",
+"t3": "",
+"t5": null
+},
+"parents": {
+"L": null,
+"k2": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"k4": "none",
+"t1": "caption",
+"t3": "time",
+"t5": "none"
+}
+},
+"html": "<table><tr><td id=\"k2\"><table><caption role=\" \" aria-busy=\"false\" aria-roledescription=\"R\" id=\"t1\">x</caption><tr><td>c</td></tr></table></td></tr></table><div role=\"none\" id=\"k4\"><time id=\"t3\">x</time></div><blockquote role=\"presentation\" id=\"t5\">x</blockquote>",
+"id": "p174"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": null,
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k4": "none",
+"t1": "group",
+"t3": "code"
+}
+},
+"html": "<address contenteditable=\"true\" id=\"t1\">x</address><div role=\"none\" id=\"k4\"><code id=\"t3\">x</code></div>",
+"id": "p175"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t3": "strong"
+}
+},
+"html": "<div role=\"list\"><time role=\"none\" contenteditable=\"false\" id=\"t1\">x</time></div><strong role=\"foo\" id=\"t3\">x</strong>",
+"id": "p176"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "generic",
+"t3": "caption"
+}
+},
+"html": "<s role=\"generic\" aria-owns=\"zz\" id=\"t1\">x</s><ul><table><caption id=\"t3\">x</caption><tr><td>c</td></tr></table></ul>",
+"id": "p177"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k6": "x",
+"t1": "",
+"t3": null,
+"t5": null
+},
+"parents": {
+"L": null,
+"k6": null,
+"t1": null,
+"t3": null,
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k6": "button",
+"t1": "paragraph",
+"t3": "none",
+"t5": "none"
+}
+},
+"html": "<hgroup role=\"paragraph\" aria-describedby=\"\" id=\"t1\">x</hgroup><address role=\"region none\" aria-describedby=\"L\" id=\"t3\">x</address><button id=\"k6\"><del role=\"none\" id=\"t5\">x</del></button>",
+"id": "p178"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t3": "Lbl",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t3": "caption",
+"t5": "deletion"
+}
+},
+"html": "<s role=\"none\" id=\"t1\">x</s><ul><table><caption role=\"presentation\" aria-label=\"Lbl\" id=\"t3\">x</caption><tr><td>c</td></tr></table></ul><del role=\"option\" data-x=\"1\" id=\"t5\">x</del>",
+"id": "p179"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"t1": "note",
+"t3": "group"
+}
+},
+"html": "<label id=\"k2\"><blockquote role=\"note\" aria-hidden=\"false\" id=\"t1\">x</blockquote></label><hgroup title=\"\" aria-busy=\"false\" id=\"t3\">x</hgroup>",
+"id": "p180"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "",
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k4": "LabelText",
+"t1": "none",
+"t3": "generic"
+}
+},
+"html": "<ins role=\"presentation\" title=\"\" id=\"t1\">x</ins><label id=\"k4\"><mark role=\"generic\" id=\"t3\">x</mark></label>",
+"id": "p181"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "insertion",
+"t3": "none"
+}
+},
+"html": "<div role=\"list\"><span role=\"listitem\"><ins role=\"treeitem\" tabindex=\"0\" contenteditable=\"true\" id=\"t1\">x</ins></span></div><div role=\"list\"><span role=\"listitem\"><sub role=\"none\" aria-hidden=\"false\" tabindex=\"\" id=\"t3\">x</sub></span></div>",
+"id": "p182"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"t1": "deletion"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><s role=\"none\" class=\"c\" aria-labelledby=\"zz\" id=\"t1\">x</s></div>",
+"id": "p183"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "superscript",
+"t3": "none"
+}
+},
+"html": "<sup role=\"region\" aria-label=\"\" aria-labelledby=\"zz\" id=\"t1\">x</sup><section aria-label=\"S\"><sup role=\"none\" dir=\"rtl\" id=\"t3\">x</sup></section>",
+"id": "p184"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"t1": "subscript"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><sub role=\" \" class=\"c\" id=\"t1\">x</sub></div>",
+"id": "p185"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"t1": "blockquote"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><blockquote role=\"none\" dir=\"rtl\" aria-live=\"polite\" id=\"t1\">x</blockquote></div>",
+"id": "p186"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"t1": "code"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><code role=\"presentation\" tabindex=\"-1\" id=\"t1\">x</code></div>",
+"id": "p187"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "deletion",
+"t3": "group",
+"t5": "generic"
+}
+},
+"html": "<s role=\"listitem\" id=\"t1\">x</s><address aria-label=\"\" contenteditable=\"true\" id=\"t3\">x</address><ul><blockquote role=\"generic\" title=\"T\" id=\"t5\">x</blockquote></ul>",
+"id": "p188"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "deletion",
+"t3": "code"
+}
+},
+"html": "<s role=\"option\" id=\"t1\">x</s><code id=\"t3\">x</code>",
+"id": "p189"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"t1": "deletion",
+"t3": "caption"
+}
+},
+"html": "<label id=\"k2\"><del role=\"\" id=\"t1\">x</del></label><table><caption id=\"t3\">x</caption><tr><td>c</td></tr></table>",
+"id": "p190"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "deletion",
+"t3": "none"
+}
+},
+"html": "<div role=\"list\"><span role=\"listitem\"><s role=\" \" title=\"\" tabindex=\"-1\" id=\"t1\"></s></span></div><em role=\"none\" id=\"t3\">x</em>",
+"id": "p191"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "x",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "LayoutTableCell",
+"t1": "emphasis",
+"t3": "paragraph",
+"t5": "mark"
+}
+},
+"html": "<div role=\"list\"><em role=\" \" id=\"t1\"></em></div><table><tr><td id=\"k4\"><code role=\"paragraph\" aria-describedby=\"L\" id=\"t3\">x</code></td></tr></table><mark role=\"foo none\" contenteditable id=\"t5\">x</mark>",
+"id": "p192"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "subscript"
+}
+},
+"html": "<sub role=\"listitem\" aria-keyshortcuts=\"Alt+X\" id=\"t1\">x</sub>",
+"id": "p193"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "mark"
+}
+},
+"html": "<mark role=\" \" tabindex=\"-1\" contenteditable=\"false\" id=\"t1\">x</mark>",
+"id": "p194"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "x",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k4": "LayoutTableCell",
+"t1": "subscript",
+"t3": "code"
+}
+},
+"html": "<sub role=\"listitem\" tabindex=\"-1\" id=\"t1\">x</sub><table><tr><td id=\"k4\"><code role=\"form\" contenteditable aria-hidden=\"false\" id=\"t3\">x</code></td></tr></table>",
+"id": "p195"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": null,
+"t1": "",
+"t3": null,
+"t5": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "none",
+"t1": "mark",
+"t3": "none",
+"t5": "strong"
+}
+},
+"html": "<ul><mark id=\"t1\">x</mark></ul><div role=\"none\" id=\"k4\"><mark role=\"none\" id=\"t3\">x</mark></div><strong role=\"NONE\" contenteditable=\"true\" aria-current=\"page\" id=\"t5\">x</strong>",
+"id": "p196"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<blockquote role=\"form none\" id=\"t1\">x</blockquote>",
+"id": "p197"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": null,
+"t1": "",
+"t3": null
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k4": "none",
+"t1": "group",
+"t3": "none"
+}
+},
+"html": "<hgroup aria-labelledby=\"zz\" title=\"\" id=\"t1\">x</hgroup><div role=\"none\" id=\"k4\"><del role=\"none\" id=\"t3\">x</del></div>",
+"id": "p198"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"k6": "",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k6": null,
+"t1": "k2",
+"t3": null,
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"k6": "LabelText",
+"t1": "deletion",
+"t3": "emphasis",
+"t5": "insertion"
+}
+},
+"html": "<table><tr><td id=\"k2\"><del role=\"form\" tabindex=\"-1\" id=\"t1\">x</del></td></tr></table><div role=\"list\"><em role=\"foo\" aria-describedby=\"\" aria-labelledby=\"zz\" id=\"t3\">x</em></div><label id=\"k6\"><ins role=\"form\" id=\"t5\">x</ins></label>",
+"id": "p199"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "note"
+}
+},
+"html": "<div role=\"listbox\"><table><caption role=\"note\" contenteditable=\"true\" id=\"t1\">x</caption><tr><td>c</td></tr></table></div>",
+"id": "p200"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"k4": "x",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k4": null,
+"t1": "k2",
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"k4": "button",
+"t1": "strong",
+"t3": "subscript"
+}
+},
+"html": "<label id=\"k2\"><strong role=\"region\" dir=\"rtl\" id=\"t1\">x</strong></label><button id=\"k4\"><sub role=\" \" aria-hidden=\"false\" id=\"t3\">x</sub></button>",
+"id": "p201"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "strong",
+"t3": "generic",
+"t5": "deletion"
+}
+},
+"html": "<strong role=\"listitem\" id=\"t1\">x</strong><del role=\"generic\" id=\"t3\">x</del><ul><s aria-owns=\"zz\" id=\"t5\"></s></ul>",
+"id": "p202"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "deletion"
+}
+},
+"html": "<del role=\"region\" id=\"t1\">x</del>",
+"id": "p203"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "",
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k4": "LabelText",
+"t1": "none",
+"t3": "generic"
+}
+},
+"html": "<s role=\"NONE\" id=\"t1\">x</s><label id=\"k4\"><blockquote role=\"generic\" tabindex=\"\" contenteditable id=\"t3\">x</blockquote></label>",
+"id": "p204"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "x",
+"t1": null,
+"t3": "",
+"t5": "Lbl"
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "button",
+"t1": "none",
+"t3": "deletion",
+"t5": "superscript"
+}
+},
+"html": "<ul><mark role=\"presentation\" title=\"\" id=\"t1\">x</mark></ul><button id=\"k4\"><s role=\"NONE\" aria-describedby=\"L\" id=\"t3\">x</s></button><sup role=\"treeitem\" aria-label=\"Lbl\" aria-disabled=\"true\" id=\"t5\">x</sup>",
+"id": "p205"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k6": null,
+"t1": "",
+"t3": "From L",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k6": null,
+"t1": null,
+"t3": null,
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k6": "none",
+"t1": "deletion",
+"t3": "form",
+"t5": "group"
+}
+},
+"html": "<del id=\"t1\">x</del><strong role=\"form none\" aria-labelledby=\"L\" aria-describedby=\"\" id=\"t3\">x</strong><div role=\"none\" id=\"k6\"><address role=\"region\" aria-describedby=\"\" id=\"t5\">x</address></div>",
+"id": "p206"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"t1": "code",
+"t3": "subscript"
+}
+},
+"html": "<label id=\"k2\"><code aria-label=\"\" id=\"t1\"></code></label><sub role=\" \" aria-describedby=\"\" id=\"t3\"></sub>",
+"id": "p207"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"k4": null,
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k4": null,
+"t1": "k2",
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"k4": "none",
+"t1": "none",
+"t3": "insertion"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><blockquote role=\"form none\" aria-busy=\"false\" aria-describedby=\"L\" id=\"t1\">x</blockquote></div><div role=\"none\" id=\"k4\"><ins id=\"t3\"></ins></div>",
+"id": "p208"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"t1": "deletion"
+}
+},
+"html": "<label id=\"k2\"><del role=\" \" id=\"t1\">x</del></label>",
+"id": "p209"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "insertion",
+"t3": "none"
+}
+},
+"html": "<div role=\"list\"><ins role=\"none\" aria-busy=\"false\" id=\"t1\">x</ins></div><time role=\"none\" title=\"\" id=\"t3\">x</time>",
+"id": "p210"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"k6": "x",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k6": null,
+"t1": "k2",
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"k6": "LayoutTableCell",
+"t1": "group",
+"t3": "deletion",
+"t5": "caption"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><hgroup role=\" \" id=\"t1\">x</hgroup></div><s role=\"form\" aria-hidden=\"false\" tabindex=\"\" id=\"t3\">x</s><table><tr><td id=\"k6\"><table><caption aria-describedby=\"\" aria-label=\"\" id=\"t5\">x</caption><tr><td>c</td></tr></table></td></tr></table>",
+"id": "p211"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "",
+"t1": null,
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "LabelText",
+"t1": "none",
+"t3": "group",
+"t5": "deletion"
+}
+},
+"html": "<section aria-label=\"S\"><mark role=\"form none\" aria-keyshortcuts=\"Alt+X\" id=\"t1\">x</mark></section><label id=\"k4\"><hgroup role=\"foo\" id=\"t3\">x</hgroup></label><div role=\"list\"><del role=\"NONE\" aria-current=\"page\" id=\"t5\">x</del></div>",
+"id": "p212"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "x",
+"t1": "Lbl",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k4": "button",
+"t1": "mark",
+"t3": "code"
+}
+},
+"html": "<div role=\"list\"><mark aria-label=\"Lbl\" id=\"t1\">x</mark></div><button id=\"k4\"><code role=\"form\" data-x=\"1\" aria-label=\"\" id=\"t3\">x</code></button>",
+"id": "p213"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t3": "deletion",
+"t5": "group"
+}
+},
+"html": "<hgroup role=\"none\" id=\"t1\"></hgroup><del role=\"region\" id=\"t3\">x</del><hgroup role=\"form listitem\" aria-busy=\"false\" id=\"t5\">x</hgroup>",
+"id": "p214"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "x",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "LayoutTableCell",
+"t1": "deletion",
+"t3": "deletion",
+"t5": "paragraph"
+}
+},
+"html": "<del role=\"form listitem\" id=\"t1\">x</del><table><tr><td id=\"k4\"><del role=\"none\" tabindex=\"0\" id=\"t3\">x</del></td></tr></table><sub role=\"paragraph\" dir=\"rtl\" tabindex=\"0\" id=\"t5\">x</sub>",
+"id": "p215"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "mark",
+"t3": "mark"
+}
+},
+"html": "<div role=\"listbox\"><mark role=\" \" aria-describedby=\"L\" id=\"t1\"></mark></div><mark role=\"\" data-x=\"1\" id=\"t3\">x</mark>",
+"id": "p216"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": null,
+"t5": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "insertion",
+"t3": "none",
+"t5": "none"
+}
+},
+"html": "<div role=\"list\"><ins role=\"treeitem\" id=\"t1\">x</ins></div><del role=\"form none\" id=\"t3\">x</del><sup role=\"none\" id=\"t5\"></sup>",
+"id": "p217"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"k4": "x",
+"t1": "",
+"t3": null,
+"t5": "Lbl"
+},
+"parents": {
+"L": null,
+"k2": null,
+"k4": null,
+"t1": "k2",
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"k4": "button",
+"t1": "subscript",
+"t3": "none",
+"t5": "time"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><sub aria-hidden=\"false\" contenteditable id=\"t1\">x</sub></div><button id=\"k4\"><ins role=\"form none\" aria-current=\"page\" id=\"t3\">x</ins></button><time role=\"none\" dir=\"rtl\" aria-label=\"Lbl\" id=\"t5\">x</time>",
+"id": "p218"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"k4": "",
+"t1": "",
+"t3": null
+},
+"parents": {
+"L": null,
+"k2": null,
+"k4": null,
+"t1": "k2",
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"k4": "button",
+"t1": "superscript",
+"t3": "none"
+}
+},
+"html": "<button id=\"k2\"><sup lang=\"en\" aria-live=\"polite\" id=\"t1\">x</sup></button><button id=\"k4\"><em role=\"NONE\" id=\"t3\"></em></button>",
+"id": "p219"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t3": "mark"
+}
+},
+"html": "<strong role=\"presentation\" id=\"t1\">x</strong><mark role=\"form\" data-x=\"1\" id=\"t3\">x</mark>",
+"id": "p220"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "deletion"
+}
+},
+"html": "<del role=\"foo\" id=\"t1\">x</del>",
+"id": "p221"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "From L",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "group",
+"t3": "blockquote"
+}
+},
+"html": "<hgroup role=\"treeitem\" contenteditable aria-labelledby=\"L\" id=\"t1\">x</hgroup><div role=\"list\"><span role=\"listitem\"><blockquote role=\"treeitem\" id=\"t3\">x</blockquote></span></div>",
+"id": "p222"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t3": "group"
+}
+},
+"html": "<section aria-label=\"S\"><sup role=\"NONE\" id=\"t1\">x</sup></section><div role=\"list\"><span role=\"listitem\"><hgroup contenteditable id=\"t3\">x</hgroup></span></div>",
+"id": "p223"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "Lbl",
+"k4": "",
+"t1": "Lbl",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k4": null,
+"t1": "k2",
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"k4": "LabelText",
+"t1": "form",
+"t3": "group"
+}
+},
+"html": "<button id=\"k2\"><mark role=\"form\" title=\"T\" aria-label=\"Lbl\" id=\"t1\"></mark></button><label id=\"k4\"><address role=\"listitem\" contenteditable=\"true\" id=\"t3\">x</address></label>",
+"id": "p224"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": null,
+"t5": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "strong",
+"t3": "none",
+"t5": "none"
+}
+},
+"html": "<div role=\"list\"><span role=\"listitem\"><strong role=\"none\" aria-label=\"\" tabindex=\"0\" id=\"t1\">x</strong></span></div><strong role=\"none\" id=\"t3\">x</strong><div role=\"list\"><mark role=\"region none\" data-x=\"1\" aria-hidden=\"false\" id=\"t5\">x</mark></div>",
+"id": "p225"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"t1": "note"
+}
+},
+"html": "<button id=\"k2\"><strong role=\"note\" aria-label=\"\" id=\"t1\">x</strong></button>",
+"id": "p226"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "subscript",
+"t3": "insertion"
+}
+},
+"html": "<ul><sub id=\"t1\">x</sub></ul><ins role=\"\" id=\"t3\"></ins>",
+"id": "p227"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "insertion"
+}
+},
+"html": "<ins role=\"region\" aria-hidden=\"false\" id=\"t1\">x</ins>",
+"id": "p228"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t3": "emphasis"
+}
+},
+"html": "<div role=\"list\"><blockquote role=\"none\" id=\"t1\">x</blockquote></div><div role=\"listbox\"><em role=\" \" id=\"t3\">x</em></div>",
+"id": "p229"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "Lbl",
+"t1": "Lbl",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"t1": "insertion",
+"t3": "blockquote",
+"t5": "subscript"
+}
+},
+"html": "<button id=\"k2\"><ins role=\"none\" lang=\"en\" aria-label=\"Lbl\" id=\"t1\">x</ins></button><ul><blockquote role=\"region\" id=\"t3\">x</blockquote></ul><ul><sub role=\"form\" dir=\"rtl\" tabindex=\"\" id=\"t5\">x</sub></ul>",
+"id": "p230"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t3": "time"
+}
+},
+"html": "<strong role=\"form none\" lang=\"en\" id=\"t1\">x</strong><section aria-label=\"S\"><time id=\"t3\">x</time></section>",
+"id": "p231"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "x",
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k4": "LayoutTableCell",
+"t1": "none",
+"t3": "emphasis"
+}
+},
+"html": "<section aria-label=\"S\"><s role=\"form none\" contenteditable=\"true\" id=\"t1\">x</s></section><table><tr><td id=\"k4\"><em contenteditable data-x=\"1\" id=\"t3\">x</em></td></tr></table>",
+"id": "p232"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "caption"
+}
+},
+"html": "<table><caption role=\" \" aria-label=\"\" id=\"t1\">x</caption><tr><td>c</td></tr></table>",
+"id": "p233"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "paragraph",
+"t3": "strong"
+}
+},
+"html": "<section aria-label=\"S\"><strong role=\"paragraph\" id=\"t1\">x</strong></section><strong role=\"foo none\" aria-describedby=\"L\" data-x=\"1\" id=\"t3\">x</strong>",
+"id": "p234"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "",
+"t5": "Lbl"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "superscript",
+"t3": "note",
+"t5": "subscript"
+}
+},
+"html": "<sup role=\"form\" class=\"c\" aria-owns=\"zz\" id=\"t1\">x</sup><ul><em role=\"note\" id=\"t3\">x</em></ul><sub role=\"listitem\" lang=\"en\" aria-label=\"Lbl\" id=\"t5\">x</sub>",
+"id": "p235"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "From L",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "blockquote",
+"t3": "blockquote",
+"t5": "code"
+}
+},
+"html": "<section aria-label=\"S\"><blockquote aria-label=\"\" id=\"t1\">x</blockquote></section><blockquote role=\" \" aria-labelledby=\"L\" id=\"t3\">x</blockquote><code contenteditable tabindex=\"\" id=\"t5\">x</code>",
+"id": "p236"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "time"
+}
+},
+"html": "<time role=\"listitem\" id=\"t1\"></time>",
+"id": "p237"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "x",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k4": "button",
+"t1": "insertion",
+"t3": "strong"
+}
+},
+"html": "<section aria-label=\"S\"><ins role=\" \" title=\"\" id=\"t1\">x</ins></section><button id=\"k4\"><strong role=\"form listitem\" aria-labelledby=\"zz\" id=\"t3\">x</strong></button>",
+"id": "p238"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "deletion",
+"t3": "group"
+}
+},
+"html": "<div role=\"listbox\"><del role=\" \" aria-label=\"\" data-x=\"1\" id=\"t1\"></del></div><address id=\"t3\"></address>",
+"id": "p239"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "Lbl"
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "time"
+}
+},
+"html": "<time aria-label=\"Lbl\" id=\"t1\">x</time>",
+"id": "p240"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"t1": "group"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><address role=\"foo none\" aria-label=\"\" id=\"t1\">x</address></div>",
+"id": "p241"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": null,
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"t1": "none",
+"t3": "deletion",
+"t5": "deletion"
+}
+},
+"html": "<label id=\"k2\"><del role=\"none\" aria-hidden=\"false\" id=\"t1\">x</del></label><del role=\"region\" id=\"t3\">x</del><s title=\"\" aria-describedby=\"L\" id=\"t5\"></s>",
+"id": "p242"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "mark"
+}
+},
+"html": "<mark aria-roledescription=\"R\" id=\"t1\">x</mark>",
+"id": "p243"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"t1": "From L",
+"t3": null,
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"t1": "time",
+"t3": "none",
+"t5": "emphasis"
+}
+},
+"html": "<table><tr><td id=\"k2\"><time role=\"foo\" contenteditable=\"true\" aria-labelledby=\"L\" id=\"t1\">x</time></td></tr></table><sub role=\"none\" id=\"t3\">x</sub><em role=\"\" contenteditable id=\"t5\">x</em>",
+"id": "p244"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"t1": "none",
+"t3": "mark"
+}
+},
+"html": "<table><tr><td id=\"k2\"><strong role=\"region none\" id=\"t1\">x</strong></td></tr></table><section aria-label=\"S\"><mark id=\"t3\"></mark></section>",
+"id": "p245"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"t1": null,
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"t1": "none",
+"t3": "deletion",
+"t5": "group"
+}
+},
+"html": "<button id=\"k2\"><del role=\"region none\" aria-keyshortcuts=\"Alt+X\" aria-hidden=\"false\" id=\"t1\">x</del></button><s id=\"t3\"></s><address id=\"t5\">x</address>",
+"id": "p246"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "",
+"t5": "From L"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "deletion",
+"t3": "insertion",
+"t5": "region"
+}
+},
+"html": "<del role=\"none\" tabindex=\"0\" aria-label=\"\" id=\"t1\">x</del><ins role=\"form listitem\" contenteditable id=\"t3\">x</ins><strong role=\"region\" aria-labelledby=\"L\" id=\"t5\">x</strong>",
+"id": "p247"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "LabelText",
+"t1": "deletion",
+"t3": "generic",
+"t5": "insertion"
+}
+},
+"html": "<div role=\"list\"><span role=\"listitem\"><s aria-owns=\"zz\" id=\"t1\">x</s></span></div><label id=\"k4\"><table><caption role=\"generic\" aria-label=\"\" aria-roledescription=\"R\" id=\"t3\">x</caption><tr><td>c</td></tr></table></label><ins role=\"form listitem\" id=\"t5\">x</ins>",
+"id": "p248"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "group",
+"t3": "generic"
+}
+},
+"html": "<div role=\"listbox\"><address role=\"region\" tabindex=\"0\" id=\"t1\">x</address></div><ins role=\"generic\" aria-labelledby=\"zz\" id=\"t3\"></ins>",
+"id": "p249"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "strong"
+}
+},
+"html": "<strong id=\"t1\">x</strong>",
+"id": "p250"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"k4": null,
+"t1": "",
+"t3": null,
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k4": null,
+"t1": "k2",
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"k4": "none",
+"t1": "code",
+"t3": "none",
+"t5": "deletion"
+}
+},
+"html": "<table><tr><td id=\"k2\"><code role=\"NONE\" aria-describedby=\"\" aria-current=\"page\" id=\"t1\">x</code></td></tr></table><div role=\"none\" id=\"k4\"><mark role=\"foo none\" id=\"t3\">x</mark></div><s aria-roledescription=\"R\" id=\"t5\">x</s>",
+"id": "p251"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"t1": null
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"t1": "none"
+}
+},
+"html": "<table><tr><td id=\"k2\"><sup role=\"none\" id=\"t1\">x</sup></td></tr></table>",
+"id": "p252"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "Lbl"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "note",
+"t3": "form"
+}
+},
+"html": "<ul><sup role=\"note\" aria-roledescription=\"R\" aria-hidden=\"false\" id=\"t1\">x</sup></ul><hgroup role=\"form listitem\" aria-label=\"Lbl\" id=\"t3\">x</hgroup>",
+"id": "p253"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "generic",
+"t3": "emphasis"
+}
+},
+"html": "<div role=\"list\"><del role=\"generic\" id=\"t1\">x</del></div><section aria-label=\"S\"><em role=\"\" id=\"t3\">x</em></section>",
+"id": "p254"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k6": null,
+"t1": "From L",
+"t3": "",
+"t5": null
+},
+"parents": {
+"L": null,
+"k6": null,
+"t1": null,
+"t3": null,
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k6": "none",
+"t1": "form",
+"t3": "deletion",
+"t5": "none"
+}
+},
+"html": "<sub role=\"form listitem\" aria-labelledby=\"L\" id=\"t1\">x</sub><s role=\"treeitem\" id=\"t3\">x</s><div role=\"none\" id=\"k6\"><code role=\"NONE\" id=\"t5\">x</code></div>",
+"id": "p255"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"t1": null
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"t1": "none"
+}
+},
+"html": "<table><tr><td id=\"k2\"><hgroup role=\"none\" id=\"t1\">x</hgroup></td></tr></table>",
+"id": "p256"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "subscript",
+"t3": "blockquote"
+}
+},
+"html": "<ul><sub class=\"c\" aria-describedby=\"\" id=\"t1\">x</sub></ul><blockquote role=\"listitem\" id=\"t3\"></blockquote>",
+"id": "p257"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"t1": null
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"t1": "none"
+}
+},
+"html": "<table><tr><td id=\"k2\"><blockquote role=\"form none\" data-x=\"1\" aria-describedby=\"\" id=\"t1\">x</blockquote></td></tr></table>",
+"id": "p258"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"t1": "time"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><time role=\"listitem\" aria-current=\"page\" id=\"t1\">x</time></div>",
+"id": "p259"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k6": "x",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k6": null,
+"t1": null,
+"t3": null,
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k6": "button",
+"t1": "strong",
+"t3": "paragraph",
+"t5": "generic"
+}
+},
+"html": "<strong id=\"t1\">x</strong><ul><time role=\"paragraph\" tabindex=\"0\" aria-label=\"\" id=\"t3\">x</time></ul><button id=\"k6\"><time role=\"generic\" tabindex=\"-1\" id=\"t5\">x</time></button>",
+"id": "p260"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "x",
+"t1": "",
+"t3": null,
+"t5": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "LayoutTableCell",
+"t1": "blockquote",
+"t3": "none",
+"t5": "deletion"
+}
+},
+"html": "<blockquote role=\"none\" aria-keyshortcuts=\"Alt+X\" id=\"t1\">x</blockquote><table><tr><td id=\"k4\"><code role=\"none\" id=\"t3\">x</code></td></tr></table><div role=\"list\"><s tabindex=\"0\" id=\"t5\">x</s></div>",
+"id": "p261"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "generic",
+"t3": "subscript",
+"t5": "group"
+}
+},
+"html": "<em role=\"generic\" id=\"t1\">x</em><sub role=\"option\" aria-hidden=\"false\" contenteditable=\"true\" id=\"t3\">x</sub><div role=\"listbox\"><address role=\" \" contenteditable=\"false\" id=\"t5\">x</address></div>",
+"id": "p262"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"t1": "none",
+"t3": "insertion"
+}
+},
+"html": "<label id=\"k2\"><blockquote role=\"none\" id=\"t1\">x</blockquote></label><ins role=\"treeitem\" id=\"t3\">x</ins>",
+"id": "p263"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "T"
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "form"
+}
+},
+"html": "<hgroup role=\"form listitem\" title=\"T\" tabindex=\"\" id=\"t1\">x</hgroup>",
+"id": "p264"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t3": "superscript"
+}
+},
+"html": "<hgroup role=\"presentation\" id=\"t1\">x</hgroup><div role=\"list\"><span role=\"listitem\"><sup data-x=\"1\" id=\"t3\">x</sup></span></div>",
+"id": "p265"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "mark"
+}
+},
+"html": "<mark role=\"form\" id=\"t1\">x</mark>",
+"id": "p266"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "Lbl"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "blockquote",
+"t3": "caption"
+}
+},
+"html": "<ul><blockquote role=\" \" id=\"t1\">x</blockquote></ul><section aria-label=\"S\"><table><caption aria-labelledby=\"zz\" aria-label=\"Lbl\" id=\"t3\">x</caption><tr><td>c</td></tr></table></section>",
+"id": "p267"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"k4": "",
+"k6": "",
+"t1": "",
+"t3": null,
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k4": null,
+"k6": null,
+"t1": "k2",
+"t3": "k4",
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"k4": "LabelText",
+"k6": "LabelText",
+"t1": "insertion",
+"t3": "none",
+"t5": "emphasis"
+}
+},
+"html": "<table><tr><td id=\"k2\"><ins id=\"t1\"></ins></td></tr></table><label id=\"k4\"><em role=\"none\" id=\"t3\">x</em></label><label id=\"k6\"><em id=\"t5\">x</em></label>",
+"id": "p268"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "note",
+"t3": "time",
+"t5": "mark"
+}
+},
+"html": "<div role=\"list\"><mark role=\"note\" id=\"t1\">x</mark></div><time role=\"treeitem\" id=\"t3\"></time><mark role=\"option\" id=\"t5\">x</mark>",
+"id": "p269"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<del role=\"NONE\" dir=\"rtl\" id=\"t1\">x</del>",
+"id": "p270"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": "",
+"t3": "",
+"t5": null
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"t1": "blockquote",
+"t3": "deletion",
+"t5": "none"
+}
+},
+"html": "<label id=\"k2\"><blockquote aria-roledescription=\"R\" id=\"t1\">x</blockquote></label><ul><del role=\"region\" id=\"t3\">x</del></ul><table><caption role=\"region none\" aria-hidden=\"false\" id=\"t5\">x</caption><tr><td>c</td></tr></table>",
+"id": "p271"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": null,
+"t1": "",
+"t3": "From L",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "none",
+"t1": "generic",
+"t3": "paragraph",
+"t5": "superscript"
+}
+},
+"html": "<ul><sub role=\"generic\" tabindex=\"0\" id=\"t1\">x</sub></ul><div role=\"none\" id=\"k4\"><hgroup role=\"paragraph\" aria-labelledby=\"L\" lang=\"en\" id=\"t3\">x</hgroup></div><sup id=\"t5\">x</sup>",
+"id": "p272"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t3": "group",
+"t5": "subscript"
+}
+},
+"html": "<strong role=\"form none\" dir=\"rtl\" id=\"t1\">x</strong><div role=\"list\"><span role=\"listitem\"><hgroup role=\"listitem\" aria-live=\"polite\" contenteditable id=\"t3\">x</hgroup></span></div><sub role=\" \" tabindex=\"-1\" id=\"t5\">x</sub>",
+"id": "p273"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "T",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "form",
+"t3": "caption"
+}
+},
+"html": "<del role=\"form listitem\" title=\"T\" id=\"t1\">x</del><table><caption role=\"foo\" tabindex=\"-1\" id=\"t3\">x</caption><tr><td>c</td></tr></table>",
+"id": "p274"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"t1": "blockquote"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><blockquote role=\"foo\" tabindex=\"-1\" tabindex=\"-1\" id=\"t1\">x</blockquote></div>",
+"id": "p275"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "subscript",
+"t3": "none"
+}
+},
+"html": "<ul><sub role=\"foo\" id=\"t1\">x</sub></ul><mark role=\"none\" id=\"t3\">x</mark>",
+"id": "p276"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "",
+"k6": "",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"k6": null,
+"t1": null,
+"t3": "k4",
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k4": "button",
+"k6": "LayoutTableCell",
+"t1": "code",
+"t3": "subscript",
+"t5": "group"
+}
+},
+"html": "<ul><code role=\"region\" aria-describedby=\"L\" id=\"t1\">x</code></ul><button id=\"k4\"><sub role=\"none\" aria-busy=\"false\" id=\"t3\"></sub></button><table><tr><td id=\"k6\"><hgroup role=\"none\" aria-owns=\"zz\" id=\"t5\">x</hgroup></td></tr></table>",
+"id": "p277"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k4": "LabelText",
+"t1": "deletion",
+"t3": "superscript"
+}
+},
+"html": "<section aria-label=\"S\"><del role=\"option\" id=\"t1\">x</del></section><label id=\"k4\"><sup id=\"t3\">x</sup></label>",
+"id": "p278"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "Lbl",
+"t1": "Lbl",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"t1": "superscript",
+"t3": "group"
+}
+},
+"html": "<table><tr><td id=\"k2\"><sup role=\"NONE\" aria-label=\"Lbl\" id=\"t1\">x</sup></td></tr></table><hgroup role=\"listitem\" tabindex=\"\" id=\"t3\">x</hgroup>",
+"id": "p279"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "deletion"
+}
+},
+"html": "<del role=\"form\" aria-busy=\"false\" id=\"t1\">x</del>",
+"id": "p280"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"t1": "note",
+"t3": "time"
+}
+},
+"html": "<button id=\"k2\"><table><caption role=\"note\" contenteditable=\"true\" id=\"t1\">x</caption><tr><td>c</td></tr></table></button><ul><time id=\"t3\">x</time></ul>",
+"id": "p281"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"t1": "mark"
+}
+},
+"html": "<label id=\"k2\"><mark role=\"form listitem\" id=\"t1\">x</mark></label>",
+"id": "p282"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"k4": "x",
+"t1": "",
+"t3": null,
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k4": null,
+"t1": "k2",
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"k4": "button",
+"t1": "mark",
+"t3": "none",
+"t5": "emphasis"
+}
+},
+"html": "<table><tr><td id=\"k2\"><mark role=\"region\" id=\"t1\">x</mark></td></tr></table><button id=\"k4\"><strong role=\"foo none\" id=\"t3\">x</strong></button><section aria-label=\"S\"><em role=\"foo\" contenteditable=\"true\" class=\"c\" id=\"t5\">x</em></section>",
+"id": "p283"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k6": null,
+"t1": null,
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k6": null,
+"t1": null,
+"t3": null,
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k6": "none",
+"t1": "none",
+"t3": "emphasis",
+"t5": "emphasis"
+}
+},
+"html": "<ul><address role=\"none\" id=\"t1\">x</address></ul><ul><em role=\"none\" aria-describedby=\"\" id=\"t3\">x</em></ul><div role=\"none\" id=\"k6\"><em role=\"form\" id=\"t5\">x</em></div>",
+"id": "p284"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "insertion",
+"t3": "none"
+}
+},
+"html": "<ins role=\"form\" aria-busy=\"false\" aria-live=\"polite\" id=\"t1\">x</ins><time role=\"presentation\" id=\"t3\">x</time>",
+"id": "p285"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "From L"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "emphasis",
+"t3": "form"
+}
+},
+"html": "<em dir=\"rtl\" id=\"t1\">x</em><sub role=\"form listitem\" aria-labelledby=\"L\" aria-roledescription=\"R\" id=\"t3\">x</sub>",
+"id": "p286"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "listitem",
+"t3": "group"
+}
+},
+"html": "<ul><sub role=\"form listitem\" id=\"t1\">x</sub></ul><div role=\"list\"><hgroup role=\"presentation\" aria-label=\"\" id=\"t3\"></hgroup></div>",
+"id": "p287"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"t1": "group"
+}
+},
+"html": "<label id=\"k2\"><hgroup id=\"t1\">x</hgroup></label>",
+"id": "p288"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "deletion"
+}
+},
+"html": "<del role=\"treeitem\" class=\"c\" id=\"t1\">x</del>",
+"id": "p289"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "mark",
+"t3": "deletion"
+}
+},
+"html": "<mark role=\"none\" contenteditable=\"false\" aria-live=\"polite\" id=\"t1\">x</mark><ul><s aria-current=\"page\" id=\"t3\">x</s></ul>",
+"id": "p290"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"t1": "group"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><address class=\"c\" id=\"t1\">x</address></div>",
+"id": "p291"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "From L",
+"k4": null,
+"t1": "From L",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"k4": null,
+"t1": "k2",
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"k4": "none",
+"t1": "deletion",
+"t3": "time"
+}
+},
+"html": "<table><tr><td id=\"k2\"><del role=\"treeitem\" aria-labelledby=\"L\" id=\"t1\">x</del></td></tr></table><div role=\"none\" id=\"k4\"><time role=\"region\" aria-busy=\"false\" id=\"t3\">x</time></div>",
+"id": "p292"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<ins role=\"none\" id=\"t1\">x</ins>",
+"id": "p293"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": null,
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "none",
+"t1": "deletion"
+}
+},
+"html": "<div role=\"none\" id=\"k2\"><s role=\"option\" contenteditable id=\"t1\">x</s></div>",
+"id": "p294"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "Lbl",
+"t1": "",
+"t3": "Lbl"
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k4": "button",
+"t1": "strong",
+"t3": "code"
+}
+},
+"html": "<strong aria-live=\"polite\" aria-describedby=\"L\" id=\"t1\">x</strong><button id=\"k4\"><code aria-label=\"Lbl\" id=\"t3\">x</code></button>",
+"id": "p295"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k6": null,
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k6": null,
+"t1": null,
+"t3": null,
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k6": "none",
+"t1": "subscript",
+"t3": "caption",
+"t5": "deletion"
+}
+},
+"html": "<ul><sub role=\" \" aria-roledescription=\"R\" id=\"t1\">x</sub></ul><section aria-label=\"S\"><table><caption role=\"listitem\" id=\"t3\">x</caption><tr><td>c</td></tr></table></section><div role=\"none\" id=\"k6\"><del role=\"none\" tabindex=\"-1\" aria-owns=\"zz\" id=\"t5\">x</del></div>",
+"id": "p296"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "group",
+"t3": "group",
+"t5": "mark"
+}
+},
+"html": "<hgroup contenteditable=\"true\" id=\"t1\">x</hgroup><hgroup role=\"\" tabindex=\"-1\" id=\"t3\">x</hgroup><mark role=\"form\" id=\"t5\">x</mark>",
+"id": "p297"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"t1": "",
+"t3": null
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"t1": "paragraph",
+"t3": "none"
+}
+},
+"html": "<table><tr><td id=\"k2\"><ins role=\"paragraph\" id=\"t1\">x</ins></td></tr></table><hgroup role=\"region none\" dir=\"rtl\" id=\"t3\">x</hgroup>",
+"id": "p298"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "insertion"
+}
+},
+"html": "<ins role=\"region\" id=\"t1\">x</ins>",
+"id": "p299"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": null,
+"k6": null,
+"t1": null,
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"k6": null,
+"t1": null,
+"t3": "k4",
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k4": "none",
+"k6": "none",
+"t1": "none",
+"t3": "deletion",
+"t5": "note"
+}
+},
+"html": "<sub role=\"region none\" id=\"t1\">x</sub><div role=\"none\" id=\"k4\"><s role=\"\" id=\"t3\">x</s></div><div role=\"none\" id=\"k6\"><time role=\"note\" dir=\"rtl\" id=\"t5\">x</time></div>",
+"id": "p300"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "From L",
+"t1": "From L"
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"t1": "form"
+}
+},
+"html": "<button id=\"k2\"><strong role=\"form listitem\" aria-labelledby=\"L\" id=\"t1\">x</strong></button>",
+"id": "p301"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "generic",
+"t3": "strong"
+}
+},
+"html": "<div role=\"list\"><strong role=\"generic\" title=\"T\" id=\"t1\">x</strong></div><strong role=\"region\" aria-owns=\"zz\" tabindex=\"-1\" id=\"t3\">x</strong>",
+"id": "p302"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "note"
+}
+},
+"html": "<section aria-label=\"S\"><table><caption role=\"note\" aria-live=\"polite\" id=\"t1\">x</caption><tr><td>c</td></tr></table></section>",
+"id": "p303"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<section aria-label=\"S\"><hgroup role=\"none\" id=\"t1\">x</hgroup></section>",
+"id": "p304"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k6": "x",
+"t1": "",
+"t3": null,
+"t5": ""
+},
+"parents": {
+"L": null,
+"k6": null,
+"t1": null,
+"t3": null,
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k6": "button",
+"t1": "caption",
+"t3": "none",
+"t5": "group"
+}
+},
+"html": "<section aria-label=\"S\"><table><caption role=\"treeitem\" tabindex=\"\" id=\"t1\">x</caption><tr><td>c</td></tr></table></section><div role=\"list\"><mark role=\"none\" id=\"t3\">x</mark></div><button id=\"k6\"><address role=\"form\" dir=\"rtl\" aria-labelledby=\"zz\" id=\"t5\">x</address></button>",
+"id": "p305"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "insertion",
+"t3": "none"
+}
+},
+"html": "<ins role=\"\" title=\"T\" id=\"t1\">x</ins><div role=\"list\"><mark role=\"none\" id=\"t3\">x</mark></div>",
+"id": "p306"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "LabelText",
+"t1": "group",
+"t3": "caption"
+}
+},
+"html": "<hgroup id=\"t1\"></hgroup><label id=\"k4\"><table><caption id=\"t3\">x</caption><tr><td>c</td></tr></table></label>",
+"id": "p307"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "From L",
+"t3": null,
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "time",
+"t3": "none",
+"t5": "blockquote"
+}
+},
+"html": "<time role=\"foo none\" aria-labelledby=\"L\" aria-hidden=\"false\" id=\"t1\"></time><time role=\"none\" id=\"t3\">x</time><blockquote role=\" \" aria-labelledby=\"zz\" id=\"t5\">x</blockquote>",
+"id": "p308"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "caption",
+"t3": "paragraph"
+}
+},
+"html": "<section aria-label=\"S\"><table><caption role=\"presentation\" aria-current=\"page\" id=\"t1\">x</caption><tr><td>c</td></tr></table></section><mark role=\"paragraph\" id=\"t3\">x</mark>",
+"id": "p309"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "code"
+}
+},
+"html": "<div role=\"list\"><span role=\"listitem\"><code role=\"NONE\" aria-label=\"\" contenteditable id=\"t1\">x</code></span></div>",
+"id": "p310"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "mark",
+"t3": "generic",
+"t5": "insertion"
+}
+},
+"html": "<mark role=\"option\" title=\"T\" id=\"t1\">x</mark><section aria-label=\"S\"><s role=\"generic\" id=\"t3\">x</s></section><ins role=\"form listitem\" aria-busy=\"false\" contenteditable=\"false\" id=\"t5\">x</ins>",
+"id": "p311"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<mark role=\"presentation\" id=\"t1\">x</mark>",
+"id": "p312"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2"
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"t1": "emphasis"
+}
+},
+"html": "<label id=\"k2\"><em role=\"\" id=\"t1\">x</em></label>",
+"id": "p313"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": null,
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "none",
+"t1": "group",
+"t3": "group",
+"t5": "strong"
+}
+},
+"html": "<hgroup dir=\"rtl\" aria-keyshortcuts=\"Alt+X\" id=\"t1\">x</hgroup><div role=\"none\" id=\"k4\"><address role=\"option\" contenteditable tabindex=\"\" id=\"t3\">x</address></div><strong role=\"treeitem\" contenteditable=\"true\" id=\"t5\">x</strong>",
+"id": "p314"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k6": "x",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k6": null,
+"t1": null,
+"t3": null,
+"t5": "k6"
+},
+"roles": {
+"L": "paragraph",
+"k6": "button",
+"t1": "subscript",
+"t3": "code",
+"t5": "paragraph"
+}
+},
+"html": "<div role=\"listbox\"><sub role=\"none\" aria-describedby=\"\" dir=\"rtl\" id=\"t1\">x</sub></div><div role=\"listbox\"><code id=\"t3\">x</code></div><button id=\"k6\"><em role=\"paragraph\" aria-busy=\"false\" id=\"t5\">x</em></button>",
+"id": "p315"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"t1": "caption",
+"t3": "subscript"
+}
+},
+"html": "<label id=\"k2\"><table><caption id=\"t1\"></caption><tr><td>c</td></tr></table></label><sub lang=\"en\" id=\"t3\">x</sub>",
+"id": "p316"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "deletion",
+"t3": "none"
+}
+},
+"html": "<section aria-label=\"S\"><s role=\"region\" tabindex=\"0\" tabindex=\"0\" id=\"t1\">x</s></section><ul><table><caption role=\"form none\" data-x=\"1\" id=\"t3\">x</caption><tr><td>c</td></tr></table></ul>",
+"id": "p317"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "x"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "paragraph",
+"t3": "option"
+}
+},
+"html": "<hgroup role=\"paragraph\" contenteditable id=\"t1\">x</hgroup><div role=\"listbox\"><sup role=\"option\" id=\"t3\">x</sup></div>",
+"id": "p318"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "x",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "option",
+"t3": "caption",
+"t5": "subscript"
+}
+},
+"html": "<div role=\"listbox\"><sub role=\"option\" aria-label=\"\" id=\"t1\">x</sub></div><div role=\"list\"><table><caption id=\"t3\">x</caption><tr><td>c</td></tr></table></div><sub role=\"none\" contenteditable=\"true\" id=\"t5\">x</sub>",
+"id": "p319"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "blockquote",
+"t3": "mark"
+}
+},
+"html": "<ul><blockquote role=\"\" aria-current=\"page\" data-x=\"1\" id=\"t1\">x</blockquote></ul><mark tabindex=\"0\" id=\"t3\">x</mark>",
+"id": "p320"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "emphasis"
+}
+},
+"html": "<div role=\"list\"><em contenteditable=\"true\" id=\"t1\">x</em></div>",
+"id": "p321"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": "",
+"t3": "",
+"t5": null
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LabelText",
+"t1": "generic",
+"t3": "insertion",
+"t5": "none"
+}
+},
+"html": "<label id=\"k2\"><del role=\"generic\" aria-labelledby=\"zz\" contenteditable=\"true\" id=\"t1\">x</del></label><ins title=\"\" contenteditable id=\"t3\">x</ins><blockquote role=\"none\" title=\"T\" id=\"t5\"></blockquote>",
+"id": "p322"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "From L"
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "blockquote"
+}
+},
+"html": "<div role=\"list\"><span role=\"listitem\"><blockquote role=\"foo\" aria-labelledby=\"L\" aria-labelledby=\"L\" id=\"t1\">x</blockquote></span></div>",
+"id": "p323"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "mark"
+}
+},
+"html": "<mark role=\"\" id=\"t1\">x</mark>",
+"id": "p324"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "x",
+"t1": null,
+"t3": null
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k4": "LayoutTableCell",
+"t1": "none",
+"t3": "none"
+}
+},
+"html": "<div role=\"listbox\"><time role=\"region none\" contenteditable=\"false\" aria-labelledby=\"zz\" id=\"t1\">x</time></div><table><tr><td id=\"k4\"><em role=\"none\" id=\"t3\">x</em></td></tr></table>",
+"id": "p325"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": "x",
+"t1": null,
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "LayoutTableCell",
+"t1": "none",
+"t3": "time",
+"t5": "subscript"
+}
+},
+"html": "<ul><sup role=\"none\" id=\"t1\">x</sup></ul><table><tr><td id=\"k4\"><time id=\"t3\">x</time></td></tr></table><div role=\"listbox\"><sub role=\"listitem\" aria-describedby=\"\" id=\"t5\"></sub></div>",
+"id": "p326"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "LayoutTableCell",
+"t1": "blockquote",
+"t3": "mark"
+}
+},
+"html": "<table><tr><td id=\"k2\"><blockquote id=\"t1\">x</blockquote></td></tr></table><mark role=\"region\" aria-hidden=\"false\" id=\"t3\">x</mark>",
+"id": "p327"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": null,
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k4": "none",
+"t1": "none",
+"t3": "group"
+}
+},
+"html": "<div role=\"list\"><span role=\"listitem\"><ins role=\"NONE\" id=\"t1\">x</ins></span></div><div role=\"none\" id=\"k4\"><hgroup role=\"NONE\" aria-current=\"page\" id=\"t3\">x</hgroup></div>",
+"id": "p328"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": null,
+"t1": "",
+"t3": null
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4"
+},
+"roles": {
+"L": "paragraph",
+"k4": "none",
+"t1": "time",
+"t3": "none"
+}
+},
+"html": "<time role=\" \" aria-disabled=\"true\" id=\"t1\">x</time><div role=\"none\" id=\"k4\"><sup role=\"none\" id=\"t3\">x</sup></div>",
+"id": "p329"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "caption",
+"t3": "group",
+"t5": "mark"
+}
+},
+"html": "<table><caption contenteditable=\"true\" id=\"t1\">x</caption><tr><td>c</td></tr></table><address role=\"presentation\" aria-busy=\"false\" id=\"t3\">x</address><div role=\"list\"><mark role=\"option\" aria-keyshortcuts=\"Alt+X\" tabindex=\"0\" id=\"t5\">x</mark></div>",
+"id": "p330"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k2": "x",
+"t1": null,
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k2": null,
+"t1": "k2",
+"t3": null,
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k2": "button",
+"t1": "none",
+"t3": "group",
+"t5": "strong"
+}
+},
+"html": "<button id=\"k2\"><blockquote role=\"region none\" id=\"t1\">x</blockquote></button><div role=\"list\"><span role=\"listitem\"><address role=\"foo\" aria-disabled=\"true\" aria-owns=\"zz\" id=\"t3\">x</address></span></div><strong id=\"t5\">x</strong>",
+"id": "p331"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"k4": null,
+"t1": "Lbl",
+"t3": "",
+"t5": ""
+},
+"parents": {
+"L": null,
+"k4": null,
+"t1": null,
+"t3": "k4",
+"t5": null
+},
+"roles": {
+"L": "paragraph",
+"k4": "none",
+"t1": "insertion",
+"t3": "deletion",
+"t5": "insertion"
+}
+},
+"html": "<section aria-label=\"S\"><ins role=\"listitem\" aria-label=\"Lbl\" id=\"t1\">x</ins></section><div role=\"none\" id=\"k4\"><del role=\"listitem\" aria-hidden=\"false\" id=\"t3\">x</del></div><ins role=\"option\" id=\"t5\">x</ins>",
+"id": "p332"
+}
+],
+"chromium": "159.0.8154.112",
+"generated": 300,
+"generator": "tests/make_more_tag_roles_chromium.py",
+"hand": 33,
+"seed": 20270103
+}

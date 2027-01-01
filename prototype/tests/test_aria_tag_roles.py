@@ -151,12 +151,18 @@ def test_axe_cores_reading_is_unchanged():
     assert ar.resolved_role(p) is None and ar.resolved_role(form) is None
 
 
+# records made after 0.5.323 with this file's own recorder machinery (0.5.324's
+# `make_more_tag_roles_chromium.py` imports its wrappers and attributes): not "other rules", so
+# left out here; their own test file replays them
+LATER = {"more_tag_roles_chromium.json"}
+
+
 def _other_records():
     """(record name, element, ids, taken, Chromium's role) for every `<p>` and `<form>` in the
     other Chromium records that note roles, parsed with whichever first line the recorder used
     (the one that builds Chromium's parents)."""
     for f in sorted(glob.glob(str(TESTS / "*_chromium.json"))):
-        if f == str(RECORD):
+        if f == str(RECORD) or Path(f).name in LATER:
             continue
         data = json.loads(Path(f).read_text(encoding="utf-8"))
         cases = data.get("cases") if isinstance(data, dict) else None

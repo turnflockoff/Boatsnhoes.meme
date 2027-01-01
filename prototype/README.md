@@ -1193,6 +1193,68 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### Fourteen more tags are read the way Chromium reads them (0.5.324, `aria-v23`)
+
+Tested in software, and every role checked against Chromium's own accessibility tree; no screen
+reader. Closes the limit 0.5.323 wrote down: "Other tags Chromium gives a role that axe-core's
+table doesn't (`<blockquote>`, `<code>`, `<strong>`, `<em>`, `<time>`, `<del>`, `<ins>`, `<sub>`,
+`<sup>`, `<caption>`, ...) weren't recorded and are still read as no role".
+
+- **Asked the real thing first.** A probe in Chromium 159 (about 80 tags, each plain, with
+  `role="none" tabindex="-1"` and with `role="foo"`) found fourteen tags Chromium reads as an ARIA
+  role where `chromium_role` said none: `<blockquote>`, `<caption>`, `<code>`, `<mark>`,
+  `<strong>` and `<time>` take their own name as their role; `<del>` and `<s>` are a `deletion`,
+  `<ins>` an `insertion`, `<em>` an `emphasis`, `<sub>` a `subscript`, `<sup>` a `superscript`,
+  and `<hgroup>` and `<address>` a `group`. Other tags got a word only Chromium uses (`Abbr`,
+  `DescriptionList`, `Figcaption`, `Legend`, `LabelText`, `Ruby`, `Canvas`, `Video`,
+  `PluginObject`, `Iframe`, `MathMLMath`), which isn't an ARIA role; they are left out on purpose.
+- **Found (0.5.323)**, with the real checker against the new record: the role of **436 of 647**
+  recorded targets was wrong, every one a role Chromium announces read as none. In messages:
+  `<strong role="none" tabindex="-1">` or `<sup role="none" aria-live="polite">`, which Chromium
+  announces, got no `aria-v21` message, and a label on `<em role="none">` was said to keep
+  "this <em>" without naming its role.
+- **Fixed** (`app/aria_check.py`, `aria-v23`, standard library only): the fourteen tags are added
+  to `_CHROMIUM_TAG_ROLES`, the table `chromium_role` asks when the tag decides (`aria-v22`). No new
+  logic: the same `_tag_decides` says when the tag decides (no role word Chromium uses, or a
+  `none` undone by focus or an attribute without sticking). axe-core's own reading
+  (`implicit_role`, `resolved_role`) is untouched.
+
+**Checked against Chromium:** new `tests/make_more_tag_roles_chromium.py` builds pages the way
+0.5.323's recorder does (it imports that recorder's wrappers, role words and attributes) with these
+fourteen tags as the targets (a `<caption>` in its own small table): 333 pages (33 by hand, 300 from
+a fixed seed), 1,158 elements with Chromium's role, name and parent, in about 2 seconds; twice gave
+the same file byte for byte (`tests/more_tag_roles_chromium.json`). The checker now matches Chromium
+on **all 647** targets. A second run of 600 new pages (another seed, not kept) matched on **all
+1,218**. The other records in `tests/` hold 72 `<em>` (none of the other thirteen tags): all 72
+match now, all 72 were wrong before.
+
+**Proof:** `tests/test_aria_more_tag_roles.py`, 44 tests: the record is whole, from Chromium 159,
+and its pages are the generator's pages; the parser builds Chromium's page; Chromium's own answers
+on the 33 hand pages; the record holds all fourteen tags; the recorder's list and the checker's
+table name the same fourteen; roles match Chromium on every target; 0.5.323's reading gets 436
+wrong; axe-core's reading of each of the fourteen is unchanged (14 tests); eight hand cases of
+`chromium_role`; a message appears on exactly the **67** `role="none"` targets Chromium still
+announces, and names Chromium's role every time (0.5.323's reading said nothing there); four
+undone cases and a label case by hand; four cases where `none` holds get nothing; the real site
+gets nothing new; `--help` names `aria-v23`. One existing test was changed, honestly:
+`test_aria_tag_roles.py` replays "the six other records" and now leaves out the new record
+(it is built with that file's own recorder, not for another rule), so its numbers stay 1,462 and
+1,284. Deliberate breaks of the fix: **10 of 10 caught** (`<s>`, `<time>`, `<caption>` or `<mark>`
+dropped; `<hgroup>`, `<address>`, `<em>` or `<blockquote>` given the wrong word; `<sub>`/`<sup>`
+swapped; the `_tag_decides` check skipped).
+
+**The real site** gives the same answer: 12 pass, 17 notes (none of the fourteen tags has
+`role="none"` or `"presentation"` on any page).
+
+**Not checked (honest limits):** no screen reader was run; Firefox and Safari weren't asked. The
+tags Chromium gives only its own word (`Abbr`, `Figcaption`, `Legend`, `LabelText`, ...) are still
+read as no role; no message here depends on them, because none is an ARIA role an author could be
+told about by name. The probe also showed three things not fixed here: a closed `<dialog>` is left
+out of Chromium's tree while `chromium_role` says `dialog`; an `<option>` or `<optgroup>` with
+`role="none" tabindex="-1"` is hidden by Chromium though this checker keeps it; and an `<svg>` with
+`role="none" tabindex="-1"` becomes an `image` in Chromium while this checker says no role. 0.5.323's
+`<p role="doc-abstract">`, 0.5.321's six `<td>` and 0.5.319's radio note are unchanged.
+
 ### A `<p>` and a `<form>` are read the way Chromium reads them (0.5.323, `aria-v22`)
 
 Tested in software, and every role checked against Chromium's own accessibility tree; no screen

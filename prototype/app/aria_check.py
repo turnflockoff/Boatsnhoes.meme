@@ -1,4 +1,4 @@
-"""`aria-v1` to `aria-v22`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
+"""`aria-v1` to `aria-v23`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
 
     python -m app.aria_check page.html [more.html ...]
 
@@ -280,6 +280,16 @@ this checker read it as focusable.
 `<p role="none" tabindex="-1">` and `<form role="none" aria-live="">` got no message though
 Chromium shows them, and a label on `<p role="none">` was said to keep "this <p>" without naming
 its role. axe-core's own reading (`implicit_role`) is unchanged.
+
+`aria-v23` reads fourteen more tags the way Chromium 159 does (recorded in
+`tests/more_tag_roles_chromium.json`): wherever the tag decides the role, a `<blockquote>`,
+`<caption>`, `<code>`, `<mark>`, `<strong>` and `<time>` keep their own name as their role, `<del>`
+and `<s>` are a `deletion`, `<ins>` an `insertion`, `<em>` an `emphasis`, `<sub>` a `subscript`,
+`<sup>` a `superscript`, and `<hgroup>` and `<address>` a `group`. Until 0.5.323 `chromium_role` read
+all fourteen as no role, so `<strong role="none" tabindex="-1">` got no message though Chromium
+announces it, and a label on `<em role="none">` was said to keep "this <em>" without naming its
+role. Tags Chromium gives only a word of its own (`Abbr`, `Figcaption`, `Legend`, ...) aren't
+ARIA roles and are still read as no role.
 
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
@@ -1252,7 +1262,15 @@ def _ax_role(v, ids: dict, taken: dict | None) -> str | None:
 # `aria-v22`: roles Chromium 159 gives a tag where axe-core's table (`implicit_role`) gives none:
 # every `<p>` is a `paragraph`, and every `<form>` a `form`, named or not (axe-core, and ARIA's
 # own name rule, want a name for `form`). Recorded in `tests/tag_roles_chromium.json`.
-_CHROMIUM_TAG_ROLES = {"p": "paragraph", "form": "form"}
+# `aria-v23`: fourteen more tags Chromium 159 gives an ARIA role that axe-core's table doesn't,
+# recorded in `tests/more_tag_roles_chromium.json`: `<del>` and `<s>` are a `deletion`, `<hgroup>`
+# and `<address>` a `group`, and so on below. Tags Chromium gives only a word of its own (`Abbr`,
+# `Figcaption`, `Legend`, `LabelText`, ...) aren't ARIA roles and aren't here.
+_CHROMIUM_TAG_ROLES = {"p": "paragraph", "form": "form",
+                       "blockquote": "blockquote", "caption": "caption", "code": "code",
+                       "del": "deletion", "s": "deletion", "em": "emphasis", "hgroup": "group",
+                       "address": "group", "ins": "insertion", "mark": "mark", "strong": "strong",
+                       "sub": "subscript", "sup": "superscript", "time": "time"}
 
 
 def _tag_decides(v, ids: dict, taken: dict | None) -> bool:
@@ -1276,7 +1294,9 @@ def chromium_role(v, ids: dict, taken: dict | None) -> str | None:
     roles through this. `aria-v22`: where the tag decides (`_tag_decides`), a `<p>` is a
     `paragraph` and a `<form>` a `form` with or without a name, as in Chromium 159; until 0.5.322
     both were read as no role (axe-core's reading), so `<p role="none" tabindex="-1">` and
-    `<form role="none" aria-live="">` got no message though Chromium shows them."""
+    `<form role="none" aria-live="">` got no message though Chromium shows them. `aria-v23`: the
+    same for the fourteen tags added to `_CHROMIUM_TAG_ROLES` in 0.5.324 (`<strong>` is `strong`,
+    `<del>` a `deletion`, `<hgroup>` a `group`, ...)."""
     r = _ax_role(v, ids, taken)
     if r is None and v.tag in _CHROMIUM_TAG_ROLES and _tag_decides(v, ids, taken):
         return _CHROMIUM_TAG_ROLES[v.tag]
@@ -1995,7 +2015,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17, aria-v18, aria-v19, aria-v20, aria-v21, aria-v22).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17, aria-v18, aria-v19, aria-v20, aria-v21, aria-v22, aria-v23).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html
