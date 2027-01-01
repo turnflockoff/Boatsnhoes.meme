@@ -159,6 +159,7 @@ class Node:
     ns: str = "html"   # `foreign-v1`: "html", "svg" or "math", as the HTML parser decides
     sheet: tuple | None = None   # `sheet-display-v1`: (value, important) stylesheets give `display`
     sheet_vis: tuple | None = None   # `visibility-v1`: the same for `visibility`
+    sheet_flow: dict | None = None   # `display-v3`: {"float": ..., "position": ...}, the same for each
 
     def get(self, name: str, default: str | None = None) -> str | None:
         return self.attrs.get(name, default)
@@ -267,6 +268,27 @@ def _open_li(cur: "Node") -> "Node | None":
     return None
 
 
+# `display-v3` (0.5.333): start tags HTML's parser drops in body text (the "in body" insertion mode,
+# and inside a `<select>` or a MathML text tag): table parts with no `<table>` open, `<frame>`, and a
+# `<head>` once the body has begun. Recorded in Chromium 159 (`tests/display_flow_chromium.json`):
+# `<div><td tabindex="0">x</td></div>` is a `<div>` holding the text `x`, no cell and no Tab stop.
+# Inside an open `<table>` (or a `<template>`) they're kept as before: the table modes that move,
+# close or add cells and rows aren't modelled.
+_TABLE_PARTS = frozenset({"caption", "col", "colgroup", "tbody", "td", "tfoot", "th", "thead", "tr"})
+
+
+def _dropped_in_body(cur: "Node", tag: str, seen_head: bool) -> bool:
+    """`display-v3`: an HTML start tag `tag` opened right inside `cur` is one the parser ignores."""
+    if tag == "frame":
+        return True
+    if tag != "head" and tag not in _TABLE_PARTS:
+        return False
+    open_ = [cur, *cur.ancestors()]
+    if tag == "head":
+        return seen_head or any(a.ns == "html" and a.tag == "body" for a in open_)
+    return tag in _TABLE_PARTS and not any(a.ns == "html" and a.tag in ("table", "template") for a in open_)
+
+
 class _TreeBuilder(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -279,6 +301,7 @@ class _TreeBuilder(HTMLParser):
         self.inline_scripts: list[str] = []  # text of each inline <script>
         self._in_style = False
         self._in_script = False
+        self._seen_head = False
 
     def handle_starttag(self, tag, attrs):
         a = html_attrs.first_copy(attrs)  # `attr-once-v1`: a browser keeps the first copy
@@ -286,6 +309,10 @@ class _TreeBuilder(HTMLParser):
             while self.cur.ns != "html" and not _integration_point(self.cur):
                 self.cur = self.cur.parent or self.root
         ns = _child_ns(self.cur, tag)
+        if ns == "html" and _dropped_in_body(self.cur, tag, self._seen_head):
+            return   # `display-v3`: the parser ignores this start tag (its end tag finds nothing)
+        if tag == "head" and ns == "html":
+            self._seen_head = True
         if tag in ("button", "li") and ns == "html":   # `display-v2`: a <button> closes an open one,
             open_one = _open_in_scope(self.cur, "button") if tag == "button" else _open_li(self.cur)
             if open_one is not None:                       # an <li> an open <li>
@@ -640,12 +667,59 @@ def _math_box(p: Node) -> bool:
     return d in (None, "revert", "revert-layer") or "math" in (d or "").split()
 
 
+# `display-v3` (0.5.333): a floated or absolutely positioned box is made block-level too (CSS 2's
+# table 9.7), the limit 0.5.330 wrote down. Recorded in Chromium 159 (`tests/display_flow_chromium.json`):
+# `float: left`, `right`, `inline-start` or `inline-end`, and `position: absolute` or `fixed`, on an
+# HTML element or a `<math>`, read from `style` and the stylesheets with `display`'s cascade
+# (`_declared`; the last valid value wins, `!important` first, escapes and comments read as CSS
+# reads them). Neither property is inherited: `inherit` takes the parent's, `initial`, `unset`,
+# `revert` and `revert-layer` (past the sheets) give `none` and `static`. So a floated
+# `display: table-column` box draws what it holds, and a floated `hidden="until-found"` inline box
+# hides what it holds. (The browser's own sheet positions only a `<dialog>`, already read, and an
+# open popover, which needs a script.)
+_FLOATS = frozenset({"left", "right", "inline-start", "inline-end"})
+_FLOAT_VALUES = _FLOATS | {"none"}
+_POSITION_VALUES = frozenset({"static", "relative", "absolute", "fixed", "sticky"})
+_CSS_WIDE = frozenset({"initial", "inherit", "unset", "revert", "revert-layer"})
+
+
+def _flow_value(n: Node, prop: str, values: frozenset, initial: str) -> str:
+    """`display-v3`: the value a not-inherited keyword property (`float`, `position`) computes to."""
+    for a in (n, *n.ancestors()):   # `inherit` walks up; a loop, so a deep page can't overflow
+        if a.tag == "#document":
+            return initial
+        flow = getattr(a, "sheet_flow", None) or {}
+        d = _declared(aria_check.css_decl(a.get("style") or "", prop, lambda v: v in values or v in _CSS_WIDE),
+                      flow.get(prop))
+        if d != "inherit":
+            return d if d in values else initial
+    return initial
+
+
+def computed_float(n: Node) -> str:
+    return _flow_value(n, "float", _FLOAT_VALUES, "none")
+
+
+def computed_position(n: Node) -> str:
+    return _flow_value(n, "position", _POSITION_VALUES, "static")
+
+
+def out_of_flow(n: Node) -> bool:
+    """`display-v3`: `n` (an HTML element or a `<math>`) is floated or absolutely positioned."""
+    if not (_html(n) or (n.ns == "math" and n.tag == "math")):
+        return False
+    return computed_position(n) in ("absolute", "fixed") or computed_float(n) in _FLOATS
+
+
 def _blockified(n: Node) -> bool:
     """`n`'s box is made block-level: the box it sits in (looking through `display: contents`) is
     a flex or grid box. `display-v2`: also a `<dialog>` (the browser's sheet positions it), and an
     HTML box in MathML drawn as maths; what a `<details>` holds (but its summary) sits in the
-    details' content slot, a block, so it never is."""
+    details' content slot, a block, so it never is. `display-v3`: also a floated or absolutely
+    positioned box (`out_of_flow`), wherever it sits."""
     if _html(n) and n.tag == "dialog":
+        return True
+    if out_of_flow(n):
         return True
     c, p = n, n.parent
     while p is not None and p.tag != "#document":
@@ -1059,13 +1133,18 @@ def apply_sheets(root: Node, rules: list["Rule"], width: int = 1280, height: int
     """`sheet-display-v1`: put on every element below `root` the `display` the stylesheet `rules`
     give it at a `width` x `height` window (`Node.sheet`: (value, important), or None), replacing
     what an earlier call put there; `visibility-v1` (0.5.331): the same for `visibility`
-    (`Node.sheet_vis`). Returns {"read": `display` rules read, "skipped": `display` rules not read,
+    (`Node.sheet_vis`); `display-v3` (0.5.333): `float` and `position` (`Node.sheet_flow`, not
+    counted in the answer). Returns {"read": `display` rules read, "skipped": `display` rules not read,
     "visibility_read": ..., "visibility_skipped": ...}."""
     entries, skipped = _sheet_entries(rules, aria_check.display_decl, width, height)
     vis, vis_skipped = _sheet_entries(rules, aria_check.visibility_decl, width, height)
+    flow = {prop: _sheet_entries(rules, lambda raw, p=prop, v=values: aria_check.css_decl(
+                raw, p, lambda x: x in v or x in _CSS_WIDE), width, height)[0]
+            for prop, values in (("float", _FLOAT_VALUES), ("position", _POSITION_VALUES))}
     for n in root.walk():
         n.sheet = _winner(n, entries)
         n.sheet_vis = _winner(n, vis)
+        n.sheet_flow = {prop: _winner(n, e) for prop, e in flow.items()}   # `display-v3`
     return {"read": len(entries), "skipped": skipped,
             "visibility_read": len(vis), "visibility_skipped": vis_skipped}
 

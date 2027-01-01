@@ -1193,6 +1193,48 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### Floated and positioned boxes, and table tags outside a table (0.5.333, `display-v3`)
+
+Tested in software, and every answer checked against the Tab key in Chromium 159; no screen reader.
+0.5.330 wrote down two limits: "`position: absolute` and `float` also make a box a block and aren't
+read" and "a `<td>` outside a table is dropped by HTML's parser but kept here".
+
+- **Asked the real thing first.** A probe in Chromium 159 (24 pages, kept as the hand part of the
+  record): `float: left`, `right`, `inline-start` or `inline-end` and `position: absolute` or
+  `fixed` make a box block-level, on an HTML element or a `<math>`, so a `display: table-column`
+  box draws its links again and an inline `hidden="until-found"` span hides them. `float: none`,
+  `position: relative` and `sticky` don't. Read with `display`'s cascade (last valid value wins,
+  `!important` first, escapes and comments, stylesheets); neither property is inherited. Start tags
+  for table parts (`<td>`, `<th>`, `<tr>`, `<caption>`, `<thead>`, `<tbody>`, `<tfoot>`,
+  `<colgroup>`, `<col>`) with no `<table>` open, `<frame>`, and `<head>` in the body are dropped by
+  the parser (inside a `<select>` and a MathML `<mi>` too), with their `id` and `tabindex`.
+- **Fixed** (`app/a11y_check.py`, standard library only): `computed_float`, `computed_position` and
+  `out_of_flow`, asked first by `_blockified`; `apply_sheets` also puts each element's winning sheet
+  `float` and `position` on `Node.sheet_flow` (its answer is unchanged); the parser's
+  `_dropped_in_body` skips the start tags above.
+
+**Checked against Chromium:** new `tests/make_display_flow_chromium.py` reuses the Tab-stop recorder:
+324 pages (24 by hand, 300 from a fixed seed), 1,495 elements, 504 Tab stops, in about 20 seconds;
+two runs gave the same file byte for byte (`tests/display_flow_chromium.json`). `--seed`, `--count`
+and `--out` make a fresh run. The checker matches Chromium on **all 1,495** elements, the Tab order
+of every page and the parent of every element. 0.5.332's code: **204** wrong on 132 pages. Two fresh
+runs of 600 pages each (seeds 333001 and 333002, not kept): **0 of 2,848** and **0 of 2,918** wrong.
+
+**Proof:** `tests/test_a11y_display_flow.py`, 413 tests: the record is whole, from Chromium 159 and
+made by its recorder; no generated page puts a table tag inside a `<table>`; every page's Tab order
+and every hand page's elements and parents match; a fixture that switches the pass off gets exactly
+204 wrong again, and each half is needed; `float` and `position` values, `inherit`, stylesheets
+(`!important`, `revert-layer`, a second `apply_sheets` at another width), `<math>` read and SVG not,
+`display: contents`, `<details>`, `display: inherit`, a 3,000-deep page; every dropped tag, the real
+`<head>` kept and a second one dropped, tags kept inside a `<table>` or `<template>`, a dropped
+`<caption>` no longer shielding an open `<button>`; and the real site's Tab order the same at both
+widths with the pass on and off. Deliberate breaks of the fix: **13 of 13 caught**.
+
+**Not checked (honest limits):** Firefox and Safari weren't asked. Inside an open `<table>` the
+table modes that move, close or add cells and rows still aren't modelled; `<body>`, `<html>` and
+`<frameset>` start tags in the body aren't either. The root element's own blockification isn't read.
+An open popover (the browser's sheet positions it) needs a script, so it isn't read.
+
 ### A second `visibility` record: SVG's attribute, `revert-layer` and radio arrow keys (0.5.332, `visibility-v2`)
 
 Tested in software, and every answer checked against the Tab key in Chromium 159; no screen reader.
