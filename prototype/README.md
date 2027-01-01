@@ -1193,6 +1193,87 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### `display` read further: columns, dialogs, maths, `<details>`, and two parser rules (0.5.330, `display-v2`)
+
+Tested in software, and every answer checked against the Tab key in Chromium 159; no screen reader.
+Two sessions took the same limit (0.5.327's "`display:none` in `style` still doesn't take anything
+out of the Tab order") at the same time. The first one's work shipped as 0.5.328 (`display-v1`,
+below); this one recorded a wider set of pages, and 0.5.328 read **58 of its 2,085** elements wrong
+(and put 10 under the wrong parent). This pass keeps 0.5.328's code, record and tests, and adds what
+the second record showed. 0.5.329 (stylesheets, below) shipped in between and changed none of these
+answers; this pass reads its cascade too (`declared_display`, `_box_display`).
+
+- **Asked the real thing first.** Probes in Chromium 159 (289 pages, kept as the hand
+  part of the new record) found, beyond what 0.5.328 reads:
+  - `display: table-column` draws nothing it holds (the element itself is still a stop) and
+    `table-column-group` only its columns, looking through `display: contents`; a `<button>`, a
+    `<fieldset>` and a fieldset's first `<legend>` draw what they hold whatever `display` says, and
+    they, form fields and replaced elements are never a column group's columns; a `<col>` is drawn
+    only as a column (`display: block` on one takes it out); a `<details>` that is a column or
+    column group loses its built-in summary too;
+  - a `<dialog>` is always block-level (the browser's sheet positions it), so a column or an inline
+    box there is a block; so is an HTML box or a `<math>` right inside MathML drawn as maths (an
+    `<mtext>` with no `display` of its own), or inside a flex or grid MathML box;
+  - what a `<details>` holds (but its summary) sits in the details' content slot, a block: it's never
+    a flex item of the details, a column-group details draws none of it, and `display: inherit`
+    there is `block`; elsewhere `display: inherit` takes the parent's computed `display`;
+  - SVG's `display` attribute is read as CSS reads a value (comments and escapes too), and
+    `style="display:revert-layer"` falls back to it (`revert` doesn't); an `<svg>` right inside a
+    `<foreignObject>` is an outer one, so `display: contents` on it works like `none`;
+  - the HTML parser: a `<button>` start tag closes an open `<button>` unless a table cell,
+    `<object>`, `<marquee>` or an SVG or MathML doorway sits between them, and an `<li>` closes an
+    open `<li>` unless one of the parser's "special" elements (a `<ul>`, `<section>`, `<button>`, a
+    table cell, a `<foreignObject>`, ...; not `<address>`, `<div>` or `<p>`) sits between them.
+- **Found (0.5.328 and 0.5.329)**, with the real 0.5.328 and 0.5.329 checkers against the new
+  record: **58 of 2,085** elements on **52 of 589** pages got the wrong Tab answer, and **10** sat
+  under the wrong parent, both times. (The real 0.5.327 file: 388 on 278 pages.)
+- **Fixed** (`app/a11y_check.py`, `display-v2`, standard library only): `drawn_box` (the box an
+  element draws with, made block-level by `_blockified`, which now knows `<dialog>`, maths and the
+  `<details>` slot), `_html_display` (`<col>`, `<colgroup>`, `display: inherit`), `_columns_hide`
+  with `_keeps_inside` and `_NOT_COLUMNS` in `display_none`'s walk up, `_outer_svg`, SVG's attribute
+  read through `aria_check`'s CSS unescaping, and in the parser `_open_in_scope` and `_open_li`.
+  `hides_contents` reads `drawn_box`; the unused `_box_parent` is gone. `aria_check` is unchanged.
+
+**Checked against Chromium:** new `tests/make_display_more_tab_stops_chromium.py` reuses
+`tests/make_tab_stops_chromium.py`'s recorder with pages of its own: zero to two wrappers (a
+`<div>`, `<span>`, closed or open `<dialog>`, `<datalist>`, `hidden` or `until-found` box,
+`<button>`, `<fieldset>`, rendered `<legend>`, `<li>`, open `<details>`, an SVG `<g>` or
+`<foreignObject>`, a MathML `<mtext>`), each with a `display` in `style` or none, holding one to
+four targets, each with a `display` of its own or none. 589 pages (289 by hand, 300 from a fixed
+seed), 2,085 elements, 659 Tab stops, in about 30 seconds; twice gave the same file byte for byte
+(`tests/display_more_tab_stops_chromium.json`). The checker now matches Chromium on **all 2,085**,
+in Tab order and parent, and still on all 1,635 of 0.5.328's record (and on 0.5.329's). Six runs of 600 new pages
+(seeds not used while writing the fix, not kept), three from each record's generator: **0 of
+8,543** and **0 of 7,768** Tab answers wrong, 0 parents wrong. Earlier fresh runs were what found
+the `<dialog>`, maths, `<details>`-slot, column-group-control and `<math>`-in-maths rules, so they
+don't count as fresh.
+
+**Proof:** `tests/test_a11y_display_more_tab_stops.py`, 422 tests: the record is whole, from
+Chromium 159, and its pages are the generator's; the parser builds Chromium's page and finds every
+element; the checker matches Chromium on every page, in order, and on every element; the first
+display record still matches; all 289 hand pages one by one; with `display-v2` switched off (a
+fixture), 55 elements on 50 pages come back wrong (the real 0.5.328 and 0.5.329 files: 58 on 52, the 3 more being
+SVG's attribute read without comments or escapes and `revert-layer`, which the fixture can't switch
+off) and a column shows what it holds again; 70 single rules against the record; SVG's `display`
+attribute read as CSS; `style` beating it and `revert-layer` falling back to it; MathML reading no
+attribute; flex and grid items made block-level; `display: inherit` inside a `<details>`; `<col>`
+defaults; outer and nested `<svg>`; seven `<button>`-in-`<button>` and ten `<li>`-in-`<li>` parser
+cases, each checked against the record too; `aria_check`'s until-found reading unchanged. No
+existing test was changed. Deliberate breaks of the fix: **28 of 28 caught**; at first one (a
+`<details>` column losing its built-in summary) got through, so two more hand pages were recorded
+in Chromium.
+
+**The real site** gives the same answer: `a11y_check` 12 pass, 17 notes, 0 failures, printing
+exactly what 0.5.329 printed (at both widths), and `python -m app.aria_check` prints exactly what it printed before
+on all 11 pages.
+
+**Not checked (honest limits):** no screen reader was run; Firefox and Safari weren't asked.
+`visibility` still isn't read. Written down, not modelled: an `<em>` (or another formatting tag)
+left open when an `<li>` closes an `<li>` is copied into the new one by the parser (Chromium's "reconstruct the active
+formatting elements"); a `<td>` outside a table is dropped by HTML's parser but kept here;
+`position: absolute` and `float` also make a box block-level and aren't read; a column group inside
+MathML below the `<math>` wasn't recorded.
+
 ### `display` from stylesheets, at a laptop width and a phone width (0.5.329, `sheet-display-v1`)
 
 Tested in software, and every answer checked against the Tab key in Chromium 159; no screen reader.

@@ -45,6 +45,9 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
     stylesheets too (cascade order, `@media` at a 1280 px and a 390 px window), so the checks that
     need the Tab order (skip link, `aria-hidden`, scroll regions) run at both widths and a
     finding only one width has says which;
+    (`display-v2`, 0.5.330) columns draw nothing they hold (a column group only its columns),
+    a `<dialog>`, flex and grid items and HTML in maths are block-level, what a `<details>`
+    holds sits in a block, and the parser closes a `<button>` or `<li>` the way browsers do;
   * CSS: text colour against its own background (each gradient stop), or the page
     background when it sets none, is at least 4.5:1 (WCAG AA for normal text; we use it
     for large text too); a background with no text colour is checked against the body text
@@ -220,6 +223,49 @@ def _breaks_out(tag: str, attrs: dict[str, str]) -> bool:
     return tag in _BREAKOUT or (tag == "font" and any(k in attrs for k in ("color", "face", "size")))
 
 
+# `display-v2` (0.5.330): the HTML standard's "has an element in scope": the walk up from the
+# current element stops at these (HTML's `<table>`, cells, `<caption>`, `<template>`, `<object>`,
+# `<marquee>`, `<applet>`, `<html>`, and the integration points of SVG and MathML).
+_SCOPE_STOPS = frozenset({"applet", "caption", "html", "table", "td", "th", "marquee", "object", "template"})
+
+
+def _open_in_scope(cur: "Node", tag: str) -> "Node | None":
+    """The open HTML element `tag` nearest `cur`, when it is in scope; else None."""
+    n = cur
+    while n is not None and n.tag != "#document":
+        if n.ns == "html" and n.tag == tag:
+            return n
+        if (n.ns == "html" and n.tag in _SCOPE_STOPS) or (n.ns == "svg" and n.tag in _SVG_HTML_POINTS) \
+                or (n.ns == "math" and (n.tag in _MATH_TEXT_POINTS or n.tag == "annotation-xml")):
+            return None
+        n = n.parent
+    return None
+
+
+# `display-v2`: the standard's "special" elements; an `<li>` start tag closes an open `<li>` found
+# walking up before any of them (but `<address>`, `<div>` and `<p>`, which it walks through).
+_SPECIAL = frozenset("""address applet area article aside base basefont bgsound blockquote body br button
+    caption center col colgroup dd details dir div dl dt embed fieldset figcaption figure footer form
+    frame frameset h1 h2 h3 h4 h5 h6 head header hgroup hr html iframe img input keygen li link listing
+    main marquee menu meta nav noembed noframes noscript object ol p param plaintext pre script search
+    section select source style summary table tbody td template textarea tfoot th thead title tr track
+    ul wbr xmp""".split())
+
+
+def _open_li(cur: "Node") -> "Node | None":
+    """The open `<li>` a new `<li>` start tag closes, or None."""
+    n = cur
+    while n is not None and n.tag != "#document":
+        if n.ns == "html" and n.tag == "li":
+            return n
+        special = (n.tag in _SPECIAL) if n.ns == "html" else (
+            n.tag in _SVG_HTML_POINTS if n.ns == "svg" else n.tag in _MATH_TEXT_POINTS or n.tag == "annotation-xml")
+        if special and not (n.ns == "html" and n.tag in ("address", "div", "p")):
+            return None
+        n = n.parent
+    return None
+
+
 class _TreeBuilder(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -238,7 +284,12 @@ class _TreeBuilder(HTMLParser):
         if self.cur.ns != "html" and not _takes_html(self.cur, tag) and _breaks_out(tag, a):
             while self.cur.ns != "html" and not _integration_point(self.cur):
                 self.cur = self.cur.parent or self.root
-        node = Node(tag, a, self.cur, ns=_child_ns(self.cur, tag))
+        ns = _child_ns(self.cur, tag)
+        if tag in ("button", "li") and ns == "html":   # `display-v2`: a <button> closes an open one,
+            open_one = _open_in_scope(self.cur, "button") if tag == "button" else _open_li(self.cur)
+            if open_one is not None:                       # an <li> an open <li>
+                self.cur = open_one.parent or self.root
+        node = Node(tag, a, self.cur, ns=ns)
         self.cur.children.append(node)
         if tag == "link" and "stylesheet" in a.get("rel", "").lower().split() and a.get("href"):
             self.stylesheets.append(a["href"])
@@ -496,6 +547,7 @@ def _svg_display_attr(n: Node) -> str | None:
     v = n.get("display")
     if v is None:
         return None
+    v = aria_check._css_unescape(aria_check._CSS_COMMENT.sub(" ", v))   # `display-v2`: as CSS reads it
     v = " ".join(w for w in _CSS_SPACE.split(v.lower()) if w)
     return v if aria_check.display_value_ok(v) else None
 
@@ -523,19 +575,43 @@ def computed_display(n: Node) -> str:
     if _html(n):
         if _sheet_none(n):
             return "none"
-        d = _box_display(n)
+        d = _html_display(n)
+        if n.tag == "col" and d != "table-column":
+            return "none"   # `display-v2`: Chromium draws a <col> only as a column
         return "none" if d == "contents" and n.tag in _REPLACED else d
     d = declared_display(n)
-    if d is None and n.ns == "svg":
-        d = _svg_display_attr(n)
+    if d in (None, "revert-layer") and n.ns == "svg":   # `display-v2`: `revert-layer` goes back to
+        d = _svg_display_attr(n) or d                    # the attribute, `revert` past it
     if d == "inherit":
         d = computed_display(n.parent) if n.parent is not None else "inline"
     elif d in (None, "initial", "unset", "revert", "revert-layer"):
         d = "inline"
     if d == "contents" and not (n.ns == "svg" and (n.tag in _SVG_CONTENTS or (
-            n.tag == "svg" and n.parent is not None and n.parent.ns == "svg"))):
+            n.tag == "svg" and not _outer_svg(n)))):
         return "none"
     return d
+
+
+def _outer_svg(n: Node) -> bool:
+    """`display-v2`: an `<svg>` drawn as a box of the page around it: not inside SVG, or right
+    inside a `<foreignObject>` (`display: contents` on one works like `none`)."""
+    p = n.parent
+    return n.ns == "svg" and n.tag == "svg" and (p is None or p.ns != "svg" or p.tag == "foreignobject")
+
+
+def _html_display(n: Node) -> str:
+    """`display-v2`: `_box_display`, with `<col>` and `<colgroup>` a column and a column
+    group by default, and `display: inherit` read from the parent's computed `display` (what a
+    `<details>` holds, but its summary, inherits from the details' content slot, a block)."""
+    d = declared_display(n)
+    if n.tag in ("col", "colgroup") and (d is None or d in ("revert", "revert-layer")):
+        return "table-column" if n.tag == "col" else "table-column-group"
+    p = n.parent
+    if d == "inherit" and p is not None and p.tag != "#document" and _html(p):
+        if p.tag == "details" and _summary_of(p) is not n:
+            return "block"
+        return drawn_box(p)
+    return _box_display(n)
 
 
 # `display-v1`: a flex or grid container makes the boxes right inside it block-level ("blockifies"
@@ -551,20 +627,46 @@ _BLOCKIFY = {"inline": "block", "inline-block": "block", "inline-flex": "flex", 
              "table-caption": "block"}
 
 
-def _box_parent(n: Node) -> Node | None:
-    """The element whose box holds `n`'s: its parent, skipping `display: contents` ones."""
-    p = n.parent
-    while p is not None and p.tag != "#document" and computed_display(p) == "contents":
-        p = p.parent
-    return p
+def _flex_or_grid(d: str) -> bool:
+    words = d.split()
+    return bool(set(words) & {"flex", "grid"}) or (len(words) == 1 and words[0] in _FLEX_GRID)
+
+
+def _math_box(p: Node) -> bool:
+    """`display-v2`: a MathML element drawn as maths (no `display` of its own, or one with `math`)."""
+    d = declared_display(p)
+    return d in (None, "revert", "revert-layer") or "math" in (d or "").split()
 
 
 def _blockified(n: Node) -> bool:
-    p = _box_parent(n)
+    """`n`'s box is made block-level: the box it sits in (looking through `display: contents`) is
+    a flex or grid box. `display-v2`: also a `<dialog>` (the browser's sheet positions it), and an
+    HTML box in MathML drawn as maths; what a `<details>` holds (but its summary) sits in the
+    details' content slot, a block, so it never is."""
+    if _html(n) and n.tag == "dialog":
+        return True
+    c, p = n, n.parent
+    while p is not None and p.tag != "#document":
+        if _html(p) and p.tag == "details" and _summary_of(p) is not c:
+            return False
+        if computed_display(p) != "contents":
+            break
+        c, p = p, p.parent
     if p is None or p.tag == "#document":
         return False
-    words = computed_display(p).split()
-    return bool(set(words) & {"flex", "grid"}) or (len(words) == 1 and words[0] in _FLEX_GRID)
+    if p.ns == "math" and (_html(n) or (n.ns == "math" and n.tag == "math")):
+        return _math_box(p) or _flex_or_grid(declared_display(p) or "")
+    return _flex_or_grid(computed_display(p))
+
+
+def drawn_box(n: Node) -> str:
+    """`display-v2`: the `display` an element draws with: `computed_display`, made block-level when
+    `_blockified` (a flex or grid item, a `<dialog>`, HTML in maths)."""
+    d = computed_display(n)
+    if d in ("none", "contents") or not _blockified(n):
+        return d
+    words = d.split()
+    return _BLOCKIFY.get(d, d) if len(words) == 1 else " ".join("block" if w == "inline" else w for w in words)
 
 
 def _until_found(n: Node) -> bool:
@@ -576,16 +678,44 @@ def hides_contents(n: Node) -> bool:
     container (`_blockified`)."""
     if not _until_found(n):
         return False
-    d = _box_display(n)
-    if _blockified(n):
-        words = d.split()
-        d = _BLOCKIFY.get(d, d) if len(words) == 1 else " ".join("block" if w == "inline" else w for w in words)
-    return aria_check.display_hides_contents(n, d)
+    return aria_check.display_hides_contents(n, drawn_box(n))
+
+
+# `display-v2` (0.5.330): columns, recorded in Chromium 159 (`tests/display_more_tab_stops_chromium.json`).
+# `display: table-column` draws nothing it holds and `table-column-group` only its columns
+# (looking through `display: contents`), but a `<button>`, a `<fieldset>` and a fieldset's first
+# `<legend>` draw what they hold whatever `display` says; a `<math>` that is a column (or column
+# group) draws nothing it holds; MathML inside maths reads no columns; form controls, replaced
+# elements, buttons and fieldsets are never a column group's columns.
+_COLUMNS = frozenset({"table-column", "table-column-group"})
+# a form control, a replaced element, a `<button>` or a `<fieldset>` that says `table-column` is
+# drawn as a box of its own, never as a column, so a column group doesn't draw it
+_NOT_COLUMNS = _REPLACED | {"button", "fieldset"}
+
+
+def _keeps_inside(n: Node) -> bool:
+    if n.tag in ("button", "fieldset"):
+        return True
+    p = n.parent
+    return (n.tag == "legend" and p is not None and p.tag == "fieldset" and _html(p)
+            and next((c for c in p.children if isinstance(c, Node) and c.tag == "legend"), None) is n)
+
+
+def _columns_hide(a: Node, below: str | None) -> bool:
+    """`display-v2`: `a` (an HTML element or a `<math>`) draws no box under it whose `display`
+    is `below` (None: not an HTML box) because `a` is a column or column group."""
+    if _html(a):
+        if _keeps_inside(a):
+            return False
+        d = drawn_box(a)
+        return d == "table-column" or (d == "table-column-group" and below != "table-column")
+    return a.ns == "math" and a.tag == "math" and drawn_box(a) in _COLUMNS
 
 
 def display_none(n: Node) -> bool:
     """`display-v1`: True when `n` or an element above it computes to `display: none`, or an HTML
     element above it has `hidden="until-found"` and a box that hides what it holds."""
+    below = prev = None   # `display-v2`: the nearest box under `a` on the way down, the element right under it
     for a in (n, *n.ancestors()):
         if a.tag == "#document":
             return False
@@ -593,6 +723,15 @@ def display_none(n: Node) -> bool:
             return True
         if a is not n and hides_contents(a):
             return True
+        if below is not None and (_html(a) or (a.ns == "math" and a.tag == "math")):
+            box = drawn_box(below) if _html(below) and below.tag not in _NOT_COLUMNS else None
+            if _html(a) and a.tag == "details" and _summary_of(a) is not prev:
+                box = "block"   # what a <details> holds sits in its content slot, a block
+            if _columns_hide(a, box):
+                return True
+        if computed_display(a) != "contents":
+            below = a
+        prev = a
     return False
 
 
@@ -992,8 +1131,9 @@ def _default_stop(n: Node) -> bool:
         return True
     if t == "summary":
         return n.parent is not None and n.parent.tag == "details" and _html(n.parent) and _summary_of(n.parent) is n
-    if t == "details":   # its built-in summary takes the stop; display-v1: hidden by an
-        return _summary_of(n) is None and not hides_contents(n)   # `until-found` box that hides
+    if t == "details":   # its built-in summary takes the stop; display-v1: hidden by an `until-found`
+        # box that hides; display-v2: or inside a <details> that is a column or column group
+        return _summary_of(n) is None and not hides_contents(n) and drawn_box(n) not in _COLUMNS
     if t in ("audio", "video"):
         return n.get("controls") is not None
     return _editing_host(n)
