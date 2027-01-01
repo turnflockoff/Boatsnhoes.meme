@@ -211,9 +211,11 @@ async def _tabs(page) -> list[str]:
     return seq
 
 
-async def _run() -> dict:
+async def _run(every: list[str] | None = None) -> dict:
+    """Chromium's answers for `every` page (this file's own `cases()` when not given; since
+    0.5.327 `tests/make_foreign_tab_stops_chromium.py` passes its own)."""
     from playwright.async_api import async_playwright
-    every = cases()
+    every = cases() if every is None else every
     results = []
     async with async_playwright() as pw:
         browser = await pw.chromium.launch()

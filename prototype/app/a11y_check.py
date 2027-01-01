@@ -33,6 +33,10 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
     (`radio-groups-v1`, 0.5.319) a group of radio buttons is one Tab stop (its checked radio,
     else the first one Tab reaches), and the arrow keys reach the rest of it, so a radio
     inside `aria-hidden="true"` counts when its group has a stop, even with `tabindex="-1"`;
+    (`foreign-v1`, 0.5.327) SVG and MathML are read as the HTML parser builds them: `hidden`,
+    `inert` and `contenteditable` do nothing on their elements, `<svg><button>` is no stop, an
+    SVG `<a>` with `href` or `xlink:href` is one, and nothing SVG doesn't draw (`<defs>`,
+    `<symbol>`, `<title>`, `<clipPath>`, ...) or MathML doesn't (`<mphantom>`) counts;
   * CSS: text colour against its own background (each gradient stop), or the page
     background when it sets none, is at least 4.5:1 (WCAG AA for normal text; we use it
     for large text too); a background with no text colour is checked against the body text
@@ -141,6 +145,7 @@ class Node:
     attrs: dict[str, str]
     parent: "Node | None" = None
     children: list = field(default_factory=list)  # Node or str
+    ns: str = "html"   # `foreign-v1`: "html", "svg" or "math", as the HTML parser decides
 
     def get(self, name: str, default: str | None = None) -> str | None:
         return self.attrs.get(name, default)
@@ -158,6 +163,54 @@ class Node:
             p = p.parent
 
 
+# `foreign-v1` (0.5.327): SVG and MathML inside a page, read the way the HTML standard's parser
+# (and so Chromium 159, `tests/foreign_tab_stops_chromium.json`) builds them. An `<svg>` or `<math>`
+# start tag opens "foreign content": what's written inside is an SVG or MathML element, not HTML,
+# so HTML's empty elements aren't empty there (`<svg><input><rect/></input></svg>` nests the
+# `<rect>`), except at an "integration point" (`<foreignObject>`, `<desc>` and `<title>` in SVG,
+# `<annotation-xml encoding="text/html">` in MathML, and the text tags `<mi>`, `<mo>`, `<mn>`,
+# `<ms>` and `<mtext>`), where HTML comes back. A few HTML tags (`<div>`, `<p>`, `<img>`,
+# `<span>`, ...) can't live in foreign content at all: they close it and land after it.
+_SVG_HTML_POINTS = frozenset({"foreignobject", "desc", "title"})
+_MATH_TEXT_POINTS = frozenset({"mi", "mo", "mn", "ms", "mtext"})
+_BREAKOUT = frozenset({
+    "b", "big", "blockquote", "body", "br", "center", "code", "dd", "div", "dl", "dt", "em",
+    "embed", "h1", "h2", "h3", "h4", "h5", "h6", "head", "hr", "i", "img", "li", "listing",
+    "menu", "meta", "nobr", "ol", "p", "pre", "ruby", "s", "small", "span", "strong", "strike",
+    "sub", "sup", "table", "tt", "u", "ul", "var"})
+
+
+def _html_point(n: "Node") -> bool:
+    """`n` is an HTML integration point: HTML comes back inside it."""
+    if n.ns == "svg":
+        return n.tag in _SVG_HTML_POINTS
+    return n.ns == "math" and n.tag == "annotation-xml" and \
+        (n.get("encoding") or "").lower() in ("text/html", "application/xhtml+xml")
+
+
+def _integration_point(n: "Node") -> bool:
+    return _html_point(n) or (n.ns == "math" and n.tag in _MATH_TEXT_POINTS)
+
+
+def _takes_html(parent: "Node", tag: str) -> bool:
+    """A start tag `tag` right inside `parent` is read by HTML's rules."""
+    if parent.ns == "html" or _html_point(parent):
+        return True
+    return parent.ns == "math" and parent.tag in _MATH_TEXT_POINTS and tag not in ("mglyph", "malignmark")
+
+
+def _child_ns(parent: "Node", tag: str) -> str:
+    if parent.ns == "math" and parent.tag == "annotation-xml" and tag == "svg":
+        return "svg"
+    if _takes_html(parent, tag):
+        return "svg" if tag == "svg" else "math" if tag == "math" else "html"
+    return parent.ns
+
+
+def _breaks_out(tag: str, attrs: dict[str, str]) -> bool:
+    return tag in _BREAKOUT or (tag == "font" and any(k in attrs for k in ("color", "face", "size")))
+
+
 class _TreeBuilder(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -172,7 +225,10 @@ class _TreeBuilder(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         a = html_attrs.first_copy(attrs)  # `attr-once-v1`: a browser keeps the first copy
-        node = Node(tag, a, self.cur)
+        if self.cur.ns != "html" and not _takes_html(self.cur, tag) and _breaks_out(tag, a):
+            while self.cur.ns != "html" and not _integration_point(self.cur):
+                self.cur = self.cur.parent or self.root
+        node = Node(tag, a, self.cur, ns=_child_ns(self.cur, tag))
         self.cur.children.append(node)
         if tag == "link" and "stylesheet" in a.get("rel", "").lower().split() and a.get("href"):
             self.stylesheets.append(a["href"])
@@ -185,24 +241,45 @@ class _TreeBuilder(HTMLParser):
             else:
                 self._in_script = True
                 self.inline_scripts.append("")
-        if tag not in VOID:
+        if tag not in VOID or node.ns != "html":   # `<svg><input>` holds what follows it
             self.cur = node
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
-        if tag not in VOID and self.cur.tag == tag:
+        # `foreign-v1`: `/>` closes an SVG or MathML element; on an HTML one it means nothing
+        # (`<rect/>` written in HTML stays open, as in a browser)
+        if self.cur.ns != "html" and self.cur.tag == tag:
             self.cur = self.cur.parent or self.root
+
+    def set_cdata_mode(self, *args, **kwargs):
+        # `foreign-v1`: `<title>`, `<style>`, `<script>`, `<textarea>`, ... inside SVG or MathML
+        # hold elements, not plain text (Python 3.13 reads `<title>` as text everywhere)
+        if self.cur.ns == "html":
+            super().set_cdata_mode(*args, **kwargs)
 
     def handle_endtag(self, tag):
         if tag == "style":
             self._in_style = False
         if tag == "script":
             self._in_script = False
+        # `foreign-v1`: inside SVG or MathML an end tag closes the nearest element of that name
+        # until the walk reaches HTML; from HTML it closes the nearest HTML element of that name,
+        # but never past an integration point (`<svg><title><b></svg>` ignores the `</svg>`)
         node = self.cur
-        while node is not None and node.tag != tag:
+        if node.ns != "html":
+            while node is not None and node.parent is not None and node.ns != "html":
+                if node.tag == tag:
+                    self.cur = node.parent
+                    return
+                node = node.parent
+            node = self.cur
+        while node is not None and node.parent is not None:
+            if node.tag == tag and node.ns == "html":
+                self.cur = node.parent
+                return
+            if node.ns != "html" and _integration_point(node):
+                return
             node = node.parent
-        if node is not None and node.parent is not None:
-            self.cur = node.parent
 
     def handle_data(self, data):
         if self._in_style:
@@ -289,14 +366,101 @@ html_int = aria_check.html_int   # HTML's rules for parsing integers (`tabindex`
 
 def _summary_of(details: Node) -> Node | None:
     """A `<details>`' own summary: its first `<summary>` child, wherever it stands among them."""
-    return next((c for c in details.children if isinstance(c, Node) and c.tag == "summary"), None)
+    return next((c for c in details.children if isinstance(c, Node) and c.tag == "summary" and _html(c)), None)
+
+
+def _html(n: Node) -> bool:
+    return getattr(n, "ns", "html") == "html"
+
+
+# `foreign-v1` (0.5.327): what SVG and MathML draw, recorded in Chromium 159
+# (`tests/foreign_tab_stops_chromium.json`). Until 0.5.327 the Tab order read every element as
+# HTML: `hidden` and `inert` on an `<svg>` took out what it held (they're HTML's attributes and do
+# nothing there), `<svg><button>` was a Tab stop (inside SVG it's an unknown SVG tag, never
+# drawn), `<a xlink:href>` wasn't, and what sat in a `<defs>` or `<clipPath>` counted. In SVG only
+# a container draws what it holds; a shape draws itself but nothing inside it; text parts are
+# drawn only inside `<text>` (`<textPath>` only right inside it; no `<a>` right inside an `<a>`);
+# `<switch>` draws its first element child; every other SVG tag
+# (`<defs>`, `<symbol>`, `<title>`, `<clipPath>`, gradients, filters, animations, unknown tags)
+# draws neither itself nor anything inside it. MathML draws every tag but `<mphantom>` (and what
+# it holds), what an `<mspace>` holds and all but the first child of a `<semantics>`; HTML in
+# MathML is drawn only inside a text tag. `contenteditable` does nothing on SVG or MathML.
+_SVG_CONTAINERS = frozenset({"svg", "g", "a", "switch", "foreignobject"})
+_SVG_SHAPES = frozenset({"circle", "ellipse", "image", "line", "path", "polygon", "polyline",
+                         "rect", "use"})
+_SVG_TEXT_PARTS = frozenset({"tspan", "textpath", "a"})
+
+
+def _first_element(n: Node) -> Node | None:
+    return next((c for c in n.children if isinstance(c, Node)), None)
+
+
+def _in_svg_text(n: Node) -> bool:
+    """`n` sits inside an SVG `<text>`, through text parts only."""
+    p = n.parent
+    while p is not None and p.ns == "svg" and p.tag in _SVG_TEXT_PARTS:
+        p = p.parent
+    return p is not None and p.ns == "svg" and p.tag == "text"
+
+
+def _svg_draws(a: Node, below: Node | None) -> bool:
+    """SVG element `a` is drawn (`below` None), or draws its child `below`."""
+    text = _in_svg_text(a)
+    if text:   # inside <text>: only text parts, and no <a> inside an <a>
+        if a.tag not in _SVG_TEXT_PARTS:
+            return False
+        return below is None or (below.ns == "svg" and below.tag in _SVG_TEXT_PARTS
+                                 and (below.tag != "textpath" or a.tag == "a")
+                                 and not (a.tag == "a" and below.tag == "a"))
+    if a.tag == "text":
+        return below is None or (below.ns == "svg" and below.tag in _SVG_TEXT_PARTS)
+    if a.tag in _SVG_SHAPES:
+        return below is None
+    if a.tag not in _SVG_CONTAINERS:
+        return False
+    if below is None:
+        return True
+    if below.ns == "html":
+        return a.tag == "foreignobject"
+    if a.tag == "switch":
+        return below is _first_element(a)
+    return not (a.tag == "a" and below.tag == "a")   # no <a> right inside an <a>
+
+
+def _math_draws(a: Node, below: Node | None) -> bool:
+    if a.tag == "mphantom":
+        return False
+    if below is None:
+        return True
+    if a.tag == "mspace":
+        return False
+    if a.tag == "semantics" and below is not _first_element(a):
+        return False
+    return below.ns != "html" or a.tag in _MATH_TEXT_POINTS
+
+
+def foreign_not_drawn(n: Node) -> bool:
+    """`foreign-v1`: True when SVG or MathML around `n` (or `n` itself) isn't drawn, so nothing
+    in it takes focus, HTML inside a `<foreignObject>` included."""
+    below = None
+    for a in (n, *n.ancestors()):
+        if a.ns == "svg" and not _svg_draws(a, below):
+            return True
+        if a.ns == "math" and not _math_draws(a, below):
+            return True
+        below = a
+    return False
 
 
 def _out_of_page(n: Node) -> bool:
     """`n` can't take focus because of where it is: `hidden` or `inert` on it or above it, inside a
-    `<template>` or `<noscript>` (scripts on), or inside a closed `<details>` but not its summary."""
+    `<template>` or `<noscript>` (scripts on), or inside a closed `<details>` but not its summary;
+    all four only as HTML elements (`foreign-v1`), or in SVG or MathML that isn't drawn."""
     below = None
     for a in (n, *n.ancestors()):
+        if not _html(a):
+            below = a
+            continue
         if a.get("hidden") is not None or a.get("inert") is not None:
             return True
         if a.tag in ("template", "noscript") and a is not n:
@@ -305,19 +469,19 @@ def _out_of_page(n: Node) -> bool:
                 and below is not _summary_of(a)):
             return True
         below = a
-    return False
+    return foreign_not_drawn(n)
 
 
 def _disabled(n: Node) -> bool:
     """A `<button>`, `<input>`, `<select>` or `<textarea>` with `disabled` (any value), or inside a
     `<fieldset disabled>` but not inside that fieldset's first `<legend>` child."""
-    if n.tag not in _DISABLES:
+    if n.tag not in _DISABLES or not _html(n):
         return False
     if n.get("disabled") is not None:
         return True
     below = n
     for a in n.ancestors():
-        if a.tag == "fieldset" and a.get("disabled") is not None:
+        if a.tag == "fieldset" and _html(a) and a.get("disabled") is not None:
             legend = next((c for c in a.children if isinstance(c, Node) and c.tag == "legend"), None)
             if below is not legend:
                 return True
@@ -338,7 +502,7 @@ def used_maps(root: Node) -> dict[str, Node]:
 
 def _hidden_input(n: Node) -> bool:
     kind = n.get("type") or ""
-    return n.tag == "input" and kind.isascii() and kind.lower() == "hidden"
+    return n.tag == "input" and _html(n) and kind.isascii() and kind.lower() == "hidden"
 
 
 def _area_img(n: Node, maps: dict[str, Node]) -> Node | None:
@@ -351,19 +515,40 @@ def _area_img(n: Node, maps: dict[str, Node]) -> Node | None:
 
 
 def _default_stop(n: Node) -> bool:
-    """`n` is a Tab stop with no `tabindex`."""
+    """`n` is a Tab stop with no `tabindex`. In SVG and MathML (`foreign-v1`) only an SVG `<a>`
+    with `href` or `xlink:href` (any value) is one; `contenteditable` does nothing there."""
     t = n.tag
-    if t in ("a", "area"):
+    if not _html(n):
+        return n.ns == "svg" and t == "a" and (n.get("href") is not None or n.get("xlink:href") is not None)
+    if t == "area":
         return n.get("href") is not None
+    if t == "a" and n.get("href") is not None:
+        return True   # an <a> with no href can still be an editing box (`foreign-v1`, see below)
     if t in ("button", "select", "textarea", "iframe", "input"):
         return True
     if t == "summary":
-        return n.parent is not None and n.parent.tag == "details" and _summary_of(n.parent) is n
+        return n.parent is not None and n.parent.tag == "details" and _html(n.parent) and _summary_of(n.parent) is n
     if t == "details":
         return _summary_of(n) is None   # its built-in summary takes the stop
     if t in ("audio", "video"):
         return n.get("controls") is not None
-    return aria_check._editing_host(n)
+    return _editing_host(n)
+
+
+def _editable(n: Node) -> bool:
+    """`aria_check._editable`, reading only HTML elements' `contenteditable` (`foreign-v1`: on an
+    SVG or MathML element it turns nothing on or off; an HTML box around one still does)."""
+    for v in (n, *n.ancestors()):
+        own = aria_check._editable_own(v) if _html(v) else None
+        if own is not None:
+            return own
+    return False
+
+
+def _editing_host(n: Node) -> bool:
+    """`aria_check._editing_host` for the Tab order: an HTML element whose own `contenteditable`
+    turns editing on, with no HTML editing above it (`foreign-v1`)."""
+    return _html(n) and aria_check._editable_own(n) is True and (n.parent is None or not _editable(n.parent))
 
 
 def _root(n: Node) -> Node:
@@ -383,9 +568,10 @@ def tab_stop(n: Node, maps: dict[str, Node] | None = None) -> bool:
             return False
     elif _out_of_page(n):
         return False
-    if _hidden_input(n) or _disabled(n) or (n.tag == "audio" and n.get("controls") is None):
+    if _hidden_input(n) or _disabled(n) or (n.tag == "audio" and _html(n) and n.get("controls") is None):
         return False   # an <audio> without controls isn't drawn at all
-    if any(a.tag == "details" and (html_int(a.get("tabindex")) or 0) < 0 for a in n.ancestors()):
+    if any(a.tag == "details" and _html(a) and (html_int(a.get("tabindex")) or 0) < 0
+           for a in n.ancestors()):
         return False   # a <details> with a negative tabindex takes its whole inside out
     ti = html_int(n.get("tabindex"))
     if ti is not None and ti < 0:
@@ -393,8 +579,8 @@ def tab_stop(n: Node, maps: dict[str, Node] | None = None) -> bool:
     # inside editable content (not the box that turns editing on): a positive tabindex and a
     # link's own stop are dropped; tabindex="0" and form controls stay. `inert` turns editing
     # off (it only matters for an <area>, the one element `inert` doesn't take out above)
-    inside = (aria_check._editable(n) and not aria_check._editing_host(n)
-              and not any(a.get("inert") is not None for a in (n, *n.ancestors())))
+    inside = (_editable(n) and not _editing_host(n)
+              and not any(a.get("inert") is not None and _html(a) for a in (n, *n.ancestors())))
     if inside and (ti or 0) > 0:
         return False
     if ti is not None:
@@ -411,7 +597,7 @@ def _entries(children: list, maps: dict[str, Node]) -> list[tuple[int, list[Node
         if not isinstance(c, Node):
             continue
         ti = html_int(c.get("tabindex"))
-        if c.tag == "details":
+        if c.tag == "details" and _html(c):
             if (ti is not None and ti < 0) or _out_of_page(c):
                 continue
             summary = _summary_of(c)
@@ -453,12 +639,12 @@ def _scope(children: list, maps: dict[str, Node]) -> list[Node]:
 
 def _is_radio(n: Node) -> bool:
     kind = n.get("type") or ""
-    return n.tag == "input" and kind.isascii() and kind.lower() == "radio"
+    return n.tag == "input" and _html(n) and kind.isascii() and kind.lower() == "radio"
 
 
 def _in_document(n: Node) -> bool:
     """Not inside a `<template>` (its content isn't in the page) or a `<noscript>`."""
-    return not any(a.tag in ("template", "noscript") for a in n.ancestors())
+    return not any(a.tag in ("template", "noscript") and _html(a) for a in n.ancestors())
 
 
 def form_owner(n: Node) -> Node | None:

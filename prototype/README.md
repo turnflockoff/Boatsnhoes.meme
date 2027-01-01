@@ -1272,7 +1272,90 @@ link with `href` as focusable); a `<g>` with `display:none` in `style` stays in 
 when it has a role or `aria-hidden="false"`; a focusable `<symbol>` still turns the `<svg>` around
 it into `SvgRoot`. Only `<defs>` was tried as the place a `<foreignObject>` isn't drawn
 (`<clipPath>`, `<mask>`, `<marker>` and `<pattern>` weren't). The site checker's Tab-order rule
-(`a11y_check`) still treats `hidden` on an `<svg>` as hiding what it holds.
+(`a11y_check`) still treats `hidden` on an `<svg>` as hiding what it holds. *(Fixed in 0.5.327,
+below.)*
+
+### SVG and MathML are read the way the browser builds them, for the Tab key (0.5.327, `foreign-v1`)
+
+Tested in software, and every answer checked against the Tab key in Chromium 159; no screen reader.
+Closes the limit 0.5.326 wrote down: "The site checker's Tab-order rule (`a11y_check`) still treats
+`hidden` on an `<svg>` as hiding what it holds".
+
+- **Asked the real thing first.** Probes in Chromium 159 (about 190 pages, kept as the hand part
+  of the record) pinned the rules before any code changed:
+  - `hidden` and `inert` do nothing on SVG or MathML elements (`<svg hidden><a href>` is a Tab
+    stop); on HTML around the `<svg>`, or inside a `<foreignObject>`, they work as usual;
+  - inside SVG or MathML, HTML's tag names are that language's tags: `<svg><button>`,
+    `<svg><input>` and `<math><a href>` are never Tab stops, and `<svg><input>` isn't empty
+    (what follows sits inside it). `<div>`, `<span>`, `<img>`, `<p>` and about 40 more close
+    the `<svg>` and land after it. HTML comes back inside `<foreignObject>`, `<title>`, `<desc>`,
+    a MathML text tag (`<mi>`, `<mo>`, `<mn>`, `<ms>`, `<mtext>`) and `<annotation-xml
+    encoding="text/html">`;
+  - an SVG `<a>` is a Tab stop with `href` or `xlink:href` (any value, even empty); `tabindex`
+    works on any drawn SVG or MathML element; `contenteditable` on one turns nothing on;
+  - SVG draws only what a container (`<svg>`, `<g>`, `<a>`, `<switch>`, `<foreignObject>`) holds;
+    a shape (`<rect>`, `<circle>`, `<use>`, `<image>`, ...) takes focus but nothing inside it
+    does; `<tspan>`, `<textPath>` and `<a>` count only inside a `<text>`; `<switch>` draws its
+    first child; every other SVG tag (`<defs>`, `<symbol>`, `<title>`, `<desc>`, `<clipPath>`,
+    `<mask>`, `<pattern>`, `<marker>`, gradients, filters, animations, `<script>`, `<style>`,
+    unknown ones like `<svg><template>`) draws neither itself nor what it holds;
+  - MathML draws every tag (unknown ones too) but `<mphantom>`, what an `<mspace>` holds and all
+    but the first child of `<semantics>`; HTML in MathML is drawn only inside a text tag.
+- **Found (0.5.326)**, with the real 0.5.326 checker against the new record: **406 of 2,108**
+  elements on **251 of 491** pages were read wrong, and the parser put **125** elements under the
+  wrong parent.
+- **Fixed** (`app/a11y_check.py`, `foreign-v1`, standard library only): the parser gives every
+  element a namespace (`Node.ns`: `html`, `svg` or `math`), follows the standard's integration
+  points, closes the `<svg>` for the tags that break out, keeps HTML's empty elements open in
+  foreign content, lets `/>` close only SVG and MathML elements, never walks an end tag past an
+  integration point, and stops Python 3.13's parser reading `<title>` and `<textarea>` as plain
+  text inside SVG or MathML (CI's 3.11 never did). The Tab order reads `hidden`, `inert`,
+  `<template>`, `<details>`, `disabled` and the built-in stops only on HTML elements, reads
+  `contenteditable` only on HTML elements, and a new `foreign_not_drawn` says what SVG and MathML
+  never draw. One older miss fixed on the way: an `<a contenteditable>` with no `href` is a Tab
+  stop (an editing box), which `tab-stops-v1` had read as none. `aria_check` is unchanged.
+
+**Checked against Chromium:** new `tests/make_foreign_tab_stops_chromium.py` reuses
+`tests/make_tab_stops_chromium.py`'s recorder (one change there: `_run` takes a list of pages)
+with pages of its own: an optional HTML wrapper, an `<svg>` or `<math>` with or without `hidden`,
+`inert`, `tabindex`, `contenteditable` or `aria-hidden`, zero to two inner wrappers and one to four
+targets, SVG, MathML or HTML, put anywhere. 491 pages (191 by hand, 300 from a fixed seed), 2,138
+elements, 371 Tab stops, in about 30 seconds; twice gave the same file byte for byte
+(`tests/foreign_tab_stops_chromium.json`). The checker now matches Chromium on **all 2,138**
+elements, in Tab order and parent, on Python 3.11 and 3.13. Two runs of 600 new pages each (other
+seeds, not kept): **0 of 2,867** and **1 of 2,946** Tab answers wrong (0.5.326: 363 and 372), and
+6 parents wrong, all one older parser shortcut written down below.
+
+**Proof:** `tests/test_a11y_foreign_tab_stops.py`, 299 tests: the record is whole, from Chromium
+159, holds every SVG and MathML tag probed on its own, and its pages are the generator's pages; the
+parser builds Chromium's page and finds every element; the checker matches Chromium on every page
+and element; all 191 hand pages one by one; with `foreign-v1` switched off (a fixture), 409
+elements on 249 pages come back wrong and `<svg hidden>` hides its link again; 20 namespace
+readings; the parser's empty elements, `/>`, breakout tags, `<font>`, end tags and `<title>` on
+every Python; 19 stops 0.5.326 missed; 32 places Chromium never stops; `<fieldset disabled>` in
+MathML; a radio inside SVG; `foreign_not_drawn` for each kind; the `aria-hidden` rule now fails an
+SVG link `hidden` doesn't hide and no longer fails four things Chromium never stops on; the
+skip-link rule sees the SVG link first; the real site still passes. Deliberate breaks of the fix:
+**18 of 18 caught** (the breakout, the empty elements, `/>`, the plain-text override, the end-tag
+stop, `hidden` skipped on foreign elements, the not-drawn check, shapes, `<switch>`, `<semantics>`,
+`<mphantom>`, `<a>` in `<a>`, `xlink:href`, HTML stops in foreign content, foreign
+`contenteditable`, `<a contenteditable>`, MathML text tags, `<textPath>` placement). The one that
+got through at first (the end-tag stop) led to two more hand pages recorded in Chromium.
+
+**The real site** gives the same answer: `a11y_check` 12 pass, 17 notes, 0 failures, with the same
+findings as before, and `python -m app.aria_check` prints exactly what it printed before on all 11
+pages.
+
+**Not checked (honest limits):** no screen reader was run; Firefox and Safari weren't asked. Only
+the Tab order and the parser moved: `aria_check` still reads `<svg><title><b>` as SVG (HTML comes
+back inside an SVG `<title>`), and still reads `contenteditable` on MathML. Written down, not
+modelled (seen in the fresh runs): an `<a>` inside an `<a>` closes the first one in HTML (the
+parser nests them; an older shortcut, not SVG-only); a positive `tabindex` on an SVG shape inside
+an editable box is kept by Chromium on some pages (shapes only) and dropped on others (with text
+in the `<svg>`), and is read as dropped here. `<switch>` is read as drawing its first child; its
+`systemLanguage` and `requiredExtensions` tests aren't read. `display:none` in `style` still
+doesn't take anything out of the Tab order, HTML or SVG. An SVG or MathML element inside
+`<annotation-xml>` or an `<svg>` in a MathML layout tag wasn't recorded.
 
 ### What the browser's own stylesheet hides, and options Chromium never focuses (0.5.325, `aria-v24`)
 
