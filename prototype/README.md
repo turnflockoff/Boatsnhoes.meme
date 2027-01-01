@@ -1193,6 +1193,87 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### SVG drawn inside a page is read the way Chromium reads it (0.5.326, `aria-v25`)
+
+Tested in software, and every answer checked against Chromium's own accessibility tree; no screen
+reader. Closes the last of the three limits 0.5.324 wrote down: "an `<svg role="none"
+tabindex="-1">` becomes an `image` in Chromium and no role here".
+
+- **Asked the real thing first.** Probes in Chromium 159 (about 125 pages, kept as the
+  hand-written part of the record) pinned the rules before any code changed:
+  - an `<svg>` in the page is an `image` when it holds any element (even an empty `<g>`, a
+    `<title>`, a `<style>`), or has a name, focus, a global attribute or an `aria-hidden` that isn't
+    `true`; an empty one is left out;
+  - as soon as something inside it is kept (text in a `<text>`, a link, anything named, focusable,
+    holding a `<title>` or given a role, content in a `<foreignObject>`), Chromium calls it
+    `SvgRoot` instead, a word of its own that isn't an ARIA role;
+  - `role="none"` on it is undone by `tabindex` and by the global attributes (even empty), not by
+    `focusable="true"`, `contenteditable` or `aria-hidden="false"`;
+  - inside it, a `<g>`, another `<svg>`, an `<a>` without `href` or a `<foreignObject>` is a
+    `group`, a shape (`<circle>`, `<rect>`, `<path>`, ...) a `graphics-symbol`, a `<use>` a
+    `graphics-object` and an `<image>` an `image`, but only when it is named (even `aria-label="
+    "`, or an `aria-labelledby` that names nothing), focusable, holds a `<title>` (even empty),
+    or has a global attribute or an `aria-hidden` that isn't `true`; otherwise it is left out;
+  - the `hidden` attribute and `hidden="until-found"` do nothing on any SVG element (they belong
+    to HTML; a `<div hidden="until-found" style="display:block">` does hide what it holds), and
+    neither does `contenteditable`; `display:none` in `style` and `aria-hidden="true"` hide as
+    usual;
+  - a `<symbol>` and what it holds are left out (it is only drawn through a `<use>`), and so is a
+    `<foreignObject>` inside a `<defs>`; other things in a `<defs>` stay.
+- **Found (0.5.325)**, with the real checker against the new record: **127 of 513** recorded
+  elements were read wrong. Every `<svg>` without a role was read as no role, so
+  `<svg role="none" tabindex="-1">`, which Chromium announces as an image, got no message; every
+  shape, group and `<use>` was read as no role; `<svg hidden>` (shown by Chromium) was read as
+  hidden; and what a `<symbol>` holds was read as shown.
+- **Fixed** (`app/aria_check.py`, `aria-v25`, standard library only): `in_svg` (an `<svg>` or
+  inside one, with no `<foreignObject>` in between), `svg_root`, `_svg_kept`,
+  `_svg_something_kept`, `svg_role` and `svg_not_drawn`. `chromium_role` asks `svg_role` where an
+  SVG tag decides the role; `hidden`, `until-found` and `contenteditable` are skipped on SVG
+  elements; `screen_hidden` leaves out `svg_not_drawn`. axe-core's own reading (`implicit_role`)
+  is unchanged.
+
+**Checked against Chromium:** new `tests/make_svg_roles_chromium.py` builds pages holding one
+`<svg>` (sometimes inside a link, a button, a paragraph, a `hidden` or an editable `<div>`) with a
+role word and zero to three attributes, holding zero to three parts (`<g>`, nested `<svg>`,
+shapes, `<use>`, `<image>`, `<text>`, `<a>`, `<defs>`, `<symbol>`, `<foreignObject>` with HTML in
+it), each with its own role word, attributes, sometimes a `<title>` and sometimes a part inside:
+425 pages (125 by hand, 300 from a fixed seed), 938 elements with Chromium's role, name and parent,
+in about 3 seconds; twice gave the same file byte for byte (`tests/svg_roles_chromium.json`). The
+checker now matches Chromium on **all 513** compared elements. Two runs of 600 new pages each
+(other seeds, not kept) matched on **616 of 621** and **589 of 591**; the 7 misses are the three
+patterns written down below.
+
+**Proof:** `tests/test_aria_svg_roles.py`, 98 tests: the record is whole, from Chromium 159, and
+its pages are the generator's pages; the parser builds Chromium's page; 30 of Chromium's own
+answers on the hand pages; the record holds enough of each answer; the checker matches Chromium on
+every element; 0.5.325's reading gets exactly 127 wrong (the same 127 the real 0.5.325 file gets
+wrong); 8 elements SVG or not; 36 outermost `<svg>` readings; 29 readings inside one; 14 elements
+hidden or not; `contenteditable` never makes an SVG element focusable (it still does inside a
+`<foreignObject>`); `<svg role="none" tabindex="-1">` now gets a message naming `img`, a nested
+`<svg>` one naming `group` and a shape one naming `graphics-symbol`; no message where `role="none"`
+holds; the real site gets nothing new and `--help` names `aria-v25`. One existing test was
+changed, honestly: `test_aria_tag_roles.py` leaves the new record out of "records made for other
+rules" (its recorder imports that file's page reader), so its numbers stay 1,462 and 1,284.
+Deliberate breaks of the fix: **16 of 16 caught** (the `hidden`, `until-found` and
+`contenteditable` skips, the `svg_role` call, `<foreignObject>` ending SVG, a `<title>` keeping,
+`aria-hidden` keeping, `<symbol>` and `<defs>` not drawn, an empty `<svg>` left out, `SvgRoot`,
+text content, a `<title>` not undoing `role="none"`, `<a>` as a group, shape roles).
+
+**The real site** gives the same answer: `python -m app.aria_check` prints exactly what it printed
+before on all 11 pages (their one inline `<svg>`, on tokenomics.html, says `role="img"` with a
+name).
+
+**Not checked (honest limits):** no screen reader was run; Firefox and Safari weren't asked.
+`SvgRoot` is read as no role, like Chromium's other words of its own (`Abbr`, `Legend`, ...), so
+`<svg role="none" tabindex="-1"><text>hi</text></svg>` still gets no message though Chromium keeps
+it. Written down, not modelled (seen only in the fresh runs): a link inside an editable `<div>`
+doesn't take focus in Chromium, so its `role="none"` holds (not SVG-only: the checker counts any
+link with `href` as focusable); a `<g>` with `display:none` in `style` stays in Chromium's tree
+when it has a role or `aria-hidden="false"`; a focusable `<symbol>` still turns the `<svg>` around
+it into `SvgRoot`. Only `<defs>` was tried as the place a `<foreignObject>` isn't drawn
+(`<clipPath>`, `<mask>`, `<marker>` and `<pattern>` weren't). The site checker's Tab-order rule
+(`a11y_check`) still treats `hidden` on an `<svg>` as hiding what it holds.
+
 ### What the browser's own stylesheet hides, and options Chromium never focuses (0.5.325, `aria-v24`)
 
 Tested in software, and every answer checked against Chromium's own accessibility tree; no screen

@@ -153,9 +153,9 @@ def test_axe_cores_reading_is_unchanged():
 
 # records made after 0.5.323 with this file's own recorder machinery (0.5.324's
 # `make_more_tag_roles_chromium.py` imports its wrappers and attributes, 0.5.325's
-# `make_ua_hidden_chromium.py` its page reader): not "other rules", so left out here; their own
-# test files replay them
-LATER = {"more_tag_roles_chromium.json", "ua_hidden_chromium.json"}
+# `make_ua_hidden_chromium.py` and 0.5.326's `make_svg_roles_chromium.py` its page reader): not
+# "other rules", so left out here; their own test files replay them
+LATER = {"more_tag_roles_chromium.json", "ua_hidden_chromium.json", "svg_roles_chromium.json"}
 
 
 def _other_records():

@@ -1,4 +1,4 @@
-"""`aria-v1` to `aria-v24`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
+"""`aria-v1` to `aria-v25`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
 
     python -m app.aria_check page.html [more.html ...]
 
@@ -303,6 +303,18 @@ rules. Until 0.5.324 a closed dialog was read as a `dialog`, `<select><option ro
 tabindex="-1">` was said to be undone, and `<div hidden style="display:block">` and
 `hidden="until-found"` were hidden with everything inside.
 
+`aria-v25` reads SVG drawn inside a page the way Chromium 159 does (recorded in
+`tests/svg_roles_chromium.json`). An `<svg>` in the page is an image (`img`) when it holds any
+element or has a name, focus or a global attribute, unless something inside it is kept (text in a
+`<text>`, a link, anything named, focusable or given a role): then Chromium gives it a word of its
+own (`SvgRoot`, read here as no role); an empty one is left out. Inside it, a `<g>` or another
+`<svg>` is a `group`, a shape a `graphics-symbol`, a `<use>` a `graphics-object` and an `<image>`
+an `img`, but only when named, focusable, holding a `<title>` or carrying a global attribute. The
+`hidden` attribute and `contenteditable` are HTML's, so neither does anything on an SVG element.
+Until 0.5.325 every `<svg>` without a role was read as no role, so `<svg role="none"
+tabindex="-1">`, which Chromium announces as an image, got no message, and `<svg hidden>`, which
+Chromium shows, was read as hidden.
+
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
 from __future__ import annotations
@@ -478,7 +490,8 @@ def _editing_host(n) -> bool:
     turns editing on and its parent isn't editable. Until 0.5.317 a bare or empty attribute was
     read as off (`<nav role="none" contenteditable>` kept `none`, though Chromium reads it as
     `navigation`), and one inside an editable parent as on (Chromium leaves it unfocusable)."""
-    return _editable_own(n) is True and (n.parent is None or not _editable(n.parent))
+    # aria-v25: `contenteditable` is HTML's; on an SVG element Chromium 159 ignores it
+    return _editable_own(n) is True and (n.parent is None or not _editable(n.parent)) and not in_svg(n)
 
 
 # `aria-v19`: the event attributes that keep an `<img alt="">` an image in Chromium 159 (it reads
@@ -1197,6 +1210,7 @@ def _sheet_hidden(n) -> tuple[bool, bool]:
     """`aria-v24`: (the `hidden` attribute hides `n`, the stylesheet's own rule does): a `hidden`
     not written `until-found`, and a `<dialog>` with no `open` or a `<datalist>`."""
     by_attr = _has(n, "hidden") and (_attr(n, "hidden") or "").lower() != "until-found"
+    by_attr = by_attr and not in_svg(n)   # aria-v25: `hidden` is HTML's; an SVG element ignores it
     by_sheet = (n.tag == "dialog" and not _has(n, "open")) or n.tag == "datalist"
     return by_attr, by_sheet
 
@@ -1237,7 +1251,7 @@ def box_display(n) -> str:
 
 def _hides_contents(n) -> bool:
     """`aria-v24`: True when `n` has `hidden="until-found"` and a box that hides what it holds."""
-    if not _has(n, "hidden") or (_attr(n, "hidden") or "").lower() != "until-found":
+    if not _has(n, "hidden") or (_attr(n, "hidden") or "").lower() != "until-found" or in_svg(n):
         return False
     words = box_display(n).split()
     w = set(words)
@@ -1264,8 +1278,101 @@ def not_drawn(n) -> bool:
     return d is None or d == "revert-layer" or (d == "revert" and by_sheet)
 
 
+# --- `aria-v25`: SVG drawn inside the page ---
+# Recorded in Chromium 159 (`tests/svg_roles_chromium.json`). An element is an SVG element when it
+# is an `<svg>` or sits inside one with no `<foreignObject>` in between (what that holds is HTML
+# again). The roles Chromium gives SVG tags when the tag decides; every one of them except the
+# outermost `<svg>` only when `_svg_kept` (the outermost: see `svg_role`).
+_SVG_SHAPES = frozenset({"circle", "ellipse", "line", "path", "polygon", "polyline", "rect"})
+_SVG_TAG_ROLES = {"svg": "group", "g": "group", "a": "group", "foreignobject": "group",
+                  "use": "graphics-object", "image": "img", **{t: "graphics-symbol" for t in _SVG_SHAPES}}
+
+
+def in_svg(n) -> bool:
+    """`aria-v25`: True when `n` is an SVG element: an `<svg>`, or inside one with no
+    `<foreignObject>` between them (a `<foreignObject>` itself is still SVG)."""
+    for v in (n, *_ancestors(n)):
+        if v.tag == "foreignobject" and v is not n:
+            return False
+        if v.tag == "svg":
+            return True
+    return False
+
+
+def svg_root(n) -> bool:
+    """`aria-v25`: True for an `<svg>` that sits in the page itself (its parent isn't SVG)."""
+    return n.tag == "svg" and (n.parent is None or not in_svg(n.parent))
+
+
+def _svg_kept(n) -> bool:
+    """`aria-v25`: True when Chromium 159 keeps SVG element `n` with its tag's role: it has an
+    attribute in `_UNDOES_NONE` (even empty; `aria-labelledby` naming nothing counts), takes focus
+    (`tabindex`; `focusable` and `contenteditable` don't count), holds a `<title>` (even empty) or
+    has an `aria-hidden` that isn't `true`. Only the first two undo `role="none"` on it
+    (`_conflict`); a `<title>` or `aria-hidden="false"` doesn't."""
+    return any(a in _UNDOES_NONE for a in n.attrs) or _focusable(n) or _has(n, "aria-hidden") \
+        or any(c.tag == "title" for c in _elements(n))
+
+
+def svg_not_drawn(n) -> bool:
+    """`aria-v25`: True for an SVG element Chromium 159 leaves out with all it holds because it
+    isn't drawn where it is written: a `<symbol>` (drawn only through a `<use>`), and a
+    `<foreignObject>` inside a `<defs>` (the HTML in it gets no box). Other SVG elements inside a
+    `<defs>` stay in the tree (a `<defs><g aria-label="x">` is a `group`)."""
+    if n.tag == "symbol":
+        return in_svg(n)
+    return n.tag == "foreignobject" and in_svg(n) and any(a.tag == "defs" for a in _ancestors(n))
+
+
+def _svg_something_kept(root, ids: dict) -> bool:
+    """`aria-v25`: True when something inside the `<svg>` `root` is kept in Chromium 159's tree, so
+    the root isn't an image but `SvgRoot`: a `<text>` with text or a global attribute, a link, an
+    element with a role of its own (`role="img"`) or kept with its tag's role (`_svg_kept`), or
+    content in a `<foreignObject>` (text, or any element that isn't hidden). What a `<symbol>`
+    holds doesn't count (it isn't drawn where it's written); what a `<defs>`, `<clipPath>` or
+    `<mask>` holds does (recorded, not guessed), and so does any SVG element `_svg_kept` would
+    keep, whatever its tag (a `<defs aria-label="x">` is a `generic` there)."""
+    todo = list(_elements(root))
+    while todo:
+        d = todo.pop()
+        if screen_hidden(d):   # a <symbol> too (`svg_not_drawn`)
+            continue
+        if not in_svg(d):
+            return True   # an HTML element inside a <foreignObject>
+        if d.tag == "foreignobject" and any(isinstance(c, str) and c.strip(_ASCII_WS) for c in d.children):
+            return True   # its own text; the elements inside it are read one by one
+        if d.tag == "text" and _text(d).strip(_ASCII_WS):
+            return True
+        if d.tag == "a" and _has(d, "href"):
+            return True
+        w = role_pick(d)
+        if w is not None and w not in _PRESENTATIONAL and w != "generic":
+            return True
+        if w in _PRESENTATIONAL:   # kept only when undone (a <title> or aria-hidden doesn't)
+            if _conflict(d) and not none_sticks(d):
+                return True
+        elif _svg_kept(d):
+            return True
+        todo.extend(_elements(d))
+    return False
+
+
+def svg_role(n, ids: dict) -> str | None:
+    """`aria-v25`: the role Chromium 159 gives SVG element `n` when its tag decides, or None. The
+    outermost `<svg>` is `img` when it holds any element or is named, focusable or has a global
+    attribute or an `aria-hidden` that isn't `true` (that one doesn't undo `role="none"`), unless something inside it is kept (`_svg_something_kept`; then it is Chromium's
+    own `SvgRoot`, not an ARIA role, read as None); an empty one is left out. Any other SVG tag in
+    `_SVG_TAG_ROLES` has its role only when `_svg_kept` (an `<a>` with `href` never gets here: its
+    tag makes it a `link` already)."""
+    if svg_root(n):
+        if not (_elements(n) or _svg_kept(n) or _has(n, "aria-hidden")):
+            return None
+        return None if _svg_something_kept(n, ids) else "img"
+    return _SVG_TAG_ROLES.get(n.tag) if _svg_kept(n) else None
+
+
 def _hidden_here(n, itself: bool) -> bool:
-    if n.tag in _NEVER_SHOWN or _has(n, "inert"):
+    if n.tag in _NEVER_SHOWN or _has(n, "inert") or svg_not_drawn(n):   # aria-v25: svg_not_drawn
         return True
     if (_attr(n, "aria-hidden") or "").strip().lower() == "true":
         return True
@@ -1518,6 +1625,8 @@ def chromium_role(v, ids: dict, taken: dict | None) -> str | None:
     r = _ax_role(v, ids, taken)
     if r is None and v.tag in _CHROMIUM_TAG_ROLES and _tag_decides(v, ids, taken):
         return _CHROMIUM_TAG_ROLES[v.tag]
+    if r is None and v.tag in _SVG_TAG_ROLES and in_svg(v) and _tag_decides(v, ids, taken):
+        return svg_role(v, ids)   # aria-v25
     return None if r is None else _CHROMIUM_SAME.get(r, r)
 
 
@@ -2233,7 +2342,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17, aria-v18, aria-v19, aria-v20, aria-v21, aria-v22, aria-v23, aria-v24).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17, aria-v18, aria-v19, aria-v20, aria-v21, aria-v22, aria-v23, aria-v24, aria-v25).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html

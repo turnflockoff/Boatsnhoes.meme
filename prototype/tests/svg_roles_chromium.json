@@ -1,0 +1,7923 @@
+{
+"cases": [
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg id=\"t1\"></svg>",
+"id": "p0"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg id=\"t1\"><circle r=\"5\"/></svg>",
+"id": "p1"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "T"
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg id=\"t1\"><title>T</title></svg>",
+"id": "p2"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "A"
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg aria-label=\"A\" id=\"t1\"></svg>",
+"id": "p3"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg role=\"none\" id=\"t1\"></svg>",
+"id": "p4"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg role=\"none\" tabindex=\"-1\" id=\"t1\"></svg>",
+"id": "p5"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "T"
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg role=\"none\" tabindex=\"-1\" id=\"t1\"><title>T</title></svg>",
+"id": "p6"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg role=\"none\" aria-live=\"polite\" id=\"t1\"></svg>",
+"id": "p7"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg role=\"presentation\" tabindex=\"0\" id=\"t1\"></svg>",
+"id": "p8"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg role=\"img\" id=\"t1\"></svg>",
+"id": "p9"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg role=\"none\" focusable=\"true\" id=\"t1\"></svg>",
+"id": "p10"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg role=\"none\" contenteditable id=\"t1\"></svg>",
+"id": "p11"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg role=\"foo\" id=\"t1\"></svg>",
+"id": "p12"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg role=\"foo\" tabindex=\"-1\" id=\"t1\"></svg>",
+"id": "p13"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg tabindex=\"-1\" id=\"t1\"></svg>",
+"id": "p14"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t2"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none",
+"t3": "generic"
+}
+},
+"html": "<svg role=\"none\" tabindex=\"-1\" id=\"t1\"><g id=\"t2\"><text id=\"t3\">hi</text></g></svg>",
+"id": "p15"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t2"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none",
+"t3": "generic"
+}
+},
+"html": "<svg id=\"t1\"><g id=\"t2\"><text id=\"t3\">hi</text></g></svg>",
+"id": "p16"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "group"
+}
+},
+"html": "<svg id=\"t1\"><svg id=\"t2\" role=\"none\" tabindex=\"-1\"></svg></svg>",
+"id": "p17"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "x"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "link"
+}
+},
+"html": "<svg id=\"t1\"><a href=\"#\" id=\"t2\"><text>x</text></a></svg>",
+"id": "p18"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "graphics-document"
+}
+},
+"html": "<svg role=\"graphics-document\" id=\"t1\"></svg>",
+"id": "p19"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg id=\"t1\"><desc>D</desc></svg>",
+"id": "p20"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "A"
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg role=\"none\" aria-label=\"A\" id=\"t1\"></svg>",
+"id": "p21"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg style=\"display:none\" role=\"none\" tabindex=\"-1\" id=\"t1\"></svg>",
+"id": "p22"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg aria-hidden=\"true\" id=\"t1\"></svg>",
+"id": "p23"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg role=\"none\" tabindex=\"-1\" aria-hidden=\"true\" id=\"t1\"></svg>",
+"id": "p24"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<svg id=\"t1\"><g id=\"t2\"></g></svg>",
+"id": "p25"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg id=\"t1\"> </svg>",
+"id": "p26"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg id=\"t1\"><!-- c --></svg>",
+"id": "p27"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg id=\"t1\"><defs><circle r=\"5\"/></defs></svg>",
+"id": "p28"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg id=\"t1\"><rect width=\"5\" height=\"5\"/></svg>",
+"id": "p29"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot"
+}
+},
+"html": "<svg id=\"t1\"><text>hi</text></svg>",
+"id": "p30"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg id=\"t1\"><text> </text></svg>",
+"id": "p31"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg id=\"t1\"><text></text></svg>",
+"id": "p32"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "x"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "group"
+}
+},
+"html": "<svg id=\"t1\"><g aria-label=\"x\" id=\"t2\"></g></svg>",
+"id": "p33"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<svg id=\"t1\"><g id=\"t2\"><circle r=\"3\"/></g></svg>",
+"id": "p34"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "c"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "image"
+}
+},
+"html": "<svg id=\"t1\"><circle role=\"img\" aria-label=\"c\" id=\"t2\"/></svg>",
+"id": "p35"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "c"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "graphics-symbol"
+}
+},
+"html": "<svg id=\"t1\"><circle aria-label=\"c\" id=\"t2\"/></svg>",
+"id": "p36"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "graphics-symbol"
+}
+},
+"html": "<svg id=\"t1\"><circle tabindex=\"-1\" id=\"t2\"/></svg>",
+"id": "p37"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "C"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "graphics-symbol"
+}
+},
+"html": "<svg id=\"t1\"><circle id=\"t2\"><title>C</title></circle></svg>",
+"id": "p38"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg width=\"0\" height=\"0\" id=\"t1\"><circle r=\"5\"/></svg>",
+"id": "p39"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "paragraph"
+}
+},
+"html": "<svg id=\"t1\"><foreignObject><p id=\"t2\">x</p></foreignObject></svg>",
+"id": "p40"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg id=\"t1\"><style>x{}</style></svg>",
+"id": "p41"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg id=\"t1\"><script></script></svg>",
+"id": "p42"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<svg id=\"t1\"><svg id=\"t2\"></svg></svg>",
+"id": "p43"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<svg id=\"t1\"><svg id=\"t2\"><circle r=\"3\"/></svg></svg>",
+"id": "p44"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "in"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "group"
+}
+},
+"html": "<svg id=\"t1\"><svg id=\"t2\" aria-label=\"in\"></svg></svg>",
+"id": "p45"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "group"
+}
+},
+"html": "<svg id=\"t1\"><svg id=\"t2\" tabindex=\"-1\"></svg></svg>",
+"id": "p46"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<svg id=\"t1\"><svg id=\"t2\" role=\"none\"><circle r=\"3\"/></svg></svg>",
+"id": "p47"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "group"
+}
+},
+"html": "<svg id=\"t1\"><g role=\"none\" tabindex=\"-1\" id=\"t2\"></g></svg>",
+"id": "p48"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "x"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "group"
+}
+},
+"html": "<svg id=\"t1\"><g role=\"none\" aria-label=\"x\" id=\"t2\"></g></svg>",
+"id": "p49"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "group"
+}
+},
+"html": "<svg id=\"t1\"><g tabindex=\"-1\" id=\"t2\"></g></svg>",
+"id": "p50"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none"
+}
+},
+"html": "<svg id=\"t1\"><g role=\"none\" contenteditable id=\"t2\"><text>x</text></g></svg>",
+"id": "p51"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg role=\"none\" id=\"t1\"><circle r=\"5\"/></svg>",
+"id": "p52"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg role=\"none\" tabindex=\"-1\" id=\"t1\"><circle r=\"5\"/></svg>",
+"id": "p53"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg role=\"none\" id=\"t1\"><title>T</title></svg>",
+"id": "p54"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg role=\"none\" aria-describedby=\"L\" id=\"t1\"></svg>",
+"id": "p55"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg role=\"none\" aria-hidden=\"false\" id=\"t1\"></svg>",
+"id": "p56"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg role=\"none\" tabindex=\"x\" id=\"t1\"></svg>",
+"id": "p57"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg role=\"none\" tabindex=\" 0\" id=\"t1\"></svg>",
+"id": "p58"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg role=\"presentation\" aria-label=\"\" id=\"t1\"></svg>",
+"id": "p59"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg role=\"none img\" tabindex=\"-1\" id=\"t1\"></svg>",
+"id": "p60"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg role=\"foo none\" tabindex=\"-1\" id=\"t1\"></svg>",
+"id": "p61"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg role=\"region none\" tabindex=\"-1\" id=\"t1\"></svg>",
+"id": "p62"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot"
+}
+},
+"html": "<svg role=\"none\" tabindex=\"-1\" id=\"t1\"><text>hi</text></svg>",
+"id": "p63"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot"
+}
+},
+"html": "<svg role=\"none\" tabindex=\"-1\" id=\"t1\"><a href=\"#\"><text>x</text></a></svg>",
+"id": "p64"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<div contenteditable><svg role=\"none\" id=\"t1\"></svg></div>",
+"id": "p65"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<div contenteditable><svg role=\"none\" tabindex=\"-1\" id=\"t1\"></svg></div>",
+"id": "p66"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<a href=\"#\"><svg role=\"none\" tabindex=\"-1\" id=\"t1\"></svg></a>",
+"id": "p67"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<button><svg role=\"none\" tabindex=\"-1\" id=\"t1\"></svg></button>",
+"id": "p68"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg id=\"t1\"><title></title></svg>",
+"id": "p69"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "  "
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg id=\"t1\"><title> </title></svg>",
+"id": "p70"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg hidden id=\"t1\"><circle r=\"5\"/></svg>",
+"id": "p71"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg role=\"none\" aria-live=\"\" id=\"t1\"></svg>",
+"id": "p72"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "  "
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "graphics-symbol"
+}
+},
+"html": "<svg id=\"t1\"><circle id=\"t2\"><title> </title></circle></svg>",
+"id": "p73"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "graphics-symbol"
+}
+},
+"html": "<svg id=\"t1\"><circle id=\"t2\"><title></title></circle></svg>",
+"id": "p74"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "group"
+}
+},
+"html": "<svg id=\"t1\"><g aria-describedby=\"L\" id=\"t2\"></g></svg>",
+"id": "p75"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "From L"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "group"
+}
+},
+"html": "<svg id=\"t1\"><g aria-labelledby=\"L\" id=\"t2\"></g></svg>",
+"id": "p76"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "group"
+}
+},
+"html": "<svg id=\"t1\"><g aria-labelledby=\"nope\" id=\"t2\"></g></svg>",
+"id": "p77"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "group"
+}
+},
+"html": "<svg id=\"t1\"><g aria-label=\" \" id=\"t2\"></g></svg>",
+"id": "p78"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "group"
+}
+},
+"html": "<svg id=\"t1\"><g aria-live=\"polite\" id=\"t2\"></g></svg>",
+"id": "p79"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "image"
+}
+},
+"html": "<svg id=\"t1\"><g role=\"img\" id=\"t2\"></g></svg>",
+"id": "p80"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "x"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "image"
+}
+},
+"html": "<svg id=\"t1\"><g role=\"img\" aria-label=\"x\" id=\"t2\"></g></svg>",
+"id": "p81"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<svg id=\"t1\"><g role=\"foo\" id=\"t2\"></g></svg>",
+"id": "p82"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "u"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "graphics-object"
+}
+},
+"html": "<svg id=\"t1\"><use aria-label=\"u\" id=\"t2\"/></svg>",
+"id": "p83"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "u"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "image"
+}
+},
+"html": "<svg id=\"t1\"><image aria-label=\"u\" id=\"t2\"/></svg>",
+"id": "p84"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "p"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "graphics-symbol"
+}
+},
+"html": "<svg id=\"t1\"><path aria-label=\"p\" id=\"t2\"/></svg>",
+"id": "p85"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "p"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "generic"
+}
+},
+"html": "<svg id=\"t1\"><text aria-label=\"p\" id=\"t2\"></text></svg>",
+"id": "p86"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "generic"
+}
+},
+"html": "<svg id=\"t1\"><text id=\"t2\">hi</text></svg>",
+"id": "p87"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<svg id=\"t1\"><tspan id=\"t2\">hi</tspan></svg>",
+"id": "p88"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t2"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none",
+"t3": "generic"
+}
+},
+"html": "<svg id=\"t1\"><g hidden id=\"t2\"><text id=\"t3\">hi</text></g></svg>",
+"id": "p89"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "c"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "graphics-symbol"
+}
+},
+"html": "<svg id=\"t1\"><circle hidden aria-label=\"c\" id=\"t2\"/></svg>",
+"id": "p90"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg hidden style=\"display:none\" id=\"t1\"><circle/></svg>",
+"id": "p91"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg style=\"display:none\" id=\"t1\"><circle/></svg>",
+"id": "p92"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "generic"
+}
+},
+"html": "<svg hidden=\"until-found\" id=\"t1\"><text id=\"t2\">hi</text></svg>",
+"id": "p93"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "group"
+}
+},
+"html": "<svg id=\"t1\"><g role=\"none\" aria-live=\"polite\" id=\"t2\"></g></svg>",
+"id": "p94"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "graphics-symbol"
+}
+},
+"html": "<svg id=\"t1\"><circle role=\"presentation\" tabindex=\"-1\" id=\"t2\"/></svg>",
+"id": "p95"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none"
+}
+},
+"html": "<svg id=\"t1\"><a id=\"t2\"><text>x</text></a></svg>",
+"id": "p96"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "link"
+}
+},
+"html": "<svg id=\"t1\"><a href=\"#\" id=\"t2\"></a></svg>",
+"id": "p97"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "x"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "link"
+}
+},
+"html": "<svg id=\"t1\"><a href=\"#\" role=\"none\" id=\"t2\"><text>x</text></a></svg>",
+"id": "p98"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<svg id=\"t1\"><g aria-hidden=\"true\" tabindex=\"-1\" id=\"t2\"></g></svg>",
+"id": "p99"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none"
+}
+},
+"html": "<svg aria-hidden=\"true\" id=\"t1\"><g tabindex=\"-1\" id=\"t2\"></g></svg>",
+"id": "p100"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "x"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "group"
+}
+},
+"html": "<svg id=\"t1\"><defs><g aria-label=\"x\" id=\"t2\"></g></defs></svg>",
+"id": "p101"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<svg id=\"t1\"><symbol aria-label=\"x\" id=\"t2\"></symbol></svg>",
+"id": "p102"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "T",
+"t2": "x"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "group"
+}
+},
+"html": "<svg id=\"t1\"><title>T</title><g aria-label=\"x\" id=\"t2\"></g></svg>",
+"id": "p103"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<svg id=\"t1\"><foreignObject id=\"t2\"></foreignObject></svg>",
+"id": "p104"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<svg id=\"t1\"><foreignObject id=\"t2\"> </foreignObject></svg>",
+"id": "p105"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none"
+}
+},
+"html": "<svg id=\"t1\"><foreignObject id=\"t2\">text</foreignObject></svg>",
+"id": "p106"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t2"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none",
+"t3": "generic"
+}
+},
+"html": "<svg id=\"t1\"><foreignObject id=\"t2\"><div id=\"t3\"></div></foreignObject></svg>",
+"id": "p107"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t2"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none",
+"t3": "none"
+}
+},
+"html": "<svg id=\"t1\"><foreignObject id=\"t2\"><div hidden id=\"t3\">x</div></foreignObject></svg>",
+"id": "p108"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t2"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none",
+"t3": "none"
+}
+},
+"html": "<svg id=\"t1\"><foreignObject id=\"t2\"><div role=\"none\" id=\"t3\" hidden></div></foreignObject></svg>",
+"id": "p109"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": null,
+"t4": "x"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t2",
+"t4": "t3"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none",
+"t3": "none",
+"t4": "graphics-symbol"
+}
+},
+"html": "<svg id=\"t1\"><g id=\"t2\"><g id=\"t3\"><circle aria-label=\"x\" id=\"t4\"/></g></g></svg>",
+"id": "p110"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none"
+}
+},
+"html": "<svg id=\"t1\"><switch id=\"t2\"><text>x</text></switch></svg>",
+"id": "p111"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none"
+}
+},
+"html": "<svg id=\"t1\"><clipPath id=\"t2\"><text>x</text></clipPath></svg>",
+"id": "p112"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none"
+}
+},
+"html": "<svg id=\"t1\"><mask id=\"t2\"><text>x</text></mask></svg>",
+"id": "p113"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none"
+}
+},
+"html": "<svg id=\"t1\"><marker id=\"t2\"><text>x</text></marker></svg>",
+"id": "p114"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none"
+}
+},
+"html": "<svg id=\"t1\"><pattern id=\"t2\"><text>x</text></pattern></svg>",
+"id": "p115"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<svg id=\"t1\"><linearGradient id=\"t2\"><stop/></linearGradient></svg>",
+"id": "p116"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "graphics-symbol"
+}
+},
+"html": "<svg id=\"t1\"><desc>D</desc><circle tabindex=\"0\" id=\"t2\"/></svg>",
+"id": "p117"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "generic"
+}
+},
+"html": "<svg role=\"img\" id=\"t1\"><text id=\"t2\">x</text></svg>",
+"id": "p118"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "A",
+"t2": "x"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "group"
+}
+},
+"html": "<svg role=\"img\" aria-label=\"A\" id=\"t1\"><g aria-label=\"x\" id=\"t2\"></g></svg>",
+"id": "p119"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "A",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "generic"
+}
+},
+"html": "<svg aria-label=\"A\" id=\"t1\"><text id=\"t2\">hi</text></svg>",
+"id": "p120"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "group"
+}
+},
+"html": "<svg role=\"group\" id=\"t1\"></svg>",
+"id": "p121"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "x"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "group"
+}
+},
+"html": "<svg role=\"none\" tabindex=\"-1\" id=\"t1\"><g aria-label=\"x\" id=\"t2\"></g></svg>",
+"id": "p122"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "generic"
+}
+},
+"html": "<svg hidden=\"until-found\" style=\"display:block\" id=\"t1\"><text id=\"t2\">hi</text></svg>",
+"id": "p123"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t2"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none",
+"t3": "generic"
+}
+},
+"html": "<svg id=\"t1\"><g hidden=\"until-found\" style=\"display:block\" id=\"t2\"><text id=\"t3\">hi</text></g></svg>",
+"id": "p124"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p125"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none",
+"t3": "none"
+}
+},
+"html": "<button><svg role=\"none\" aria-labelledby=\"nope\" id=\"t1\"><path id=\"t2\"></path><text role=\"none\" id=\"t3\">hi</text></svg></button>",
+"id": "p126"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p127"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p128"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p129"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "From L",
+"t2": null,
+"t3": "",
+"t4": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t1",
+"t4": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none",
+"t3": "graphics-object",
+"t4": "none"
+}
+},
+"html": "<a href=\"#\"><svg role=\"presentation\" aria-labelledby=\"L\" aria-labelledby=\"L\" id=\"t1\"><text style=\"display:none\" style=\"display:block\" id=\"t2\"><tspan>hi</tspan></text><use aria-live=\"polite\" style=\"display:block\" id=\"t3\"></use><circle role=\"none img\" id=\"t4\"></circle></svg></a>",
+"id": "p130"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p131"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p132"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p133"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none",
+"t3": "graphics-object"
+}
+},
+"html": "<svg role=\"foo\" tabindex=\"0\" id=\"t1\"><image style=\"display:none\" id=\"t2\"><title> </title></image><use aria-describedby=\"L\" hidden=\"until-found\" id=\"t3\"></use></svg>",
+"id": "p134"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p135"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<div hidden><svg aria-hidden=\"false\" id=\"t1\"></svg></div>",
+"id": "p136"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p137"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg role=\"region none\" aria-hidden=\"true\" focusable=\"true\" tabindex=\"-1\" id=\"t1\"></svg>",
+"id": "p138"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none"
+}
+},
+"html": "<div hidden><svg class=\"c\" id=\"t1\"><text contenteditable contenteditable id=\"t2\">hi</text></svg></div>",
+"id": "p139"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p140"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p141"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": "",
+"t4": "From L",
+"t5": null,
+"t6": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t4",
+"t4": "t1",
+"t5": "t6",
+"t6": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none",
+"t3": "paragraph",
+"t4": "group",
+"t5": "none",
+"t6": "link"
+}
+},
+"html": "<div contenteditable><svg role=\"img\" focusable=\"true\" id=\"t1\"><circle r=\"3\"/><text role=\"foo none\" id=\"t2\"><title> </title><tspan>hi</tspan></text><foreignObject role=\"none\" tabindex=\"-1\" aria-labelledby=\"L\" id=\"t4\"><p id=\"t3\">x</p></foreignObject><a role=\"presentation\" aria-describedby=\"L\" aria-describedby=\"L\" href=\"#\" id=\"t6\"><use id=\"t5\"></use></a></svg></div>",
+"id": "p142"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p143"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null,
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none",
+"t3": "none"
+}
+},
+"html": "<div contenteditable><svg aria-hidden=\"true\" id=\"t1\"><circle r=\"3\"/><g role=\"none\" id=\"t2\"></g><a role=\"none\" tabindex=\"0\" hidden href=\"#\" id=\"t3\"><text>x</text></a></svg></div>",
+"id": "p144"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<a href=\"#\"><svg id=\"t1\"></svg></a>",
+"id": "p145"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<div hidden><svg role=\"foo\" focusable=\"true\" aria-label=\" \" id=\"t1\"></svg></div>",
+"id": "p146"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p147"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "group"
+}
+},
+"html": "<p><svg role=\"group\" id=\"t1\"></svg></p>",
+"id": "p148"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<div contenteditable><svg tabindex=\"-1\" class=\"c\" id=\"t1\"><circle role=\"presentation\" id=\"t2\"></circle></svg></div>",
+"id": "p149"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p150"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "group"
+}
+},
+"html": "<p><svg role=\"group\" tabindex=\"0\" tabindex=\"0\" focusable=\"true\" id=\"t1\"></svg></p>",
+"id": "p151"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<p><svg role=\"img\" aria-labelledby=\"nope\" aria-labelledby=\"L\" aria-hidden=\"true\" id=\"t1\"></svg></p>",
+"id": "p152"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": "",
+"t3": "",
+"t4": "",
+"t5": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t3",
+"t3": "t1",
+"t4": "t1",
+"t5": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "image",
+"t3": "group",
+"t4": "generic",
+"t5": "none"
+}
+},
+"html": "<svg role=\"none\" id=\"t1\"><svg role=\"presentation\" aria-label=\" \" data-x=\"1\" id=\"t3\"><path role=\"img\" aria-labelledby=\"nope\" id=\"t2\"></path></svg><text hidden=\"until-found\" id=\"t4\">hi</text><circle role=\"foo none\" id=\"t5\"><title> </title></circle></svg>",
+"id": "p153"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p154"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": "A"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "link"
+}
+},
+"html": "<svg role=\"foo none\" id=\"t1\"><a aria-label=\"A\" href=\"#\" id=\"t2\"><text>x</text></a></svg>",
+"id": "p155"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p156"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "",
+"t3": "T"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t3",
+"t3": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "group",
+"t3": "group"
+}
+},
+"html": "<div contenteditable><svg id=\"t1\"><svg role=\"presentation\" aria-label=\" \" focusable=\"true\" id=\"t3\"><title>T</title><image role=\"group\" contenteditable id=\"t2\"></image></svg></svg></div>",
+"id": "p157"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none"
+}
+},
+"html": "<div hidden><svg aria-labelledby=\"nope\" id=\"t1\"><text role=\"foo\" id=\"t2\"> </text></svg></div>",
+"id": "p158"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p159"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<div contenteditable><svg aria-hidden=\"true\" aria-labelledby=\"nope\" contenteditable id=\"t1\"></svg></div>",
+"id": "p160"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p161"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p162"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "A",
+"t2": "From L"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "region"
+}
+},
+"html": "<button><svg aria-label=\"A\" tabindex=\"0\" focusable=\"true\" id=\"t1\"><image role=\"region none\" aria-labelledby=\"L\" tabindex=\"0\" id=\"t2\"></image></svg></button>",
+"id": "p163"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p164"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p165"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p166"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p167"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p168"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p169"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p170"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "graphics-symbol"
+}
+},
+"html": "<p><svg aria-live=\"polite\" focusable=\"true\" id=\"t1\"><rect role=\"none\" aria-live=\"polite\" id=\"t2\"></rect></svg></p>",
+"id": "p171"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null,
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none",
+"t3": "none"
+}
+},
+"html": "<svg role=\"none img\" id=\"t1\"><use id=\"t2\"></use><path role=\"foo none\" id=\"t3\"></path></svg>",
+"id": "p172"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p173"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p174"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p175"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t1",
+"t4": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none",
+"t3": "none",
+"t4": "none"
+}
+},
+"html": "<button><svg aria-hidden=\"true\" tabindex=\"-1\" aria-labelledby=\"nope\" id=\"t1\"><circle r=\"3\"/><defs hidden id=\"t2\"></defs><path role=\"none\" data-x=\"1\" id=\"t3\"></path><text role=\"foo none\" id=\"t4\"></text></svg></button>",
+"id": "p176"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t1",
+"t4": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none",
+"t3": "none",
+"t4": "none"
+}
+},
+"html": "<svg aria-hidden=\"true\" tabindex=\"-1\" aria-hidden=\"false\" id=\"t1\"><g hidden id=\"t2\"></g><text role=\"foo\" aria-label=\"\" id=\"t3\">hi</text><use role=\"img\" style=\"display:block\" aria-label=\"A\" id=\"t4\"></use></svg>",
+"id": "p177"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p178"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p179"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p180"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p181"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null,
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t3",
+"t3": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none",
+"t3": "none"
+}
+},
+"html": "<div hidden><svg role=\"presentation\" aria-label=\"A\" aria-label=\" \" id=\"t1\"><foreignObject aria-hidden=\"true\" aria-label=\" \" id=\"t3\"><button id=\"t2\">b</button></foreignObject></svg></div>",
+"id": "p182"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p183"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p184"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "From L",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<div contenteditable><svg aria-labelledby=\"L\" aria-hidden=\"false\" id=\"t1\"><symbol role=\"none\" id=\"t2\"></symbol></svg></div>",
+"id": "p185"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p186"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p187"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p188"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": null,
+"t4": "A"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t3",
+"t3": "t1",
+"t4": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none",
+"t3": "none",
+"t4": "group"
+}
+},
+"html": "<div contenteditable><svg role=\"foo\" tabindex=\"-1\" id=\"t1\"><circle r=\"3\"/><g role=\"none\" hidden id=\"t3\"><use role=\"none\" hidden=\"until-found\" id=\"t2\"></use></g><g aria-label=\"A\" id=\"t4\"></g></svg></div>",
+"id": "p189"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p190"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none"
+}
+},
+"html": "<div hidden><svg contenteditable id=\"t1\"><g id=\"t2\"></g></svg></div>",
+"id": "p191"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "T",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "group",
+"t2": "none"
+}
+},
+"html": "<button><svg role=\"group\" tabindex=\"-1\" id=\"t1\"><title>T</title><image id=\"t2\"></image></svg></button>",
+"id": "p192"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p193"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "T"
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg id=\"t1\"><title>T</title></svg>",
+"id": "p194"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none"
+}
+},
+"html": "<button><svg role=\"none\" class=\"c\" aria-label=\" \" aria-hidden=\"true\" id=\"t1\"><path role=\"group\" aria-labelledby=\"L\" aria-describedby=\"L\" id=\"t2\"></path></svg></button>",
+"id": "p195"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p196"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<a href=\"#\"><svg role=\"none\" tabindex=\"0\" class=\"c\" aria-describedby=\"L\" id=\"t1\"></svg></a>",
+"id": "p197"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none"
+}
+},
+"html": "<div hidden><svg role=\"img\" data-x=\"1\" aria-labelledby=\"nope\" id=\"t1\"><defs role=\"none img\" id=\"t2\"></defs></svg></div>",
+"id": "p198"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p199"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p200"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p201"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p202"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": "",
+"t4": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t1",
+"t4": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none",
+"t3": "image",
+"t4": "none"
+}
+},
+"html": "<p><svg aria-label=\" \" tabindex=\"x\" id=\"t1\"><desc>D</desc><circle role=\"foo none\" focusable=\"true\" data-x=\"1\" id=\"t2\"></circle><image role=\"foo none\" aria-labelledby=\"nope\" id=\"t3\"></image><text id=\"t4\"></text></svg></p>",
+"id": "p203"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p204"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "image"
+}
+},
+"html": "<a href=\"#\"><svg id=\"t1\"><rect role=\"img\" aria-hidden=\"false\" style=\"display:block\" id=\"t2\"><title></title></rect></svg></a>",
+"id": "p205"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p206"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": null,
+"t4": null,
+"t5": null,
+"t6": null,
+"t7": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t3",
+"t3": "t4",
+"t4": "t1",
+"t5": "t6",
+"t6": "t7",
+"t7": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none",
+"t3": "none",
+"t4": "none",
+"t5": "none",
+"t6": "none",
+"t7": "image"
+}
+},
+"html": "<p><svg id=\"t1\"><g aria-live=\"polite\" aria-hidden=\"true\" id=\"t4\"><g role=\"region none\" id=\"t3\"><text id=\"t2\"><title>T</title>hi</text></g></g><defs role=\"img\" aria-describedby=\"L\" id=\"t7\"><a id=\"t6\"><g role=\"region none\" aria-hidden=\"true\" aria-hidden=\"false\" id=\"t5\"></g></a></defs></svg></p>",
+"id": "p207"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "image"
+}
+},
+"html": "<p><svg role=\"region none\" data-x=\"1\" focusable=\"true\" tabindex=\"-1\" id=\"t1\"><path role=\"img\" aria-label=\" \" id=\"t2\"></path></svg></p>",
+"id": "p208"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": null,
+"t4": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": "t4",
+"t4": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t3": "none",
+"t4": "generic"
+}
+},
+"html": "<button><svg role=\"none\" aria-label=\"\" id=\"t1\"><defs role=\"none\" aria-describedby=\"L\" contenteditable id=\"t4\"><foreignObject role=\"foo\" aria-label=\"A\" tabindex=\"0\" id=\"t3\">words</foreignObject></defs></svg></button>",
+"id": "p209"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none"
+}
+},
+"html": "<div hidden><svg id=\"t1\"><use role=\"foo\" aria-labelledby=\"L\" id=\"t2\"></use></svg></div>",
+"id": "p210"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p211"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<button><svg id=\"t1\"><use role=\"foo\" tabindex=\"x\" id=\"t2\"></use></svg></button>",
+"id": "p212"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p213"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p214"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p215"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<div hidden><svg hidden=\"until-found\" aria-labelledby=\"nope\" id=\"t1\"><title>T</title></svg></div>",
+"id": "p216"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "T",
+"t2": "A"
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "generic"
+}
+},
+"html": "<a href=\"#\"><svg id=\"t1\"><title>T</title><text tabindex=\"x\" aria-label=\"A\" id=\"t2\"><tspan>hi</tspan></text></svg></a>",
+"id": "p217"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "From L"
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<div contenteditable><svg role=\"foo none\" aria-labelledby=\"L\" aria-label=\"A\" id=\"t1\"></svg></div>",
+"id": "p218"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<a href=\"#\"><svg role=\"none\" aria-describedby=\"L\" aria-hidden=\"false\" id=\"t1\"><circle r=\"3\"/><rect role=\"presentation\" id=\"t2\"></rect></svg></a>",
+"id": "p219"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<div contenteditable><svg id=\"t1\"></svg></div>",
+"id": "p220"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg aria-hidden=\"false\" tabindex=\"0\" data-x=\"1\" id=\"t1\"></svg>",
+"id": "p221"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p222"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null,
+"t3": "",
+"t4": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t3",
+"t3": "t4",
+"t4": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none",
+"t3": "group",
+"t4": "none"
+}
+},
+"html": "<button><svg role=\"none img\" id=\"t1\"><g role=\"presentation\" id=\"t4\"><title></title><g role=\"group\" id=\"t3\"><defs id=\"t2\"></defs></g></g></svg></button>",
+"id": "p223"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p224"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p225"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p226"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<button><svg role=\"none\" tabindex=\"-1\" hidden id=\"t1\"></svg></button>",
+"id": "p227"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "",
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "graphics-object",
+"t3": "none"
+}
+},
+"html": "<a href=\"#\"><svg data-x=\"1\" id=\"t1\"><use role=\"foo none\" tabindex=\"-1\" id=\"t2\"></use><text role=\"none img\" id=\"t3\"><tspan>hi</tspan></text></svg></a>",
+"id": "p228"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p229"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p230"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p231"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg aria-hidden=\"false\" aria-label=\" \" id=\"t1\"></svg>",
+"id": "p232"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p233"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p234"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "graphics-object"
+}
+},
+"html": "<button><svg hidden=\"until-found\" aria-labelledby=\"nope\" id=\"t1\"><use aria-label=\"\" id=\"t2\"></use></svg></button>",
+"id": "p235"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p236"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p237"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t3": "group"
+}
+},
+"html": "<svg tabindex=\"0\" aria-describedby=\"L\" id=\"t1\"><foreignObject role=\"none\" focusable=\"true\" aria-labelledby=\"nope\" id=\"t3\"></foreignObject></svg>",
+"id": "p238"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p239"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p240"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p241"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t3",
+"t3": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none",
+"t3": "none"
+}
+},
+"html": "<button><svg aria-live=\"polite\" id=\"t1\"><foreignObject role=\"region none\" id=\"t3\"><div hidden id=\"t2\">x</div></foreignObject></svg></button>",
+"id": "p242"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p243"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "group"
+}
+},
+"html": "<svg role=\"group\" tabindex=\"-1\" id=\"t1\"></svg>",
+"id": "p244"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p245"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t3": "group"
+}
+},
+"html": "<a href=\"#\"><svg role=\"presentation\" data-x=\"1\" id=\"t1\"><foreignObject role=\"none\" aria-labelledby=\"nope\" focusable=\"true\" id=\"t3\"> </foreignObject></svg></a>",
+"id": "p246"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "group"
+}
+},
+"html": "<svg id=\"t1\"><circle role=\"group\" data-x=\"1\" id=\"t2\"></circle></svg>",
+"id": "p247"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p248"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p249"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p250"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p251"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p252"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "generic"
+}
+},
+"html": "<svg role=\"none\" aria-labelledby=\"nope\" aria-labelledby=\"nope\" aria-label=\" \" id=\"t1\"><defs role=\"foo\" aria-labelledby=\"nope\" aria-labelledby=\"L\" id=\"t2\"></defs></svg>",
+"id": "p253"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p254"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p255"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p256"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p257"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": "A",
+"t4": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t1",
+"t4": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none",
+"t3": "generic",
+"t4": "group"
+}
+},
+"html": "<div contenteditable><svg role=\"img\" aria-describedby=\"L\" id=\"t1\"><text role=\"none\" hidden=\"until-found\" id=\"t2\"><tspan>hi</tspan></text><text role=\"none\" aria-label=\"A\" id=\"t3\"> </text><a role=\"foo none\" tabindex=\"-1\" aria-hidden=\"false\" id=\"t4\"><text>x</text></a></svg></div>",
+"id": "p258"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p259"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<a href=\"#\"><svg role=\"none\" aria-describedby=\"L\" focusable=\"true\" aria-labelledby=\"nope\" id=\"t1\"><g data-x=\"1\" tabindex=\"x\" id=\"t2\"></g></svg></a>",
+"id": "p260"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "From L"
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg aria-labelledby=\"L\" tabindex=\"x\" contenteditable id=\"t1\"></svg>",
+"id": "p261"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "group"
+}
+},
+"html": "<p><svg aria-describedby=\"L\" contenteditable id=\"t1\"><text role=\"group\" class=\"c\" id=\"t2\">hi</text></svg></p>",
+"id": "p262"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p263"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p264"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p265"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p266"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p267"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p268"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p269"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "",
+"t3": null,
+"t4": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t1",
+"t4": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "generic",
+"t3": "none",
+"t4": "group"
+}
+},
+"html": "<svg role=\"foo\" hidden=\"until-found\" aria-hidden=\"false\" aria-hidden=\"false\" id=\"t1\"><text aria-label=\" \" aria-describedby=\"L\" id=\"t2\"><tspan>hi</tspan></text><path role=\"img\" aria-label=\"A\" aria-hidden=\"true\" id=\"t3\"></path><use role=\"group\" hidden data-x=\"1\" id=\"t4\"></use></svg>",
+"id": "p270"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg role=\"none\" id=\"t1\"><desc>D</desc></svg>",
+"id": "p271"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none"
+}
+},
+"html": "<a href=\"#\"><svg aria-labelledby=\"L\" aria-describedby=\"L\" aria-hidden=\"true\" id=\"t1\"><rect role=\"none img\" focusable=\"true\" aria-hidden=\"false\" id=\"t2\"></rect></svg></a>",
+"id": "p272"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none"
+}
+},
+"html": "<div hidden><svg role=\"none\" id=\"t1\"><g role=\"none\" hidden=\"until-found\" hidden id=\"t2\"></g></svg></div>",
+"id": "p273"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none"
+}
+},
+"html": "<svg aria-hidden=\"true\" focusable=\"true\" hidden=\"until-found\" id=\"t1\"><a aria-describedby=\"L\" tabindex=\"0\" href=\"#\" id=\"t2\"></a></svg>",
+"id": "p274"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p275"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "From L",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "region",
+"t2": "none"
+}
+},
+"html": "<p><svg role=\"region none\" aria-labelledby=\"L\" id=\"t1\"><circle r=\"3\"/><text role=\"none\" id=\"t2\"></text></svg></p>",
+"id": "p276"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<a href=\"#\"><svg aria-hidden=\"false\" id=\"t1\"></svg></a>",
+"id": "p277"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p278"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p279"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p280"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p281"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p282"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p283"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p284"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t3",
+"t3": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none",
+"t3": "none"
+}
+},
+"html": "<p><svg tabindex=\"-1\" id=\"t1\"><circle r=\"3\"/><g role=\"presentation\" style=\"display:block\" id=\"t3\"><use role=\"foo\" id=\"t2\"></use></g></svg></p>",
+"id": "p285"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t1",
+"t4": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none",
+"t3": "none",
+"t4": "none"
+}
+},
+"html": "<button><svg role=\"none\" style=\"display:none\" aria-hidden=\"false\" id=\"t1\"><rect style=\"display:block\" id=\"t2\"><title></title></rect><svg contenteditable id=\"t3\"></svg><path aria-label=\"\" id=\"t4\"></path></svg></button>",
+"id": "p286"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<div contenteditable><svg hidden aria-labelledby=\"nope\" id=\"t1\"></svg></div>",
+"id": "p287"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p288"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p289"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<p><svg id=\"t1\"></svg></p>",
+"id": "p290"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "T",
+"t2": "T",
+"t3": null,
+"t4": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t4",
+"t4": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "image",
+"t3": "none",
+"t4": "none"
+}
+},
+"html": "<button><svg role=\"foo\" id=\"t1\"><title>T</title><image aria-describedby=\"L\" id=\"t2\"><title>T</title></image><foreignObject role=\"none\" style=\"display:none\" style=\"display:none\" id=\"t4\"><button id=\"t3\">b</button></foreignObject></svg></button>",
+"id": "p291"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none"
+}
+},
+"html": "<div hidden><svg id=\"t1\"><defs role=\"none\" id=\"t2\"></defs></svg></div>",
+"id": "p292"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<div hidden><svg role=\"foo\" aria-describedby=\"L\" focusable=\"true\" id=\"t1\"></svg></div>",
+"id": "p293"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t1",
+"t4": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none",
+"t3": "none",
+"t4": "none"
+}
+},
+"html": "<div hidden><svg role=\"none\" tabindex=\"-1\" class=\"c\" id=\"t1\"><rect contenteditable aria-labelledby=\"nope\" id=\"t2\"></rect><use aria-hidden=\"false\" style=\"display:none\" id=\"t3\"></use><path role=\"presentation\" tabindex=\"0\" aria-live=\"polite\" id=\"t4\"><title> </title></path></svg></div>",
+"id": "p294"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p295"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p296"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p297"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p298"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none"
+}
+},
+"html": "<div hidden><svg role=\"region none\" aria-labelledby=\"nope\" id=\"t1\"><use aria-label=\"\" id=\"t2\"></use></svg></div>",
+"id": "p299"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "From L"
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<p><svg role=\"none img\" tabindex=\"0\" aria-labelledby=\"L\" id=\"t1\"></svg></p>",
+"id": "p300"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p301"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p302"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p303"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p304"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none"
+}
+},
+"html": "<svg role=\"region none\" focusable=\"true\" aria-label=\" \" id=\"t1\"><rect role=\"region none\" aria-hidden=\"false\" id=\"t2\"><title></title></rect></svg>",
+"id": "p305"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none"
+}
+},
+"html": "<div hidden><svg tabindex=\"x\" aria-label=\" \" id=\"t1\"><text role=\"region none\" aria-label=\"\" aria-labelledby=\"nope\" id=\"t2\"><title> </title><tspan>hi</tspan></text></svg></div>",
+"id": "p306"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p307"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p308"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p309"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "image"
+}
+},
+"html": "<svg role=\"none\" contenteditable data-x=\"1\" tabindex=\"0\" id=\"t1\"><circle role=\"img\" aria-labelledby=\"nope\" id=\"t2\"></circle></svg>",
+"id": "p310"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p311"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p312"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t3",
+"t3": "t1",
+"t4": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none",
+"t3": "none",
+"t4": "none"
+}
+},
+"html": "<button><svg aria-label=\" \" aria-hidden=\"true\" id=\"t1\"><foreignObject role=\"img\" hidden=\"until-found\" id=\"t3\"><div id=\"t2\"></div></foreignObject><symbol role=\"foo\" aria-hidden=\"true\" aria-labelledby=\"L\" id=\"t4\"><title>T</title></symbol></svg></button>",
+"id": "p313"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": null,
+"t4": "A",
+"t5": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t3",
+"t3": "t1",
+"t4": "t1",
+"t5": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none",
+"t3": "none",
+"t4": "generic",
+"t5": "none"
+}
+},
+"html": "<svg role=\"none\" tabindex=\"x\" aria-live=\"polite\" id=\"t1\"><g role=\"none\" id=\"t3\"><a role=\"foo none\" style=\"display:none\" aria-hidden=\"true\" href=\"#\" id=\"t2\"><text>x</text></a></g><text role=\"presentation\" aria-label=\"A\" focusable=\"true\" id=\"t4\"></text><a role=\"none img\" style=\"display:none\" tabindex=\"-1\" id=\"t5\"><text>x</text></a></svg>",
+"id": "p314"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p315"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<a href=\"#\"><svg role=\"none\" aria-live=\"polite\" id=\"t1\"></svg></a>",
+"id": "p316"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p317"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p318"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<a href=\"#\"><svg role=\"none\" id=\"t1\"></svg></a>",
+"id": "p319"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p320"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p321"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p322"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p323"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p324"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t4",
+"t4": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none",
+"t3": "none",
+"t4": "none"
+}
+},
+"html": "<div hidden><svg role=\"none img\" aria-label=\"\" class=\"c\" contenteditable id=\"t1\"><symbol aria-label=\" \" id=\"t2\"><title>T</title></symbol><foreignObject aria-describedby=\"L\" id=\"t4\"><button id=\"t3\">b</button></foreignObject></svg></div>",
+"id": "p325"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p326"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p327"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p328"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p329"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p330"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none",
+"t3": "group"
+}
+},
+"html": "<svg role=\"img\" contenteditable id=\"t1\"><path role=\"none\" tabindex=\"x\" tabindex=\"x\" id=\"t2\"></path><text role=\"group\" id=\"t3\"></text></svg>",
+"id": "p331"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "T",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t3": "group"
+}
+},
+"html": "<svg aria-label=\"\" id=\"t1\"><title>T</title><foreignObject role=\"group\" id=\"t3\"> </foreignObject></svg>",
+"id": "p332"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<p><svg role=\"presentation\" id=\"t1\"></svg></p>",
+"id": "p333"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t3",
+"t3": "t4",
+"t4": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none",
+"t3": "none",
+"t4": "none"
+}
+},
+"html": "<div contenteditable><svg role=\"region none\" hidden id=\"t1\"><symbol tabindex=\"x\" aria-label=\"\" id=\"t4\"><title></title><defs role=\"foo none\" id=\"t3\"><symbol aria-describedby=\"L\" aria-hidden=\"true\" id=\"t2\"></symbol></defs></symbol></svg></div>",
+"id": "p334"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p335"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p336"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<div contenteditable><svg id=\"t1\"></svg></div>",
+"id": "p337"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<div hidden><svg role=\"none img\" aria-label=\"\" id=\"t1\"></svg></div>",
+"id": "p338"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p339"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p340"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "A"
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<div contenteditable><svg role=\"foo\" tabindex=\"-1\" aria-label=\"A\" id=\"t1\"></svg></div>",
+"id": "p341"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p342"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p343"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p344"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none"
+}
+},
+"html": "<p><svg role=\"foo none\" class=\"c\" aria-label=\" \" aria-hidden=\"true\" id=\"t1\"><path role=\"region none\" contenteditable id=\"t2\"><title></title></path></svg></p>",
+"id": "p345"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p346"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p347"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p348"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p349"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<div contenteditable><svg tabindex=\"-1\" id=\"t1\"><circle r=\"3\"/></svg></div>",
+"id": "p350"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p351"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p352"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t3",
+"t3": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "generic",
+"t3": "group"
+}
+},
+"html": "<a href=\"#\"><svg role=\"img\" tabindex=\"0\" id=\"t1\"><foreignObject tabindex=\"0\" hidden id=\"t3\"><div id=\"t2\"></div></foreignObject></svg></a>",
+"id": "p353"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p354"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p355"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg role=\"none\" aria-label=\"\" style=\"display:none\" tabindex=\"0\" id=\"t1\"></svg>",
+"id": "p356"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p357"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p358"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<div contenteditable><svg tabindex=\"0\" aria-live=\"polite\" aria-label=\"\" id=\"t1\"></svg></div>",
+"id": "p359"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null,
+"t3": "A",
+"t5": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t1",
+"t5": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none",
+"t3": "generic",
+"t5": "none"
+}
+},
+"html": "<div contenteditable><svg role=\"foo none\" id=\"t1\"><rect role=\"none\" aria-hidden=\"true\" id=\"t2\"></rect><text role=\"none img\" aria-label=\"A\" id=\"t3\"><title></title>hi</text><foreignObject id=\"t5\">words</foreignObject></svg></div>",
+"id": "p360"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p361"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p362"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<button><svg role=\"none\" aria-label=\"\" data-x=\"1\" id=\"t1\"></svg></button>",
+"id": "p363"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null,
+"t5": null,
+"t6": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t3",
+"t3": "t4",
+"t4": "t1",
+"t5": "t1",
+"t6": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none",
+"t3": "none",
+"t4": "none",
+"t5": "none",
+"t6": "none"
+}
+},
+"html": "<p><svg hidden=\"until-found\" style=\"display:none\" id=\"t1\"><g tabindex=\"-1\" id=\"t4\"><g role=\"img\" focusable=\"true\" data-x=\"1\" id=\"t3\"><text aria-hidden=\"false\" id=\"t2\"><tspan>hi</tspan></text></g></g><use role=\"none img\" tabindex=\"-1\" aria-labelledby=\"nope\" id=\"t5\"></use><symbol role=\"foo\" id=\"t6\"></symbol></svg></p>",
+"id": "p364"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none"
+}
+},
+"html": "<div hidden><svg role=\"img\" style=\"display:none\" focusable=\"true\" aria-labelledby=\"L\" id=\"t1\"><use role=\"none img\" id=\"t2\"></use></svg></div>",
+"id": "p365"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "From L",
+"t2": null,
+"t3": "",
+"t4": "  "
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t1",
+"t4": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none",
+"t3": "image",
+"t4": "graphics-symbol"
+}
+},
+"html": "<p><svg role=\"none\" aria-labelledby=\"L\" aria-labelledby=\"L\" data-x=\"1\" id=\"t1\"><g role=\"presentation\" id=\"t2\"></g><g role=\"img\" style=\"display:block\" id=\"t3\"></g><circle role=\"foo\" id=\"t4\"><title> </title></circle></svg></p>",
+"id": "p366"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p367"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p368"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p369"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<button><svg tabindex=\"0\" data-x=\"1\" id=\"t1\"><desc>D</desc></svg></button>",
+"id": "p370"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "A",
+"t2": "",
+"t3": null,
+"t4": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t4",
+"t4": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "generic",
+"t3": "none",
+"t4": "none"
+}
+},
+"html": "<p><svg role=\"none\" aria-labelledby=\"nope\" aria-label=\"A\" id=\"t1\"><text tabindex=\"-1\" id=\"t2\"><tspan>hi</tspan></text><symbol aria-label=\" \" hidden id=\"t4\"><text role=\"none img\" id=\"t3\"><tspan>hi</tspan></text></symbol></svg></p>",
+"id": "p371"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p372"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "image"
+}
+},
+"html": "<button><svg role=\"presentation\" id=\"t1\"><g role=\"img\" id=\"t2\"></g></svg></button>",
+"id": "p373"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<div contenteditable><svg role=\"none\" aria-label=\" \" id=\"t1\"></svg></div>",
+"id": "p374"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<p><svg role=\"foo none\" id=\"t1\"></svg></p>",
+"id": "p375"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p376"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p377"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p378"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p379"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p380"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p381"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t3": null,
+"t4": null,
+"t5": null,
+"t6": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t3": "t1",
+"t4": "t1",
+"t5": "t6",
+"t6": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t3": "none",
+"t4": "none",
+"t5": "none",
+"t6": "none"
+}
+},
+"html": "<svg role=\"group\" aria-labelledby=\"L\" tabindex=\"0\" style=\"display:none\" id=\"t1\"><foreignObject role=\"none img\" contenteditable id=\"t3\">words</foreignObject><image role=\"foo none\" focusable=\"true\" aria-hidden=\"true\" id=\"t4\"></image><symbol role=\"none\" hidden=\"until-found\" style=\"display:none\" id=\"t6\"><title></title><g role=\"foo none\" contenteditable aria-describedby=\"L\" id=\"t5\"><title>T</title></g></symbol></svg>",
+"id": "p382"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p383"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p384"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": null,
+"t4": null,
+"t5": null,
+"t6": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t4",
+"t4": "t5",
+"t5": "t1",
+"t6": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "none",
+"t3": "none",
+"t4": "none",
+"t5": "none",
+"t6": "none"
+}
+},
+"html": "<div contenteditable><svg id=\"t1\"><text role=\"none\" id=\"t2\"><tspan>hi</tspan></text><defs role=\"none img\" hidden=\"until-found\" id=\"t5\"><title>T</title><foreignObject role=\"presentation\" contenteditable aria-hidden=\"false\" id=\"t4\"><button id=\"t3\">b</button></foreignObject></defs><symbol role=\"none\" aria-label=\" \" aria-live=\"polite\" id=\"t6\"></symbol></svg></div>",
+"id": "p385"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "group"
+}
+},
+"html": "<div contenteditable><svg role=\"none\" tabindex=\"0\" focusable=\"true\" aria-labelledby=\"nope\" id=\"t1\"><svg hidden=\"until-found\" id=\"t2\"><title></title></svg></svg></div>",
+"id": "p386"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<button><svg aria-label=\"\" aria-describedby=\"L\" id=\"t1\"></svg></button>",
+"id": "p387"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t4",
+"t4": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none",
+"t3": "none",
+"t4": "none"
+}
+},
+"html": "<div hidden><svg role=\"img\" id=\"t1\"><svg id=\"t2\"></svg><g role=\"none\" tabindex=\"0\" id=\"t4\"><g id=\"t3\"></g></g></svg></div>",
+"id": "p388"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "T"
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg id=\"t1\"><title>T</title></svg>",
+"id": "p389"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p390"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "A",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<a href=\"#\"><svg tabindex=\"-1\" tabindex=\"0\" aria-label=\"A\" id=\"t1\"><path role=\"none img\" id=\"t2\"></path></svg></a>",
+"id": "p391"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<div hidden><svg aria-describedby=\"L\" id=\"t1\"><desc>D</desc></svg></div>",
+"id": "p392"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<p><svg role=\"none\" hidden=\"until-found\" tabindex=\"x\" id=\"t1\"><desc>D</desc></svg></p>",
+"id": "p393"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "",
+"t3": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t3",
+"t3": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "generic",
+"t3": "group"
+}
+},
+"html": "<svg id=\"t1\"><foreignObject role=\"none\" tabindex=\"0\" hidden id=\"t3\"><div id=\"t2\"></div></foreignObject></svg>",
+"id": "p394"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "generic"
+}
+},
+"html": "<button><svg role=\"none\" style=\"display:block\" id=\"t1\"><text id=\"t2\">hi</text></svg></button>",
+"id": "p395"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p396"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t4",
+"t4": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none",
+"t3": "none",
+"t4": "none"
+}
+},
+"html": "<div hidden><svg role=\"img\" aria-labelledby=\"nope\" id=\"t1\"><g role=\"none\" hidden=\"until-found\" focusable=\"true\" id=\"t2\"></g><foreignObject role=\"none\" aria-label=\"A\" aria-label=\"A\" id=\"t4\"><div hidden id=\"t3\">x</div></foreignObject></svg></div>",
+"id": "p397"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p398"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p399"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p400"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null,
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t3",
+"t3": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none",
+"t3": "none"
+}
+},
+"html": "<div hidden><svg role=\"img\" id=\"t1\"><g role=\"img\" aria-label=\"A\" tabindex=\"x\" id=\"t3\"><g aria-hidden=\"false\" contenteditable id=\"t2\"></g></g></svg></div>",
+"id": "p401"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<svg class=\"c\" aria-labelledby=\"nope\" id=\"t1\"><image role=\"none\" id=\"t2\"></image></svg>",
+"id": "p402"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p403"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "From L",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<button><svg role=\"foo\" aria-labelledby=\"L\" contenteditable id=\"t1\"><title>T</title><path role=\"presentation\" id=\"t2\"></path></svg></button>",
+"id": "p404"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p405"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "",
+"t3": null,
+"t4": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t3",
+"t3": "t4",
+"t4": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "generic",
+"t3": "none",
+"t4": "none"
+}
+},
+"html": "<p><svg aria-label=\" \" contenteditable id=\"t1\"><svg id=\"t4\"><foreignObject role=\"foo none\" id=\"t3\"><div id=\"t2\"></div></foreignObject></svg></svg></p>",
+"id": "p406"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null,
+"t3": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none",
+"t3": "none"
+}
+},
+"html": "<svg role=\"presentation\" hidden data-x=\"1\" aria-describedby=\"L\" id=\"t1\"><circle id=\"t2\"></circle><use role=\"none\" id=\"t3\"></use></svg>",
+"id": "p407"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": ""
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "image"
+}
+},
+"html": "<svg role=\"foo\" hidden=\"until-found\" aria-hidden=\"false\" id=\"t1\"></svg>",
+"id": "p408"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p409"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p410"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p411"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p412"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p413"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p414"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<p><svg aria-live=\"polite\" data-x=\"1\" id=\"t1\"><text role=\"foo\" id=\"t2\"></text></svg></p>",
+"id": "p415"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p416"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p417"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "",
+"t2": "b",
+"t3": null,
+"t4": null,
+"t5": ""
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t3",
+"t3": "t1",
+"t4": "t1",
+"t5": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "SvgRoot",
+"t2": "button",
+"t3": "none",
+"t4": "none",
+"t5": "generic"
+}
+},
+"html": "<div contenteditable><svg focusable=\"true\" style=\"display:block\" tabindex=\"-1\" id=\"t1\"><foreignObject role=\"none\" id=\"t3\"><button id=\"t2\">b</button></foreignObject><image role=\"none\" id=\"t4\"></image><defs role=\"none img\" aria-describedby=\"L\" id=\"t5\"></defs></svg></div>",
+"id": "p418"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "none"
+}
+},
+"html": "<div hidden><svg style=\"display:none\" id=\"t1\"><text aria-describedby=\"L\" aria-hidden=\"false\" id=\"t2\"><tspan>hi</tspan></text></svg></div>",
+"id": "p419"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<a href=\"#\"><svg role=\"foo none\" id=\"t1\"></svg></a>",
+"id": "p420"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": "From L",
+"t2": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "image",
+"t2": "none"
+}
+},
+"html": "<div contenteditable><svg aria-labelledby=\"L\" aria-label=\" \" aria-labelledby=\"L\" id=\"t1\"><circle role=\"region none\" class=\"c\" id=\"t2\"></circle></svg></div>",
+"id": "p421"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null
+},
+"parents": {
+"L": null,
+"t1": null
+},
+"roles": {
+"L": "paragraph",
+"t1": "none"
+}
+},
+"html": "<svg aria-hidden=\"true\" aria-label=\"A\" class=\"c\" id=\"t1\"></svg>",
+"id": "p422"
+},
+{
+"chromium": {
+"names": {
+"L": ""
+},
+"parents": {
+"L": null
+},
+"roles": {
+"L": "paragraph"
+}
+},
+"html": "",
+"id": "p423"
+},
+{
+"chromium": {
+"names": {
+"L": "",
+"t1": null,
+"t2": "",
+"t3": null,
+"t4": null,
+"t5": null
+},
+"parents": {
+"L": null,
+"t1": null,
+"t2": "t1",
+"t3": "t4",
+"t4": "t1",
+"t5": "t1"
+},
+"roles": {
+"L": "paragraph",
+"t1": "none",
+"t2": "link",
+"t3": "none",
+"t4": "none",
+"t5": "none"
+}
+},
+"html": "<button><svg role=\"none\" id=\"t1\"><circle r=\"3\"/><a role=\"none\" href=\"#\" id=\"t2\"></a><defs role=\"foo\" id=\"t4\"><text role=\"none\" id=\"t3\"></text></defs><circle role=\"none\" id=\"t5\"></circle></svg></button>",
+"id": "p424"
+}
+],
+"chromium": "159.0.8154.112",
+"generated": 300,
+"generator": "tests/make_svg_roles_chromium.py",
+"hand": 125,
+"seed": 20270105
+}
