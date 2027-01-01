@@ -1193,6 +1193,88 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### What the browser's own stylesheet hides, and options Chromium never focuses (0.5.325, `aria-v24`)
+
+Tested in software, and every answer checked against Chromium's own accessibility tree; no screen
+reader. Closes two of the three limits 0.5.324 wrote down: "a closed `<dialog>` is left out of
+Chromium's tree while `chromium_role` says `dialog`; an `<option>` or `<optgroup>` with
+`role="none" tabindex="-1"` is hidden by Chromium though this checker keeps it". The third (an
+`<svg>` with `role="none" tabindex="-1"` is an `image` in Chromium) is still open.
+
+- **Asked the real thing first.** Probes in Chromium 159 (about 250 pages) pinned the rules
+  before any code changed:
+  - a `<dialog>` without `open`, and a `<datalist>`, are left out with everything inside, like the
+    `hidden` attribute, because the browser's own stylesheet gives all three `display: none`;
+  - so a `display` in the element's `style` attribute shows any of them again, with any value CSS
+    accepts except `none` and `revert-layer`; `revert` shows a `hidden` element but not a closed
+    dialog or a datalist (it goes back to exactly the stylesheet rule that hid them). An invalid
+    value (`bogus`, `'block'`, `bl/**/ock`, `run-in`) is skipped; the last valid `display` wins and
+    `!important` beats the rest; comments and CSS escapes (`bl\ock`) are read as CSS reads them;
+  - `hidden="until-found"` (exactly that, any letter case) keeps the element itself and leaves out
+    what it holds, but only when it draws a box that can hide its contents (block, inline-block,
+    flex, grid, list item, table cell; not an inline `<span>`, `contents`, a table, a table row,
+    `ruby` or `math`). A `<dialog>` is positioned absolutely by the browser, so its box is always
+    block-level: even `display: inline` hides what it holds;
+  - an `<option>` or `<optgroup>` inside a drop-down `<select>` never takes focus, so `tabindex` or
+    `contenteditable` doesn't undo its `role="none"`, while `aria-live`, `aria-label` and the other
+    global attributes still do. In a list box the same holds only for a disabled option, a
+    disabled optgroup or an option inside one (a disabled `<select>` or `<fieldset>` doesn't
+    count);
+  - a `<select>` is a list box when `multiple` is set or `size`, read with HTML's integer rules, is
+    above 1 (`" 2"`, `"+2"` and `"2x"` count).
+- **Found (0.5.324)**, with the real checker against the new record: **252 of 1,225** recorded
+  elements were read wrong. A closed dialog was called a `dialog` and what it held was kept; a
+  `hidden` element that `style` shows again, `hidden="until-found"` itself, and
+  `display:none;display:block` were all read as hidden; `<select><option role="none"
+  tabindex="-1">` was said to be undone (a message about a problem Chromium doesn't have); and
+  `<select size=" 2">` was called a `combobox`.
+- **Fixed** (`app/aria_check.py`, `aria-v24`, standard library only): a small reader for the
+  `style` attribute's `display` (`inline_display`, `display_value_ok`), `not_drawn` (what gets
+  `display: none`, from `style` or the browser's stylesheet), `box_display` and `_hides_contents`
+  (for `until-found`), and `_option_unfocusable` and `select_listbox` for the select rules.
+  `screen_hidden` and the table layout check (`_laid_out`) both read through `not_drawn`, so they
+  agree. axe-core's own reading (`implicit_role`) changes only where it read `size` wrong.
+
+**Checked against Chromium:** new `tests/make_ua_hidden_chromium.py` builds small pages with
+"hider" parts (a `<dialog>`, `<datalist>`, `<div>`, `<span>` or named `<section>`, with or without
+`open` or `hidden`, with zero to two `display` declarations, valid or not) holding a `<p>` or a
+`<button>`, and "select" parts (drop-down or list box selects holding options and optgroups with a
+role word and focus, global or do-nothing attributes): 357 pages (57 by hand, 300 from a fixed
+seed), 1,761 elements with Chromium's role, name and parent, in about 3 seconds; twice gave the same
+file byte for byte (`tests/ua_hidden_chromium.json`). The checker now matches Chromium on **1,223
+of the 1,225** compared elements; the other 2 are the hand-recorded pages of a quirk written down
+below. A second run of 600 new pages (another seed, not kept) matched on **all 2,480**.
+
+**Proof:** `tests/test_aria_ua_hidden.py`, 99 tests: the record is whole, from Chromium 159, and its
+pages are the generator's pages; the parser builds Chromium's page; 26 of Chromium's own answers
+on the hand pages; the record holds enough of each answer; the checker matches Chromium everywhere but the
+2 written-down pages; 0.5.324's reading gets exactly 252 wrong; 28 `style` readings; 19 elements
+hidden or not; 18 `until-found` contents; 10 `size` readings; 12 options focusable or not; no
+message on `<select><option role="none" tabindex="-1">`, a message where Chromium still undoes it;
+a list whose items sit in a shown `hidden` wrapper isn't called empty, one inside a closed dialog
+is; the table layout check reads the same way; the real site gets nothing new and `--help` names
+`aria-v24`. One existing test was changed, honestly: `test_aria_tag_roles.py` replays "the six
+other records" and now leaves out the new record too (its recorder imports that file's page
+reader), so its numbers stay 1,462 and 1,284. Deliberate breaks of the fix: **12 of 12 caught**
+(the closed dialog, the datalist, `until-found`, `revert`, `revert-layer`, `!important`, comment
+handling, the dialog's block box, inline list items, the drop-down option rule, `size` parsing,
+`until-found` contents).
+
+**The real site** gives the same answer: 12 pass, 17 notes, and `python -m app.aria_check` prints
+exactly what it printed before on all 11 pages (they have no `<dialog>`, no `<datalist>`, no
+`until-found`, and their three `<select>`s hold plain options).
+
+**Not checked (honest limits):** no screen reader was run; Firefox and Safari weren't asked. Only
+the `style` attribute is read, not stylesheets, so a class that shows a `hidden` element or hides
+a dialog isn't seen (the site checker's own cascade, `a11y_check`, is separate). Written down, not
+modelled: an `<optgroup>` in a drop-down `<select role="listbox">` or `role="menu"` is left out by
+Chromium, even with `role="group"` (2 hand pages; random selects in the record never get that
+role); `<select><option hidden>` stays an option in Chromium though the checker hides it; a
+`display` that changes the element's own role (`display: list-item` makes a `<div>` a `listitem`,
+`display: table` a table) isn't read; a shown `<datalist>` is `generic` in Chromium while axe-core's
+table says `listbox`; tag default boxes come from a list of HTML's block tags (any other tag counts
+as inline). The `<svg role="none" tabindex="-1">` limit from 0.5.324 is still open.
+
 ### Fourteen more tags are read the way Chromium reads them (0.5.324, `aria-v23`)
 
 Tested in software, and every role checked against Chromium's own accessibility tree; no screen

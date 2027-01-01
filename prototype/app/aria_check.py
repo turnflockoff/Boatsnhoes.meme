@@ -1,4 +1,4 @@
-"""`aria-v1` to `aria-v23`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
+"""`aria-v1` to `aria-v24`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
 
     python -m app.aria_check page.html [more.html ...]
 
@@ -291,6 +291,18 @@ announces it, and a label on `<em role="none">` was said to keep "this <em>" wit
 role. Tags Chromium gives only a word of its own (`Abbr`, `Figcaption`, `Legend`, ...) aren't
 ARIA roles and are still read as no role.
 
+`aria-v24` reads what the browser's own stylesheet hides the way Chromium 159 does (recorded in
+`tests/ua_hidden_chromium.json`): a `<dialog>` without `open` and a `<datalist>` are hidden with
+what they hold, like the `hidden` attribute; a `display` in the `style` attribute shows any of them
+again (any value CSS accepts except `none` and `revert-layer`, and `revert` for the dialog and the
+datalist; the last valid one wins, `!important` beats the rest); `hidden="until-found"` keeps the
+element and hides only what a block-like box holds; and `display:none` counts only when it wins.
+An `<option>` or `<optgroup>` in a drop-down `<select>`, or a disabled one, never takes focus, so
+`tabindex` doesn't undo its `role="none"`, and a `<select>`'s `size` is read with HTML's integer
+rules. Until 0.5.324 a closed dialog was read as a `dialog`, `<select><option role="none"
+tabindex="-1">` was said to be undone, and `<div hidden style="display:block">` and
+`hidden="until-found"` were hidden with everything inside.
+
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
 from __future__ import annotations
@@ -382,6 +394,35 @@ def _control_disabled(n) -> bool:
     return False
 
 
+def select_listbox(n) -> bool:
+    """`aria-v24`: True when `<select>` `n` draws a list box (`multiple`, or a `size` above 1 read
+    with HTML's integer rules: `" 2"`, `"+2"` and `"2x"` count), False for a drop-down. Recorded in
+    `tests/ua_hidden_chromium.json`; until 0.5.324 only plain digits counted, so
+    `<select size=" 2">`, which Chromium 159 calls a `listbox`, was read as a `combobox`."""
+    if _has(n, "multiple"):
+        return True
+    size = html_int(_attr(n, "size"))
+    return size is not None and size > 1
+
+
+def _option_unfocusable(n) -> bool:
+    """`aria-v24`: True for an `<option>` or `<optgroup>` that Chromium 159 never focuses, whatever
+    `tabindex` or `contenteditable` it has: one inside a drop-down `<select>` (`select_listbox` is
+    False; `role="listbox"` on it changes nothing), a disabled one, or an option in a disabled
+    `<optgroup>`. A disabled `<select>` or `<fieldset>` doesn't count (Chromium still focuses the
+    options of a list box it disables). So `role="none"` holds there unless a global attribute
+    such as `aria-live` undoes it. Recorded in `tests/ua_hidden_chromium.json`."""
+    if n.tag not in ("option", "optgroup"):
+        return False
+    if _has(n, "disabled"):
+        return True
+    p = n.parent
+    if n.tag == "option" and p is not None and p.tag == "optgroup" and _has(p, "disabled"):
+        return True
+    sel = next((a for a in _ancestors(n) if a.tag == "select"), None)
+    return sel is not None and not select_listbox(sel)
+
+
 def _tag_focus(n) -> bool:
     """`aria-v21`: focus the tag itself gives, with no `tabindex` or `contenteditable`: a link or
     image-map area with `href`, a control that isn't disabled, a `<summary>` or an `<iframe>`."""
@@ -399,7 +440,7 @@ def _focusable(n) -> bool:
     # `"1.5"` (focusable in Chromium) didn't, and `"\u00a00"` (not focusable) did
     # `aria-v21`: until 0.5.321 a disabled control counted, even though Chromium 159 doesn't focus
     # it, whatever `tabindex` or `contenteditable` it has
-    if _control_disabled(n):
+    if _control_disabled(n) or _option_unfocusable(n):   # aria-v24: options Chromium never focuses
         return False
     if html_int(_attr(n, "tabindex")) is not None:
         return True
@@ -493,9 +534,8 @@ def implicit_role(n, ids: dict | None = None) -> str | None:
         # aria-v19: so does a title with anything in it, or a click handler attribute
         kept = kept or _img_kept(n)
         return "presentation" if empty_alt and not global_aria and not kept else "img"
-    if t == "select":
-        size = (_attr(n, "size") or "").strip()
-        return "listbox" if _has(n, "multiple") or (size.isdigit() and int(size) > 1) else "combobox"
+    if t == "select":   # aria-v24: `size` read with HTML's integer rules (`select_listbox`)
+        return "listbox" if select_listbox(n) else "combobox"
     if t == "td":
         table = next((a for a in _ancestors(n) if a.tag == "table"), None)
         role = (role_pick(table) or "") if table is not None else ""   # aria-v10: the word Chromium uses
@@ -1050,13 +1090,191 @@ def resolved_role(n, ids: dict | None = None) -> str | None:
     return None if r in _PRESENTATIONAL or r == "generic" else r
 
 
+# --- `aria-v24`: what the browser's own stylesheet hides, and a style attribute that shows it ---
+# Chromium 159 hides the `hidden` attribute (except `hidden="until-found"`, written exactly so in
+# any letter case), a `<dialog>` without `open` and a `<datalist>` with `display: none` from its
+# own stylesheet, so a `display` in the element's `style` attribute shows it again, with any value
+# CSS accepts except `none` and `revert-layer` (and `revert` for the dialog and the datalist, whose
+# rule `revert` goes back to; the `hidden` attribute is a hint `revert` drops). The last valid
+# `display` wins and `!important` beats the rest; an invalid one (`display: bogus`, `'block'`,
+# `bl/**/ock`) is skipped. Recorded in `tests/ua_hidden_chromium.json`.
+_CSS_WS = "[ \t\n\r\f]"
+_DISPLAY_ONE = frozenset({
+    "none", "contents", "block", "inline", "inline-block", "flow-root", "flex", "inline-flex", "grid",
+    "inline-grid", "table", "inline-table", "table-row-group", "table-header-group",
+    "table-footer-group", "table-row", "table-cell", "table-column-group", "table-column",
+    "table-caption", "list-item", "ruby", "ruby-text", "math", "-webkit-box", "-webkit-inline-box",
+    "-webkit-flex", "-webkit-inline-flex", "initial", "inherit", "unset", "revert", "revert-layer"})
+_DISPLAY_OUTSIDE = frozenset({"block", "inline"})
+_DISPLAY_INSIDE = frozenset({"flow", "flow-root", "table", "flex", "grid", "ruby", "math"})
+_CSS_COMMENT = re.compile(r"/\*.*?(?:\*/|\Z)", re.S)
+_CSS_ESCAPE = re.compile(r"\\(?:([0-9a-fA-F]{1,6})[ \t\n\r\f]?|([^\n\r\f0-9a-fA-F]))")
+_IMPORTANT = re.compile(rf"!{_CSS_WS}*important{_CSS_WS}*\Z", re.I)
+
+
+def _css_unescape(s: str) -> str:
+    def one(m):
+        if m.group(2) is not None:
+            return m.group(2)
+        cp = int(m.group(1), 16)
+        return chr(cp) if 0 < cp <= 0x10FFFF and not 0xD800 <= cp <= 0xDFFF else "\ufffd"
+    return _CSS_ESCAPE.sub(one, s)
+
+
+def _split_decls(style: str) -> list[str]:
+    """The declarations of a style attribute, split at `;` outside quotes, parentheses and
+    escapes (comments already removed)."""
+    out, cur, depth, quote, i = [], [], 0, None, 0
+    while i < len(style):
+        ch = style[i]
+        if ch == "\\" and i + 1 < len(style):
+            cur.append(style[i:i + 2])
+            i += 2
+            continue
+        if quote:
+            quote = None if ch == quote else quote
+        elif ch in "\"'":
+            quote = ch
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}" and depth:
+            depth -= 1
+        elif ch == ";" and not depth:
+            out.append("".join(cur))
+            cur = []
+            i += 1
+            continue
+        cur.append(ch)
+        i += 1
+    out.append("".join(cur))
+    return out
+
+
+def display_value_ok(value: str) -> bool:
+    """`aria-v24`: True when Chromium 159 accepts `value` (lowercase, no `!important`) for
+    `display`: one keyword of `_DISPLAY_ONE`, or CSS Display 3's two-keyword forms (`block flow`,
+    `flex inline`, `inline list-item`, ...). `run-in` and `grid-lanes` aren't accepted."""
+    words = [w for w in re.split(f"{_CSS_WS}+", value) if w]
+    if len(words) == 1:
+        return words[0] in _DISPLAY_ONE
+    if not 2 <= len(words) <= 3 or len(set(words)) != len(words):
+        return False
+    outside = [w for w in words if w in _DISPLAY_OUTSIDE]
+    inside = [w for w in words if w in _DISPLAY_INSIDE]
+    item = [w for w in words if w == "list-item"]
+    if len(outside) + len(inside) + len(item) != len(words) or len(outside) > 1 or len(inside) > 1:
+        return False
+    if item:
+        return not inside or inside[0] in ("flow", "flow-root")
+    return len(words) == 2
+
+
+def inline_display(n) -> str | None:
+    """`aria-v24`: the `display` value `n`'s own `style` attribute gives it (lowercase, one space
+    between words), or None when it has no valid one. Comments and CSS escapes are read the way
+    CSS reads them; the last valid declaration wins, one with `!important` over any without."""
+    style = _attr(n, "style")
+    if not style or "display" not in _css_unescape(style).lower():
+        return None
+    style = _CSS_COMMENT.sub(" ", style)
+    best, best_important = None, False
+    for part in _split_decls(style):
+        name, colon, value = part.partition(":")
+        if not colon or _css_unescape(name).strip(" \t\n\r\f").lower() != "display":
+            continue
+        important = bool(_IMPORTANT.search(value))
+        if important:
+            value = value[:value.rfind("!")]
+        value = " ".join(w for w in re.split(f"{_CSS_WS}+", _css_unescape(value).lower()) if w)
+        if not display_value_ok(value):
+            continue
+        if important or not best_important:
+            best, best_important = value, important
+    return best
+
+
+def _sheet_hidden(n) -> tuple[bool, bool]:
+    """`aria-v24`: (the `hidden` attribute hides `n`, the stylesheet's own rule does): a `hidden`
+    not written `until-found`, and a `<dialog>` with no `open` or a `<datalist>`."""
+    by_attr = _has(n, "hidden") and (_attr(n, "hidden") or "").lower() != "until-found"
+    by_sheet = (n.tag == "dialog" and not _has(n, "open")) or n.tag == "datalist"
+    return by_attr, by_sheet
+
+
+# `aria-v24`: `hidden="until-found"` gives an element `content-visibility: hidden` instead: it
+# stays, and what it holds is left out, but only when it draws a box that can hide its contents
+# (a block, inline-block, flex, grid, list item or table cell; not an inline box, `contents`, a
+# table, a table row or caption, `ruby` or `math`). The box is the `display` in `style`, or else
+# the one HTML's stylesheet gives the tag (`_BLOCK_TAGS` and `_TAG_DISPLAY`; any other tag is
+# inline). A `<dialog>` is positioned absolutely by that stylesheet, so its box is always made
+# block-level (`display: inline` draws a block): only `contents` or a table keep what it holds.
+_BLOCK_TAGS = frozenset({
+    "address", "article", "aside", "blockquote", "body", "center", "dd", "details", "dialog", "dir",
+    "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4",
+    "h5", "h6", "header", "hgroup", "hr", "html", "legend", "listing", "main", "menu", "nav", "ol",
+    "p", "plaintext", "pre", "search", "section", "ul", "xmp", "optgroup", "option", "datalist"})
+_TAG_DISPLAY = {"li": "list-item", "summary": "list-item", "td": "table-cell", "th": "table-cell",
+                "caption": "table-caption", "button": "inline-block", "table": "table", "tr": "table-row",
+                "tbody": "table-row-group", "thead": "table-header-group", "tfoot": "table-footer-group"}
+_CONTAINS = frozenset({"block", "inline-block", "flow-root", "flex", "inline-flex", "grid", "inline-grid",
+                       "table-cell", "-webkit-box", "-webkit-inline-box", "-webkit-flex",
+                       "-webkit-inline-flex"})
+
+
+def box_display(n) -> str:
+    """`aria-v24`: the `display` `n` draws with, from its `style` attribute (`inline_display`) or
+    else its tag; `initial` and `unset` are `inline`, `inherit` is the parent's, and `revert` and
+    `revert-layer` go back to the tag's."""
+    d = inline_display(n)
+    if d in ("initial", "unset"):
+        return "inline"
+    if d == "inherit":
+        return box_display(n.parent) if getattr(n.parent, "tag", "#document") != "#document" else "inline"
+    if d is None or d in ("revert", "revert-layer"):
+        return "block" if n.tag in _BLOCK_TAGS else _TAG_DISPLAY.get(n.tag, "inline")
+    return d
+
+
+def _hides_contents(n) -> bool:
+    """`aria-v24`: True when `n` has `hidden="until-found"` and a box that hides what it holds."""
+    if not _has(n, "hidden") or (_attr(n, "hidden") or "").lower() != "until-found":
+        return False
+    words = box_display(n).split()
+    w = set(words)
+    if w == {"contents"} or w & {"table", "inline-table"}:
+        return False
+    if n.tag == "dialog":   # always block-level: `inline` draws a block, `table-row` a block...
+        return True
+    if "list-item" in w:
+        return "inline" not in w or "flow-root" in w
+    if len(words) == 1:
+        return words[0] in _CONTAINS
+    return "block" in w or bool(w & {"flow-root", "flex", "grid"})
+
+
+def not_drawn(n) -> bool:
+    """`aria-v24`: True when `n` gets `display: none`: from its `style` attribute, or from the
+    browser's stylesheet (`_sheet_hidden`) with no `display` in `style` that shows it again."""
+    d = inline_display(n)
+    if d == "none":
+        return True
+    by_attr, by_sheet = _sheet_hidden(n)
+    if not (by_attr or by_sheet):
+        return False
+    return d is None or d == "revert-layer" or (d == "revert" and by_sheet)
+
+
 def _hidden_here(n, itself: bool) -> bool:
-    if n.tag in _NEVER_SHOWN or _has(n, "hidden") or _has(n, "inert"):
+    if n.tag in _NEVER_SHOWN or _has(n, "inert"):
         return True
     if (_attr(n, "aria-hidden") or "").strip().lower() == "true":
         return True
+    # aria-v24: until 0.5.324 any `hidden` hid, and `display:none` anywhere in `style` did (so
+    # `display:none;display:block` did too), while a closed `<dialog>` and a `<datalist>` didn't
+    if not_drawn(n) or (not itself and _hides_contents(n)):
+        return True
     style = _STYLE_WS.sub("", (_attr(n, "style") or "").lower())
-    if "display:none" in style or (itself and ("visibility:hidden" in style or "visibility:collapse" in style)):
+    if itself and ("visibility:hidden" in style or "visibility:collapse" in style):
         return True
     p = n.parent
     if p is not None and p.tag == "details" and not _has(p, "open"):
@@ -1751,7 +1969,7 @@ def _laid_out(n, stop) -> bool:
     no columns. `aria-hidden` cells are still laid out (they're only kept from screen readers)."""
     m = n
     while m is not None and m is not stop:
-        if _has(m, "hidden") or "display:none" in _STYLE_WS.sub("", (_attr(m, "style") or "").lower()):
+        if not_drawn(m):   # aria-v24: the same reading `screen_hidden` uses
             return False
         m = m.parent
     return True
@@ -2015,7 +2233,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17, aria-v18, aria-v19, aria-v20, aria-v21, aria-v22, aria-v23).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17, aria-v18, aria-v19, aria-v20, aria-v21, aria-v22, aria-v23, aria-v24).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html
