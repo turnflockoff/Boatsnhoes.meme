@@ -1112,20 +1112,26 @@ def _box_display(n: Node) -> str:
 #     and `revert-layer` in `style` goes back to the sheets, then to the parent's value;
 #   * SVG elements also read their own `visibility` attribute (any letter case, spaces around it
 #     ignored; `style` and any sheet rule beat it). HTML and MathML elements ignore the attribute;
+#     `visibility-v2` (0.5.332, a second record: `tests/visibility_tab_stops_chromium.json`): the
+#     attribute is read as CSS (escapes and comments; `hidden !important` is invalid there), and
+#     `revert-layer` in SVG goes back to it (`display-v2`'s reading of `display`), `revert` past it;
 #   * an `<area>` follows its image's `visibility`, not its own (as with `display`);
 #   * `display: contents` passes `visibility` on to what it holds like any element.
+#   * `visibility-v2`: the arrow keys of a radio group skip a hidden radio (`keyboard_stop`).
 # Not read: `element.focus()` still takes a `<video controls>` with `visibility: hidden` (Tab
-# doesn't; only the Tab order is modelled), whether the arrow keys reach a hidden radio in its
-# group, and `aria_check`'s own reading of `visibility` (the accessibility tree) is unchanged.
+# doesn't; only the Tab order is modelled), and `aria_check`'s own reading of `visibility` (the
+# accessibility tree) is unchanged.
 _VIS_FROM_PARENT = frozenset({"inherit", "unset", "revert", "revert-layer"})
 
 
 def _svg_visibility_attr(n: Node) -> str | None:
     """`visibility-v1`: the value an SVG element's own `visibility` attribute gives it (any letter
-    case, spaces around it ignored), or None when it has no valid one."""
+    case, spaces around it ignored), or None when it has no valid one. `visibility-v2`: read as
+    CSS reads it (escapes, comments), like `_svg_display_attr`; `!important` makes it invalid."""
     v = n.get("visibility")
     if v is None:
         return None
+    v = aria_check._css_unescape(aria_check._CSS_COMMENT.sub(" ", v))
     v = " ".join(w for w in _CSS_SPACE.split(v.lower()) if w)
     return v if v in aria_check.VISIBILITY_VALUES else None
 
@@ -1134,8 +1140,8 @@ def declared_visibility(n: Node) -> str | None:
     """`visibility-v1`: the `visibility` the page's author gives `n` (`style` and the sheets,
     `_declared`), else an SVG element's own `visibility` attribute; None when nothing does."""
     d = _declared(aria_check.visibility_decl(n.get("style") or ""), getattr(n, "sheet_vis", None))
-    if d is None and n.ns == "svg":
-        d = _svg_visibility_attr(n)
+    if d in (None, "revert-layer") and n.ns == "svg":   # `visibility-v2`: `revert-layer` goes back
+        d = _svg_visibility_attr(n) or d                 # to the attribute, `revert` past it
     return d
 
 
@@ -1398,8 +1404,8 @@ def keyboard_stop(n: Node, maps: dict[str, Node] | None = None) -> bool:
     arrow keys reach from its group's Tab stop (`tabindex="-1"` doesn't stop them)."""
     if tab_stop(n, maps):
         return True
-    if not _is_radio(n) or _disabled(n) or _out_of_page(n) or not _in_document(n):
-        return False
+    if not _is_radio(n) or _disabled(n) or _out_of_page(n) or not _in_document(n) or invisible(n):
+        return False   # `visibility-v2`: the arrow keys skip a hidden radio
     k = _arrow_group(n)
     return any(tab_stop(m, maps) for m in _root(n).walk()
                if _is_radio(m) and _in_document(m) and _arrow_group(m) == k)

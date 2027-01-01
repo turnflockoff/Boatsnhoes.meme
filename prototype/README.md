@@ -1193,6 +1193,47 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### A second `visibility` record: SVG's attribute, `revert-layer` and radio arrow keys (0.5.332, `visibility-v2`)
+
+Tested in software, and every answer checked against the Tab key in Chromium 159; no screen reader.
+Two sessions took the same limit ("`visibility` still isn't read") at the same time. The first
+one's work shipped as 0.5.331 (`visibility-v1`, below, stylesheets included); this one recorded its
+own pages, and 0.5.331 read **9 of its 1,638** elements wrong. This pass keeps 0.5.331's code,
+record and tests, and adds what the second record showed.
+
+- **Asked the real thing first.** Two probes in Chromium 159 (33 pages, kept as the hand part of
+  the record) showed, beyond what 0.5.331 reads: SVG's `visibility` attribute is read as CSS reads
+  it (`visibility="hid\64 en"` and `visibility="hidden /*x*/"` hide; `hidden !important` is
+  invalid there); `revert-layer` in an SVG element's `style` goes back to its own attribute, while
+  `revert` goes past it to the parent's value (the same as `display-v2` found for `display`); and,
+  by hand (ArrowDown from the checked radio), the arrow keys of a radio group skip a radio hidden
+  by `visibility`, on it or on a box around it.
+- **Fixed** (`app/a11y_check.py`, standard library only): `_svg_visibility_attr` strips comments
+  and reads escapes like `_svg_display_attr`; `declared_visibility` falls back to the attribute on
+  `revert-layer` too; `keyboard_stop` skips an `invisible` radio. Nothing else changed.
+
+**Checked against Chromium:** new `tests/make_visibility_tab_stops_chromium.py` reuses the Tab-stop
+recorder: 333 pages (33 by hand, 300 from a fixed seed), 1,638 elements, 458 Tab stops, in about 20
+seconds; two runs compared gave the same file byte for byte (`tests/visibility_tab_stops_chromium.json`).
+`--seed`, `--count` and `--out` make a fresh run. The checker matches Chromium on **all 1,638**
+elements and the Tab order of every page, and still on all of 0.5.331's record. The real 0.5.331
+file: **9** wrong on 7 pages (all SVG); the real 0.5.330 file: **394** on 212. Two fresh runs of 600
+pages each (other seeds, not kept): **0 of 3,105** and **0 of 3,037** wrong (0.5.331: 27 and 28).
+
+**Proof:** `tests/test_a11y_visibility_tab_stops.py`, 53 tests: the record is whole, from Chromium
+159, made by its recorder; a fresh seed makes other pages; the one hidden `<video>` page pinned
+(Tab skips it, `focus()` takes it); the parser builds Chromium's pages; every element and every
+Tab order; Shift+Tab backwards; all 33 hand pages; exactly 394 wrong with `visibility` off and 9
+with 0.5.331's SVG reading; the `style` attribute read like CSS; what computes hidden (HTML, SVG's
+attribute and keywords, MathML, HTML inside SVG); `<area>`; `<details>`; a hidden checked radio;
+the arrow keys; `hidden`, `inert` and `disabled` still winning; no site page using `visibility`.
+Deliberate breaks: **13 of 13** caught before the join and **5 of 5** of the new rules after it.
+
+**Not checked (honest limits):** no screen reader was run; Firefox and Safari weren't asked. The
+arrow-key rule rests on two hand-checked pages, not a recorded set. 0.5.331's limits stand
+(`element.focus()` on a hidden `<video controls>`, a hidden `contenteditable` box with controls
+inside, `aria_check`'s own `visibility` reading).
+
 ### `visibility` in the Tab order (0.5.331, `visibility-v1`)
 
 Tested in software, and every answer checked against the Tab key in Chromium 159; no screen reader.
@@ -1241,7 +1282,7 @@ the Tab order is modelled: `element.focus()` still takes a `<video controls>` wi
 hidden` (recorded, a test keeps it). A `contenteditable` box hidden by `visibility` with a visible
 `<button>`, `<select>` or `tabindex` element inside sends Tab to no element at all (the recorder
 stops there), so that case isn't modelled and no recorded page has it. Whether the arrow keys reach
-a hidden radio in its group wasn't recorded. `aria_check`'s own reading of `visibility` (for the
+a hidden radio in its group wasn't recorded (read since 0.5.332, above: they skip it). `aria_check`'s own reading of `visibility` (for the
 accessibility tree: the `style` attribute, the element itself) is unchanged.
 ### `display` read further: columns, dialogs, maths, `<details>`, and two parser rules (0.5.330, `display-v2`)
 
