@@ -1198,8 +1198,8 @@ def _box_display(n: Node) -> str:
 #   * `display: contents` passes `visibility` on to what it holds like any element.
 #   * `visibility-v2`: the arrow keys of a radio group skip a hidden radio (`keyboard_stop`).
 # Not read: `element.focus()` still takes a `<video controls>` with `visibility: hidden` (Tab
-# doesn't; only the Tab order is modelled), and `aria_check`'s own reading of `visibility` (the
-# accessibility tree) is unchanged.
+# doesn't; only the Tab order is modelled). `aria_check`'s own reading of `visibility` (the
+# accessibility tree) follows the same rules since 0.5.334 (`aria-v26`), without stylesheets.
 _VIS_FROM_PARENT = frozenset({"inherit", "unset", "revert", "revert-layer"})
 
 

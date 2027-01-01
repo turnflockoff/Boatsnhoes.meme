@@ -315,6 +315,15 @@ Until 0.5.325 every `<svg>` without a role was read as no role, so `<svg role="n
 tabindex="-1">`, which Chromium announces as an image, got no message, and `<svg hidden>`, which
 Chromium shows, was read as hidden.
 
+`aria-v26` reads `visibility` the way Chromium 159's accessibility tree does (recorded in
+`tests/visibility_ax_chromium.json`): it is inherited, so what a hidden element holds is left out
+too, unless it says `visibility: visible` itself; `initial` is `visible`, the other CSS-wide words
+and an invalid value take the parent's; the last valid declaration in `style` wins, `!important`
+first; SVG elements read their own `visibility` attribute, HTML ignores it; and a hidden element is
+looked through, so a visible list item inside one is still the list's item. Until 0.5.333
+`visibility:hidden` anywhere in the element's own `style` hid it (even followed by
+`visibility:visible`), and what it held was kept. Stylesheets aren't read here.
+
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
 from __future__ import annotations
@@ -776,7 +785,6 @@ _NEVER_SHOWN = frozenset({"script", "style", "template", "noscript", "head", "ti
 _INHERITS = {"tr": ("thead", "tbody", "tfoot", "table"), "thead": ("table",), "tbody": ("table",),
              "tfoot": ("table",), "li": ("ol", "ul"), "dt": ("dl", "div"), "dd": ("dl", "div"),
              "div": ("dl",)}
-_STYLE_WS = re.compile(r"\s+")
 
 
 # --- `aria-v10`: a role attribute with more than one word, read the way Chromium reads it ---
@@ -1369,6 +1377,8 @@ def _svg_something_kept(root, ids: dict) -> bool:
     while todo:
         d = todo.pop()
         if screen_hidden(d):   # a <symbol> too (`svg_not_drawn`)
+            if invisible(d):   # aria-v26: `visibility: visible` inside it can still be kept
+                todo.extend(_elements(d))
             continue
         if not in_svg(d):
             return True   # an HTML element inside a <foreignObject>
@@ -1404,6 +1414,55 @@ def svg_role(n, ids: dict) -> str | None:
     return _SVG_TAG_ROLES.get(n.tag) if _svg_kept(n) else None
 
 
+# `aria-v26` (0.5.334): `visibility` read the way Chromium 159's accessibility tree reads it
+# (recorded in `tests/visibility_ax_chromium.json`). It is inherited: what a hidden element holds is
+# left out too, unless it says `visibility: visible` itself. `inherit`, `unset`, `revert` and
+# `revert-layer` take the parent's value, `initial` is `visible`; the last valid declaration in
+# `style` wins, `!important` first (`css_decl`). SVG elements read their own `visibility`
+# attribute when `style` gives none (or `revert-layer`); HTML ignores it. Stylesheets aren't read
+# here (`a11y_check.computed_visibility` reads them for the Tab order).
+_VIS_FROM_PARENT = frozenset({"inherit", "unset", "revert", "revert-layer"})
+
+
+def _svg_visibility_attr(n) -> str | None:
+    """`aria-v26`: the value an SVG element's own `visibility` attribute gives it, read as CSS reads
+    it (escapes, comments, any letter case, spaces around it), or None when it has no valid one
+    (`!important` makes it invalid). `a11y_check._svg_visibility_attr` reads it the same way."""
+    v = _attr(n, "visibility")
+    if v is None:
+        return None
+    v = _css_unescape(_CSS_COMMENT.sub(" ", v))
+    v = " ".join(w for w in re.split(f"{_CSS_WS}+", v.lower()) if w)
+    return v if v in VISIBILITY_VALUES else None
+
+
+def declared_visibility(n) -> str | None:
+    """`aria-v26`: the `visibility` the element's `style` gives it, else an SVG element's own
+    attribute (also when `style` says `revert-layer`); None when neither does."""
+    d = visibility_decl(_attr(n, "style") or "")[0]
+    if d in (None, "revert-layer") and in_svg(n):
+        d = _svg_visibility_attr(n) or d
+    return d
+
+
+def computed_visibility(n) -> str:
+    """`aria-v26`: `visible`, `hidden` or `collapse`, inherited from the parent unless `n` gives
+    its own (a loop up the page, not recursion, so a very deep page can't overflow the stack)."""
+    for a in (n, *_ancestors(n)):
+        if a.parent is None:   # the parse root is no element
+            return "visible"
+        d = declared_visibility(a)
+        if d is not None and d not in _VIS_FROM_PARENT:
+            return "visible" if d == "initial" else d
+    return "visible"
+
+
+def invisible(n) -> bool:
+    """`aria-v26`: True when `n`'s `visibility` computes to `hidden` or `collapse`: Chromium leaves
+    it out of the tree (what it holds can come back with `visibility: visible`)."""
+    return computed_visibility(n) != "visible"
+
+
 def _hidden_here(n, itself: bool) -> bool:
     if n.tag in _NEVER_SHOWN or _has(n, "inert") or svg_not_drawn(n):   # aria-v25: svg_not_drawn
         return True
@@ -1413,8 +1472,9 @@ def _hidden_here(n, itself: bool) -> bool:
     # `display:none;display:block` did too), while a closed `<dialog>` and a `<datalist>` didn't
     if not_drawn(n) or (not itself and _hides_contents(n)):
         return True
-    style = _STYLE_WS.sub("", (_attr(n, "style") or "").lower())
-    if itself and ("visibility:hidden" in style or "visibility:collapse" in style):
+    # aria-v26: until 0.5.333 `visibility:hidden` or `collapse` anywhere in the element's own
+    # `style` hid it (so `visibility:hidden;visibility:visible` did too), and what it held wasn't
+    if itself and invisible(n):
         return True
     p = n.parent
     if p is not None and p.tag == "details" and not _has(p, "open"):
@@ -1516,6 +1576,8 @@ def _owned_roles(n, ids: dict, required, taken: dict | None = None, demoted: lis
             continue
         seen.add(id(v))
         if screen_hidden(v):
+            if invisible(v):   # aria-v26: looked through, `visibility: visible` inside it is kept
+                queue.extend(_elements(v) if taken is None else _owned(v, ids, taken))
             continue
         role = _ax_role(v, ids, taken)
         if demoted is not None and taken is not None and role != resolved_role(v, ids):
@@ -2375,7 +2437,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17, aria-v18, aria-v19, aria-v20, aria-v21, aria-v22, aria-v23, aria-v24, aria-v25).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17, aria-v18, aria-v19, aria-v20, aria-v21, aria-v22, aria-v23, aria-v24, aria-v25, aria-v26).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html

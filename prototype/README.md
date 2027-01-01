@@ -1193,6 +1193,57 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### `visibility` in the accessibility tree: what screen readers are told (0.5.334, `aria-v26`)
+
+Tested in software, and every answer checked against Chromium 159's accessibility tree; no screen
+reader. 0.5.331 and 0.5.332 wrote down that "`aria_check`'s own `visibility` reading (for the
+accessibility tree: the `style` attribute, the element itself, no inheritance) is unchanged".
+Until this pass `aria_check` hid an element when `visibility:hidden` or `collapse` appeared anywhere
+in its own `style` (so `visibility:hidden;visibility:visible` hid it too) and never hid what such an
+element holds.
+
+- **Asked the real thing first.** 51 hand pages in Chromium 159, kept as the hand part of the record:
+  `visibility` is inherited, so what a hidden element holds is left out of the tree too, unless it
+  says `visibility: visible` itself; `inherit`, `unset`, `revert`, `revert-layer` and an invalid value
+  take the parent's value, `initial` is `visible`; the last valid declaration wins, `!important`
+  first, escapes and comments read as CSS reads them; SVG elements read their own `visibility`
+  attribute (`style` beats it, `revert-layer` goes back to it, `!important` makes it invalid), HTML
+  ignores it; `aria-hidden="false"` and focus don't bring a hidden element back; and a hidden element
+  is looked through: a visible list item in a hidden wrapper is still the list's item, and a visible
+  named `<g>` in a hidden `<g>` still makes its `<svg>` an `SvgRoot`, not an image.
+- **Fixed** (`app/aria_check.py`, standard library only): `declared_visibility`,
+  `computed_visibility` (a loop up the page, not recursion), `invisible` and `_svg_visibility_attr`;
+  `_hidden_here` asks `invisible` for the element itself; `_svg_something_kept` and `_owned_roles`
+  look through an element hidden by `visibility` instead of skipping what it holds. The unused
+  `_STYLE_WS` is gone.
+
+**Checked against Chromium:** new `tests/make_visibility_ax_chromium.py` (reusing the role recorder of
+`make_tag_roles_chromium.py`): 351 pages (51 by hand, 300 from a fixed seed), 2,025 elements with an
+id, in about 3 seconds; two runs gave the same file byte for byte (`tests/visibility_ax_chromium.json`).
+`--seed`, `--count` and `--out` make a fresh run. The checker matches Chromium on **all 1,671**
+elements it models (every element but each page's label `L` and the one not-modelled page). 0.5.333's
+reading: **322** wrong on 158 pages. Two fresh runs of 600 pages each (seeds 334001 and 334002, not
+kept): **0 of 3,617** and **0 of 3,273** wrong (0.5.333's reading: 754 and 732).
+
+**Proof:** `tests/test_aria_visibility.py`, 44 tests: the record is whole, from Chromium 159 and made
+by its recorder, and the generator is seeded; every page's elements and parents match; Chromium's own
+answers for the hand pages; a fixture that puts back 0.5.333's reading gets exactly 322 wrong again;
+looking through is needed (switching it off breaks the SVG and list pages); each value in `style`, the
+CSS-wide words under a hidden parent, inheritance through many levels, SVG's attribute (escapes,
+comments, `!important`, `<foreignObject>`), `revert-layer`, the other reasons still hiding what's
+inside, a 5,000-deep page; `aria_check` and `a11y_check` give the same `visibility` for every recorded
+element (no stylesheets there); the findings on the looked-through pages; and the real site uses no
+`visibility` and gets the same findings with the old and new reading. Deliberate breaks of the fix:
+**13 of 13 caught** (at first 12: SVG's attribute keeping a comment got through, so one more hand page
+was recorded in Chromium).
+
+**Not checked (honest limits):** Firefox and Safari weren't asked, and no screen reader was run.
+`aria_check` still reads no stylesheets (`a11y_check` does, for the Tab order). A `visibility:
+visible` cell in a hidden table row turns Chromium's table into a layout table (`LayoutTable`); the
+checker still says `table` and `cell` (one hand page pins Chromium's answer). The message that a
+`<div>`, `<span>` or SVG element with no role can't be named doesn't look at whether it is hidden
+(unchanged, and not about `visibility`).
+
 ### Floated and positioned boxes, and table tags outside a table (0.5.333, `display-v3`)
 
 Tested in software, and every answer checked against the Tab key in Chromium 159; no screen reader.
@@ -1274,7 +1325,7 @@ Deliberate breaks: **13 of 13** caught before the join and **5 of 5** of the new
 **Not checked (honest limits):** no screen reader was run; Firefox and Safari weren't asked. The
 arrow-key rule rests on two hand-checked pages, not a recorded set. 0.5.331's limits stand
 (`element.focus()` on a hidden `<video controls>`, a hidden `contenteditable` box with controls
-inside, `aria_check`'s own `visibility` reading).
+inside, `aria_check`'s own `visibility` reading, read since 0.5.334: `aria-v26`).
 
 ### `visibility` in the Tab order (0.5.331, `visibility-v1`)
 
@@ -1325,7 +1376,7 @@ hidden` (recorded, a test keeps it). A `contenteditable` box hidden by `visibili
 `<button>`, `<select>` or `tabindex` element inside sends Tab to no element at all (the recorder
 stops there), so that case isn't modelled and no recorded page has it. Whether the arrow keys reach
 a hidden radio in its group wasn't recorded (read since 0.5.332, above: they skip it). `aria_check`'s own reading of `visibility` (for the
-accessibility tree: the `style` attribute, the element itself) is unchanged.
+accessibility tree: the `style` attribute, the element itself) is unchanged (read since 0.5.334, `aria-v26`).
 ### `display` read further: columns, dialogs, maths, `<details>`, and two parser rules (0.5.330, `display-v2`)
 
 Tested in software, and every answer checked against the Tab key in Chromium 159; no screen reader.

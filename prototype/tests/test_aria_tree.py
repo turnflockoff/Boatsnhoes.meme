@@ -295,7 +295,11 @@ def test_resolved_role(html, role):
     ('<div aria-hidden="true"><span id="x">a</span></div>', True),
     ('<div id="x" inert>a</div>', True), ('<div style="DISPLAY : none"><b id="x">a</b></div>', True),
     ('<div id="x" style="visibility:hidden">a</div>', True),
-    ('<div style="visibility:hidden"><b id="x">a</b></div>', False),  # a child can be made visible again
+    # aria-v26 (0.5.334): `visibility` is inherited, so the child is hidden too unless it says
+    # `visible` itself (Chromium 159, `tests/visibility_ax_chromium.json`); until 0.5.333 this
+    # case said False, reading "can be made visible again" as "is visible"
+    ('<div style="visibility:hidden"><b id="x">a</b></div>', True),
+    ('<div style="visibility:hidden"><b id="x" style="visibility:visible">a</b></div>', False),
     ('<details><summary id="x">s</summary>a</details>', False),
     ('<details><summary>s</summary><div id="x">a</div></details>', True),
     ('<details open><summary>s</summary><div id="x">a</div></details>', False),
