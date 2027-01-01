@@ -1149,14 +1149,9 @@ def apply_sheets(root: Node, rules: list["Rule"], width: int = 1280, height: int
             "visibility_read": len(vis), "visibility_skipped": vis_skipped}
 
 
-def _declared(style_decl: tuple[str | None, bool], sheet: tuple[str, bool] | None) -> str | None:
-    """The cascade between the `style` attribute's declaration and the sheets' winner for one
-    property: `!important` in `style`, then `!important` in a sheet, then `style`, then a sheet;
-    `revert-layer` in `style` goes back to the sheets' value, not past it."""
-    value, important = style_decl
-    if sheet is None or (value not in (None, "revert-layer") and (important or not sheet[1])):
-        return value
-    return sheet[0]
+# `aria-v27` (0.5.335): the cascade now lives in `aria_check` (its accessibility-tree reading uses
+# it too); the old name stays for the code and tests that call it.
+_declared = aria_check.cascade
 
 
 def declared_display(n: Node) -> str | None:
@@ -1199,7 +1194,8 @@ def _box_display(n: Node) -> str:
 #   * `visibility-v2`: the arrow keys of a radio group skip a hidden radio (`keyboard_stop`).
 # Not read: `element.focus()` still takes a `<video controls>` with `visibility: hidden` (Tab
 # doesn't; only the Tab order is modelled). `aria_check`'s own reading of `visibility` (the
-# accessibility tree) follows the same rules since 0.5.334 (`aria-v26`), without stylesheets.
+# accessibility tree) follows the same rules since 0.5.334 (`aria-v26`), and reads the stylesheets
+# since 0.5.335 (`aria-v27`).
 _VIS_FROM_PARENT = frozenset({"inherit", "unset", "revert", "revert-layer"})
 
 

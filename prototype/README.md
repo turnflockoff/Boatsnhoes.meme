@@ -1193,6 +1193,60 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### Stylesheets in the accessibility tree: the phone menu read per width (0.5.335, `aria-v27`)
+
+Tested in software, and every answer checked against Chromium 159's accessibility tree at two window
+sizes; no screen reader. 0.5.329 to 0.5.334 wrote down that "`aria_check` still reads no
+stylesheets (only `a11y_check` does, for the Tab order)". Until this pass a `display: none` or
+`visibility: hidden` that came from a `<style>` or a stylesheet, not the `style` attribute, was read
+as shown: on this site the closed phone menu's links (`.links{display:none}` under 760 px) and the
+Menu button on a laptop (`.menu{display:none}`) counted as reaching a screen reader at every width.
+
+- **Asked the real thing first.** 39 hand pages in Chromium 159 at 1280 x 720 and 390 x 844, kept as
+  the hand part of the record: a sheet's `display: none` or `visibility: hidden` hides an element (and,
+  for `display`, all it holds) exactly as the same declaration in `style` does; CSS's order holds
+  (`!important` in `style`, then `!important` in a sheet, then `style`, then a sheet; between sheet
+  rules the higher specificity, then the later rule); `@media` decides per window (`print` never); a
+  sheet's `display: block` shows a `hidden` element, but not past `[hidden]{display:none !important}`;
+  `revert` in a sheet goes past `hidden`, `revert-layer` doesn't; `revert-layer` in `style` goes back
+  to the sheet.
+- **Fixed** (`app/aria_check.py`, standard library only): `cascade` (moved from
+  `a11y_check._declared`, which now points at it) and `author_display`; `not_drawn` and `box_display`
+  read `author_display`, `declared_visibility` reads the sheets' `visibility` too. The rules and
+  their `@media` are read by `a11y_check.apply_sheets`, which puts each winner on the element, so
+  with no sheets applied nothing changes (every earlier record keeps its answers). The site check
+  (`a11y_check`) already applies the sheets at both widths around its `aria` check; the command line
+  (`python -m app.aria_check`) now reads each page's `<style>`s and local stylesheets too
+  (`check_page_sheets`), at both widths, and marks a finding that only one width has with
+  `(at 390 px wide)`; a stylesheet that isn't a local file is named on stderr.
+
+**Checked against Chromium:** new `tests/make_sheet_ax_chromium.py` (reusing the role recorder of
+`make_tag_roles_chromium.py`): 339 pages (39 by hand, 300 from a fixed seed), each at both widths,
+2,287 elements with an id per width, in about 5 seconds; two runs gave the same file byte for byte
+(`tests/sheet_ax_chromium.json`). `--seed`, `--count` and `--out` make a fresh run. The checker
+matches Chromium on **all 3,891** element-and-width answers it models. 0.5.334's reading (no sheets):
+**367** wrong on 114 pages. Two fresh runs of 600 pages each (seeds 335001 and 335002, not kept):
+**0 of 6,775** and **0 of 7,214** modelled answers wrong (0.5.334's reading: 715 and 683).
+
+**Proof:** `tests/test_aria_sheets.py`, 43 tests: the record is whole, from Chromium 159 and made by
+its recorder, the generator is seeded, and `@media` really differs between the widths; every page's
+parents match; Chromium's own answers for the hand pages (the phone menu, the order between `style`
+and sheets and between sheet rules, `hidden` and a closed `<dialog>` against a sheet); every element
+at both widths; 0.5.334's reading gets exactly 367 wrong again; reading the laptop width alone is
+wrong on the phone; the cascade case by case; `a11y_check` uses the same cascade; with no sheets
+applied `author_display` is `inline_display`; a finding one width has is marked, one both have is
+not, and no sheet values are left behind; the site check's `aria` findings follow the sheets; the
+command line reads a local stylesheet, names a remote one and keeps its exit codes; and on the real
+site the Menu button is out of the tree on a laptop and the menu links on a phone, while every page's
+findings stay what 0.5.334 printed. Deliberate breaks of the fix: **12 of 12 caught**.
+
+**Not checked (honest limits):** Firefox and Safari weren't asked, and no screen reader was run. A
+`display` that makes a box other than an `<li>` a list item (`display: list-item`, or `inherit` from
+an `<li>`) gives it Chromium's `listitem` role; the checker still reads the tag, in `style` as in a
+sheet (5 answers in the record, pinned by a test). `float` and `position` (which `a11y_check` reads
+for the Tab order since 0.5.333) aren't read here for `hidden="until-found"`. The selectors and
+`@media` features `apply_sheets` skips (`:not()`, `+`, `~`, `@supports`, ...) are skipped here too.
+
 ### `visibility` in the accessibility tree: what screen readers are told (0.5.334, `aria-v26`)
 
 Tested in software, and every answer checked against Chromium 159's accessibility tree; no screen
@@ -1238,7 +1292,7 @@ element (no stylesheets there); the findings on the looked-through pages; and th
 was recorded in Chromium).
 
 **Not checked (honest limits):** Firefox and Safari weren't asked, and no screen reader was run.
-`aria_check` still reads no stylesheets (`a11y_check` does, for the Tab order). A `visibility:
+`aria_check` still read no stylesheets (read since 0.5.335, `aria-v27`). A `visibility:
 visible` cell in a hidden table row turns Chromium's table into a layout table (`LayoutTable`); the
 checker still says `table` and `cell` (one hand page pins Chromium's answer). The message that a
 `<div>`, `<span>` or SVG element with no role can't be named doesn't look at whether it is hidden

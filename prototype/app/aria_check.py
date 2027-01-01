@@ -1,4 +1,4 @@
-"""`aria-v1` to `aria-v25`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
+"""`aria-v1` to `aria-v27`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
 
     python -m app.aria_check page.html [more.html ...]
 
@@ -322,7 +322,17 @@ and an invalid value take the parent's; the last valid declaration in `style` wi
 first; SVG elements read their own `visibility` attribute, HTML ignores it; and a hidden element is
 looked through, so a visible list item inside one is still the list's item. Until 0.5.333
 `visibility:hidden` anywhere in the element's own `style` hid it (even followed by
-`visibility:visible`), and what it held was kept. Stylesheets aren't read here.
+`visibility:visible`), and what it held was kept.
+
+`aria-v27` reads the page's stylesheets too (recorded in Chromium 159 at a 1280 px and a 390 px
+window, `tests/sheet_ax_chromium.json`): a `display` or `visibility` a `<style>` or a local
+stylesheet gives an element counts like one in its `style` attribute, with CSS's order (`!important`
+in `style`, then `!important` in a sheet, then `style`, then a sheet; `revert-layer` in `style` goes
+back to the sheet). The rules and their `@media` are read by `a11y_check` (`apply_sheets`, which
+puts each winner on the element); this file only reads what it put there, so with no sheets applied
+nothing changes. The command line reads each page's sheets at both widths and marks a finding that
+only one width has. Until 0.5.334 a link a sheet hid with `display: none` (a closed phone menu) was
+still read as shown.
 
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
@@ -1190,6 +1200,24 @@ def display_value_ok(value: str) -> bool:
     return len(words) == 2
 
 
+def cascade(style_decl: tuple[str | None, bool], sheet: tuple[str, bool] | None) -> str | None:
+    """`aria-v27` (moved here from `a11y_check._declared`, where `sheet-display-v1` wrote it): one
+    property's value from the `style` attribute's declaration and the sheets' winner: `!important`
+    in `style`, then `!important` in a sheet, then `style`, then a sheet; `revert-layer` in `style`
+    goes back to the sheets' value, not past it."""
+    value, important = style_decl
+    if sheet is None or (value not in (None, "revert-layer") and (important or not sheet[1])):
+        return value
+    return sheet[0]
+
+
+def author_display(n) -> str | None:
+    """`aria-v27`: the `display` the page's author gives `n`: its `style` attribute
+    (`inline_display`) in the cascade with the stylesheets' winner that `a11y_check.apply_sheets`
+    put on it (`sheet`); with no sheets applied, exactly `inline_display`."""
+    return cascade(display_decl(_attr(n, "style") or ""), getattr(n, "sheet", None))
+
+
 def inline_display(n) -> str | None:
     """`aria-v24`: the `display` value `n`'s own `style` attribute gives it (lowercase, one space
     between words), or None when it has no valid one. Comments and CSS escapes are read the way
@@ -1273,8 +1301,8 @@ _CONTAINS = frozenset({"block", "inline-block", "flow-root", "flex", "inline-fle
 def box_display(n) -> str:
     """`aria-v24`: the `display` `n` draws with, from its `style` attribute (`inline_display`) or
     else its tag; `initial` and `unset` are `inline`, `inherit` is the parent's, and `revert` and
-    `revert-layer` go back to the tag's."""
-    d = inline_display(n)
+    `revert-layer` go back to the tag's. `aria-v27`: the stylesheets count too (`author_display`)."""
+    d = author_display(n)
     if d in ("initial", "unset"):
         return "inline"
     if d == "inherit":
@@ -1309,8 +1337,9 @@ def display_hides_contents(n, display: str) -> bool:
 
 def not_drawn(n) -> bool:
     """`aria-v24`: True when `n` gets `display: none`: from its `style` attribute, or from the
-    browser's stylesheet (`_sheet_hidden`) with no `display` in `style` that shows it again."""
-    d = inline_display(n)
+    browser's stylesheet (`_sheet_hidden`) with no `display` in `style` that shows it again.
+    `aria-v27`: the page's stylesheets count like `style` (`author_display`)."""
+    d = author_display(n)
     if d == "none":
         return True
     by_attr, by_sheet = _sheet_hidden(n)
@@ -1419,8 +1448,9 @@ def svg_role(n, ids: dict) -> str | None:
 # left out too, unless it says `visibility: visible` itself. `inherit`, `unset`, `revert` and
 # `revert-layer` take the parent's value, `initial` is `visible`; the last valid declaration in
 # `style` wins, `!important` first (`css_decl`). SVG elements read their own `visibility`
-# attribute when `style` gives none (or `revert-layer`); HTML ignores it. Stylesheets aren't read
-# here (`a11y_check.computed_visibility` reads them for the Tab order).
+# attribute when `style` gives none (or `revert-layer`); HTML ignores it. `aria-v27` (0.5.335):
+# the page's stylesheets count too, read by `a11y_check.apply_sheets` (`sheet_vis`), as they do
+# for the Tab order (`a11y_check.computed_visibility`).
 _VIS_FROM_PARENT = frozenset({"inherit", "unset", "revert", "revert-layer"})
 
 
@@ -1438,8 +1468,9 @@ def _svg_visibility_attr(n) -> str | None:
 
 def declared_visibility(n) -> str | None:
     """`aria-v26`: the `visibility` the element's `style` gives it, else an SVG element's own
-    attribute (also when `style` says `revert-layer`); None when neither does."""
-    d = visibility_decl(_attr(n, "style") or "")[0]
+    attribute (also when `style` says `revert-layer`); None when neither does. `aria-v27`: the
+    stylesheets' winner (`sheet_vis`, from `a11y_check.apply_sheets`) in the cascade with `style`."""
+    d = cascade(visibility_decl(_attr(n, "style") or ""), getattr(n, "sheet_vis", None))
     if d in (None, "revert-layer") and in_svg(n):
         d = _svg_visibility_attr(n) or d
     return d
@@ -2435,21 +2466,47 @@ def check_nodes(nodes) -> list[str]:
     return out
 
 
+def check_page_sheets(doc, rules) -> list[str]:
+    """`aria-v27`: `check_nodes` on a parsed page (`a11y_check.parse_html`) with its stylesheet
+    `rules` applied at each of `a11y_check.SHEET_WIDTHS` in turn (a phone menu is hidden at one
+    width and shown at the other); each finding once, marked with its width when only one width
+    has it. The page is left with no sheet values on it."""
+    from app import a11y_check
+    nodes = list(doc.root.walk())[1:]
+    runs = []
+    for w, h in a11y_check.SHEET_WIDTHS:
+        a11y_check.apply_sheets(doc.root, rules, w, h)
+        runs.append((w, check_nodes(nodes)))
+    a11y_check.apply_sheets(doc.root, [], *a11y_check.SHEET_WIDTHS[0])   # leave no sheet values behind
+    out: list[str] = []
+    for w, found in runs:
+        for f in found:
+            g = f if all(f in other for _, other in runs) else f"{f} (at {w} px wide)"
+            if g not in out:
+                out.append(g)
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17, aria-v18, aria-v19, aria-v20, aria-v21, aria-v22, aria-v23, aria-v24, aria-v25, aria-v26).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17, aria-v18, aria-v19, aria-v20, aria-v21, aria-v22, aria-v23, aria-v24, aria-v25, aria-v26, aria-v27), with each page's <style>s and local stylesheets read at a laptop and a phone width.")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
-    from app.a11y_check import parse_html
+    from app.a11y_check import page_sheet_rules, parse_html
     bad = 0
     for page in args.pages:
         try:
             text = page.read_text(encoding="utf-8", errors="replace")
+            doc = parse_html(text)
+            # aria-v27: a stylesheet's `/assets/x.css` is read from the page's own folder
+            rules, missing = page_sheet_rules(page.parent, page.name, doc)
         except OSError as e:
             print(f"{page}: can't read it ({e.strerror or e})", file=sys.stderr)
             return 2
-        nodes = list(parse_html(text).root.walk())[1:]
-        problems = check_nodes(nodes)
+        for href in missing:
+            print(screen.say(f"{page}: stylesheet {href!r} isn't a local file, not read",
+                             screen.MAX_SCREEN_LINE_CHARS), file=sys.stderr)
+        problems = check_page_sheets(doc, rules)
         for p in problems:   # findings quote page text: printed safe for a terminal (`charref-v1`)
             print(screen.say(f"{page}: {p}", screen.MAX_SCREEN_LINE_CHARS))
         bad += len(problems)
