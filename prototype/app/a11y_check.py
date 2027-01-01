@@ -158,6 +158,7 @@ class Node:
     children: list = field(default_factory=list)  # Node or str
     ns: str = "html"   # `foreign-v1`: "html", "svg" or "math", as the HTML parser decides
     sheet: tuple | None = None   # `sheet-display-v1`: (value, important) stylesheets give `display`
+    sheet_vis: tuple | None = None   # `visibility-v1`: the same for `visibility`
 
     def get(self, name: str, default: str | None = None) -> str | None:
         return self.attrs.get(name, default)
@@ -533,8 +534,9 @@ def foreign_not_drawn(n: Node) -> bool:
 #   * `hidden="until-found"` on an HTML box that hides what it holds (`aria_check._hides_contents`)
 #     takes out what's inside, not the element;
 #   * an `<area>` follows its image (its own `display` and its `<map>`'s don't count).
-# Not read: `visibility`, a `display` that changes an element's own kind of box beyond `none` and
-# `contents`. Stylesheets are read since `sheet-display-v1` (0.5.329, `declared_display`).
+# Not read: a `display` that changes an element's own kind of box beyond `none` and `contents`.
+# Stylesheets are read since `sheet-display-v1` (0.5.329, `declared_display`), `visibility` since
+# `visibility-v1` (0.5.331, `invisible`).
 _REPLACED = frozenset({"br", "wbr", "meter", "progress", "canvas", "embed", "object", "audio",
                        "iframe", "img", "video", "frame", "frameset", "input", "textarea", "select"})
 _SVG_CONTENTS = frozenset({"g", "use", "tspan"})
@@ -1022,13 +1024,12 @@ def page_sheet_rules(root: Path, page: str, doc: "_TreeBuilder",
 SHEET_WIDTHS = ((1280, 720), (390, 844))   # a laptop window and a phone (the site's 390 px check)
 
 
-def apply_sheets(root: Node, rules: list["Rule"], width: int = 1280, height: int = 720) -> dict:
-    """`sheet-display-v1`: put on every element below `root` the `display` the stylesheet `rules`
-    give it at a `width` x `height` window (`Node.sheet`: (value, important), or None), replacing
-    what an earlier call put there. Returns {"read": rules read, "skipped": rules not read}."""
+def _sheet_entries(rules: list["Rule"], decl, width: int, height: int):
+    """`sheet-display-v1`: (entries, rules skipped) for one property: each entry is (parsed
+    selector, cascade key, value, important) for a rule whose `@media` holds at this size."""
     entries, skipped = [], 0
     for order, r in enumerate(rules):
-        value, important = aria_check.display_decl(r.raw)
+        value, important = decl(r.raw)
         if value is None:
             continue
         applies = media_applies(r.media, width, height)
@@ -1043,24 +1044,47 @@ def apply_sheets(root: Node, rules: list["Rule"], width: int = 1280, height: int
                 skipped += 1
             elif parsed != "never":
                 entries.append((parsed[0], (important, parsed[1], order), value, important))
+    return entries, skipped
+
+
+def _winner(n: Node, entries) -> tuple[str, bool] | None:
+    best = None
+    for parsed, key, value, important in entries:
+        if (best is None or key > best[0]) and _display_matches(n, parsed):
+            best = (key, value, important)
+    return (best[1], best[2]) if best else None
+
+
+def apply_sheets(root: Node, rules: list["Rule"], width: int = 1280, height: int = 720) -> dict:
+    """`sheet-display-v1`: put on every element below `root` the `display` the stylesheet `rules`
+    give it at a `width` x `height` window (`Node.sheet`: (value, important), or None), replacing
+    what an earlier call put there; `visibility-v1` (0.5.331): the same for `visibility`
+    (`Node.sheet_vis`). Returns {"read": `display` rules read, "skipped": `display` rules not read,
+    "visibility_read": ..., "visibility_skipped": ...}."""
+    entries, skipped = _sheet_entries(rules, aria_check.display_decl, width, height)
+    vis, vis_skipped = _sheet_entries(rules, aria_check.visibility_decl, width, height)
     for n in root.walk():
-        best = None
-        for parsed, key, value, important in entries:
-            if (best is None or key > best[0]) and _display_matches(n, parsed):
-                best = (key, value, important)
-        n.sheet = (best[1], best[2]) if best else None
-    return {"read": len(entries), "skipped": skipped}
+        n.sheet = _winner(n, entries)
+        n.sheet_vis = _winner(n, vis)
+    return {"read": len(entries), "skipped": skipped,
+            "visibility_read": len(vis), "visibility_skipped": vis_skipped}
+
+
+def _declared(style_decl: tuple[str | None, bool], sheet: tuple[str, bool] | None) -> str | None:
+    """The cascade between the `style` attribute's declaration and the sheets' winner for one
+    property: `!important` in `style`, then `!important` in a sheet, then `style`, then a sheet;
+    `revert-layer` in `style` goes back to the sheets' value, not past it."""
+    value, important = style_decl
+    if sheet is None or (value not in (None, "revert-layer") and (important or not sheet[1])):
+        return value
+    return sheet[0]
 
 
 def declared_display(n: Node) -> str | None:
     """`sheet-display-v1`: the `display` the page's author gives `n`: `!important` in `style`, then
     `!important` in a sheet, then `style`, then a sheet (`Node.sheet`, from `apply_sheets`); None
     when neither gives one (with no sheets applied, `aria_check.inline_display`)."""
-    value, important = aria_check.display_decl(n.get("style") or "")
-    sheet = getattr(n, "sheet", None)
-    if sheet is None or (value not in (None, "revert-layer") and (important or not sheet[1])):
-        return value
-    return sheet[0]   # `revert-layer` in `style` goes back to the sheets' value, not past it
+    return _declared(aria_check.display_decl(n.get("style") or ""), getattr(n, "sheet", None))
 
 
 def _box_display(n: Node) -> str:
@@ -1073,6 +1097,64 @@ def _box_display(n: Node) -> str:
     if d is None or d in ("revert", "revert-layer"):
         return "block" if n.tag in aria_check._BLOCK_TAGS else aria_check._TAG_DISPLAY.get(n.tag, "inline")
     return d
+
+
+# `visibility-v1` (0.5.331): `visibility`, the limit 0.5.328 to 0.5.330 wrote down ("`visibility`
+# still isn't read"). Recorded in Chromium 159 (`tests/visibility_chromium.json`, written by
+# `tests/make_visibility_chromium.py`). Until 0.5.331 `visibility: hidden` left a link a Tab stop.
+# In Chromium:
+#   * an element whose `visibility` computes to `hidden` or `collapse` takes no focus, but unlike
+#     `display: none` it takes nothing else out: `visibility` is inherited, and `visible` on an
+#     element inside brings that element back (a `<summary>` in a hidden `<details>` too);
+#   * the value is read from `style` and the stylesheets with the cascade `display` uses
+#     (`_declared`): the last valid declaration wins, `!important` first; `inherit`, `unset` and
+#     `revert` take the parent's value (no browser rule sets `visibility`), `initial` is `visible`,
+#     and `revert-layer` in `style` goes back to the sheets, then to the parent's value;
+#   * SVG elements also read their own `visibility` attribute (any letter case, spaces around it
+#     ignored; `style` and any sheet rule beat it). HTML and MathML elements ignore the attribute;
+#   * an `<area>` follows its image's `visibility`, not its own (as with `display`);
+#   * `display: contents` passes `visibility` on to what it holds like any element.
+# Not read: `element.focus()` still takes a `<video controls>` with `visibility: hidden` (Tab
+# doesn't; only the Tab order is modelled), whether the arrow keys reach a hidden radio in its
+# group, and `aria_check`'s own reading of `visibility` (the accessibility tree) is unchanged.
+_VIS_FROM_PARENT = frozenset({"inherit", "unset", "revert", "revert-layer"})
+
+
+def _svg_visibility_attr(n: Node) -> str | None:
+    """`visibility-v1`: the value an SVG element's own `visibility` attribute gives it (any letter
+    case, spaces around it ignored), or None when it has no valid one."""
+    v = n.get("visibility")
+    if v is None:
+        return None
+    v = " ".join(w for w in _CSS_SPACE.split(v.lower()) if w)
+    return v if v in aria_check.VISIBILITY_VALUES else None
+
+
+def declared_visibility(n: Node) -> str | None:
+    """`visibility-v1`: the `visibility` the page's author gives `n` (`style` and the sheets,
+    `_declared`), else an SVG element's own `visibility` attribute; None when nothing does."""
+    d = _declared(aria_check.visibility_decl(n.get("style") or ""), getattr(n, "sheet_vis", None))
+    if d is None and n.ns == "svg":
+        d = _svg_visibility_attr(n)
+    return d
+
+
+def computed_visibility(n: Node) -> str:
+    """`visibility-v1`: `visible`, `hidden` or `collapse`, inherited from the parent unless `n`
+    gives its own."""
+    for a in (n, *n.ancestors()):   # a loop, not recursion: a deep page can't overflow the stack
+        if a.tag == "#document":
+            return "visible"
+        d = declared_visibility(a)
+        if d is not None and d not in _VIS_FROM_PARENT:
+            return "visible" if d == "initial" else d
+    return "visible"
+
+
+def invisible(n: Node) -> bool:
+    """`visibility-v1`: True when `n`'s `visibility` computes to `hidden` or `collapse`, so it
+    takes no focus (what it holds can still, with `visibility: visible`)."""
+    return computed_visibility(n) != "visible"
 
 
 def _disabled(n: Node) -> bool:
@@ -1168,9 +1250,9 @@ def tab_stop(n: Node, maps: dict[str, Node] | None = None) -> bool:
     ones the arrow keys reach."""
     if n.tag == "area":
         img = _area_img(n, used_maps(_root(n)) if maps is None else maps)
-        if img is None or _out_of_page(img):
+        if img is None or _out_of_page(img) or invisible(img):   # visibility-v1: the image's too
             return False
-    elif _out_of_page(n) or _no_box(n):   # display-v1: an <area> reads only its image's display
+    elif _out_of_page(n) or _no_box(n) or invisible(n):   # display-v1: an <area> reads only its image's display
         return False
     if _hidden_input(n) or _disabled(n) or (n.tag == "audio" and _html(n) and n.get("controls") is None):
         return False   # an <audio> without controls isn't drawn at all

@@ -1193,19 +1193,40 @@ def display_decl(style: str) -> tuple[str | None, bool]:
     """`inline_display`'s reading of one block of declarations (a `style` attribute, or the inside
     of a stylesheet rule's braces; split out in 0.5.329 for `a11y_check`'s `sheet-display-v1`):
     (the winning valid `display` value or None, whether it has `!important`)."""
-    if not style or "display" not in _css_unescape(style).lower():
+    return css_decl(style, "display", display_value_ok)
+
+
+# `visibility-v1` (0.5.331, for `a11y_check`'s Tab order): the values Chromium 159 accepts for
+# `visibility`, the CSS-wide keywords included. Any other value is skipped, like a bad `display`.
+VISIBILITY_VALUES = frozenset({"visible", "hidden", "collapse",
+                               "initial", "inherit", "unset", "revert", "revert-layer"})
+
+
+def visibility_decl(style: str) -> tuple[str | None, bool]:
+    """`visibility-v1`: `display_decl`'s reading for `visibility`: (the winning valid value or
+    None, whether it has `!important`)."""
+    return css_decl(style, "visibility", lambda v: v in VISIBILITY_VALUES)
+
+
+def css_decl(style: str, prop: str, ok) -> tuple[str | None, bool]:
+    """One property's winning declaration in a block of declarations (`display_decl`'s reading,
+    split out in 0.5.331 so `visibility` is read the same way): comments and CSS escapes read the
+    way CSS reads them, a value `ok` refuses skipped, the last valid one winning and one with
+    `!important` over any without. (value lowercased with one space between words or None,
+    whether it has `!important`)."""
+    if not style or prop not in _css_unescape(style).lower():
         return None, False
     style = _CSS_COMMENT.sub(" ", style)
     best, best_important = None, False
     for part in _split_decls(style):
         name, colon, value = part.partition(":")
-        if not colon or _css_unescape(name).strip(" \t\n\r\f").lower() != "display":
+        if not colon or _css_unescape(name).strip(" \t\n\r\f").lower() != prop:
             continue
         important = bool(_IMPORTANT.search(value))
         if important:
             value = value[:value.rfind("!")]
         value = " ".join(w for w in re.split(f"{_CSS_WS}+", _css_unescape(value).lower()) if w)
-        if not display_value_ok(value):
+        if not ok(value):
             continue
         if important or not best_important:
             best, best_important = value, important

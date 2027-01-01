@@ -1,0 +1,7247 @@
+{
+"cases": [
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": null,
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<div style=\"visibility:hidden\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></div><a href=\"#\" id=\"t2\">x</a>",
+"id": "p0"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div style=\"visibility:hidden\" id=\"w1\"><a href=\"#\" style=\"visibility:visible\" id=\"t1\">x</a></div>",
+"id": "p1"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div style=\"visibility:collapse\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></div>",
+"id": "p2"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": []
+},
+"html": "<a href=\"#\" style=\"visibility:hidden\" id=\"t1\">x</a><button style=\"visibility:hidden\" id=\"t2\">x</button>",
+"id": "p3"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": false,
+"w3": false,
+"w4": false,
+"w5": false
+},
+"parents": {
+"t1": "w2",
+"t2": "w3",
+"t3": "w4",
+"t4": "w5",
+"w1": null,
+"w2": "w1",
+"w3": "w1",
+"w4": "w1",
+"w5": "w1"
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<div style=\"visibility:hidden\" id=\"w1\"><div style=\"visibility:inherit\" id=\"w2\"><a href=\"#\" id=\"t1\">x</a></div><div style=\"visibility:initial\" id=\"w3\"><a href=\"#\" id=\"t2\">x</a></div><div style=\"visibility:unset\" id=\"w4\"><a href=\"#\" id=\"t3\">x</a></div><div style=\"visibility:revert\" id=\"w5\"><a href=\"#\" id=\"t4\">x</a></div></div>",
+"id": "p4"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w2",
+"w1": null,
+"w2": null
+},
+"tabs": []
+},
+"html": "<div style=\"visibility:hidden;visibility:bogus\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></div><div style=\"visibility:hidden !important;visibility:visible\" id=\"w2\"><a href=\"#\" id=\"t2\">x</a></div>",
+"id": "p5"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w2",
+"w1": null,
+"w2": null
+},
+"tabs": []
+},
+"html": "<div style=\"visibility:visible;visibility:hidden\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></div><div style=\"visibility:Hidden\" id=\"w2\"><a href=\"#\" id=\"t2\">x</a></div>",
+"id": "p6"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w2",
+"w1": null,
+"w2": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div style=\"vis/**/ibility:hidden\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></div><div style=\"visibility:/**/hidden\" id=\"w2\"><a href=\"#\" id=\"t2\">x</a></div>",
+"id": "p7"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w2",
+"w1": null,
+"w2": null
+},
+"tabs": []
+},
+"html": "<div style=\"visibilit\\79:hidden\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></div><div style=\"VISIBILITY : HIDDEN\" id=\"w2\"><a href=\"#\" id=\"t2\">x</a></div>",
+"id": "p8"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<details open style=\"visibility:hidden\" id=\"w1\"><summary id=\"t1\">s</summary><a href=\"#\" style=\"visibility:visible\" id=\"t2\">x</a></details>",
+"id": "p9"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": "t2"
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<details style=\"visibility:hidden\" id=\"t1\">y</details><details style=\"visibility:hidden\" id=\"t2\"><summary style=\"visibility:visible\" id=\"t3\">s</summary></details>",
+"id": "p10"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": "t1"
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<div style=\"visibility:hidden\" tabindex=\"0\" id=\"t1\"><span tabindex=\"0\" style=\"visibility:visible\" id=\"t2\">x</span></div>",
+"id": "p11"
+},
+{
+"chromium": {
+"focus": {
+"t0": true,
+"t1": false,
+"t2": true
+},
+"parents": {
+"t0": null,
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t2",
+"t0"
+]
+},
+"html": "<a href=\"#\" id=\"t0\">x</a><a href=\"#\" tabindex=\"1\" style=\"visibility:hidden\" id=\"t1\">x</a><a href=\"#\" tabindex=\"2\" id=\"t2\">x</a>",
+"id": "p12"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div style=\"visibility:hidden\" id=\"w1\"><div style=\"display:none\" id=\"w2\"><a href=\"#\" style=\"visibility:visible\" id=\"t1\">x</a></div></div>",
+"id": "p13"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w2",
+"t2": "w1",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<div style=\"visibility:hidden\" id=\"w1\"><div hidden=\"until-found\" id=\"w2\"><a href=\"#\" style=\"visibility:visible\" id=\"t1\">x</a></div><div hidden=\"until-found\" tabindex=\"0\" style=\"visibility:visible\" id=\"t2\"></div></div>",
+"id": "p14"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<dialog open style=\"visibility:hidden\" id=\"w1\"><button id=\"t1\">x</button><button style=\"visibility:visible\" id=\"t2\">x</button></dialog>",
+"id": "p15"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div style=\"display:contents;visibility:hidden\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></div>",
+"id": "p16"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div style=\"visibility:hidden\" id=\"w1\"><div style=\"display:contents;visibility:visible\" id=\"w2\"><a href=\"#\" id=\"t1\">x</a></div></div>",
+"id": "p17"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<input type=\"radio\" name=\"r\" id=\"t1\"><input type=\"radio\" name=\"r\" style=\"visibility:hidden\" id=\"t2\" checked><input type=\"radio\" name=\"r\" id=\"t3\">",
+"id": "p18"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<input type=\"radio\" name=\"r\" style=\"visibility:hidden\" id=\"t1\"><input type=\"radio\" name=\"r\" id=\"t2\"><input type=\"radio\" name=\"q\" style=\"visibility:hidden\" id=\"t3\"><input type=\"radio\" name=\"q\" style=\"visibility:hidden\" id=\"t4\">",
+"id": "p19"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": []
+},
+"html": "<iframe style=\"visibility:hidden\" srcdoc=\"\" title=\"f\" id=\"t1\"></iframe><video controls style=\"visibility:hidden\" id=\"t2\"></video><div contenteditable style=\"visibility:hidden\" id=\"t3\">x</div>",
+"id": "p20"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<select style=\"visibility:hidden\" id=\"t1\"><option style=\"visibility:visible\">x</option></select><a href=\"#\" id=\"t2\">y</a><textarea style=\"visibility:collapse\" id=\"t3\"></textarea><input style=\"visibility:hidden\" id=\"t4\">",
+"id": "p21"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div visibility=\"hidden\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></div>",
+"id": "p22"
+},
+{
+"chromium": {
+"focus": {
+"i1": false,
+"i2": false,
+"t1": true,
+"t2": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"i1": null,
+"i2": null,
+"t1": "w1",
+"t2": "w2",
+"w1": null,
+"w2": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<map name=\"m\" id=\"w1\"><area href=\"#\" id=\"t1\" style=\"visibility:hidden\"></map><img usemap=\"#m\" src=\"data:,\" width=\"9\" height=\"9\" id=\"i1\"><map name=\"n\" id=\"w2\"><area href=\"#\" id=\"t2\"></map><img usemap=\"#n\" src=\"data:,\" width=\"9\" height=\"9\" style=\"visibility:hidden\" id=\"i2\">",
+"id": "p23"
+},
+{
+"chromium": {
+"focus": {
+"i1": false,
+"t1": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"i1": null,
+"t1": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div style=\"visibility:hidden\" id=\"w1\"><map name=\"m\" id=\"w2\"><area href=\"#\" id=\"t1\"></map></div><img usemap=\"#m\" src=\"data:,\" width=\"9\" height=\"9\" id=\"i1\">",
+"id": "p24"
+},
+{
+"chromium": {
+"focus": {
+"i1": false,
+"t1": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"i1": "w1",
+"t1": "w2",
+"w1": null,
+"w2": null
+},
+"tabs": []
+},
+"html": "<div style=\"visibility:hidden\" id=\"w1\"><img usemap=\"#m\" src=\"data:,\" width=\"9\" height=\"9\" id=\"i1\"></div><map name=\"m\" id=\"w2\"><area href=\"#\" style=\"visibility:visible\" id=\"t1\"></map>",
+"id": "p25"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": true,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w2",
+"t3": "w2",
+"t4": "w1",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<svg id=\"w1\"><rect tabindex=\"0\" visibility=\"hidden\" id=\"t1\"/><g visibility=\"hidden\" id=\"w2\"><rect tabindex=\"0\" id=\"t2\"/><rect tabindex=\"0\" visibility=\"visible\" id=\"t3\"/></g><rect tabindex=\"0\" style=\"visibility:hidden\" id=\"t4\"/></svg>",
+"id": "p26"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<svg id=\"w1\"><rect tabindex=\"0\" visibility=\"hidden\" style=\"visibility:visible\" id=\"t1\"/><rect tabindex=\"0\" visibility=\"HIDDEN\" id=\"t2\"/><rect tabindex=\"0\" visibility=\" hidden \" id=\"t3\"/><rect tabindex=\"0\" visibility=\"collapse\" id=\"t4\"/></svg>",
+"id": "p27"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w2",
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t1",
+"t3"
+]
+},
+"html": "<svg id=\"w1\"><rect tabindex=\"0\" visibility=\"bogus\" id=\"t1\"/><g visibility=\"hidden\" id=\"w2\"><rect tabindex=\"0\" visibility=\"inherit\" id=\"t2\"/><rect tabindex=\"0\" visibility=\"initial\" id=\"t3\"/></g></svg>",
+"id": "p28"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<svg visibility=\"hidden\" id=\"w1\"><a href=\"#\" id=\"t1\"><text>x</text></a><a href=\"#\" visibility=\"visible\" id=\"t2\"><text>y</text></a></svg>",
+"id": "p29"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w2",
+"t2": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<div style=\"visibility:hidden\" id=\"w1\"><svg id=\"w2\"><a href=\"#\" id=\"t1\"><text>x</text></a><a href=\"#\" visibility=\"visible\" id=\"t2\"><text>y</text></a></svg></div>",
+"id": "p30"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t1": "w3",
+"t2": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<svg id=\"w1\"><g visibility=\"hidden\" id=\"w2\"><foreignObject width=\"50\" height=\"50\" id=\"w3\"><button id=\"t1\">x</button><button style=\"visibility:visible\" id=\"t2\">y</button></foreignObject></g></svg>",
+"id": "p31"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<math id=\"w1\"><mi style=\"visibility:hidden\" tabindex=\"0\" id=\"t1\">x</mi><mi visibility=\"hidden\" tabindex=\"0\" id=\"t2\">x</mi></math>",
+"id": "p32"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<math style=\"visibility:hidden\" id=\"w1\"><mi tabindex=\"0\" id=\"t1\">x</mi><mi style=\"visibility:visible\" tabindex=\"0\" id=\"t2\">x</mi></math>",
+"id": "p33"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}</style><div class=\"h\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a><a href=\"#\" style=\"visibility:visible\" id=\"t2\">x</a></div>",
+"id": "p34"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<style>#t1{visibility:hidden !important}</style><a href=\"#\" id=\"t1\" style=\"visibility:visible\">x</a><a href=\"#\" id=\"t2\">x</a>",
+"id": "p35"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>a{visibility:hidden}</style><a href=\"#\" id=\"t1\" style=\"visibility:visible\">x</a><a href=\"#\" id=\"t2\">x</a>",
+"id": "p36"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>#t1{visibility:visible} a{visibility:hidden}</style><a href=\"#\" id=\"t1\">x</a><a href=\"#\" id=\"t2\">x</a>",
+"id": "p37"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>a{visibility:hidden} a{visibility:visible}</style><a href=\"#\" id=\"t1\">x</a><style>.z{visibility:hidden}</style><a href=\"#\" class=\"z\" id=\"t2\">x</a>",
+"id": "p38"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<style>a{visibility:hidden !important}</style><a href=\"#\" id=\"t1\" style=\"visibility:visible\">x</a><a href=\"#\" id=\"t2\" style=\"visibility:visible !important\">x</a>",
+"id": "p39"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w2",
+"w1": null,
+"w2": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>rect{visibility:visible}</style><svg id=\"w1\"><rect tabindex=\"0\" visibility=\"hidden\" id=\"t1\"/></svg><svg id=\"w2\"><rect tabindex=\"0\" visibility=\"hidden\" style=\"visibility:hidden\" id=\"t2\"/></svg>",
+"id": "p40"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>#t1{visibility:visible}</style><div style=\"visibility:hidden\" id=\"w1\"><a href=\"#\" style=\"visibility:revert-layer\" id=\"t1\">x</a><a href=\"#\" style=\"visibility:revert-layer\" id=\"t2\">x</a></div>",
+"id": "p41"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>#t1{visibility:revert-layer}#t2{visibility:revert}</style><div style=\"visibility:hidden\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a><a href=\"#\" id=\"t2\">x</a></div>",
+"id": "p42"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<style>.off > a{visibility:hidden}</style><div class=\"off\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a><span id=\"w2\"><a href=\"#\" id=\"t2\">x</a></span></div>",
+"id": "p43"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<style>div a:first-child{visibility:hidden} [data-h]{visibility:collapse}</style><div id=\"w1\"><a href=\"#\" id=\"t1\">x</a><a href=\"#\" id=\"t2\">x</a><a href=\"#\" data-h id=\"t3\">x</a></div>",
+"id": "p44"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>:root{visibility:hidden} body *{visibility:visible}</style><a href=\"#\" id=\"t1\">x</a>",
+"id": "p45"
+},
+{
+"chromium": {
+"focus": {
+"i1": false,
+"i2": false,
+"t1": true,
+"t2": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"i1": null,
+"i2": null,
+"t1": "w1",
+"t2": "w2",
+"w1": null,
+"w2": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>.h{visibility:hidden}</style><map name=\"m\" id=\"w1\"><area href=\"#\" class=\"h\" id=\"t1\"></map><img usemap=\"#m\" src=\"data:,\" width=\"9\" height=\"9\" id=\"i1\"><map name=\"n\" id=\"w2\"><area href=\"#\" id=\"t2\"></map><img usemap=\"#n\" src=\"data:,\" width=\"9\" height=\"9\" class=\"h\" id=\"i2\">",
+"id": "p46"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>a:hover{visibility:hidden} a:focus{visibility:hidden}</style><a href=\"#\" id=\"t1\">x</a>",
+"id": "p47"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" visibility=\"collapse\"><text tabindex=\"0\" id=\"t2\">x</text></svg>",
+"id": "p48"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"t5": false,
+"t6": false,
+"w1": false,
+"w1s": false,
+"w2": false,
+"w2s": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w1s": "w1",
+"w2": "w1",
+"w2s": "w2"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details open id=\"w1\" class=\"v\"><summary style=\"visibility:hidden\" id=\"w1s\">s</summary><details open id=\"w2\"><summary style=\"visibility:hidden\" id=\"w2s\">s</summary><div tabindex=\"0\" id=\"t3\" style=\"visibility:visible;visibility:hidden\">x</div><select id=\"t4\"><option>x</option></select><textarea id=\"t5\" style=\"visibility:collapse\"></textarea><div tabindex=\"0\" id=\"t6\" style=\"visibility:bogus\" class=\"h\" tabindex=\"-1\">x</div></details></details>",
+"id": "p49"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"t5": false,
+"t5r": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t5r": "t5",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\" visibility=\"HIDDEN\"><text tabindex=\"0\" id=\"t3\">x</text><a href=\"#\" id=\"t4\" style=\"visibility:visible\"><text>x</text></a><g tabindex=\"0\" id=\"t5\" visibility=\"hidden\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5r\"/></g></g></svg>",
+"id": "p50"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden;display:contents\" id=\"w1\" class=\"v\"><details id=\"t2\" style=\"visibility:inherit\" class=\"hi\" hidden>y</details></div>",
+"id": "p51"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<svg id=\"w1\" visibility=\"collapse\"><g id=\"w2\"><a href=\"#\" id=\"t3\" visibility=\"collapse\"><text>x</text></a><text tabindex=\"0\" id=\"t4\" visibility=\"visible\">x</text></g></svg>",
+"id": "p52"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details id=\"t1\" style=\"VISIBILITY:HIDDEN\" class=\"v\">y</details>",
+"id": "p53"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t1",
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div contenteditable id=\"t1\">x</div><div contenteditable id=\"t2\">x</div><div contenteditable id=\"t3\" class=\"hi\" tabindex=\"1\">x</div>",
+"id": "p54"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><select id=\"t1\" style=\"visibility:hidden !important;visibility:visible\"><option>x</option></select>",
+"id": "p55"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t5"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"display:contents\" id=\"w1\"><div style=\"visibility:collapse\" id=\"w2\" class=\"hi\"><span id=\"t3\" style=\"visibility:visible;visibility:hidden\">x</span><details id=\"t4\">y</details><div tabindex=\"0\" id=\"t5\" style=\"visibility:visible\">x</div></div></div>",
+"id": "p56"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" tabindex=\"0\" id=\"w1\"><div style=\"visibility:hidden;display:contents\" id=\"w2\"><div tabindex=\"0\" id=\"t3\" class=\"h\" hidden>x</div><details id=\"t4\" style=\"visibility:initial\">y</details><div contenteditable id=\"t5\" class=\"h\">x</div></div></div>",
+"id": "p57"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><input id=\"t1\" class=\"v\" tabindex=\"-1\"><select id=\"t2\"><option>x</option></select>",
+"id": "p58"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3r": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3r": "t3",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" visibility=\"collapse\"><g id=\"w2\"><g tabindex=\"0\" id=\"t3\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g></g></svg>",
+"id": "p59"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div tabindex=\"0\" id=\"t1\" tabindex=\"0\">x</div>",
+"id": "p60"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><section style=\"visibility:hidden;display:flex\" id=\"w1\"><dialog open style=\"visibility:hidden\" id=\"w2\" class=\"hi\"><div tabindex=\"0\" id=\"t3\" class=\"h\">x</div><span id=\"t4\" style=\"visibility:hidden\">x</span><textarea id=\"t5\" style=\"visibility:collapse\"></textarea></dialog></section>",
+"id": "p61"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t5"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><section style=\"visibility:hidden;display:flex\" id=\"w1\"><div id=\"w2\"><details id=\"t3\">y</details><span id=\"t4\" style=\"visibility:visible;visibility:hidden\" class=\"v\">x</span><a href=\"#\" id=\"t5\" style=\"visibility:visible\">x</a><div contenteditable id=\"t6\">x</div></div></section>",
+"id": "p62"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t5"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><text tabindex=\"0\" id=\"t3\" visibility=\"visible\" style=\"visibility:hidden\">x</text><text tabindex=\"0\" id=\"t4\" visibility=\"collapse\">x</text><a href=\"#\" id=\"t5\"><text>x</text></a><text tabindex=\"0\" id=\"t6\" style=\"visibility:hidden\">x</text></g></svg>",
+"id": "p63"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t4": true,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": [
+"t3",
+"t5"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div id=\"w1\"><a href=\"#\" id=\"t2\" style=\"visibility:hidden !important;visibility:visible\">x</a><button id=\"t3\">x</button><a href=\"#\" id=\"t4\" tabindex=\"-1\">x</a><details id=\"t5\" style=\"visibility:initial\">y</details></div>",
+"id": "p64"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div id=\"w1\"><textarea id=\"t2\" style=\"visibility:unset\" class=\"hi\"></textarea></div>",
+"id": "p65"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"display:contents\" id=\"w1\"><div tabindex=\"0\" id=\"t2\" style=\"visibility:revert\" tabindex=\"-1\">x</div></div>",
+"id": "p66"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div tabindex=\"0\" id=\"t1\" class=\"hi\">x</div><textarea id=\"t2\" class=\"h\"></textarea>",
+"id": "p67"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><iframe srcdoc=\"\" title=\"f\" id=\"t1\"></iframe>",
+"id": "p68"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"display:contents\" id=\"w1\"><iframe srcdoc=\"\" title=\"f\" id=\"t2\"></iframe><select id=\"t3\" style=\"visibility:revert\" class=\"hi\" tabindex=\"-1\"><option>x</option></select><span id=\"t4\" style=\"visibility:revert\" class=\"v\">x</span></div>",
+"id": "p69"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details id=\"t1\" class=\"h\">y</details><select id=\"t2\" style=\"visibility:visible;visibility:hidden\" class=\"h\"><option>x</option></select><iframe srcdoc=\"\" title=\"f\" id=\"t3\" style=\"visibility:collapse\" tabindex=\"1\"></iframe>",
+"id": "p70"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": false,
+"t2s": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t2s": "t2",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><dialog open style=\"visibility:hidden\" id=\"w1\"><details open id=\"t2\" style=\"visibility:unset\" hidden><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details></dialog>",
+"id": "p71"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><section style=\"visibility:hidden;display:flex\" id=\"w1\"><dialog open style=\"visibility:hidden\" id=\"w2\"><textarea id=\"t3\" class=\"hi\"></textarea></dialog></section>",
+"id": "p72"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t1",
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details id=\"t1\" style=\"visibility:bogus\" class=\"v\">y</details><span id=\"t2\" style=\"visibility:unset\" class=\"hi\">x</span><span id=\"t3\" style=\"visibility:unset\" class=\"v\" tabindex=\"0\">x</span>",
+"id": "p73"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\" visibility=\"collapse\"><a href=\"#\" id=\"t3\" style=\"visibility:visible\"><text>x</text></a><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\"/></g></svg>",
+"id": "p74"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><textarea id=\"t1\" style=\"VISIBILITY:HIDDEN\" class=\"v\"></textarea><textarea id=\"t2\" style=\"visibility:bogus\" class=\"h\"></textarea><div contenteditable id=\"t3\" style=\"visibility:revert\">x</div>",
+"id": "p75"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3b": false,
+"t4": false,
+"t4r": false,
+"t5": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3b": "t3",
+"t4": "w2",
+"t4r": "t4",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t5"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\" style=\"visibility:hidden\"><foreignObject width=\"50\" height=\"50\" id=\"t3\" visibility=\"inherit\"><button id=\"t3b\">x</button></foreignObject><g tabindex=\"0\" id=\"t4\" visibility=\"visible\" style=\"visibility:hidden\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5\" visibility=\"hidden\" style=\"visibility:visible\"/></g></svg>",
+"id": "p76"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": false,
+"t2s": false,
+"t3": false,
+"t4": false,
+"t4a": true,
+"t4s": true,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t2s": "t2",
+"t3": "w1",
+"t4": "w1",
+"t4a": "t4",
+"t4s": "t4",
+"t5": "w1",
+"w1": null
+},
+"tabs": [
+"t4s",
+"t4a"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><section style=\"visibility:hidden;display:flex\" id=\"w1\"><details open id=\"t2\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details><textarea id=\"t3\" tabindex=\"-1\"></textarea><details open id=\"t4\" style=\"visibility:visible\"><summary id=\"t4s\">s</summary><a href=\"#\" id=\"t4a\">y</a></details><span id=\"t5\">x</span></section>",
+"id": "p77"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3b": true,
+"t4": true,
+"t5": true,
+"t6": false,
+"t6r": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3b": "t3",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"t6r": "t6",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3b",
+"t4",
+"t5"
+]
+},
+"html": "<svg id=\"w1\" visibility=\"hidden\" style=\"visibility:visible\"><g id=\"w2\" style=\"visibility:visible\"><foreignObject width=\"50\" height=\"50\" id=\"t3\"><button id=\"t3b\">x</button></foreignObject><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\"/><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5\"/><g tabindex=\"0\" id=\"t6\" visibility=\"visible\" style=\"visibility:hidden\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t6r\"/></g></g></svg>",
+"id": "p78"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3r": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3r": "t3",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\"><g id=\"w2\" style=\"visibility:visible\"><g tabindex=\"0\" id=\"t3\" visibility=\"HIDDEN\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g></g></svg>",
+"id": "p79"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\"><g id=\"w2\" style=\"visibility:hidden\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3\"/><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\"/><text tabindex=\"0\" id=\"t5\">x</text><a href=\"#\" id=\"t6\" visibility=\"visible\" style=\"visibility:hidden\"><text>x</text></a></g></svg>",
+"id": "p80"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": false,
+"t4": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t4",
+"t1",
+"t2",
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div tabindex=\"0\" id=\"t1\" style=\"visibility:visible\">x</div><button id=\"t2\" class=\"v\">x</button><details id=\"t3\" style=\"visibility:initial\" class=\"h\">y</details><input id=\"t4\" tabindex=\"1\">",
+"id": "p81"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": false,
+"t3s": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t3s": "t3",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden;display:contents\" id=\"w1\"><div style=\"visibility:hidden;display:contents\" id=\"w2\" class=\"v\"><details open id=\"t3\" style=\"VISIBILITY:HIDDEN\" class=\"h\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><textarea id=\"t4\" style=\"visibility:visible;visibility:hidden\"></textarea><details id=\"t5\" class=\"hi\">y</details></div></div>",
+"id": "p82"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2b": false,
+"t3": true,
+"t4": true,
+"t4r": true,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2b": "t2",
+"t3": "w1",
+"t4": "w1",
+"t4r": "t4",
+"t5": "w1",
+"w1": null
+},
+"tabs": [
+"t3",
+"t4",
+"t4r"
+]
+},
+"html": "<svg id=\"w1\"><foreignObject width=\"50\" height=\"50\" id=\"t2\" visibility=\"visible\" style=\"visibility:hidden\"><button id=\"t2b\">x</button></foreignObject><text tabindex=\"0\" id=\"t3\" style=\"visibility:visible\">x</text><g tabindex=\"0\" id=\"t4\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5\" style=\"visibility:hidden\"/></svg>",
+"id": "p83"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details id=\"t1\" style=\"visibility:inherit\" class=\"h\">y</details>",
+"id": "p84"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<svg id=\"w1\"><text tabindex=\"0\" id=\"t2\">x</text><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3\" visibility=\"HIDDEN\"/></svg>",
+"id": "p85"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><section style=\"visibility:hidden;display:flex\" id=\"w1\"><dialog open style=\"visibility:hidden\" id=\"w2\"><textarea id=\"t3\" style=\"visibility:visible\"></textarea><iframe srcdoc=\"\" title=\"f\" id=\"t4\" style=\"visibility:unset\"></iframe><span id=\"t5\" class=\"h\">x</span><details id=\"t6\" class=\"hi\">y</details></dialog></section>",
+"id": "p86"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": false,
+"t4": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t2",
+"t4"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><button id=\"t1\" tabindex=\"-1\">x</button><select id=\"t2\" class=\"v\"><option>x</option></select><button id=\"t3\" style=\"VISIBILITY:HIDDEN\">x</button><button id=\"t4\" style=\"visibility:visible\">x</button>",
+"id": "p87"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><textarea id=\"t1\" style=\"visibility:collapse\" class=\"hi\"></textarea>",
+"id": "p88"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><span id=\"t1\">x</span>",
+"id": "p89"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2r": false,
+"t3": false,
+"t3r": false,
+"t4": false,
+"t4b": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2r": "t2",
+"t3": "w1",
+"t3r": "t3",
+"t4": "w1",
+"t4b": "t4",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" visibility=\"hidden\"><g tabindex=\"0\" id=\"t2\" visibility=\"hidden\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2r\"/></g><g tabindex=\"0\" id=\"t3\" visibility=\"collapse\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g><foreignObject width=\"50\" height=\"50\" id=\"t4\" style=\"visibility:hidden\"><button id=\"t4b\">x</button></foreignObject></svg>",
+"id": "p90"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t2",
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><textarea id=\"t1\" style=\"visibility:hidden;display:contents\"></textarea><select id=\"t2\" style=\"visibility:revert\"><option>x</option></select><textarea id=\"t3\"></textarea>",
+"id": "p91"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"t4r": true,
+"t5": true,
+"t6": false,
+"t6r": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4r": "t4",
+"t5": "w2",
+"t6": "w2",
+"t6r": "t6",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4",
+"t4r",
+"t5"
+]
+},
+"html": "<svg id=\"w1\" visibility=\"hidden\" style=\"visibility:visible\"><g id=\"w2\" style=\"visibility:visible\"><a href=\"#\" id=\"t3\" visibility=\"HIDDEN\"><text>x</text></a><g tabindex=\"0\" id=\"t4\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g><text tabindex=\"0\" id=\"t5\">x</text><g tabindex=\"0\" id=\"t6\" visibility=\"visible\" style=\"visibility:hidden\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t6r\"/></g></g></svg>",
+"id": "p92"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t4": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><section style=\"visibility:hidden;display:flex\" id=\"w1\"><iframe srcdoc=\"\" title=\"f\" id=\"t2\"></iframe><textarea id=\"t3\" style=\"visibility:initial\"></textarea><select id=\"t4\" style=\"visibility:hidden\"><option>x</option></select><textarea id=\"t5\" style=\"visibility:collapse\" class=\"h\"></textarea></section>",
+"id": "p93"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"t4r": true,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4r": "t4",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t4",
+"t4r"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><a href=\"#\" id=\"t3\" visibility=\"visible\"><text>x</text></a><g tabindex=\"0\" id=\"t4\" visibility=\"visible\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g><text tabindex=\"0\" id=\"t5\" visibility=\"HIDDEN\">x</text></g></svg>",
+"id": "p94"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><dialog open style=\"visibility:hidden\" id=\"w1\" class=\"hi\"><div tabindex=\"0\" id=\"t2\" style=\"visibility:bogus\">x</div><a href=\"#\" id=\"t3\" style=\"visibility:visible;visibility:hidden\" class=\"v\" tabindex=\"0\">x</a><div tabindex=\"0\" id=\"t4\" style=\"visibility:revert\" class=\"v\">x</div></dialog>",
+"id": "p95"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><span id=\"t1\" style=\"visibility:hidden;display:contents\">x</span><input id=\"t2\"><textarea id=\"t3\" hidden></textarea>",
+"id": "p96"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" tabindex=\"0\" id=\"w1\"><div style=\"visibility:hidden\" id=\"w2\"><details id=\"t3\">y</details><button id=\"t4\" style=\"visibility:revert\" tabindex=\"1\">x</button><a href=\"#\" id=\"t5\" tabindex=\"1\">x</a></div></div>",
+"id": "p97"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:collapse\" id=\"w1\"><button id=\"t2\" style=\"VISIBILITY:HIDDEN\">x</button></div>",
+"id": "p98"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false,
+"w2s": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1",
+"w2s": "w2"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\"><details open style=\"visibility:hidden\" id=\"w2\"><summary id=\"w2s\">s</summary><textarea id=\"t3\" style=\"visibility:bogus\" class=\"h\" tabindex=\"-1\"></textarea></details></div>",
+"id": "p99"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details id=\"t1\" style=\"visibility:bogus\">y</details>",
+"id": "p100"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t3b": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3b": "t3",
+"w1": null
+},
+"tabs": [
+"t2",
+"t3b"
+]
+},
+"html": "<svg id=\"w1\" visibility=\"visible\"><text tabindex=\"0\" id=\"t2\">x</text><foreignObject width=\"50\" height=\"50\" id=\"t3\"><button id=\"t3b\">x</button></foreignObject></svg>",
+"id": "p101"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t1a": false,
+"t1s": false,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t1a": "t1",
+"t1s": "t1",
+"t2": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details open id=\"t1\" style=\"visibility:visible;visibility:hidden\"><summary id=\"t1s\">s</summary><a href=\"#\" id=\"t1a\">y</a></details><div tabindex=\"0\" id=\"t2\" style=\"VISIBILITY:HIDDEN\">x</div>",
+"id": "p102"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><iframe srcdoc=\"\" title=\"f\" id=\"t1\"></iframe><iframe srcdoc=\"\" title=\"f\" id=\"t2\" style=\"visibility:hidden;display:contents\"></iframe>",
+"id": "p103"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t5"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:collapse\" id=\"w1\"><div style=\"visibility:hidden;display:contents\" id=\"w2\"><details id=\"t3\" class=\"h\" tabindex=\"1\">y</details><select id=\"t4\" style=\"visibility:revert\"><option>x</option></select><button id=\"t5\" style=\"visibility:visible\">x</button></div></div>",
+"id": "p104"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" tabindex=\"0\" id=\"w1\"><section style=\"visibility:hidden;display:flex\" id=\"w2\"><div tabindex=\"0\" id=\"t3\" hidden>x</div></section></div>",
+"id": "p105"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t5"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:collapse\" id=\"w1\"><div style=\"visibility:visible\" id=\"w2\"><a href=\"#\" id=\"t3\" style=\"visibility:hidden !important;visibility:visible\">x</a><span id=\"t4\" class=\"h\">x</span><iframe srcdoc=\"\" title=\"f\" id=\"t5\" style=\"visibility:bogus\"></iframe></div></div>",
+"id": "p106"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": false,
+"t2s": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t2s": "t2",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><section style=\"visibility:hidden;display:flex\" id=\"w1\"><details open id=\"t2\" tabindex=\"-1\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details></section>",
+"id": "p107"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t4b": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4b": "t4",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t4b"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><a href=\"#\" id=\"t3\" visibility=\"hidden\" style=\"visibility:visible\"><text>x</text></a><foreignObject width=\"50\" height=\"50\" id=\"t4\" visibility=\"inherit\"><button id=\"t4b\">x</button></foreignObject></g></svg>",
+"id": "p108"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t3r": true,
+"t4": true,
+"t5": true,
+"t5r": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3r": "t3",
+"t4": "w2",
+"t5": "w2",
+"t5r": "t5",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t3r",
+"t4",
+"t5",
+"t5r"
+]
+},
+"html": "<svg id=\"w1\" visibility=\"collapse\"><g id=\"w2\" style=\"visibility:visible\"><g tabindex=\"0\" id=\"t3\" visibility=\"inherit\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g><a href=\"#\" id=\"t4\" visibility=\"inherit\"><text>x</text></a><g tabindex=\"0\" id=\"t5\" visibility=\"hidden\" style=\"visibility:visible\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5r\"/></g></g></svg>",
+"id": "p109"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><input id=\"t1\" class=\"h\">",
+"id": "p110"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3b": false,
+"t4": false,
+"t4r": false,
+"t5": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3b": "t3",
+"t4": "w2",
+"t4r": "t4",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t5"
+]
+},
+"html": "<svg id=\"w1\" visibility=\"hidden\" style=\"visibility:visible\"><g id=\"w2\"><foreignObject width=\"50\" height=\"50\" id=\"t3\" visibility=\"collapse\"><button id=\"t3b\">x</button></foreignObject><g tabindex=\"0\" id=\"t4\" visibility=\"hidden\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5\"/></g></svg>",
+"id": "p111"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t4"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><a href=\"#\" id=\"t3\"><text>x</text></a><a href=\"#\" id=\"t4\"><text>x</text></a></g></svg>",
+"id": "p112"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\"><input id=\"t2\" style=\"visibility:collapse\"></div>",
+"id": "p113"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t4b": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4b": "t4",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t4b"
+]
+},
+"html": "<svg id=\"w1\" visibility=\"inherit\"><g id=\"w2\" style=\"visibility:hidden\"><text tabindex=\"0\" id=\"t3\" visibility=\"hidden\" style=\"visibility:visible\">x</text><foreignObject width=\"50\" height=\"50\" id=\"t4\" style=\"visibility:visible\"><button id=\"t4b\">x</button></foreignObject></g></svg>",
+"id": "p114"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><dialog open style=\"visibility:hidden\" id=\"w1\" class=\"h\"><div style=\"visibility:hidden\" tabindex=\"0\" id=\"w2\" class=\"hi\"><button id=\"t3\" style=\"visibility:visible;visibility:hidden\" class=\"v\">x</button><a href=\"#\" id=\"t4\" class=\"v\">x</a><div tabindex=\"0\" id=\"t5\" style=\"visibility:bogus\">x</div><span id=\"t6\" style=\"visibility:inherit\">x</span></div></dialog>",
+"id": "p115"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false,
+"w2s": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1",
+"w2s": "w2"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"display:contents\" id=\"w1\"><details open style=\"visibility:hidden\" id=\"w2\" class=\"h\"><summary id=\"w2s\">s</summary><input id=\"t3\" style=\"VISIBILITY:HIDDEN\" hidden></details></div>",
+"id": "p116"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" style=\"visibility:hidden\"><g id=\"w2\"><a href=\"#\" id=\"t3\"><text>x</text></a></g></svg>",
+"id": "p117"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><select id=\"t1\" style=\"visibility:visible;visibility:hidden\"><option>x</option></select><input id=\"t2\" style=\"visibility:hidden !important;visibility:visible\" hidden><iframe srcdoc=\"\" title=\"f\" id=\"t3\" class=\"h\"></iframe>",
+"id": "p118"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t3a": false,
+"t3s": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3a": "t3",
+"t3s": "t3",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\"><button id=\"t2\" style=\"visibility:initial\" class=\"hi\">x</button><details open id=\"t3\" style=\"visibility:hidden;display:contents\" class=\"v\" tabindex=\"-1\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details></div>",
+"id": "p119"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": false,
+"t3s": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false,
+"w2s": false
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t3s": "t3",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1",
+"w2s": "w2"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><section style=\"visibility:hidden;display:flex\" id=\"w1\"><details open style=\"visibility:hidden\" id=\"w2\"><summary id=\"w2s\">s</summary><details open id=\"t3\" style=\"visibility:hidden\" class=\"h\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><button id=\"t4\">x</button><iframe srcdoc=\"\" title=\"f\" id=\"t5\"></iframe><textarea id=\"t6\" style=\"visibility:hidden;display:contents\" class=\"v\"></textarea></details></section>",
+"id": "p120"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" tabindex=\"0\" id=\"w1\"><details id=\"t2\" style=\"visibility:inherit\" class=\"v\">y</details><input id=\"t3\"><div contenteditable id=\"t4\">x</div></div>",
+"id": "p121"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": true,
+"t2s": true,
+"w1": false,
+"w1s": false
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t2s": "t2",
+"w1": null,
+"w1s": "w1"
+},
+"tabs": [
+"t2s",
+"t2a"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details open id=\"w1\" class=\"h\"><summary style=\"visibility:hidden\" id=\"w1s\">s</summary><details open id=\"t2\" class=\"v\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details></details>",
+"id": "p122"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": true,
+"t3s": true,
+"t4": false,
+"t4a": false,
+"t4s": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t3s": "t3",
+"t4": "w2",
+"t4a": "t4",
+"t4s": "t4",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3s",
+"t3a"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:collapse\" id=\"w1\" class=\"hi\"><div style=\"visibility:visible\" id=\"w2\"><details open id=\"t3\" style=\"visibility:visible\" class=\"v\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><details open id=\"t4\" style=\"visibility:collapse\" hidden><summary id=\"t4s\">s</summary><a href=\"#\" id=\"t4a\">y</a></details></div></div>",
+"id": "p123"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"t4": true,
+"t5": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": [
+"t3",
+"t4",
+"t5"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div id=\"w1\"><div contenteditable id=\"t2\" tabindex=\"-1\">x</div><textarea id=\"t3\" style=\"visibility:inherit\"></textarea><button id=\"t4\" style=\"visibility:inherit\" class=\"v\">x</button><iframe srcdoc=\"\" title=\"f\" id=\"t5\"></iframe></div>",
+"id": "p124"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><a href=\"#\" id=\"t1\" style=\"visibility:hidden !important;visibility:visible\" class=\"v\">x</a><div tabindex=\"0\" id=\"t2\" style=\"VISIBILITY:HIDDEN\">x</div>",
+"id": "p125"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><span id=\"t1\" class=\"h\" tabindex=\"0\">x</span><div tabindex=\"0\" id=\"t2\">x</div>",
+"id": "p126"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\" class=\"hi\"><textarea id=\"t2\" style=\"visibility:collapse\" tabindex=\"1\"></textarea><div contenteditable id=\"t3\" style=\"visibility:bogus\" class=\"v\">x</div></div>",
+"id": "p127"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": false,
+"t2s": false,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t2s": "t2",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><dialog open style=\"visibility:hidden\" id=\"w1\"><details open id=\"t2\" style=\"visibility:collapse\" hidden><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details><a href=\"#\" id=\"t3\" tabindex=\"0\">x</a><textarea id=\"t4\"></textarea></dialog>",
+"id": "p128"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": false,
+"w1s": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null,
+"w1s": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details open style=\"visibility:hidden\" id=\"w1\"><summary id=\"w1s\">s</summary><textarea id=\"t2\"></textarea><button id=\"t3\">x</button><div contenteditable id=\"t4\">x</div></details>",
+"id": "p129"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3\" visibility=\"HIDDEN\"/></g></svg>",
+"id": "p130"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\" class=\"h\"><textarea id=\"t2\"></textarea></div>",
+"id": "p131"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"t3r": true,
+"t4": false,
+"t4b": true,
+"t5": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3r": "t3",
+"t4": "w1",
+"t4b": "t4",
+"t5": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t3",
+"t3r",
+"t4b",
+"t5"
+]
+},
+"html": "<svg id=\"w1\"><a href=\"#\" id=\"t2\"><text>x</text></a><g tabindex=\"0\" id=\"t3\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g><foreignObject width=\"50\" height=\"50\" id=\"t4\"><button id=\"t4b\">x</button></foreignObject><text tabindex=\"0\" id=\"t5\">x</text></svg>",
+"id": "p132"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden;display:contents\" id=\"w1\"><div id=\"w2\"><iframe srcdoc=\"\" title=\"f\" id=\"t3\" style=\"visibility:bogus\"></iframe><button id=\"t4\" style=\"VISIBILITY:HIDDEN\" tabindex=\"1\">x</button></div></div>",
+"id": "p133"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden;display:contents\" id=\"w1\"><span id=\"t2\" class=\"hi\">x</span></div>",
+"id": "p134"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w1s": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w1s": "w1",
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details open style=\"visibility:hidden\" id=\"w1\"><summary id=\"w1s\">s</summary><div style=\"visibility:hidden\" id=\"w2\"><span id=\"t3\" style=\"visibility:hidden\">x</span></div></details>",
+"id": "p135"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": false,
+"t3s": false,
+"t4": false,
+"w1": false,
+"w1s": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t3s": "t3",
+"t4": "w2",
+"w1": null,
+"w1s": "w1",
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details open id=\"w1\"><summary style=\"visibility:hidden\" id=\"w1s\">s</summary><div style=\"visibility:hidden\" tabindex=\"0\" id=\"w2\" class=\"hi\"><details open id=\"t3\" style=\"visibility:revert\" class=\"hi\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><div tabindex=\"0\" id=\"t4\">x</div></div></details>",
+"id": "p136"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><section style=\"visibility:hidden;display:flex\" id=\"w1\"><div style=\"visibility:hidden;display:contents\" id=\"w2\"><select id=\"t3\" style=\"visibility:hidden !important;visibility:visible\" class=\"hi\"><option>x</option></select><div contenteditable id=\"t4\" style=\"visibility:unset\">x</div><input id=\"t5\" tabindex=\"1\"></div></section>",
+"id": "p137"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details id=\"t1\" style=\"visibility:visible;visibility:hidden\">y</details>",
+"id": "p138"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\" class=\"v\"><div style=\"visibility:hidden;display:contents\" id=\"w2\"><a href=\"#\" id=\"t3\" style=\"VISIBILITY:HIDDEN\" class=\"hi\">x</a></div></div>",
+"id": "p139"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": false,
+"t2s": false,
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t2s": "t2",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" tabindex=\"0\" id=\"w1\"><details open id=\"t2\" style=\"visibility:unset\" class=\"h\" tabindex=\"-1\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details><button id=\"t3\">x</button><span id=\"t4\" style=\"visibility:initial\">x</span><textarea id=\"t5\" style=\"visibility:unset\" tabindex=\"0\"></textarea></div>",
+"id": "p140"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2r": false,
+"t3": false,
+"t4": false,
+"t4r": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2r": "t2",
+"t3": "w1",
+"t4": "w1",
+"t4r": "t4",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" visibility=\"HIDDEN\"><g tabindex=\"0\" id=\"t2\" visibility=\"visible\" style=\"visibility:hidden\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2r\"/></g><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3\"/><g tabindex=\"0\" id=\"t4\" visibility=\"HIDDEN\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g></svg>",
+"id": "p141"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t2",
+"t1"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><select id=\"t1\"><option>x</option></select><button id=\"t2\" tabindex=\"1\">x</button>",
+"id": "p142"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><a href=\"#\" id=\"t1\" style=\"visibility:hidden !important;visibility:visible\" hidden>x</a>",
+"id": "p143"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div id=\"w1\" class=\"hi\"><details id=\"t2\" style=\"visibility:bogus\" tabindex=\"1\">y</details><span id=\"t3\" class=\"h\">x</span></div>",
+"id": "p144"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t2",
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div tabindex=\"0\" id=\"t1\" style=\"VISIBILITY:HIDDEN\">x</div><textarea id=\"t2\" style=\"visibility:inherit\" tabindex=\"1\"></textarea><a href=\"#\" id=\"t3\">x</a>",
+"id": "p145"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<svg id=\"w1\" visibility=\"inherit\"><g id=\"w2\" style=\"visibility:hidden\"><text tabindex=\"0\" id=\"t3\" style=\"visibility:visible\">x</text></g></svg>",
+"id": "p146"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><dialog open style=\"visibility:hidden\" id=\"w1\"><dialog open style=\"visibility:hidden\" id=\"w2\" class=\"hi\"><span id=\"t3\" style=\"visibility:revert\" class=\"v\">x</span><details id=\"t4\" class=\"hi\">y</details><button id=\"t5\" style=\"visibility:hidden;display:contents\">x</button></dialog></dialog>",
+"id": "p147"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" tabindex=\"0\" id=\"w1\"><textarea id=\"t2\" style=\"visibility:hidden\"></textarea><div contenteditable id=\"t3\" style=\"visibility:hidden !important;visibility:visible\" tabindex=\"-1\">x</div><input id=\"t4\" class=\"h\"></div>",
+"id": "p148"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2b": true,
+"t3": true,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2b": "t2",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t2b",
+"t3",
+"t4"
+]
+},
+"html": "<svg id=\"w1\"><foreignObject width=\"50\" height=\"50\" id=\"t2\" visibility=\"visible\"><button id=\"t2b\">x</button></foreignObject><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3\" visibility=\"hidden\" style=\"visibility:visible\"/><a href=\"#\" id=\"t4\"><text>x</text></a></svg>",
+"id": "p149"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t3r": true,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3r": "t3",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t3r"
+]
+},
+"html": "<svg id=\"w1\" visibility=\"inherit\"><g id=\"w2\" visibility=\"inherit\"><g tabindex=\"0\" id=\"t3\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\" visibility=\"hidden\"/></g></svg>",
+"id": "p150"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><a href=\"#\" id=\"t1\" style=\"visibility:unset\" class=\"h\">x</a><textarea id=\"t2\" style=\"VISIBILITY:HIDDEN\"></textarea>",
+"id": "p151"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false,
+"w2s": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1",
+"w2s": "w2"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"display:contents\" id=\"w1\" class=\"h\"><details open style=\"visibility:hidden\" id=\"w2\"><summary id=\"w2s\">s</summary><div contenteditable id=\"t3\" style=\"visibility:inherit\" class=\"h\">x</div><details id=\"t4\" style=\"visibility:bogus\">y</details><div tabindex=\"0\" id=\"t5\" style=\"visibility:visible;visibility:hidden\">x</div><textarea id=\"t6\" class=\"h\"></textarea></details></div>",
+"id": "p152"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" id=\"w1\"><details id=\"t2\" tabindex=\"-1\">y</details><span id=\"t3\" style=\"visibility:unset\">x</span><div tabindex=\"0\" id=\"t4\" style=\"visibility:collapse\" tabindex=\"1\">x</div><button id=\"t5\" style=\"visibility:revert\">x</button></div>",
+"id": "p153"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"display:contents\" id=\"w1\"><button id=\"t2\" class=\"v\">x</button><a href=\"#\" id=\"t3\" class=\"v\">x</a><div tabindex=\"0\" id=\"t4\" style=\"visibility:visible;visibility:hidden\" tabindex=\"0\">x</div></div>",
+"id": "p154"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": true,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t4"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"display:contents\" id=\"w1\" class=\"v\"><input id=\"t2\" class=\"v\"><input id=\"t3\" hidden><textarea id=\"t4\" class=\"v\"></textarea><iframe srcdoc=\"\" title=\"f\" id=\"t5\" class=\"h\"></iframe></div>",
+"id": "p155"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t5"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div id=\"w1\"><div style=\"visibility:hidden\" id=\"w2\"><a href=\"#\" id=\"t3\" style=\"visibility:revert\">x</a><a href=\"#\" id=\"t4\" tabindex=\"0\">x</a><select id=\"t5\" style=\"visibility:initial\" class=\"v\"><option>x</option></select></div></div>",
+"id": "p156"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><section style=\"visibility:hidden;display:flex\" id=\"w1\"><button id=\"t2\" class=\"v\" tabindex=\"1\">x</button></section>",
+"id": "p157"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t3b": true,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3b": "t3",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t3b"
+]
+},
+"html": "<svg id=\"w1\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2\" visibility=\"visible\" style=\"visibility:hidden\"/><foreignObject width=\"50\" height=\"50\" id=\"t3\" style=\"visibility:visible\"><button id=\"t3b\">x</button></foreignObject><text tabindex=\"0\" id=\"t4\" visibility=\"HIDDEN\">x</text></svg>",
+"id": "p158"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": true,
+"t2s": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t2s": "t2",
+"w1": null
+},
+"tabs": [
+"t2s",
+"t2a"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden;display:contents\" id=\"w1\"><details open id=\"t2\" style=\"visibility:initial\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details></div>",
+"id": "p159"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><textarea id=\"t1\" style=\"visibility:unset\"></textarea>",
+"id": "p160"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t3r": true,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3r": "t3",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t3",
+"t3r"
+]
+},
+"html": "<svg id=\"w1\" visibility=\"visible\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2\" visibility=\"hidden\"/><g tabindex=\"0\" id=\"t3\" visibility=\"hidden\" style=\"visibility:visible\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\" visibility=\"visible\" style=\"visibility:hidden\"/></svg>",
+"id": "p161"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><dialog open style=\"visibility:hidden\" id=\"w1\" class=\"h\"><div style=\"display:contents\" id=\"w2\"><span id=\"t3\" class=\"h\">x</span></div></dialog>",
+"id": "p162"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\"><div tabindex=\"0\" id=\"t2\">x</div></div>",
+"id": "p163"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><input id=\"t1\" style=\"visibility:revert\" class=\"h\">",
+"id": "p164"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"w1": false,
+"w1s": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null,
+"w1s": "w1"
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details open style=\"visibility:hidden\" id=\"w1\" class=\"hi\"><summary id=\"w1s\">s</summary><input id=\"t2\" style=\"visibility:initial\"><div tabindex=\"0\" id=\"t3\" style=\"visibility:bogus\" tabindex=\"0\">x</div></details>",
+"id": "p165"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w1s": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w1s": "w1",
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details open id=\"w1\"><summary style=\"visibility:hidden\" id=\"w1s\">s</summary><div style=\"visibility:hidden;display:contents\" id=\"w2\" class=\"v\"><select id=\"t3\" style=\"visibility:visible\" class=\"hi\"><option>x</option></select><select id=\"t4\" style=\"visibility:bogus\" class=\"hi\"><option>x</option></select><details id=\"t5\" style=\"visibility:hidden !important;visibility:visible\" hidden>y</details></div></details>",
+"id": "p166"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:collapse\" id=\"w1\" class=\"v\"><textarea id=\"t2\"></textarea><div contenteditable id=\"t3\" style=\"visibility:collapse\" tabindex=\"-1\">x</div><a href=\"#\" id=\"t4\" class=\"h\">x</a><textarea id=\"t5\" hidden></textarea></div>",
+"id": "p167"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": true,
+"t2s": true,
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t2s": "t2",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": [
+"t2s",
+"t2a"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><dialog open style=\"visibility:hidden\" id=\"w1\"><details open id=\"t2\" style=\"visibility:visible\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details><div tabindex=\"0\" id=\"t3\" style=\"visibility:inherit\">x</div><iframe srcdoc=\"\" title=\"f\" id=\"t4\" style=\"visibility:unset\"></iframe><button id=\"t5\" style=\"VISIBILITY:HIDDEN\" tabindex=\"0\">x</button></dialog>",
+"id": "p168"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\"><div style=\"visibility:visible\" id=\"w2\" class=\"h\"><span id=\"t3\" style=\"VISIBILITY:HIDDEN\" tabindex=\"1\">x</span><button id=\"t4\">x</button><div tabindex=\"0\" id=\"t5\" class=\"h\" hidden>x</div><iframe srcdoc=\"\" title=\"f\" id=\"t6\" style=\"visibility:bogus\" class=\"h\"></iframe></div></div>",
+"id": "p169"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t4r": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4r": "t4",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" style=\"visibility:visible\"><g id=\"w2\" style=\"visibility:hidden\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3\"/><g tabindex=\"0\" id=\"t4\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g><a href=\"#\" id=\"t5\"><text>x</text></a><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t6\"/></g></svg>",
+"id": "p170"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:collapse\" id=\"w1\"><a href=\"#\" id=\"t2\" style=\"visibility:hidden;display:contents\" class=\"h\">x</a><input id=\"t3\" style=\"visibility:visible;visibility:hidden\"><textarea id=\"t4\" style=\"visibility:initial\"></textarea></div>",
+"id": "p171"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t4"
+]
+},
+"html": "<svg id=\"w1\" visibility=\"hidden\"><g id=\"w2\" visibility=\"visible\" style=\"visibility:hidden\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3\" visibility=\"visible\"/><a href=\"#\" id=\"t4\" visibility=\"visible\"><text>x</text></a></g></svg>",
+"id": "p172"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden;display:contents\" id=\"w1\"><details id=\"t2\" hidden>y</details><div tabindex=\"0\" id=\"t3\" tabindex=\"-1\">x</div><details id=\"t4\" class=\"v\">y</details></div>",
+"id": "p173"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": false,
+"t3s": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t3s": "t3",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\"><div style=\"visibility:collapse\" id=\"w2\" class=\"hi\"><details open id=\"t3\" style=\"visibility:hidden\" tabindex=\"1\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><span id=\"t4\" style=\"visibility:bogus\" class=\"hi\">x</span><details id=\"t5\">y</details><iframe srcdoc=\"\" title=\"f\" id=\"t6\" style=\"visibility:hidden;display:contents\" class=\"v\" tabindex=\"1\"></iframe></div></div>",
+"id": "p174"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:collapse\" id=\"w1\"><details id=\"t2\" class=\"v\" tabindex=\"1\">y</details></div>",
+"id": "p175"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details id=\"t1\" style=\"visibility:collapse\">y</details>",
+"id": "p176"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3b": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3b": "t3",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3b"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><foreignObject width=\"50\" height=\"50\" id=\"t3\" visibility=\"hidden\" style=\"visibility:visible\"><button id=\"t3b\">x</button></foreignObject></g></svg>",
+"id": "p177"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"display:contents\" id=\"w1\"><textarea id=\"t2\" class=\"v\"></textarea><iframe srcdoc=\"\" title=\"f\" id=\"t3\" style=\"visibility:bogus\"></iframe></div>",
+"id": "p178"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><section style=\"visibility:hidden;display:flex\" id=\"w1\"><div contenteditable id=\"t2\">x</div><span id=\"t3\" tabindex=\"-1\">x</span></section>",
+"id": "p179"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"t6": false,
+"t6a": false,
+"t6s": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"t6a": "t6",
+"t6s": "t6",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t5"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><dialog open style=\"visibility:hidden\" id=\"w1\" class=\"h\"><div style=\"display:contents\" id=\"w2\"><button id=\"t3\">x</button><details id=\"t4\" style=\"visibility:hidden\" tabindex=\"-1\">y</details><a href=\"#\" id=\"t5\" style=\"visibility:initial\" class=\"h\">x</a><details open id=\"t6\" tabindex=\"1\"><summary id=\"t6s\">s</summary><a href=\"#\" id=\"t6a\">y</a></details></div></dialog>",
+"id": "p180"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t4a": false,
+"t4s": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4a": "t4",
+"t4s": "t4",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\" class=\"v\"><div style=\"visibility:visible\" id=\"w2\" class=\"hi\"><a href=\"#\" id=\"t3\">x</a><details open id=\"t4\" style=\"visibility:visible;visibility:hidden\"><summary id=\"t4s\">s</summary><a href=\"#\" id=\"t4a\">y</a></details><textarea id=\"t5\" hidden></textarea></div></div>",
+"id": "p181"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"t4r": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4r": "t4",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t4",
+"t4r"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\" style=\"visibility:visible\"><text tabindex=\"0\" id=\"t3\">x</text><g tabindex=\"0\" id=\"t4\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g></g></svg>",
+"id": "p182"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t5"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\"><div style=\"visibility:hidden\" id=\"w2\" class=\"hi\"><input id=\"t3\"><a href=\"#\" id=\"t4\">x</a><div tabindex=\"0\" id=\"t5\" class=\"v\" tabindex=\"0\">x</div></div></div>",
+"id": "p183"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t3a": false,
+"t3s": false,
+"t4": false,
+"t5": false,
+"t5a": false,
+"t5s": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3a": "t3",
+"t3s": "t3",
+"t4": "w1",
+"t5": "w1",
+"t5a": "t5",
+"t5s": "t5",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><section style=\"visibility:hidden;display:flex\" id=\"w1\"><button id=\"t2\" tabindex=\"1\">x</button><details open id=\"t3\" style=\"VISIBILITY:HIDDEN\" class=\"v\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><div tabindex=\"0\" id=\"t4\">x</div><details open id=\"t5\" style=\"visibility:hidden;display:contents\" class=\"hi\"><summary id=\"t5s\">s</summary><a href=\"#\" id=\"t5a\">y</a></details></section>",
+"id": "p184"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t2r": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2r": "t2",
+"w1": null
+},
+"tabs": [
+"t2",
+"t2r"
+]
+},
+"html": "<svg id=\"w1\"><g tabindex=\"0\" id=\"t2\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2r\"/></g></svg>",
+"id": "p185"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"t4r": true,
+"t5": false,
+"t5b": true,
+"t6": false,
+"t6r": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4r": "t4",
+"t5": "w2",
+"t5b": "t5",
+"t6": "w2",
+"t6r": "t6",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t4",
+"t4r",
+"t5b"
+]
+},
+"html": "<svg id=\"w1\" visibility=\"inherit\"><g id=\"w2\"><a href=\"#\" id=\"t3\"><text>x</text></a><g tabindex=\"0\" id=\"t4\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g><foreignObject width=\"50\" height=\"50\" id=\"t5\"><button id=\"t5b\">x</button></foreignObject><g tabindex=\"0\" id=\"t6\" visibility=\"hidden\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t6r\"/></g></g></svg>",
+"id": "p186"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"w1": false,
+"w1s": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w1s": "w1",
+"w2": "w1"
+},
+"tabs": [
+"t5"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details open id=\"w1\"><summary style=\"visibility:hidden\" id=\"w1s\">s</summary><div id=\"w2\" class=\"h\"><div tabindex=\"0\" id=\"t3\" style=\"visibility:collapse\">x</div><a href=\"#\" id=\"t4\">x</a><select id=\"t5\" style=\"visibility:initial\"><option>x</option></select></div></details>",
+"id": "p187"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><a href=\"#\" id=\"t1\" style=\"visibility:initial\" class=\"hi\">x</a><div tabindex=\"0\" id=\"t2\" style=\"visibility:bogus\" class=\"h\" tabindex=\"0\">x</div><input id=\"t3\" tabindex=\"0\">",
+"id": "p188"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:collapse\" id=\"w1\"><details id=\"t2\" style=\"visibility:inherit\" hidden>y</details><a href=\"#\" id=\"t3\" style=\"visibility:collapse\" class=\"hi\">x</a><select id=\"t4\" style=\"visibility:visible\"><option>x</option></select></div>",
+"id": "p189"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:collapse\" id=\"w1\" class=\"h\"><textarea id=\"t2\"></textarea><button id=\"t3\" class=\"v\">x</button></div>",
+"id": "p190"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": true,
+"t3a": true,
+"t3s": true,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t3a": "t3",
+"t3s": "t3",
+"t4": null
+},
+"tabs": [
+"t3",
+"t3s",
+"t3a",
+"t1",
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><a href=\"#\" id=\"t1\" style=\"visibility:visible\">x</a><textarea id=\"t2\"></textarea><details open id=\"t3\" style=\"visibility:bogus\" tabindex=\"1\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><span id=\"t4\" style=\"visibility:hidden\" class=\"v\">x</span>",
+"id": "p191"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div contenteditable id=\"t1\" style=\"visibility:visible\" class=\"hi\">x</div>",
+"id": "p192"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t3r": true,
+"t4": false,
+"t5": false,
+"t5r": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3r": "t3",
+"t4": "w1",
+"t5": "w1",
+"t5r": "t5",
+"w1": null
+},
+"tabs": [
+"t3",
+"t3r"
+]
+},
+"html": "<svg id=\"w1\" visibility=\"collapse\"><a href=\"#\" id=\"t2\"><text>x</text></a><g tabindex=\"0\" id=\"t3\" visibility=\"hidden\" style=\"visibility:visible\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g><text tabindex=\"0\" id=\"t4\">x</text><g tabindex=\"0\" id=\"t5\" visibility=\"hidden\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5r\"/></g></svg>",
+"id": "p193"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t2a": false,
+"t2s": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t2a": "t2",
+"t2s": "t2"
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><iframe srcdoc=\"\" title=\"f\" id=\"t1\" style=\"visibility:revert\"></iframe><details open id=\"t2\" class=\"h\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details>",
+"id": "p194"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" tabindex=\"0\" id=\"w1\" class=\"hi\"><section style=\"visibility:hidden;display:flex\" id=\"w2\"><span id=\"t3\" style=\"visibility:bogus\" tabindex=\"-1\">x</span><iframe srcdoc=\"\" title=\"f\" id=\"t4\"></iframe><span id=\"t5\">x</span><input id=\"t6\" style=\"visibility:collapse\" class=\"v\"></section></div>",
+"id": "p195"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div tabindex=\"0\" id=\"t1\" style=\"visibility:initial\">x</div><input id=\"t2\" style=\"visibility:hidden\"><div contenteditable id=\"t3\" class=\"h\">x</div>",
+"id": "p196"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t4"
+]
+},
+"html": "<svg id=\"w1\" visibility=\"HIDDEN\"><g id=\"w2\" visibility=\"visible\"><text tabindex=\"0\" id=\"t3\" visibility=\"hidden\" style=\"visibility:visible\">x</text><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\"/></g></svg>",
+"id": "p197"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div contenteditable id=\"t1\">x</div>",
+"id": "p198"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><textarea id=\"t1\" style=\"visibility:visible\" tabindex=\"-1\"></textarea><a href=\"#\" id=\"t2\" style=\"visibility:hidden\" tabindex=\"-1\">x</a><div contenteditable id=\"t3\" class=\"hi\">x</div>",
+"id": "p199"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><select id=\"t1\" style=\"visibility:collapse\" tabindex=\"0\"><option>x</option></select><iframe srcdoc=\"\" title=\"f\" id=\"t2\" style=\"visibility:hidden !important;visibility:visible\"></iframe><textarea id=\"t3\" style=\"visibility:visible;visibility:hidden\"></textarea>",
+"id": "p200"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t4": false,
+"t4b": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t4b": "t4",
+"w1": null
+},
+"tabs": [
+"t3",
+"t4b"
+]
+},
+"html": "<svg id=\"w1\" visibility=\"inherit\"><text tabindex=\"0\" id=\"t2\" style=\"visibility:hidden\">x</text><text tabindex=\"0\" id=\"t3\">x</text><foreignObject width=\"50\" height=\"50\" id=\"t4\" visibility=\"visible\"><button id=\"t4b\">x</button></foreignObject></svg>",
+"id": "p201"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\"><div style=\"display:contents\" id=\"w2\" class=\"v\"><span id=\"t3\" style=\"visibility:collapse\" tabindex=\"-1\">x</span><details id=\"t4\" style=\"visibility:initial\" class=\"h\">y</details><button id=\"t5\" class=\"hi\">x</button><span id=\"t6\">x</span></div></div>",
+"id": "p202"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\"><g id=\"w2\" visibility=\"HIDDEN\"><a href=\"#\" id=\"t3\"><text>x</text></a><a href=\"#\" id=\"t4\"><text>x</text></a></g></svg>",
+"id": "p203"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": false,
+"t4": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t1",
+"t4"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details id=\"t1\">y</details><span id=\"t2\" style=\"visibility:unset\" class=\"h\">x</span><a href=\"#\" id=\"t3\" class=\"hi\">x</a><div tabindex=\"0\" id=\"t4\" style=\"visibility:visible\">x</div>",
+"id": "p204"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<svg id=\"w1\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2\"/></svg>",
+"id": "p205"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<svg id=\"w1\"><text tabindex=\"0\" id=\"t2\">x</text></svg>",
+"id": "p206"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:collapse\" id=\"w1\"><div style=\"visibility:collapse\" id=\"w2\" class=\"v\"><iframe srcdoc=\"\" title=\"f\" id=\"t3\" style=\"visibility:unset\" class=\"h\"></iframe><details id=\"t4\" tabindex=\"-1\">y</details></div></div>",
+"id": "p207"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><select id=\"t1\" class=\"h\"><option>x</option></select><input id=\"t2\" tabindex=\"-1\"><button id=\"t3\">x</button>",
+"id": "p208"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": true,
+"t6": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t5",
+"t6"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div id=\"w1\"><div style=\"visibility:visible\" id=\"w2\"><details id=\"t3\" tabindex=\"-1\">y</details><select id=\"t4\" style=\"visibility:visible;visibility:hidden\" class=\"h\"><option>x</option></select><a href=\"#\" id=\"t5\" style=\"visibility:inherit\" tabindex=\"1\">x</a><a href=\"#\" id=\"t6\" style=\"visibility:bogus\" class=\"v\">x</a></div></div>",
+"id": "p209"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:collapse\" id=\"w1\"><select id=\"t2\" style=\"visibility:inherit\" class=\"v\" tabindex=\"0\"><option>x</option></select></div>",
+"id": "p210"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" tabindex=\"0\" id=\"w1\"><details id=\"t2\" style=\"visibility:visible;visibility:hidden\" class=\"h\">y</details><details id=\"t3\" class=\"v\">y</details><button id=\"t4\" style=\"visibility:initial\" hidden>x</button><select id=\"t5\" style=\"visibility:visible;visibility:hidden\" class=\"hi\"><option>x</option></select></div>",
+"id": "p211"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><dialog open style=\"visibility:hidden\" id=\"w1\" class=\"h\"><a href=\"#\" id=\"t2\" style=\"visibility:hidden\" class=\"v\">x</a><select id=\"t3\" style=\"visibility:hidden\" tabindex=\"0\"><option>x</option></select><select id=\"t4\" style=\"visibility:collapse\" class=\"v\" tabindex=\"-1\"><option>x</option></select></dialog>",
+"id": "p212"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><span id=\"t1\" style=\"visibility:visible\" class=\"h\">x</span>",
+"id": "p213"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><dialog open style=\"visibility:hidden\" id=\"w1\"><button id=\"t2\" style=\"VISIBILITY:HIDDEN\">x</button></dialog>",
+"id": "p214"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": false,
+"t2s": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t2s": "t2",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><dialog open style=\"visibility:hidden\" id=\"w1\"><details open id=\"t2\" tabindex=\"1\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details></dialog>",
+"id": "p215"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t1",
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details id=\"t1\">y</details><input id=\"t2\"><div tabindex=\"0\" id=\"t3\" style=\"visibility:hidden\" class=\"v\" tabindex=\"1\">x</div>",
+"id": "p216"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" id=\"w1\"><section style=\"visibility:hidden;display:flex\" id=\"w2\" class=\"h\"><div tabindex=\"0\" id=\"t3\" style=\"visibility:hidden\">x</div></section></div>",
+"id": "p217"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><input id=\"t1\" style=\"visibility:hidden !important;visibility:visible\" class=\"h\"><a href=\"#\" id=\"t2\" class=\"v\">x</a><select id=\"t3\" class=\"hi\"><option>x</option></select><span id=\"t4\" style=\"visibility:collapse\">x</span>",
+"id": "p218"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><textarea id=\"t1\" class=\"v\"></textarea>",
+"id": "p219"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><textarea id=\"t1\" style=\"visibility:hidden\"></textarea><input id=\"t2\" style=\"visibility:collapse\">",
+"id": "p220"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t3",
+"t4"
+]
+},
+"html": "<svg id=\"w1\" visibility=\"hidden\" style=\"visibility:visible\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2\" visibility=\"visible\" style=\"visibility:hidden\"/><text tabindex=\"0\" id=\"t3\">x</text><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\"/></svg>",
+"id": "p221"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t2a": true,
+"t2s": true,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t2a": "t2",
+"t2s": "t2",
+"t3": null
+},
+"tabs": [
+"t1",
+"t2s",
+"t2a"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><input id=\"t1\" style=\"visibility:inherit\"><details open id=\"t2\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details><div contenteditable id=\"t3\" style=\"visibility:hidden;display:contents\" class=\"v\">x</div>",
+"id": "p222"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><dialog open style=\"visibility:hidden\" id=\"w1\"><div style=\"visibility:hidden\" id=\"w2\"><details id=\"t3\" style=\"VISIBILITY:HIDDEN\" class=\"hi\" tabindex=\"-1\">y</details></div></dialog>",
+"id": "p223"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t2",
+"t1",
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><input id=\"t1\"><input id=\"t2\" class=\"v\" tabindex=\"1\"><textarea id=\"t3\" style=\"visibility:revert\"></textarea>",
+"id": "p224"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t4b": true,
+"t5": false,
+"t5r": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4b": "t4",
+"t5": "w2",
+"t5r": "t5",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4b"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><a href=\"#\" id=\"t3\" visibility=\"collapse\"><text>x</text></a><foreignObject width=\"50\" height=\"50\" id=\"t4\" visibility=\"inherit\"><button id=\"t4b\">x</button></foreignObject><g tabindex=\"0\" id=\"t5\" visibility=\"hidden\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5r\"/></g><text tabindex=\"0\" id=\"t6\" visibility=\"hidden\">x</text></g></svg>",
+"id": "p225"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div tabindex=\"0\" id=\"t1\" style=\"visibility:collapse\">x</div>",
+"id": "p226"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w1s": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w1s": "w1",
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details open id=\"w1\"><summary style=\"visibility:hidden\" id=\"w1s\">s</summary><div style=\"display:contents\" id=\"w2\"><textarea id=\"t3\" style=\"VISIBILITY:HIDDEN\"></textarea><details id=\"t4\">y</details></div></details>",
+"id": "p227"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t3",
+"t1",
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><a href=\"#\" id=\"t1\" style=\"visibility:visible\" class=\"v\">x</a><details id=\"t2\" style=\"visibility:visible\" class=\"v\">y</details><span id=\"t3\" class=\"v\" tabindex=\"1\">x</span>",
+"id": "p228"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><dialog open style=\"visibility:hidden\" id=\"w1\"><a href=\"#\" id=\"t2\" class=\"h\">x</a><a href=\"#\" id=\"t3\" style=\"visibility:hidden;display:contents\" tabindex=\"0\">x</a><textarea id=\"t4\"></textarea></dialog>",
+"id": "p229"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden;display:contents\" id=\"w1\"><div style=\"visibility:hidden\" id=\"w2\"><div tabindex=\"0\" id=\"t3\" style=\"visibility:hidden;display:contents\">x</div><input id=\"t4\"></div></div>",
+"id": "p230"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" id=\"w1\" class=\"h\"><iframe srcdoc=\"\" title=\"f\" id=\"t2\" class=\"hi\"></iframe><input id=\"t3\"></div>",
+"id": "p231"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t1",
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div tabindex=\"0\" id=\"t1\">x</div><button id=\"t2\" class=\"v\">x</button>",
+"id": "p232"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" id=\"w1\"><div style=\"visibility:collapse\" id=\"w2\" class=\"h\"><input id=\"t3\" style=\"visibility:initial\" class=\"hi\" tabindex=\"0\"><input id=\"t4\" style=\"visibility:hidden;display:contents\"></div></div>",
+"id": "p233"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t4": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><section style=\"visibility:hidden;display:flex\" id=\"w1\"><details id=\"t2\" style=\"visibility:initial\" class=\"v\">y</details><input id=\"t3\" style=\"visibility:bogus\" class=\"v\"><details id=\"t4\" style=\"visibility:collapse\">y</details><a href=\"#\" id=\"t5\" style=\"VISIBILITY:HIDDEN\" hidden>x</a></section>",
+"id": "p234"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\" class=\"hi\"><span id=\"t2\" style=\"visibility:revert\" class=\"v\">x</span><span id=\"t3\">x</span></div>",
+"id": "p235"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"display:contents\" id=\"w1\" class=\"h\"><div contenteditable id=\"t2\" style=\"visibility:unset\">x</div><input id=\"t3\" tabindex=\"-1\"><textarea id=\"t4\" hidden></textarea></div>",
+"id": "p236"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><dialog open style=\"visibility:hidden\" id=\"w1\"><div style=\"visibility:collapse\" id=\"w2\" class=\"hi\"><button id=\"t3\">x</button></div></dialog>",
+"id": "p237"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": false,
+"t2s": false,
+"t3": false,
+"t4": false,
+"t4a": false,
+"t4s": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t2s": "t2",
+"t3": "w1",
+"t4": "w1",
+"t4a": "t4",
+"t4s": "t4",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><section style=\"visibility:hidden;display:flex\" id=\"w1\"><details open id=\"t2\" style=\"visibility:hidden !important;visibility:visible\" tabindex=\"-1\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details><div tabindex=\"0\" id=\"t3\">x</div><details open id=\"t4\" style=\"visibility:unset\"><summary id=\"t4s\">s</summary><a href=\"#\" id=\"t4a\">y</a></details></section>",
+"id": "p238"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": true,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t1",
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><input id=\"t1\" style=\"visibility:unset\" class=\"h\" tabindex=\"1\"><details id=\"t2\" style=\"visibility:hidden !important;visibility:visible\" class=\"hi\">y</details><select id=\"t3\" style=\"visibility:unset\"><option>x</option></select><span id=\"t4\" style=\"visibility:revert\" class=\"v\">x</span>",
+"id": "p239"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div id=\"w1\"><a href=\"#\" id=\"t2\" style=\"visibility:hidden !important;visibility:visible\" tabindex=\"-1\">x</a><details id=\"t3\" hidden>y</details></div>",
+"id": "p240"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t4b": false,
+"t5": false,
+"t6": false,
+"t6b": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4b": "t4",
+"t5": "w2",
+"t6": "w2",
+"t6b": "t6",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\"><g id=\"w2\" visibility=\"HIDDEN\"><text tabindex=\"0\" id=\"t3\" style=\"visibility:hidden\">x</text><foreignObject width=\"50\" height=\"50\" id=\"t4\" visibility=\"collapse\"><button id=\"t4b\">x</button></foreignObject><text tabindex=\"0\" id=\"t5\">x</text><foreignObject width=\"50\" height=\"50\" id=\"t6\"><button id=\"t6b\">x</button></foreignObject></g></svg>",
+"id": "p241"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t3b": true,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3b": "t3",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t3b",
+"t4"
+]
+},
+"html": "<svg id=\"w1\"><text tabindex=\"0\" id=\"t2\">x</text><foreignObject width=\"50\" height=\"50\" id=\"t3\" visibility=\"visible\"><button id=\"t3b\">x</button></foreignObject><a href=\"#\" id=\"t4\" visibility=\"hidden\" style=\"visibility:visible\"><text>x</text></a></svg>",
+"id": "p242"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><span id=\"t1\" style=\"visibility:hidden !important;visibility:visible\" tabindex=\"-1\">x</span><div tabindex=\"0\" id=\"t2\" tabindex=\"1\">x</div>",
+"id": "p243"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t4": false,
+"t5": false,
+"t5a": false,
+"t5s": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"t5a": "t5",
+"t5s": "t5",
+"w1": null
+},
+"tabs": [
+"t3",
+"t4"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\"><select id=\"t2\" style=\"visibility:hidden !important;visibility:visible\"><option>x</option></select><textarea id=\"t3\"></textarea><details id=\"t4\" style=\"visibility:initial\">y</details><details open id=\"t5\" style=\"visibility:hidden !important;visibility:visible\"><summary id=\"t5s\">s</summary><a href=\"#\" id=\"t5a\">y</a></details></div>",
+"id": "p244"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3b": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3b": "t3",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" style=\"visibility:hidden\"><g id=\"w2\" visibility=\"inherit\"><foreignObject width=\"50\" height=\"50\" id=\"t3\" visibility=\"inherit\"><button id=\"t3b\">x</button></foreignObject></g></svg>",
+"id": "p245"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><select id=\"t1\" style=\"visibility:hidden !important;visibility:visible\"><option>x</option></select>",
+"id": "p246"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details id=\"t1\" style=\"visibility:visible\">y</details>",
+"id": "p247"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"w1": false,
+"w2": false,
+"w2s": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1",
+"w2s": "w2"
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\"><details open id=\"w2\"><summary style=\"visibility:hidden\" id=\"w2s\">s</summary><a href=\"#\" id=\"t3\">x</a></details></div>",
+"id": "p248"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t3"
+]
+},
+"html": "<svg id=\"w1\"><text tabindex=\"0\" id=\"t2\">x</text><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3\"/></svg>",
+"id": "p249"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2r": false,
+"t3": false,
+"t3r": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2r": "t2",
+"t3": "w1",
+"t3r": "t3",
+"t4": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" visibility=\"inherit\"><g tabindex=\"0\" id=\"t2\" visibility=\"collapse\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2r\"/></g><g tabindex=\"0\" id=\"t3\" style=\"visibility:hidden\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g><text tabindex=\"0\" id=\"t4\" visibility=\"HIDDEN\">x</text></svg>",
+"id": "p250"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": false,
+"t2s": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t2s": "t2",
+"t3": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><section style=\"visibility:hidden;display:flex\" id=\"w1\"><details open id=\"t2\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details><input id=\"t3\" style=\"visibility:collapse\" class=\"hi\"></section>",
+"id": "p251"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<svg id=\"w1\" visibility=\"hidden\" style=\"visibility:visible\"><a href=\"#\" id=\"t2\"><text>x</text></a></svg>",
+"id": "p252"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><input id=\"t1\">",
+"id": "p253"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"t5": false,
+"t5a": false,
+"t5s": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"t5a": "t5",
+"t5s": "t5",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><dialog open style=\"visibility:hidden\" id=\"w1\" class=\"v\"><iframe srcdoc=\"\" title=\"f\" id=\"t2\"></iframe><textarea id=\"t3\"></textarea><details id=\"t4\" style=\"visibility:hidden;display:contents\">y</details><details open id=\"t5\" style=\"visibility:visible;visibility:hidden\"><summary id=\"t5s\">s</summary><a href=\"#\" id=\"t5a\">y</a></details></dialog>",
+"id": "p254"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t2a": false,
+"t2s": false,
+"t3": false,
+"t4": false,
+"t4a": false,
+"t4s": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t2a": "t2",
+"t2s": "t2",
+"t3": null,
+"t4": null,
+"t4a": "t4",
+"t4s": "t4"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details id=\"t1\" class=\"h\">y</details><details open id=\"t2\" style=\"VISIBILITY:HIDDEN\" class=\"v\" tabindex=\"1\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details><div contenteditable id=\"t3\" style=\"visibility:collapse\" hidden>x</div><details open id=\"t4\" style=\"visibility:hidden;display:contents\"><summary id=\"t4s\">s</summary><a href=\"#\" id=\"t4a\">y</a></details>",
+"id": "p255"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" id=\"w1\"><iframe srcdoc=\"\" title=\"f\" id=\"t2\"></iframe></div>",
+"id": "p256"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t3a": false,
+"t3s": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3a": "t3",
+"t3s": "t3",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\" class=\"hi\"><select id=\"t2\"><option>x</option></select><details open id=\"t3\" style=\"visibility:initial\" hidden><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details></div>",
+"id": "p257"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t4a": false,
+"t4s": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4a": "t4",
+"t4s": "t4",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" id=\"w1\" class=\"hi\"><div id=\"w2\"><iframe srcdoc=\"\" title=\"f\" id=\"t3\" style=\"visibility:inherit\" class=\"v\"></iframe><details open id=\"t4\" style=\"visibility:inherit\" class=\"v\" tabindex=\"0\"><summary id=\"t4s\">s</summary><a href=\"#\" id=\"t4a\">y</a></details><input id=\"t5\"></div></div>",
+"id": "p258"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t1a": false,
+"t1s": false
+},
+"parents": {
+"t1": null,
+"t1a": "t1",
+"t1s": "t1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details open id=\"t1\" class=\"h\"><summary id=\"t1s\">s</summary><a href=\"#\" id=\"t1a\">y</a></details>",
+"id": "p259"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t4": false,
+"w1": false,
+"w1s": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null,
+"w1s": "w1"
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details open style=\"visibility:hidden\" id=\"w1\" class=\"h\"><summary id=\"w1s\">s</summary><button id=\"t2\" style=\"visibility:bogus\" tabindex=\"0\">x</button><a href=\"#\" id=\"t3\" class=\"v\">x</a><iframe srcdoc=\"\" title=\"f\" id=\"t4\"></iframe></details>",
+"id": "p260"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": false,
+"t4": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t1",
+"t2",
+"t4"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><button id=\"t1\" style=\"visibility:initial\">x</button><div contenteditable id=\"t2\">x</div><a href=\"#\" id=\"t3\" style=\"visibility:hidden !important;visibility:visible\" hidden>x</a><button id=\"t4\">x</button>",
+"id": "p261"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t2r": true,
+"t3": false,
+"t3b": true,
+"t4": false,
+"t4b": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2r": "t2",
+"t3": "w1",
+"t3b": "t3",
+"t4": "w1",
+"t4b": "t4",
+"w1": null
+},
+"tabs": [
+"t2",
+"t2r",
+"t3b",
+"t4b"
+]
+},
+"html": "<svg id=\"w1\"><g tabindex=\"0\" id=\"t2\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2r\"/></g><foreignObject width=\"50\" height=\"50\" id=\"t3\"><button id=\"t3b\">x</button></foreignObject><foreignObject width=\"50\" height=\"50\" id=\"t4\"><button id=\"t4b\">x</button></foreignObject></svg>",
+"id": "p262"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t4b": true,
+"t5": false,
+"t6": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4b": "t4",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t4b",
+"t6"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><a href=\"#\" id=\"t3\"><text>x</text></a><foreignObject width=\"50\" height=\"50\" id=\"t4\"><button id=\"t4b\">x</button></foreignObject><a href=\"#\" id=\"t5\" style=\"visibility:hidden\"><text>x</text></a><a href=\"#\" id=\"t6\"><text>x</text></a></g></svg>",
+"id": "p263"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:collapse\" id=\"w1\"><div id=\"w2\" class=\"h\"><input id=\"t3\" style=\"visibility:bogus\" class=\"v\"></div></div>",
+"id": "p264"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": false,
+"t5r": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t5r": "t5",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\" visibility=\"HIDDEN\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3\" visibility=\"visible\"/><a href=\"#\" id=\"t4\"><text>x</text></a><g tabindex=\"0\" id=\"t5\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5r\"/></g></g></svg>",
+"id": "p265"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": false,
+"w1s": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null,
+"w1s": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details open style=\"visibility:hidden\" id=\"w1\"><summary id=\"w1s\">s</summary><iframe srcdoc=\"\" title=\"f\" id=\"t2\" style=\"visibility:inherit\"></iframe><iframe srcdoc=\"\" title=\"f\" id=\"t3\" style=\"visibility:revert\" class=\"h\"></iframe></details>",
+"id": "p266"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": false,
+"t3s": false,
+"t4": false,
+"t5": true,
+"t5a": true,
+"t5s": true,
+"t6": true,
+"w1": false,
+"w2": false,
+"w2s": false
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t3s": "t3",
+"t4": "w2",
+"t5": "w2",
+"t5a": "t5",
+"t5s": "t5",
+"t6": "w2",
+"w1": null,
+"w2": "w1",
+"w2s": "w2"
+},
+"tabs": [
+"t6"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" tabindex=\"0\" id=\"w1\"><details open style=\"visibility:hidden\" id=\"w2\"><summary id=\"w2s\">s</summary><details open id=\"t3\" style=\"VISIBILITY:HIDDEN\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><details id=\"t4\" style=\"visibility:inherit\">y</details><details open id=\"t5\" class=\"v\" tabindex=\"-1\"><summary id=\"t5s\">s</summary><a href=\"#\" id=\"t5a\">y</a></details><div tabindex=\"0\" id=\"t6\" class=\"v\">x</div></details></div>",
+"id": "p267"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": false,
+"t4a": false,
+"t4s": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t4a": "t4",
+"t4s": "t4",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"display:contents\" id=\"w1\" class=\"h\"><button id=\"t2\" style=\"visibility:visible\">x</button><textarea id=\"t3\"></textarea><details open id=\"t4\"><summary id=\"t4s\">s</summary><a href=\"#\" id=\"t4a\">y</a></details></div>",
+"id": "p268"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t3a": true,
+"t3s": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3a": "t3",
+"t3s": "t3",
+"w1": null
+},
+"tabs": [
+"t3s",
+"t3a"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\" class=\"h\"><button id=\"t2\" style=\"visibility:hidden !important;visibility:visible\">x</button><details open id=\"t3\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details></div>",
+"id": "p269"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\"><div style=\"visibility:hidden\" tabindex=\"0\" id=\"w2\"><select id=\"t3\" style=\"visibility:visible;visibility:hidden\"><option>x</option></select><div tabindex=\"0\" id=\"t4\" style=\"visibility:hidden !important;visibility:visible\">x</div><input id=\"t5\"></div></div>",
+"id": "p270"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3b": true,
+"t4": false,
+"t4r": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3b": "t3",
+"t4": "w2",
+"t4r": "t4",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3b"
+]
+},
+"html": "<svg id=\"w1\" visibility=\"collapse\"><g id=\"w2\"><foreignObject width=\"50\" height=\"50\" id=\"t3\" visibility=\"hidden\" style=\"visibility:visible\"><button id=\"t3b\">x</button></foreignObject><g tabindex=\"0\" id=\"t4\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g></g></svg>",
+"id": "p271"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div id=\"w1\"><span id=\"t2\" style=\"VISIBILITY:HIDDEN\" hidden>x</span></div>",
+"id": "p272"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div id=\"w1\"><div style=\"visibility:hidden\" tabindex=\"0\" id=\"w2\"><span id=\"t3\" tabindex=\"-1\">x</span><span id=\"t4\" class=\"hi\">x</span></div></div>",
+"id": "p273"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" tabindex=\"0\" id=\"w1\"><section style=\"visibility:hidden;display:flex\" id=\"w2\" class=\"hi\"><button id=\"t3\" style=\"visibility:unset\">x</button><span id=\"t4\" style=\"visibility:hidden\">x</span><select id=\"t5\"><option>x</option></select><span id=\"t6\" style=\"visibility:hidden !important;visibility:visible\">x</span></section></div>",
+"id": "p274"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": true,
+"t4": false,
+"t4a": true,
+"t4s": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null,
+"t4a": "t4",
+"t4s": "t4"
+},
+"tabs": [
+"t1",
+"t3",
+"t4s",
+"t4a"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><a href=\"#\" id=\"t1\">x</a><a href=\"#\" id=\"t2\" class=\"hi\">x</a><div tabindex=\"0\" id=\"t3\">x</div><details open id=\"t4\"><summary id=\"t4s\">s</summary><a href=\"#\" id=\"t4a\">y</a></details>",
+"id": "p275"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\" class=\"hi\"><select id=\"t2\" style=\"visibility:visible;visibility:hidden\"><option>x</option></select><a href=\"#\" id=\"t3\" style=\"visibility:visible\" class=\"v\">x</a><button id=\"t4\" style=\"VISIBILITY:HIDDEN\">x</button></div>",
+"id": "p276"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden;display:contents\" id=\"w1\"><dialog open style=\"visibility:hidden\" id=\"w2\" class=\"hi\"><div contenteditable id=\"t3\" style=\"visibility:bogus\" class=\"hi\">x</div><iframe srcdoc=\"\" title=\"f\" id=\"t4\" style=\"visibility:revert\" class=\"hi\"></iframe></dialog></div>",
+"id": "p277"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t1",
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div tabindex=\"0\" id=\"t1\" style=\"visibility:revert\" class=\"h\">x</div><details id=\"t2\" style=\"visibility:revert\" tabindex=\"0\">y</details>",
+"id": "p278"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t2r": true,
+"t3": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2r": "t2",
+"t3": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t2r",
+"t3"
+]
+},
+"html": "<svg id=\"w1\"><g tabindex=\"0\" id=\"t2\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2r\"/></g><a href=\"#\" id=\"t3\"><text>x</text></a></svg>",
+"id": "p279"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3r": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3r": "t3",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" visibility=\"visible\" style=\"visibility:hidden\"><g id=\"w2\"><g tabindex=\"0\" id=\"t3\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g></g></svg>",
+"id": "p280"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden;display:contents\" id=\"w1\"><textarea id=\"t2\" style=\"visibility:hidden\"></textarea></div>",
+"id": "p281"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t2r": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2r": "t2",
+"w1": null
+},
+"tabs": [
+"t2",
+"t2r"
+]
+},
+"html": "<svg id=\"w1\" visibility=\"visible\"><g tabindex=\"0\" id=\"t2\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2r\"/></g></svg>",
+"id": "p282"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" id=\"w1\"><span id=\"t2\" style=\"visibility:collapse\" class=\"h\">x</span></div>",
+"id": "p283"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:collapse\" id=\"w1\" class=\"h\"><div style=\"display:contents\" id=\"w2\" class=\"hi\"><div tabindex=\"0\" id=\"t3\" tabindex=\"0\">x</div></div></div>",
+"id": "p284"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden;display:contents\" id=\"w1\" class=\"v\"><iframe srcdoc=\"\" title=\"f\" id=\"t2\" style=\"visibility:collapse\"></iframe></div>",
+"id": "p285"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><select id=\"t1\" style=\"VISIBILITY:HIDDEN\" tabindex=\"0\"><option>x</option></select><a href=\"#\" id=\"t2\" style=\"visibility:collapse\" class=\"v\" tabindex=\"-1\">x</a>",
+"id": "p286"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div tabindex=\"0\" id=\"t1\" class=\"v\">x</div><select id=\"t2\" style=\"VISIBILITY:HIDDEN\" class=\"h\" tabindex=\"-1\"><option>x</option></select>",
+"id": "p287"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t2a": false,
+"t2s": false,
+"t3": true,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t2a": "t2",
+"t2s": "t2",
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><a href=\"#\" id=\"t1\" style=\"visibility:collapse\" tabindex=\"-1\">x</a><details open id=\"t2\" style=\"visibility:inherit\" class=\"hi\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details><div tabindex=\"0\" id=\"t3\" style=\"visibility:initial\">x</div><a href=\"#\" id=\"t4\" class=\"h\" tabindex=\"0\">x</a>",
+"id": "p288"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t1",
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><button id=\"t1\" style=\"visibility:revert\" class=\"v\">x</button><button id=\"t2\" tabindex=\"0\">x</button>",
+"id": "p289"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><input id=\"t1\" style=\"visibility:collapse\">",
+"id": "p290"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"t6": false,
+"t6a": true,
+"t6s": true,
+"w1": false,
+"w1s": false,
+"w2": false,
+"w2s": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"t6a": "t6",
+"t6s": "t6",
+"w1": null,
+"w1s": "w1",
+"w2": "w1",
+"w2s": "w2"
+},
+"tabs": [
+"t5",
+"t6s",
+"t6a"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details open id=\"w1\"><summary style=\"visibility:hidden\" id=\"w1s\">s</summary><details open id=\"w2\"><summary style=\"visibility:hidden\" id=\"w2s\">s</summary><textarea id=\"t3\" style=\"visibility:hidden !important;visibility:visible\" hidden></textarea><a href=\"#\" id=\"t4\" style=\"visibility:unset\" class=\"hi\">x</a><div contenteditable id=\"t5\">x</div><details open id=\"t6\" style=\"visibility:revert\"><summary id=\"t6s\">s</summary><a href=\"#\" id=\"t6a\">y</a></details></details></details>",
+"id": "p291"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" tabindex=\"0\" id=\"w1\"><div id=\"w2\"><span id=\"t3\" style=\"visibility:visible\" class=\"hi\">x</span><details id=\"t4\" style=\"visibility:visible;visibility:hidden\" tabindex=\"0\">y</details><iframe srcdoc=\"\" title=\"f\" id=\"t5\"></iframe><iframe srcdoc=\"\" title=\"f\" id=\"t6\" style=\"visibility:unset\"></iframe></div></div>",
+"id": "p292"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w1s": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w1s": "w1",
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details open id=\"w1\"><summary style=\"visibility:hidden\" id=\"w1s\">s</summary><div id=\"w2\" class=\"v\"><span id=\"t3\">x</span><details id=\"t4\">y</details></div></details>",
+"id": "p293"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t3a": true,
+"t3s": true,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3a": "t3",
+"t3s": "t3",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t3s",
+"t3a",
+"t4"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\"><div tabindex=\"0\" id=\"t2\" style=\"visibility:hidden\">x</div><details open id=\"t3\" class=\"v\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><input id=\"t4\" style=\"visibility:unset\"></div>",
+"id": "p294"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w1s": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w1s": "w1",
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details open id=\"w1\"><summary style=\"visibility:hidden\" id=\"w1s\">s</summary><section style=\"visibility:hidden;display:flex\" id=\"w2\"><iframe srcdoc=\"\" title=\"f\" id=\"t3\" style=\"visibility:hidden\" class=\"v\"></iframe><input id=\"t4\" class=\"h\"><div tabindex=\"0\" id=\"t5\" style=\"visibility:hidden !important;visibility:visible\" tabindex=\"-1\">x</div></section></details>",
+"id": "p295"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t5"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\"><div style=\"visibility:hidden\" tabindex=\"0\" id=\"w2\" class=\"hi\"><div contenteditable id=\"t3\" style=\"visibility:bogus\" tabindex=\"1\">x</div><a href=\"#\" id=\"t4\" style=\"visibility:unset\" class=\"v\" tabindex=\"-1\">x</a><div tabindex=\"0\" id=\"t5\" style=\"visibility:initial\">x</div><select id=\"t6\"><option>x</option></select></div></div>",
+"id": "p296"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\" visibility=\"inherit\"><text tabindex=\"0\" id=\"t3\" visibility=\"HIDDEN\">x</text><text tabindex=\"0\" id=\"t4\" visibility=\"hidden\" style=\"visibility:visible\">x</text><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5\" visibility=\"HIDDEN\"/></g></svg>",
+"id": "p297"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3r": false,
+"t4": true,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3r": "t3",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<svg id=\"w1\" style=\"visibility:visible\"><g id=\"w2\" visibility=\"hidden\"><g tabindex=\"0\" id=\"t3\" visibility=\"visible\" style=\"visibility:hidden\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g><a href=\"#\" id=\"t4\" visibility=\"hidden\" style=\"visibility:visible\"><text>x</text></a><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5\"/></g></svg>",
+"id": "p298"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"t6a": false,
+"t6s": false,
+"w1": false,
+"w2": false,
+"w2s": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"t6a": "t6",
+"t6s": "t6",
+"w1": null,
+"w2": "w1",
+"w2s": "w2"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden;display:contents\" id=\"w1\"><details open style=\"visibility:hidden\" id=\"w2\"><summary id=\"w2s\">s</summary><details id=\"t3\" tabindex=\"0\">y</details><details id=\"t4\" style=\"VISIBILITY:HIDDEN\">y</details><textarea id=\"t5\" style=\"VISIBILITY:HIDDEN\" class=\"hi\"></textarea><details open id=\"t6\" style=\"visibility:revert\"><summary id=\"t6s\">s</summary><a href=\"#\" id=\"t6a\">y</a></details></details></div>",
+"id": "p299"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t3a": true,
+"t3s": true,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3a": "t3",
+"t3s": "t3",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t3s",
+"t3a"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"display:contents\" id=\"w1\"><span id=\"t2\" style=\"VISIBILITY:HIDDEN\" class=\"hi\">x</span><details open id=\"t3\" style=\"visibility:initial\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><div tabindex=\"0\" id=\"t4\" class=\"h\">x</div></div>",
+"id": "p300"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t5a": true,
+"t5s": true,
+"t6": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t5a": "t5",
+"t5s": "t5",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t5s",
+"t5a",
+"t6"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"display:contents\" id=\"w1\"><div style=\"visibility:visible\" id=\"w2\"><div tabindex=\"0\" id=\"t3\" class=\"hi\" tabindex=\"0\">x</div><details id=\"t4\" style=\"visibility:collapse\">y</details><details open id=\"t5\"><summary id=\"t5s\">s</summary><a href=\"#\" id=\"t5a\">y</a></details><select id=\"t6\"><option>x</option></select></div></div>",
+"id": "p301"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" id=\"w1\"><textarea id=\"t2\" class=\"h\"></textarea></div>",
+"id": "p302"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><button id=\"t1\" class=\"hi\">x</button><a href=\"#\" id=\"t2\" style=\"visibility:hidden\">x</a>",
+"id": "p303"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t1a": false,
+"t1s": false
+},
+"parents": {
+"t1": null,
+"t1a": "t1",
+"t1s": "t1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details open id=\"t1\" style=\"visibility:visible;visibility:hidden\" class=\"hi\" hidden><summary id=\"t1s\">s</summary><a href=\"#\" id=\"t1a\">y</a></details>",
+"id": "p304"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t4": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><section style=\"visibility:hidden;display:flex\" id=\"w1\" class=\"h\"><div tabindex=\"0\" id=\"t2\">x</div><button id=\"t3\" style=\"visibility:initial\">x</button><span id=\"t4\" style=\"visibility:hidden !important;visibility:visible\">x</span><iframe srcdoc=\"\" title=\"f\" id=\"t5\"></iframe></section>",
+"id": "p305"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:collapse\" id=\"w1\" class=\"hi\"><textarea id=\"t2\" style=\"visibility:visible\" class=\"h\"></textarea><div tabindex=\"0\" id=\"t3\" hidden>x</div></div>",
+"id": "p306"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><span id=\"t1\" tabindex=\"0\">x</span>",
+"id": "p307"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3b": true,
+"t4": true,
+"t4r": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3b": "t3",
+"t4": "w2",
+"t4r": "t4",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3b",
+"t4",
+"t4r"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><foreignObject width=\"50\" height=\"50\" id=\"t3\" visibility=\"inherit\"><button id=\"t3b\">x</button></foreignObject><g tabindex=\"0\" id=\"t4\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g></g></svg>",
+"id": "p308"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t2",
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><a href=\"#\" id=\"t1\" style=\"visibility:hidden\">x</a><div tabindex=\"0\" id=\"t2\">x</div><select id=\"t3\"><option>x</option></select>",
+"id": "p309"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"t4r": true,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4r": "t4",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4",
+"t4r"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\" style=\"visibility:hidden\"><text tabindex=\"0\" id=\"t3\">x</text><g tabindex=\"0\" id=\"t4\" visibility=\"visible\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g><text tabindex=\"0\" id=\"t5\">x</text></g></svg>",
+"id": "p310"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": false,
+"t3s": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t3s": "t3",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"display:contents\" id=\"w1\" class=\"hi\"><div style=\"visibility:hidden\" id=\"w2\" class=\"v\"><details open id=\"t3\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><textarea id=\"t4\" style=\"VISIBILITY:HIDDEN\"></textarea><details id=\"t5\" hidden>y</details><iframe srcdoc=\"\" title=\"f\" id=\"t6\" class=\"hi\" tabindex=\"-1\"></iframe></div></div>",
+"id": "p311"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t4": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" id=\"w1\"><iframe srcdoc=\"\" title=\"f\" id=\"t2\" style=\"visibility:hidden;display:contents\" tabindex=\"0\"></iframe><input id=\"t3\" style=\"visibility:initial\"><iframe srcdoc=\"\" title=\"f\" id=\"t4\" style=\"visibility:hidden\" class=\"hi\" tabindex=\"1\"></iframe><details id=\"t5\" hidden>y</details></div>",
+"id": "p312"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3r": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3r": "t3",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" visibility=\"inherit\"><g id=\"w2\" style=\"visibility:hidden\"><g tabindex=\"0\" id=\"t3\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g></g></svg>",
+"id": "p313"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t2a": false,
+"t2s": false,
+"t3": true,
+"t4": false,
+"t4a": true,
+"t4s": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t2a": "t2",
+"t2s": "t2",
+"t3": null,
+"t4": null,
+"t4a": "t4",
+"t4s": "t4"
+},
+"tabs": [
+"t3",
+"t4s",
+"t4a"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div contenteditable id=\"t1\" class=\"h\" hidden>x</div><details open id=\"t2\" style=\"visibility:revert\" class=\"hi\" tabindex=\"0\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details><input id=\"t3\"><details open id=\"t4\"><summary id=\"t4s\">s</summary><a href=\"#\" id=\"t4a\">y</a></details>",
+"id": "p314"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t3b": true,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3b": "t3",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t3b",
+"t4"
+]
+},
+"html": "<svg id=\"w1\" style=\"visibility:visible\"><a href=\"#\" id=\"t2\" visibility=\"visible\"><text>x</text></a><foreignObject width=\"50\" height=\"50\" id=\"t3\" visibility=\"inherit\"><button id=\"t3b\">x</button></foreignObject><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\" style=\"visibility:visible\"/></svg>",
+"id": "p315"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2r": false,
+"t3": false,
+"t4": false,
+"t4r": false,
+"t5": false,
+"t5b": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2r": "t2",
+"t3": "w1",
+"t4": "w1",
+"t4r": "t4",
+"t5": "w1",
+"t5b": "t5",
+"w1": null
+},
+"tabs": [
+"t5b"
+]
+},
+"html": "<svg id=\"w1\" style=\"visibility:hidden\"><g tabindex=\"0\" id=\"t2\" style=\"visibility:hidden\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2r\"/></g><text tabindex=\"0\" id=\"t3\">x</text><g tabindex=\"0\" id=\"t4\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g><foreignObject width=\"50\" height=\"50\" id=\"t5\" style=\"visibility:visible\"><button id=\"t5b\">x</button></foreignObject></svg>",
+"id": "p316"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t4b": true,
+"t5": false,
+"t5r": false,
+"t6": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4b": "t4",
+"t5": "w2",
+"t5r": "t5",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t4b",
+"t6"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\" visibility=\"inherit\"><a href=\"#\" id=\"t3\"><text>x</text></a><foreignObject width=\"50\" height=\"50\" id=\"t4\"><button id=\"t4b\">x</button></foreignObject><g tabindex=\"0\" id=\"t5\" visibility=\"visible\" style=\"visibility:hidden\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5r\"/></g><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t6\"/></g></svg>",
+"id": "p317"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" tabindex=\"0\" id=\"w1\"><details id=\"t2\" style=\"visibility:hidden !important;visibility:visible\">y</details><details id=\"t3\" style=\"VISIBILITY:HIDDEN\" class=\"hi\" tabindex=\"0\">y</details></div>",
+"id": "p318"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><section style=\"visibility:hidden;display:flex\" id=\"w1\"><div id=\"w2\"><div tabindex=\"0\" id=\"t3\" style=\"visibility:hidden !important;visibility:visible\" class=\"h\">x</div><div contenteditable id=\"t4\" tabindex=\"-1\">x</div></div></section>",
+"id": "p319"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><textarea id=\"t1\" style=\"visibility:hidden;display:contents\" class=\"h\"></textarea>",
+"id": "p320"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t4": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:collapse\" id=\"w1\" class=\"h\"><div contenteditable id=\"t2\" style=\"visibility:collapse\">x</div><input id=\"t3\" style=\"visibility:initial\"><div tabindex=\"0\" id=\"t4\" style=\"visibility:hidden !important;visibility:visible\" class=\"h\" tabindex=\"0\">x</div><div contenteditable id=\"t5\" style=\"visibility:visible;visibility:hidden\" tabindex=\"-1\">x</div></div>",
+"id": "p321"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": false,
+"t2s": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t2s": "t2",
+"t3": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" id=\"w1\"><details open id=\"t2\" style=\"visibility:hidden;display:contents\" class=\"v\" tabindex=\"0\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details><input id=\"t3\" style=\"visibility:hidden\"></div>",
+"id": "p322"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false,
+"w2s": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1",
+"w2s": "w2"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" tabindex=\"0\" id=\"w1\"><details open style=\"visibility:hidden\" id=\"w2\"><summary id=\"w2s\">s</summary><span id=\"t3\">x</span></details></div>",
+"id": "p323"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><a href=\"#\" id=\"t3\" visibility=\"hidden\"><text>x</text></a></g></svg>",
+"id": "p324"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" id=\"w1\" class=\"h\"><iframe srcdoc=\"\" title=\"f\" id=\"t2\" style=\"visibility:hidden;display:contents\" class=\"hi\"></iframe><select id=\"t3\" style=\"visibility:hidden !important;visibility:visible\" tabindex=\"0\"><option>x</option></select></div>",
+"id": "p325"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t1a": false,
+"t1s": false,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t1a": "t1",
+"t1s": "t1",
+"t2": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><details open id=\"t1\" style=\"visibility:hidden;display:contents\"><summary id=\"t1s\">s</summary><a href=\"#\" id=\"t1a\">y</a></details><iframe srcdoc=\"\" title=\"f\" id=\"t2\" style=\"visibility:hidden;display:contents\"></iframe>",
+"id": "p326"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false,
+"w2s": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1",
+"w2s": "w2"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" id=\"w1\" class=\"hi\"><details open style=\"visibility:hidden\" id=\"w2\" class=\"v\"><summary id=\"w2s\">s</summary><input id=\"t3\" style=\"visibility:bogus\" class=\"hi\"><select id=\"t4\" style=\"visibility:hidden\"><option>x</option></select><div contenteditable id=\"t5\" style=\"visibility:bogus\">x</div></details></div>",
+"id": "p327"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" id=\"w1\"><select id=\"t2\" tabindex=\"0\"><option>x</option></select></div>",
+"id": "p328"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": false,
+"t2s": false,
+"t3": false,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t2s": "t2",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:visible\" id=\"w1\"><details open id=\"t2\" style=\"visibility:initial\" class=\"hi\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details><details id=\"t3\" style=\"VISIBILITY:HIDDEN\" tabindex=\"0\">y</details><div contenteditable id=\"t4\" style=\"visibility:inherit\">x</div></div>",
+"id": "p329"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": false,
+"t2s": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t2s": "t2",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" id=\"w1\"><details open id=\"t2\" style=\"visibility:hidden !important;visibility:visible\" hidden><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details></div>",
+"id": "p330"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:collapse\" id=\"w1\"><div style=\"visibility:collapse\" id=\"w2\"><div tabindex=\"0\" id=\"t3\" tabindex=\"1\">x</div><input id=\"t4\" style=\"visibility:revert\"><div tabindex=\"0\" id=\"t5\">x</div></div></div>",
+"id": "p331"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\"><a href=\"#\" id=\"t2\" visibility=\"collapse\"><text>x</text></a></svg>",
+"id": "p332"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden\" id=\"w1\"><div style=\"visibility:visible\" id=\"w2\" class=\"h\"><div tabindex=\"0\" id=\"t3\">x</div><span id=\"t4\">x</span><a href=\"#\" id=\"t5\" class=\"hi\" tabindex=\"0\">x</a></div></div>",
+"id": "p333"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t4",
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"display:contents\" id=\"w1\"><div contenteditable id=\"t2\">x</div><iframe srcdoc=\"\" title=\"f\" id=\"t3\" style=\"visibility:hidden;display:contents\" class=\"h\"></iframe><a href=\"#\" id=\"t4\" style=\"visibility:revert\" tabindex=\"1\">x</a></div>",
+"id": "p334"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t5"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><dialog open style=\"visibility:hidden\" id=\"w1\"><div style=\"visibility:hidden\" tabindex=\"0\" id=\"w2\"><textarea id=\"t3\" style=\"visibility:hidden\"></textarea><span id=\"t4\">x</span><input id=\"t5\" class=\"v\"><span id=\"t6\" style=\"visibility:revert\" tabindex=\"1\">x</span></div></dialog>",
+"id": "p335"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"t5": true,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:collapse\" id=\"w1\" class=\"v\"><div style=\"display:contents\" id=\"w2\" class=\"hi\"><iframe srcdoc=\"\" title=\"f\" id=\"t3\" style=\"visibility:inherit\"></iframe><select id=\"t4\" style=\"visibility:initial\"><option>x</option></select><a href=\"#\" id=\"t5\" style=\"visibility:visible\" tabindex=\"-1\">x</a><select id=\"t6\" style=\"visibility:inherit\" class=\"hi\"><option>x</option></select></div></div>",
+"id": "p336"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"display:contents\" id=\"w1\"><details id=\"t2\" style=\"visibility:unset\" tabindex=\"1\">y</details><button id=\"t3\" style=\"visibility:collapse\">x</button></div>",
+"id": "p337"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t3a": true,
+"t3s": true,
+"t4": false,
+"t5": true,
+"t6": true,
+"w1": false,
+"w2": false,
+"w2s": false
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t3s": "t3",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1",
+"w2s": "w2"
+},
+"tabs": [
+"t3",
+"t3s",
+"t3a",
+"t4",
+"t5",
+"t6"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden;display:contents\" id=\"w1\" class=\"h\"><details open id=\"w2\" class=\"v\"><summary style=\"visibility:hidden\" id=\"w2s\">s</summary><details open id=\"t3\" style=\"visibility:unset\" class=\"h\" tabindex=\"1\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><details id=\"t4\">y</details><select id=\"t5\"><option>x</option></select><div tabindex=\"0\" id=\"t6\" style=\"visibility:inherit\" tabindex=\"0\">x</div></details></div>",
+"id": "p338"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><section style=\"visibility:hidden;display:flex\" id=\"w1\"><a href=\"#\" id=\"t2\" style=\"visibility:visible;visibility:hidden\">x</a><div tabindex=\"0\" id=\"t3\" style=\"visibility:initial\">x</div><div tabindex=\"0\" id=\"t4\" style=\"visibility:revert\" class=\"h\">x</div></section>",
+"id": "p339"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden;display:contents\" id=\"w1\"><textarea id=\"t2\"></textarea><iframe srcdoc=\"\" title=\"f\" id=\"t3\" style=\"visibility:unset\" tabindex=\"0\"></iframe><textarea id=\"t4\" style=\"visibility:initial\" class=\"h\"></textarea></div>",
+"id": "p340"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden;display:contents\" id=\"w1\"><div tabindex=\"0\" id=\"t2\" style=\"visibility:hidden !important;visibility:visible\" class=\"h\">x</div></div>",
+"id": "p341"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><div style=\"visibility:hidden;display:contents\" id=\"w1\"><div tabindex=\"0\" id=\"t2\" hidden>x</div><textarea id=\"t3\" style=\"visibility:bogus\"></textarea><div tabindex=\"0\" id=\"t4\" class=\"v\">x</div></div>",
+"id": "p342"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t2",
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><textarea id=\"t1\" style=\"visibility:visible;visibility:hidden\"></textarea><button id=\"t2\" style=\"visibility:inherit\">x</button><div contenteditable id=\"t3\">x</div>",
+"id": "p343"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><dialog open style=\"visibility:hidden\" id=\"w1\" class=\"hi\"><div contenteditable id=\"t2\" style=\"visibility:collapse\">x</div><details id=\"t3\" style=\"VISIBILITY:HIDDEN\">y</details><iframe srcdoc=\"\" title=\"f\" id=\"t4\" class=\"h\"></iframe><details id=\"t5\" style=\"visibility:hidden !important;visibility:visible\">y</details></dialog>",
+"id": "p344"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\" style=\"visibility:hidden\"><text tabindex=\"0\" id=\"t3\">x</text><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\" visibility=\"hidden\" style=\"visibility:visible\"/><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5\" visibility=\"collapse\"/></g></svg>",
+"id": "p345"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t3r": true,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3r": "t3",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t3r",
+"t4"
+]
+},
+"html": "<svg id=\"w1\" visibility=\"hidden\" style=\"visibility:visible\"><g id=\"w2\"><g tabindex=\"0\" id=\"t3\" style=\"visibility:visible\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\"/></g></svg>",
+"id": "p346"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": true,
+"t4": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t1",
+"t3"
+]
+},
+"html": "<style>.h{visibility:hidden}.v{visibility:visible}.hi{visibility:hidden !important}</style><textarea id=\"t1\" style=\"visibility:bogus\" class=\"v\"></textarea><details id=\"t2\" style=\"visibility:hidden;display:contents\" class=\"h\" tabindex=\"-1\">y</details><input id=\"t3\"><textarea id=\"t4\" class=\"v\" tabindex=\"-1\"></textarea>",
+"id": "p347"
+}
+],
+"chromium": "159.0.8154.112",
+"generated": 300,
+"generator": "tests/make_visibility_chromium.py",
+"hand": 48,
+"seed": 20270106
+}

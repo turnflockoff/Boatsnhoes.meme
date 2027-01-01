@@ -1193,6 +1193,56 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### `visibility` in the Tab order (0.5.331, `visibility-v1`)
+
+Tested in software, and every answer checked against the Tab key in Chromium 159; no screen reader.
+Closes the limit 0.5.328 to 0.5.330 wrote down: "`visibility` still isn't read".
+
+- **What was wrong.** A link with `visibility: hidden`, or inside a box with it, counted as a Tab
+  stop; Chromium skips it. No site page uses `visibility` today, so the site's answer doesn't
+  change; a future "hide this until a button is pressed" box would have been read wrong.
+- **Asked the real thing first.** About 50 probe pages in Chromium 159 pinned the rules:
+  `visibility: hidden` or `collapse` takes the element out of the Tab order, but nothing else:
+  `visibility` is inherited, and `visible` on an element inside brings that one back (unlike
+  `display: none`). `inherit`, `unset` and `revert` take the parent's value, `initial` is `visible`;
+  the last valid declaration wins, `!important` first; `vis/**/ibility` is no property. Stylesheets
+  count, with the cascade `display` already used. SVG elements read their own `visibility`
+  attribute (style and sheets beat it); HTML and MathML ignore it. An `<area>` follows its image's
+  `visibility`, not its own. A hidden checked radio leaves its group as if nothing were checked.
+- **Fixed** (`app/a11y_check.py`, standard library only): `declared_visibility`,
+  `computed_visibility` (a loop up the page, so a very deep page can't overflow), `invisible`, used
+  by `tab_stop` (an `<area>` asks its image). `apply_sheets` now also puts each element's winning
+  sheet `visibility` on `Node.sheet_vis` and counts those rules (`visibility_read`,
+  `visibility_skipped`); `_declared` is the cascade `declared_display` used, shared.
+  `aria_check.css_decl` is `display_decl`'s reader for any one property (its `display` answers are
+  unchanged, a test checks); `visibility_decl` and `VISIBILITY_VALUES` are new.
+
+**Checked against Chromium:** new `tests/make_visibility_chromium.py` reuses the Tab-stop recorder:
+348 pages (48 by hand, 300 from a fixed seed), 1,438 elements, 327 Tab stops, in about 18 seconds;
+two runs compared gave the same file byte for byte (`tests/visibility_chromium.json`). The checker matches
+Chromium on **all 1,438** elements and the Tab order of every page. Without the pass (what 0.5.330
+did): **522** wrong on **259** pages. Two fresh runs of 600 pages each (other seeds, not kept):
+**0 of 2,558** and **0 of 2,661** wrong.
+
+**Proof:** `tests/test_a11y_visibility.py`, 90 tests: the record is whole, from Chromium 159, made
+by its recorder, every sheet rule read, nothing it writes down as not modelled; the parser builds
+Chromium's pages; all 48 hand pages one by one; the generated pages; every element; exactly 522
+wrong with the pass off; Shift+Tab backwards; each value under a hidden parent; `!important`, the
+last valid one, comments and escapes; SVG's attribute and what beats it; HTML and MathML ignoring
+it; the cascade with sheets and `revert-layer`; `<area>`, radios, `<details>`, `display: none`;
+a 3,000-deep page; `apply_sheets`' counts; `display_decl` unchanged; the site's Tab order the same
+with the pass on and off at both widths. One existing test was changed: `apply_sheets`' answer has
+two more keys (`test_skipped_rules_are_counted`). Deliberate breaks: **9 of 9** caught (`collapse`
+read as visible, SVG's attribute ignored, HTML reading it, an `<area>` reading its own, `initial`
+read as hidden, sheets ignored, `revert` read as visible, no inheritance, a `<summary>` exempted).
+
+**Not checked (honest limits):** no screen reader was run; Firefox and Safari weren't asked. Only
+the Tab order is modelled: `element.focus()` still takes a `<video controls>` with `visibility:
+hidden` (recorded, a test keeps it). A `contenteditable` box hidden by `visibility` with a visible
+`<button>`, `<select>` or `tabindex` element inside sends Tab to no element at all (the recorder
+stops there), so that case isn't modelled and no recorded page has it. Whether the arrow keys reach
+a hidden radio in its group wasn't recorded. `aria_check`'s own reading of `visibility` (for the
+accessibility tree: the `style` attribute, the element itself) is unchanged.
 ### `display` read further: columns, dialogs, maths, `<details>`, and two parser rules (0.5.330, `display-v2`)
 
 Tested in software, and every answer checked against the Tab key in Chromium 159; no screen reader.
@@ -1343,7 +1393,7 @@ is skipped (the element keeps what it had, and `apply_sheets` counts it) when it
 rules are read as not matching: Tab itself changes what they match, and that isn't modelled. A
 selector list keeps the parts this checker reads even if another part is invalid CSS (a browser
 drops the whole rule). `revert-layer !important` in `style` wasn't recorded. `aria_check` still
-reads the `style` attribute only. `visibility` is still not read.
+reads the `style` attribute only. `visibility` is still not read (read since 0.5.330, below).
 
 ### What `display` takes out of the Tab order (0.5.328, `display-v1`)
 

@@ -32,7 +32,8 @@ probe in Chromium 159 (about 60 pages, the hand part below) found:
   `<use>`'s own shadow tree, recorded as the `<use>`), whatever the `<use>`'s own `display`; not
   modelled, so every `<use>` here points at nothing.
 - `visibility: hidden` takes an element out too and `visibility: visible` inside it brings it back;
-  not modelled (a limit written down in the log), so no page here uses it.
+  not modelled when this was recorded (a limit written down in the log), so no page here uses it.
+  Since 0.5.331 it is, with its own record (`tests/make_visibility_chromium.py`).
 
 The rest are generated from a fixed seed: zero to two HTML wrappers (plain, `display` in `style`,
 `hidden` with or without a `display`, `hidden="until-found"`, a `<dialog>`, a `<datalist>`, an open

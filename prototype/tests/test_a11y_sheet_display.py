@@ -272,7 +272,7 @@ def test_skipped_rules_are_counted():
     doc = _doc("<style>.a+.b{display:none}@supports (x:y){.c{display:none}}a:hover{display:none}"
                ".d{color:red}.e{display:none}</style>")
     got = ac.apply_sheets(doc.root, ac.page_sheet_rules(SITE, "x.html", doc)[0])
-    assert got == {"read": 1, "skipped": 2}
+    assert got == {"read": 1, "skipped": 2, "visibility_read": 0, "visibility_skipped": 0}  # 0.5.331
 
 
 def test_comment_is_a_gap_in_display_but_not_in_the_old_decls():

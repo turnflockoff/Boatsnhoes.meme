@@ -96,8 +96,9 @@ def test_the_recorder_makes_the_pages_the_record_holds():
 
 
 def test_no_recorded_page_uses_what_is_written_down_as_not_modelled():
-    """`visibility` and a `<use>` pointing at something aren't modelled (see the recorder's
-    docstring), so no page may depend on them."""
+    """`visibility` and a `<use>` pointing at something weren't modelled when this was recorded
+    (see the recorder's docstring; `visibility` is since 0.5.331, with a record of its own in
+    `tests/visibility_chromium.json`), so no page here may depend on them."""
     for c in CASES:
         assert "visibility" not in c["html"]
         assert set(re.findall(r'<use[^>]*href="([^"]*)"', c["html"])) <= {"#x", "#none"}, c["id"]
