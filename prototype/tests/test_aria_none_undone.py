@@ -27,7 +27,7 @@ RECORD = TESTS / "none_undone_chromium.json"
 DATA = json.loads(RECORD.read_text(encoding="utf-8"))
 SAME = {"image": "img", "DisclosureTriangle": "button"}   # Chromium's own words for ARIA roles
 PLAIN = ("none", "generic")   # nothing announced
-KNOWN_PARAGRAPHS = 15   # `<p>`: Chromium says paragraph, `chromium_role` None (0.5.321's other note)
+PARAGRAPHS = 15   # `<p>` Chromium shows as paragraph; `chromium_role` read them as no role until 0.5.322
 NEW = "doesn't hide this"
 
 
@@ -92,6 +92,7 @@ def rule_0_5_321(monkeypatch):
     """The 0.5.321 reading: no message, and a disabled control counted as focusable."""
     monkeypatch.setattr(ar, "none_undone_problem", lambda n, role, ids=None: None)
     monkeypatch.setattr(ar, "_control_disabled", lambda n: False)
+    monkeypatch.setattr(ar, "_CHROMIUM_TAG_ROLES", {})   # aria-v22: no paragraph, no unnamed form
 
 
 # ------------------------------------------------------------------ the record itself
@@ -147,13 +148,11 @@ def test_record_holds_enough():
 
 # ------------------------------------------------------------------ roles
 
-def test_roles_match_chromium_apart_from_the_known_paragraphs():
-    off = []
-    for cid, n, ids, role in _targets():
-        if ar.chromium_role(n, ids, None) != _want(role):
-            off.append((cid, n.tag, role))
-    assert len(off) == KNOWN_PARAGRAPHS
-    assert all(tag == "p" and role == "paragraph" for _c, tag, role in off)
+def test_roles_match_chromium():
+    """`aria-v22`: until 0.5.322 the 15 `<p>` here were read as no role (Chromium: paragraph)."""
+    off = [(cid, n.tag, role) for cid, n, ids, role in _targets() if ar.chromium_role(n, ids, None) != _want(role)]
+    assert off == []
+    assert sum(1 for _c, n, _i, role in _targets() if n.tag == "p" and role == "paragraph") == PARAGRAPHS
 
 
 def test_a_disabled_control_keeps_none_as_in_chromium():
@@ -183,20 +182,19 @@ def test_disabled_reads_the_same_as_the_tab_order_check():
 
 def test_the_0_5_321_reading_gets_disabled_controls_wrong(rule_0_5_321):
     off = sum(1 for _c, n, ids, role in _targets() if ar.chromium_role(n, ids, None) != _want(role))
-    assert off == KNOWN_PARAGRAPHS + 54
+    assert off == PARAGRAPHS + 54
 
 
 # ------------------------------------------------------------------ the message
 
 def test_message_appears_exactly_where_chromium_undoes_none():
     right, wrong, misses = _tally()
-    assert right == 297
-    assert wrong == KNOWN_PARAGRAPHS and all(tag == "p" and r == "paragraph" for _c, tag, r in misses)
+    assert right == 297 + PARAGRAPHS and wrong == 0 and misses == []   # aria-v22: the <p> too
 
 
 def test_the_0_5_321_reading_said_nothing(rule_0_5_321):
     right, wrong, _m = _tally()
-    assert right == 0 and wrong == 297 + KNOWN_PARAGRAPHS
+    assert right == 0 and wrong == 297 + PARAGRAPHS
 
 
 def test_message_names_chromiums_role():
@@ -207,7 +205,7 @@ def test_message_names_chromiums_role():
                 seen += 1
                 said = re.search(r'reads it as "([A-Za-z]+)"', m)
                 assert said and said.group(1) == _want(role), m
-    assert seen == 297
+    assert seen == 297 + PARAGRAPHS   # aria-v22: the <p> say "paragraph"
 
 
 def test_message_names_only_what_undoes_it():

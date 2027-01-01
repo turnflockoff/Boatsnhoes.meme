@@ -25,7 +25,8 @@ RECORD = TESTS / "none_names_chromium.json"
 DATA = json.loads(RECORD.read_text(encoding="utf-8"))
 SAME = {"image": "img"}   # Chromium's name for the ARIA role img
 OLD = "(screen readers ignore it there)"
-KEPT_PLAIN = ("generic", "paragraph", "form")   # roles the checker's chromium_role reads as None
+KEPT_PLAIN = ("generic",)   # the role the checker's chromium_role reads as None (aria-v22: until
+# 0.5.322 "paragraph" and an unnamed "form" were read as None too)
 
 
 def _nodes(html: str) -> list:
@@ -159,6 +160,16 @@ def test_message_counts():
     for *_x, got in _targets():
         m = got[0]
         kinds["ignored" if OLD in m else "reads" if "reads this" in m else "keeps"] += 1
+    assert kinds == {"ignored": 4, "reads": 221, "keeps": 53}   # aria-v22: 19 <p> and <form> now named
+
+
+def test_the_0_5_322_reading_named_no_role_for_paragraphs_and_forms(monkeypatch):
+    """Until 0.5.322 `chromium_role` had no `paragraph` and wanted a name for `form`, so 19 label
+    messages said only that Chromium "keeps" the element, though Chromium names its role."""
+    monkeypatch.setattr(ar, "_CHROMIUM_TAG_ROLES", {})
+    kinds = {"ignored": 0, "reads": 0, "keeps": 0}
+    for *_x, got in _targets():
+        kinds["ignored" if OLD in got[0] else "reads" if "reads this" in got[0] else "keeps"] += 1
     assert kinds == {"ignored": 4, "reads": 202, "keeps": 72}
 
 
@@ -193,6 +204,7 @@ def test_lists_the_list_message_covers_say_it_once(rule_0_5_320, monkeypatch):
     ('<button role="none" aria-label="Lbl" id="t1">b</button>', "button"),
     ('<nav role="foo none" aria-label="Lbl" id="t1">n</nav>', "navigation"),
     ('<form role="none" aria-label="Lbl" id="t1">f</form>', "form"),
+    ('<p role="none" aria-label="Lbl" id="t1">p</p>', "paragraph"),   # aria-v22: until 0.5.322 "keeps"
 ])
 def test_names_the_role_chromium_keeps(html, role):
     m = _one(html)
@@ -200,7 +212,7 @@ def test_names_the_role_chromium_keeps(html, role):
     assert 'names it "Lbl"' in m and f'keep its role "{role}"' in m
 
 
-@pytest.mark.parametrize("tag", ["div", "span", "p"])
+@pytest.mark.parametrize("tag", ["div", "span"])   # aria-v22: a <p> names its role now
 def test_a_tag_with_no_role_to_go_back_to_is_kept_in_the_tree(tag):
     m = _one(f'<{tag} role="none" aria-label="Lbl" id="t1">x</{tag}>')
     assert f"keeps this <{tag}> in its accessibility tree" in m and 'names it "Lbl"' in m

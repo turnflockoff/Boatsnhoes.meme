@@ -1193,6 +1193,73 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### A `<p>` and a `<form>` are read the way Chromium reads them (0.5.323, `aria-v22`)
+
+Tested in software, and every role checked against Chromium's own accessibility tree; no screen
+reader. Closes the gap 0.5.321 wrote down: "`chromium_role` reads a plain `<p>` as no role where
+Chromium says `paragraph` (28 elements), a `<form>` with no name as no role where Chromium 159
+says `form` (16)", which 0.5.322 met again as its 15 `<p>` misses.
+
+- **Asked the real thing first.** A probe in Chromium 159 (38 pages) pinned the rule before any
+  code changed. Wherever the tag decides the role, a `<p>` is a `paragraph` (even an empty one)
+  and a `<form>` is a `form`, with or without a name: no role attribute, an empty one, a word
+  Chromium passes over (`role="foo"`, or `role="region"`/`"form"` with no name, so
+  `<form role="form">` with no name is a `form` though `<div role="form">` is `generic`), an item
+  role outside its container (`<p role="listitem">` with no list), or `role="none"` undone by
+  focus or an attribute. `role="none"` on its own hides both, and so does a `none` reached by
+  passing over an unnamed `form` (`<p role="form none" tabindex="0">`).
+- **Found (0.5.322)**, with the real checker against the new record: the role of **373 of 610**
+  recorded targets was wrong (203 `<p>` read as no role, 170 `<form>`). In messages: a
+  `<p role="none" tabindex="-1">` or `<form role="none" aria-live="polite">` that Chromium shows
+  got no `aria-v21` message, and a label on `<p role="none">` was said to keep "this <p>" in the
+  tree without naming its role.
+- **Fixed** (`app/aria_check.py`, `aria-v22`, standard library only): new `_CHROMIUM_TAG_ROLES`
+  (`p` → `paragraph`, `form` → `form`) and `_tag_decides`, which `chromium_role` asks when it finds
+  no role. axe-core's own reading (`implicit_role`, `resolved_role`) is left as it was, so the rules
+  that port axe-core don't move; only the readers of Chromium's tree do (`aria-v17` to `aria-v21`'s
+  messages and `a11y_check`'s list rule, whose answers here compare only with `list` and `listitem`).
+
+**Checked against Chromium:** new `tests/make_tag_roles_chromium.py` writes 320 pages (20 by hand,
+300 from a fixed seed), each holding one to three `<p>` or `<form>` targets, sometimes inside a
+wrapper (a `role="list"`, a `<ul>`, a list item, a table cell, a `<button>`, a `<label>`, a
+`role="none"`, a named `<section>`), with one of 27 role shapes and zero to two attributes (names,
+attributes that undo `none`, focus, ones that don't). It records Chromium's role, name and parent
+for 1,088 elements in about 2 seconds; twice gave the same file byte for byte
+(`tests/tag_roles_chromium.json`). The checker now matches Chromium on **all 610** targets. A second
+run of 600 new pages (another seed, not kept) matched on **all 1,217** (0.5.322's reading: 727
+wrong). And the six other records in `tests/` that note roles, made for other rules, hold **1,462**
+`<p>` and `<form>`: all match now (0.5.322's reading: 1,284 wrong).
+
+**Proof:** `tests/test_aria_tag_roles.py`, 34 tests: the record is whole, from Chromium 159, and its
+pages are the generator's pages; the parser builds Chromium's page; Chromium's own answers on the 20
+hand pages show the rule; the record holds enough; roles match Chromium on every target; 0.5.322's
+reading gets 373 wrong, all of them a paragraph or a form; an unnamed `<form>` is a form; axe-core's
+reading is unchanged; the six other records agree (and 0.5.322's reading gets 1,284 of them wrong);
+twelve cases of when the tag decides; an item outside its container falls back to its tag; the
+`aria-v21` message now names "paragraph" and "form" (with "even empty" where it is); a label on
+`<p role="none">` names "paragraph"; five cases where Chromium hides the element or nothing is asked
+get nothing; the real site gets nothing new; `--help` names `aria-v22`. Three tests in
+`test_aria_none_names.py` and five in `test_aria_none_undone.py` were changed, honestly: they held
+the old gap as expected (`KNOWN_PARAGRAPHS`, a `<p>` said to be only "kept"), and now expect the
+role; a new test in the first and the old-reading fixture in the second switch `aria-v22` off and
+show 0.5.322's numbers come back. Deliberate
+breaks of the fix: **9 of 10 caught** (`p` dropped, `form` dropped, a name required for `form`, the
+`none_sticks` check off, the focus/attribute check off, `none` always undone, the item fallback off,
+any role word letting the tag decide, `generic` read as the tag). The one not caught: reading the
+tag even when a role was already found changes nothing, because where a role is found the tag never
+decides (a second lock, not a behaviour).
+
+**The real site** gives the same answer: 12 pass, 17 notes (no `<p>` or `<form>` has
+`role="none"` or `"presentation"`).
+
+**Not checked (honest limits):** no screen reader was run; Firefox and Safari weren't asked. Other
+tags Chromium gives a role axe-core's table doesn't (`<blockquote>`, `<code>`, `<strong>`, `<em>`,
+`<time>`, `<del>`, `<ins>`, `<sub>`, `<sup>`, `<caption>`, ...) weren't recorded and are still read
+as no role. `<p role="doc-abstract">` is read as no role where Chromium says `doc-abstract` (a `doc-*`
+role is dropped by `explicit_role` without `dpub`; it was so before this pass). 0.5.321's six `<td>`
+in a `<table role="form none" aria-label>` and 0.5.319's note (a radio's `form` attribute inside a
+`<form>`) are unchanged.
+
 ### A `role="none"` that Chromium undoes is reported (0.5.322, `aria-v21`)
 
 Tested in software, and every message checked against Chromium's own accessibility tree; no
