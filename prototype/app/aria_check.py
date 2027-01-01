@@ -1,4 +1,4 @@
-"""`aria-v1` to `aria-v27`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
+"""`aria-v1` to `aria-v28`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
 
     python -m app.aria_check page.html [more.html ...]
 
@@ -333,6 +333,17 @@ puts each winner on the element); this file only reads what it put there, so wit
 nothing changes. The command line reads each page's sheets at both widths and marks a finding that
 only one width has. Until 0.5.334 a link a sheet hid with `display: none` (a closed phone menu) was
 still read as shown.
+
+`aria-v28` reads a box `display` makes a list item the way Chromium 159 does (recorded at both
+widths, `tests/list_item_box_chromium.json`): any `list-item` display (`list-item`, `inline
+list-item`, `flow-root list-item`, `inherit` from an `<li>`, from `style` or a sheet) makes a
+`listitem` of a `<div>`, `<span>`, `<pre>`, `<b>`, `<i>`, `<small>`, about thirty more tags and any
+tag HTML doesn't know, wherever it is (no list needed), when no role word Chromium uses is written
+(`box_item`). A tag with a role of its own, a word of Chromium's own, or a `generic` Chromium gives
+on purpose (`<a>` with no `href`, an unnamed `<section>`) keeps it. A list, menu or list box counts
+such a box as a `listitem` item. Until 0.5.335 the checker read the tag, so `<div role="list">`
+holding `<div style="display:list-item">` got a false "announces it empty". Written down, not
+modelled: a drawn `<template>` or `<datalist>`, and a `<p>` between a list and a box item.
 
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
@@ -1613,6 +1624,8 @@ def _owned_roles(n, ids: dict, required, taken: dict | None = None, demoted: lis
         role = _ax_role(v, ids, taken)
         if demoted is not None and taken is not None and role != resolved_role(v, ids):
             demoted.append(v)
+        if taken is not None and role is None and box_item(v, ids, taken):
+            role = "listitem"   # aria-v28: a box `display` makes a list item counts as one
         flagged = any(a in _GLOBAL for a in v.attrs) or _focusable(v)
         if taken is not None and role is None and _counted_through(v):
             flagged = False   # aria-v13/v14: Chromium counts a set's items through any generic or <label>
@@ -1753,7 +1766,43 @@ def chromium_role(v, ids: dict, taken: dict | None) -> str | None:
         return _CHROMIUM_TAG_ROLES[v.tag]
     if r is None and v.tag in _SVG_TAG_ROLES and in_svg(v) and _tag_decides(v, ids, taken):
         return svg_role(v, ids)   # aria-v25
+    if r is None and box_item(v, ids, taken):
+        return "listitem"   # aria-v28
     return None if r is None else _CHROMIUM_SAME.get(r, r)
+
+
+# `aria-v28`: tags whose role Chromium 159 takes from the box when nothing else gives one, so a
+# `display` that makes the box a list item (`list-item`, `inline list-item`, `inherit` from an
+# `<li>`, ...) makes them a `listitem`, wherever they are. Recorded in
+# `tests/list_item_box_chromium.json`. Every other tag HTML knows keeps its own answer: a role
+# (`<p>` a `paragraph`, `<nav>` a `navigation`), a word of Chromium's own (`<label>`, `<abbr>`),
+# or a `generic` Chromium gives on purpose (`<a>` with no `href`, a `<section>` with no name, a
+# `<summary>` outside a `<details>`, an `<aside>` inside an `<article>` or `<nav>`). A tag HTML
+# doesn't know (`<foo>`, a custom element) is read from the box, like a `<span>`.
+_BOX_ITEM_TAGS = frozenset({
+    "div", "span", "pre", "b", "i", "u", "q", "small", "big", "tt", "cite", "kbd", "samp", "var",
+    "bdi", "bdo", "data", "font", "center", "strike", "nobr", "acronym", "applet", "basefont",
+    "blink", "keygen", "listing", "marquee", "multicol", "noframes", "param", "picture",
+    "plaintext", "rb", "rtc", "slot", "source", "track", "template", "xmp"})
+# every tag HTML knows (`T.HTML_ELEMENTS`), the obsolete ones that aren't read from the box, and those
+_KNOWN_TAGS = T.HTML_ELEMENTS | frozenset({"dir", "frame", "frameset", "image", "noembed"}) | _BOX_ITEM_TAGS
+
+
+def box_item(v, ids: dict, taken: dict | None) -> bool:
+    """`aria-v28`: True when Chromium calls `v` a `listitem` because `display` makes its box a list
+    item (`box_display`, from `style` or a stylesheet) and nothing else gives it a role: its tag is
+    one Chromium reads from the box (`_BOX_ITEM_TAGS`, or one HTML doesn't know) and the tag decides
+    (`_tag_decides`: no role word Chromium uses, an unnamed `role="region"` or `"form"` passed over,
+    a `role="none"` that focus or a global attribute undoes, a list item or option outside its
+    container falling back). Unlike an `<li>` it needs no list around it. Not inside `<svg>`, and
+    not an `<li>` (`aria-v16` reads those). Until 0.5.335 `<div style="display:list-item">` in a
+    `<div role="list">` was read as no role, and the list got a false "announces it empty"."""
+    t = v.tag
+    if in_svg(v) or (t in _KNOWN_TAGS and t not in _BOX_ITEM_TAGS):
+        return False
+    if "list-item" not in box_display(v).split():
+        return False
+    return _tag_decides(v, ids, taken)
 
 
 def _orphan_sentence(n, role: str, ids: dict, taken: dict | None) -> str:
@@ -2489,7 +2538,7 @@ def check_page_sheets(doc, rules) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17, aria-v18, aria-v19, aria-v20, aria-v21, aria-v22, aria-v23, aria-v24, aria-v25, aria-v26, aria-v27), with each page's <style>s and local stylesheets read at a laptop and a phone width.")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17, aria-v18, aria-v19, aria-v20, aria-v21, aria-v22, aria-v23, aria-v24, aria-v25, aria-v26, aria-v27, aria-v28), with each page's <style>s and local stylesheets read at a laptop and a phone width.")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import page_sheet_rules, parse_html

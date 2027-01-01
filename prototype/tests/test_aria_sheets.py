@@ -45,11 +45,16 @@ def _want(role: str) -> str | None:
     return None if role in PLAIN else SAME.get(role, role)
 
 
-def _not_modelled(n) -> bool:
-    """Written down, not modelled (in `style` as in a sheet): a `display` that makes a box other
-    than an `<li>` a list item (`list-item`, or `inherit` from an `<li>`); Chromium then calls it a
-    `listitem`, the checker still reads the tag."""
+def _box_item(n) -> bool:
+    """A `display` that makes a box other than an `<li>` a list item (`list-item`, or `inherit`
+    from an `<li>`): written down, not modelled, in 0.5.335; read since 0.5.336 (`aria-v28`,
+    `tests/test_aria_list_item_box.py`)."""
     return n.tag != "li" and "list-item" in ar.box_display(n).split()
+
+
+def _not_modelled(n) -> bool:
+    """Nothing in this record is left written down, not modelled, since 0.5.336."""
+    return False
 
 
 def _elements(cases=None, sheets: bool = True):
@@ -175,14 +180,15 @@ def test_record_holds_the_cases_that_matter():
     assert _hand('dialog{display:revert}', '<dialog id="t1"><p id="t2">x</p></dialog>') == "none"
 
 
-def test_not_modelled_is_what_was_written_down():
+def test_box_items_written_down_in_0_5_335_now_match():
     """A box made a list item by `display`: Chromium's answer is pinned (in `style` as in a sheet),
-    so a new recording that changes it shows up here; and it is the only gap in the record."""
+    so a new recording that changes it shows up here. 0.5.335 left these five as the record's only
+    gap (the checker read no role); `aria-v28` reads them as Chromium does."""
     assert _hand('', '<ul id="h1"><li id="t1"><div style="display:inherit" id="t2">x</div></li></ul>', "t2") == "listitem"
     assert _hand('.x{display:list-item}', '<ul id="h1"><div class="x" id="t1">x</div></ul>') == "listitem"
-    gaps = [(c, w, e, role, seen) for c, w, e, n, seen, role in _elements() if _not_modelled(n)]
-    assert len(gaps) == 5   # p327 only at 1280 px, where its `@media` applies
-    assert {(role, seen) for *_r, role, seen in gaps} == {("listitem", None)}
+    boxes = [(c, w, e, role, seen) for c, w, e, n, seen, role in _elements() if _box_item(n)]
+    assert len(boxes) == 5   # p327 only at 1280 px, where its `@media` applies
+    assert {(role, seen) for *_r, role, seen in boxes} == {("listitem", "listitem")}
 
 
 # ------------------------------------------------------------------ the checker against the record
@@ -193,7 +199,7 @@ def test_checker_matches_chromium_on_every_element_at_both_widths():
 
 def test_checker_covers_the_whole_record():
     count = sum(1 for _c, _w, _e, n, *_r in _elements() if not _not_modelled(n))
-    assert count == 2 * (2287 - 339) - 5   # every page's `L`, and the five written-down gaps
+    assert count == 2 * (2287 - 339)   # every page's `L` (the five gaps 0.5.335 left are read since 0.5.336)
 
 
 def test_0_5_334_reading_gets_many_wrong():

@@ -1193,6 +1193,63 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### A box `display` makes a list item, read as a list item (0.5.336, `aria-v28`)
+
+Tested in software, and every answer checked against Chromium 159's accessibility tree at two window
+sizes; no screen reader. 0.5.335 wrote down that "a `display` that makes a box other than an `<li>` a
+list item (`display: list-item`, or `inherit` from an `<li>`) gives it Chromium's `listitem` role; the
+checker still reads the tag". Until this pass `<div role="list">` holding `<div
+style="display:list-item">` items got a false "announces it empty", and a menu holding such a box was
+called empty instead of holding the wrong kind of item. No page on this site uses a list-item
+`display`, so its findings are unchanged.
+
+- **Asked the real thing first.** Probes in Chromium 159 over every HTML tag (and two it doesn't know)
+  in five places: any `list-item` display (`list-item`, `inline list-item`, `list-item block`,
+  `flow-root list-item`, `inherit` from an `<li>` or another list-item box) makes a `listitem` of a
+  `<div>`, `<span>`, `<pre>`, `<b>`, `<i>`, `<small>`, about thirty more tags and any unknown or custom
+  tag, in any place (no list needed), when no role word Chromium uses is written. A tag with a role of
+  its own (`<p>`, `<nav>`), a word of Chromium's own (`<label>`, `<abbr>`) or a `generic` Chromium gives
+  on purpose (`<a>` with no `href`, an unnamed `<section>`, a `<summary>` outside a `<details>`, an
+  `<aside>` in an `<article>` or `<nav>`) keeps it. `role="generic"` and a plain `role="none"` win; an
+  unnamed `role="region"`, a `role="none"` undone by focus or a global attribute, and an orphaned
+  `role="option"` leave the box to decide. A list, menu or list box holds such boxes as `listitem`
+  items.
+- **Fixed** (`app/aria_check.py`, standard library only): `box_item` and the tag list
+  `_BOX_ITEM_TAGS` (unknown tags: anything not in `T.HTML_ELEMENTS` and five obsolete tags);
+  `chromium_role` answers `listitem` for such a box, and `_owned_roles` counts one as a `listitem`
+  when it reads items the way Chromium does (called without the owner map, the old axe-core answer
+  stays). It reads `box_display`, so a stylesheet, `@media` and `inherit` count.
+
+**Checked against Chromium:** new `tests/make_list_item_box_chromium.py` (reusing the sheet
+recorder's page and the role recorder): 1,639 pages (1,339 by hand, 300 from a fixed seed), each at
+both widths, 6,234 elements with an id per width, plus the items each list, menu or list box holds,
+in about 30 seconds (`tests/list_item_box_chromium.json`). The checker agrees with Chromium on whether
+every recorded element is a `listitem` (9,166 answers, the 24 written down below aside), and on the
+whole role of every element on the generated pages. 0.5.335's reading: **1,263** wrong on 563 pages.
+Two fresh runs of 600 pages each (seeds 336001 and 336002, not kept): **0 of 8,540** and **0 of
+8,524** roles wrong (0.5.335's reading: 549 and 574).
+
+**Proof:** `tests/test_aria_list_item_box.py`, 45 tests: the record is whole, from Chromium 159 and
+made by its recorder, the generator is seeded, the sweep covers every tag in every place, the
+generated pages use what they are about; Chromium's own answers for the hand pages (tags, places, role
+words, every `display`, `inherit`, a sheet per width) and what its lists hold; every element at both
+widths; the generated pages in full; 0.5.335's reading gets exactly 1,263 wrong again; every list,
+menu or list box on the container pages says "holds no" exactly when Chromium's holds nothing and
+names a `listitem` box where another kind is needed; `box_item` case by case; the tag lists; the five
+answers `tests/test_aria_sheets.py` pinned in 0.5.335 now match (that test now checks they do); the
+command line names `aria-v28`; and every site page's findings are the same with and without
+`box_item`. Deliberate breaks of the fix: **12 of 13 caught** (the 13th, reading the box before the
+tag roles, changes nothing: no tag is in both lists).
+
+**Not checked (honest limits):** Firefox and Safari weren't asked, and no screen reader was run. A
+`<template>` or `<datalist>` a `display` draws: the checker never shows a `<template>` and reads a
+`<datalist>` as a `listbox`, while Chromium shows both (a drawn `<datalist>` is `generic`, or
+`listitem` as a list item; 12 elements in the record, pinned by a test). A `<p>` (or another tag
+Chromium names but axe-core doesn't) between a list and a box item: Chromium's list holds the
+`paragraph`, while the list's items are still read the axe-core way there, so the checker finds the
+box item inside and says nothing (one hand page, pinned). The `<ul>` rule that a list may hold only
+`<li>` items is HTML's rule and still names a `<div>` there, list item or not.
+
 ### Stylesheets in the accessibility tree: the phone menu read per width (0.5.335, `aria-v27`)
 
 Tested in software, and every answer checked against Chromium 159's accessibility tree at two window
@@ -1242,8 +1299,8 @@ findings stay what 0.5.334 printed. Deliberate breaks of the fix: **12 of 12 cau
 
 **Not checked (honest limits):** Firefox and Safari weren't asked, and no screen reader was run. A
 `display` that makes a box other than an `<li>` a list item (`display: list-item`, or `inherit` from
-an `<li>`) gives it Chromium's `listitem` role; the checker still reads the tag, in `style` as in a
-sheet (5 answers in the record, pinned by a test). `float` and `position` (which `a11y_check` reads
+an `<li>`) gives it Chromium's `listitem` role; the checker still read the tag, in `style` as in a
+sheet (5 answers in the record, read since 0.5.336, `aria-v28`). `float` and `position` (which `a11y_check` reads
 for the Tab order since 0.5.333) aren't read here for `hidden="until-found"`. The selectors and
 `@media` features `apply_sheets` skips (`:not()`, `+`, `~`, `@supports`, ...) are skipped here too.
 
