@@ -1193,6 +1193,76 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### What `display` takes out of the Tab order (0.5.328, `display-v1`)
+
+Tested in software, and every answer checked against the Tab key in Chromium 159; no screen reader.
+Closes the limit 0.5.327 wrote down: "`display:none` in `style` still doesn't take anything out of
+the Tab order, HTML or SVG".
+
+- **Asked the real thing first.** Probes in Chromium 159 (84 pages, kept as the hand part of the
+  record) pinned the rules before any code changed:
+  - `display: none` in the `style` attribute takes the element and everything inside it out, in
+    HTML, SVG and MathML; a `display: block` further in brings nothing back. The last valid
+    `display` wins and `!important` beats the rest (the reading `aria-v24` already had);
+  - a closed `<dialog>` and a `<datalist>` hold no Tab stops (the browser's own stylesheet gives
+    them `display: none`) unless `style` gives them another `display`; `hidden` with
+    `style="display:block"` or `display: revert` is reachable again, `revert-layer` keeps it hidden;
+  - `hidden="until-found"` keeps the element itself (a `tabindex` on it works) and hides what it
+    holds only on a box that can hide it: not on a `<span>` or `style="display:inline"`, but yes
+    when a flex or grid parent turns that inline box into a block (CSS calls it "blockifying";
+    the old `-webkit-box` doesn't). A `<details>` with no `<summary>` loses its built-in stop the
+    same way;
+  - `display: contents` takes the element itself out, not what it holds; on replaced elements
+    (`<input>`, `<select>`, `<textarea>`, `<iframe>`, `<video>`, `<img>`, ...), on MathML and on
+    SVG elements other than `<g>`, `<use>`, `<tspan>` and a nested `<svg>` it works like `none`. A
+    `<details>` with `display: contents` has no `tabindex` at all (not first with `1`, not taken
+    out with `-1`);
+  - SVG elements also read their own `display` attribute (`display="none"`, any letter case,
+    spaces around it ignored; `style` beats it); HTML and MathML ignore a `display` attribute;
+  - an `<area>` follows its image: its own `display` and its `<map>`'s don't count;
+  - a checked radio that isn't drawn leaves its group as if nothing were checked.
+- **Found (0.5.327)**, with the real 0.5.327 checker against the new record: **510 of 1,635**
+  elements on **261 of 384** pages were read wrong.
+- **Fixed** (`app/a11y_check.py`, `display-v1`, standard library only): `computed_display` (what
+  an element's `display` computes to, reusing `aria_check`'s reader for the `style` attribute and
+  the browser's stylesheet; `_sheet_none` reads `hidden` by this parser's own namespaces), `display_none`, `hides_contents` (with blockifying), `_no_box` and
+  `_tabindex`, used by `_out_of_page`, `tab_stop` and the order. `aria_check`'s box rule for
+  `until-found` was split out as `display_hides_contents` so both share it; `aria-v24`'s answers
+  are unchanged.
+
+**Checked against Chromium:** new `tests/make_display_tab_stops_chromium.py` reuses the Tab-stop
+recorder with pages of its own: 384 (84 by hand, 300 from a fixed seed), 1,635 elements, 395 Tab
+stops, in about 25 seconds; twice gave the same file byte for byte
+(`tests/display_tab_stops_chromium.json`). The checker matches Chromium on **all 1,635** elements
+and the Tab order of every page. Three runs of 600 new pages each (other seeds, not kept): **0 of
+2,606**, **0 of 2,619** and **0 of 2,597** Tab answers wrong once the rules the first two runs found
+were recorded and fixed (13 misses before: the flex parent, the `<details>` cases).
+
+**Proof:** `tests/test_a11y_display_tab_stops.py`, 113 tests: the record is whole, from Chromium
+159, and its pages are the generator's pages; no page depends on what isn't modelled; the parser
+builds Chromium's page; the checker matches Chromium on every page, element and Shift+Tab order;
+all 84 hand pages one by one; with `display-v1` switched off (a fixture), 510 elements on 261
+pages come back wrong, the same count as the real 0.5.327 file; each rule above on its own; the
+split-out box rule gives `aria_check` its old answer on every element; every site page's Tab order
+is the same with the pass on and off. One existing test was changed: with `foreign-v1` switched off,
+`test_a11y_foreign_tab_stops.py` now counts 408 wrong on 248 pages (409 on 249 before), because
+`<svg hidden="until-found">` read as HTML is an inline box that hides nothing. Deliberate breaks of the fix: **17 of 18 caught**; the 16th
+(not checking that SVG's `display` attribute is a valid value) changes nothing observable, since an
+invalid value is neither `none` nor `contents`. One break (SVG's `display: inherit` read as
+`inline`) got through at first, so two more hand pages were recorded in Chromium and a test added.
+
+**The real site** gives the same answer: `a11y_check` 12 pass, 17 notes, 0 failures, same findings,
+and `python -m app.aria_check` prints exactly what it printed before on all 11 pages.
+
+**Not checked (honest limits):** no screen reader was run; Firefox and Safari weren't asked. Only
+the `style` attribute and SVG's `display` attribute are read, not stylesheets (a `.hidden { display:
+none }` class still leaves a link a Tab stop here). Written down, not modelled: `visibility: hidden`
+takes an element out of the Tab order and `visibility: visible` inside it brings it back; a `<use>`
+pointing at a focusable element adds a Tab stop for the copy inside it (recorded as the `<use>`);
+`ruby`, `math` and `-webkit-inline-box` boxes aren't blockified; a `<details>` with both
+`display: contents` and `hidden="until-found"` wasn't recorded. `aria_check` doesn't blockify an
+`until-found` box inside a flex or grid parent either (its `aria-v24` record has none).
+
 ### SVG drawn inside a page is read the way Chromium reads it (0.5.326, `aria-v25`)
 
 Tested in software, and every answer checked against Chromium's own accessibility tree; no screen

@@ -37,6 +37,10 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
     `inert` and `contenteditable` do nothing on their elements, `<svg><button>` is no stop, an
     SVG `<a>` with `href` or `xlink:href` is one, and nothing SVG doesn't draw (`<defs>`,
     `<symbol>`, `<title>`, `<clipPath>`, ...) or MathML doesn't (`<mphantom>`) counts;
+    (`display-v1`, 0.5.328) `display` is read: `display: none` in `style` (or SVG's own
+    `display` attribute), `hidden`, a closed `<dialog>` and a `<datalist>` take an element and
+    its inside out unless `style` shows them again, `display: contents` takes the element itself
+    out, and `hidden="until-found"` hides what's inside only on a box that can hide it;
   * CSS: text colour against its own background (each gradient stop), or the page
     background when it sets none, is at least 4.5:1 (WCAG AA for normal text; we use it
     for large text too); a background with no text colour is checked against the body text
@@ -452,16 +456,167 @@ def foreign_not_drawn(n: Node) -> bool:
     return False
 
 
+# `display-v1` (0.5.328): what `display` takes out of the Tab order, recorded in Chromium 159
+# (`tests/display_tab_stops_chromium.json`). Until 0.5.328 the Tab order read no `display` at all:
+# `style="display:none"` took nothing out, a closed `<dialog>` and a `<datalist>` (the browser's own
+# stylesheet gives both `display: none`) held Tab stops, and any `hidden` took everything out, even
+# `hidden style="display:block"` (shown) and `hidden="until-found"` on an inline box (shown). Now:
+#   * an element whose `display` computes to `none` takes itself and everything inside out, and
+#     nothing inside brings it back. HTML elements read it the way `aria_check.not_drawn` does
+#     (`aria-v24`: the `style` attribute, last valid one wins, `!important` first; the `hidden`
+#     attribute, a closed `<dialog>` and a `<datalist>` unless `style` gives another `display`);
+#     SVG elements from `style`, else their own `display` attribute (HTML and MathML ignore that
+#     attribute); MathML elements from `style`;
+#   * `display: contents` takes the element itself out but not what it holds, except where CSS
+#     makes it `none`: replaced HTML elements (`_REPLACED`), every MathML element, and every SVG
+#     element but `<g>`, `<use>`, `<tspan>` and an `<svg>` inside SVG. A `<details>` with no
+#     `<summary>` stays a stop (Chromium records its built-in summary as the `<details>`);
+#   * `hidden="until-found"` on an HTML box that hides what it holds (`aria_check._hides_contents`)
+#     takes out what's inside, not the element;
+#   * an `<area>` follows its image (its own `display` and its `<map>`'s don't count).
+# Not read: stylesheets (only the `style` attribute and SVG's attribute), `visibility`, a `display`
+# that changes an element's own kind of box beyond `none` and `contents`.
+_REPLACED = frozenset({"br", "wbr", "meter", "progress", "canvas", "embed", "object", "audio",
+                       "iframe", "img", "video", "frame", "frameset", "input", "textarea", "select"})
+_SVG_CONTENTS = frozenset({"g", "use", "tspan"})
+_CSS_SPACE = re.compile(r"[ \t\n\r\f]+")
+
+
+def _svg_display_attr(n: Node) -> str | None:
+    """`display-v1`: the `display` an SVG element's own `display` attribute gives it (a CSS value,
+    any letter case, spaces around it ignored), or None when it has no valid one."""
+    v = n.get("display")
+    if v is None:
+        return None
+    v = " ".join(w for w in _CSS_SPACE.split(v.lower()) if w)
+    return v if aria_check.display_value_ok(v) else None
+
+
+def _sheet_none(n: Node) -> bool:
+    """`display-v1`: `aria_check.not_drawn` for an HTML element, with "HTML" decided by this
+    parser's namespace (`Node.ns`, `foreign-v1`) instead of `aria_check.in_svg`'s tag names: a
+    `display: none` in `style`, or the `hidden` attribute (not `until-found`), a `<dialog>` without
+    `open` or a `<datalist>` with no `display` in `style` that shows them again."""
+    d = aria_check.inline_display(n)
+    if d == "none":
+        return True
+    by_attr = n.get("hidden") is not None and (n.get("hidden") or "").lower() != "until-found"
+    by_sheet = (n.tag == "dialog" and n.get("open") is None) or n.tag == "datalist"
+    if not (by_attr or by_sheet):
+        return False
+    return d is None or d == "revert-layer" or (d == "revert" and by_sheet)
+
+
+def computed_display(n: Node) -> str:
+    """`display-v1`: the `display` `n` computes to, as far as the Tab order needs it: `none`,
+    `contents`, or the value it draws with."""
+    if n.tag == "#document":
+        return "block"
+    if _html(n):
+        if _sheet_none(n):
+            return "none"
+        d = aria_check.box_display(n)
+        return "none" if d == "contents" and n.tag in _REPLACED else d
+    d = aria_check.inline_display(n)
+    if d is None and n.ns == "svg":
+        d = _svg_display_attr(n)
+    if d == "inherit":
+        d = computed_display(n.parent) if n.parent is not None else "inline"
+    elif d in (None, "initial", "unset", "revert", "revert-layer"):
+        d = "inline"
+    if d == "contents" and not (n.ns == "svg" and (n.tag in _SVG_CONTENTS or (
+            n.tag == "svg" and n.parent is not None and n.parent.ns == "svg"))):
+        return "none"
+    return d
+
+
+# `display-v1`: a flex or grid container makes the boxes right inside it block-level ("blockifies"
+# them; a `display: contents` box in between passes that on), so an inline `hidden="until-found"`
+# box there hides what it holds after all. Chromium 159 does this for `flex` and `grid` (and their
+# `inline-` and `-webkit-` forms), not for the old `-webkit-box`. Only the `display` values probed
+# are turned; `ruby`, `math` and `-webkit-inline-box` stay as written.
+_FLEX_GRID = frozenset({"flex", "inline-flex", "grid", "inline-grid", "-webkit-flex", "-webkit-inline-flex"})
+_BLOCKIFY = {"inline": "block", "inline-block": "block", "inline-flex": "flex", "inline-grid": "grid",
+             "inline-table": "table", "-webkit-inline-flex": "-webkit-flex", "table-row-group": "block",
+             "table-header-group": "block", "table-footer-group": "block", "table-row": "block",
+             "table-cell": "block", "table-column-group": "block", "table-column": "block",
+             "table-caption": "block"}
+
+
+def _box_parent(n: Node) -> Node | None:
+    """The element whose box holds `n`'s: its parent, skipping `display: contents` ones."""
+    p = n.parent
+    while p is not None and p.tag != "#document" and computed_display(p) == "contents":
+        p = p.parent
+    return p
+
+
+def _blockified(n: Node) -> bool:
+    p = _box_parent(n)
+    if p is None or p.tag == "#document":
+        return False
+    words = computed_display(p).split()
+    return bool(set(words) & {"flex", "grid"}) or (len(words) == 1 and words[0] in _FLEX_GRID)
+
+
+def _until_found(n: Node) -> bool:
+    return _html(n) and n.get("hidden") is not None and (n.get("hidden") or "").lower() == "until-found"
+
+
+def hides_contents(n: Node) -> bool:
+    """`display-v1`: `aria_check._hides_contents`, with the box blockified inside a flex or grid
+    container (`_blockified`)."""
+    if not _until_found(n):
+        return False
+    d = aria_check.box_display(n)
+    if _blockified(n):
+        words = d.split()
+        d = _BLOCKIFY.get(d, d) if len(words) == 1 else " ".join("block" if w == "inline" else w for w in words)
+    return aria_check.display_hides_contents(n, d)
+
+
+def display_none(n: Node) -> bool:
+    """`display-v1`: True when `n` or an element above it computes to `display: none`, or an HTML
+    element above it has `hidden="until-found"` and a box that hides what it holds."""
+    for a in (n, *n.ancestors()):
+        if a.tag == "#document":
+            return False
+        if computed_display(a) == "none":
+            return True
+        if a is not n and hides_contents(a):
+            return True
+    return False
+
+
+def _tabindex(n: Node) -> int | None:
+    """`n`'s `tabindex` read with HTML's integer rules; `display-v1`: None on a `<details>` with
+    `display: contents`, whose `tabindex` Chromium ignores (no place of its own in the order, and
+    `-1` doesn't take its inside out)."""
+    if (n.tag == "details" and _html(n) and n.get("tabindex") is not None
+            and computed_display(n) == "contents"):
+        return None
+    return html_int(n.get("tabindex"))
+
+
+def _no_box(n: Node) -> bool:
+    """`display-v1`: `n` has `display: contents` (no box of its own), so it takes no focus itself;
+    a `<details>` with no `<summary>` keeps its built-in summary's stop."""
+    if computed_display(n) != "contents":
+        return False
+    return not (n.tag == "details" and _html(n) and _summary_of(n) is None)
+
+
 def _out_of_page(n: Node) -> bool:
-    """`n` can't take focus because of where it is: `hidden` or `inert` on it or above it, inside a
+    """`n` can't take focus because of where it is: `inert` on it or above it, inside a
     `<template>` or `<noscript>` (scripts on), or inside a closed `<details>` but not its summary;
-    all four only as HTML elements (`foreign-v1`), or in SVG or MathML that isn't drawn."""
+    all three only as HTML elements (`foreign-v1`), in SVG or MathML that isn't drawn, or where a
+    `display` takes it out (`display-v1`: `hidden`, a closed `<dialog>`, `style`, ...)."""
     below = None
     for a in (n, *n.ancestors()):
         if not _html(a):
             below = a
             continue
-        if a.get("hidden") is not None or a.get("inert") is not None:
+        if a.get("inert") is not None:
             return True
         if a.tag in ("template", "noscript") and a is not n:
             return True
@@ -469,7 +624,7 @@ def _out_of_page(n: Node) -> bool:
                 and below is not _summary_of(a)):
             return True
         below = a
-    return foreign_not_drawn(n)
+    return foreign_not_drawn(n) or display_none(n)
 
 
 def _disabled(n: Node) -> bool:
@@ -528,8 +683,8 @@ def _default_stop(n: Node) -> bool:
         return True
     if t == "summary":
         return n.parent is not None and n.parent.tag == "details" and _html(n.parent) and _summary_of(n.parent) is n
-    if t == "details":
-        return _summary_of(n) is None   # its built-in summary takes the stop
+    if t == "details":   # its built-in summary takes the stop; display-v1: hidden by an
+        return _summary_of(n) is None and not hides_contents(n)   # `until-found` box that hides
     if t in ("audio", "video"):
         return n.get("controls") is not None
     return _editing_host(n)
@@ -566,14 +721,14 @@ def tab_stop(n: Node, maps: dict[str, Node] | None = None) -> bool:
         img = _area_img(n, used_maps(_root(n)) if maps is None else maps)
         if img is None or _out_of_page(img):
             return False
-    elif _out_of_page(n):
+    elif _out_of_page(n) or _no_box(n):   # display-v1: an <area> reads only its image's display
         return False
     if _hidden_input(n) or _disabled(n) or (n.tag == "audio" and _html(n) and n.get("controls") is None):
         return False   # an <audio> without controls isn't drawn at all
-    if any(a.tag == "details" and _html(a) and (html_int(a.get("tabindex")) or 0) < 0
+    if any(a.tag == "details" and _html(a) and (_tabindex(a) or 0) < 0
            for a in n.ancestors()):
         return False   # a <details> with a negative tabindex takes its whole inside out
-    ti = html_int(n.get("tabindex"))
+    ti = _tabindex(n)
     if ti is not None and ti < 0:
         return False
     # inside editable content (not the box that turns editing on): a positive tabindex and a
@@ -596,7 +751,7 @@ def _entries(children: list, maps: dict[str, Node]) -> list[tuple[int, list[Node
     for c in children:
         if not isinstance(c, Node):
             continue
-        ti = html_int(c.get("tabindex"))
+        ti = _tabindex(c)
         if c.tag == "details" and _html(c):
             if (ti is not None and ti < 0) or _out_of_page(c):
                 continue

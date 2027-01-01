@@ -126,8 +126,11 @@ def test_each_hand_written_page(case):
     assert {k: mine.get(k) for k in case["chromium"]["parents"]} == case["chromium"]["parents"]
 
 
-def test_with_foreign_v1_switched_off_409_elements_on_249_pages_are_wrong(foreign_off):
-    assert _score() == (409, 2108, 249)
+def test_with_foreign_v1_switched_off_408_elements_on_248_pages_are_wrong(foreign_off):
+    """409 on 249 pages until 0.5.328; since `display-v1` reads `hidden="until-found"` as hiding
+    nothing on an inline box, `<svg hidden="until-found">` read as HTML (what the fixture does)
+    keeps its link too, so p7's `t1` is right without `foreign-v1`."""
+    assert _score() == (408, 2108, 248)
 
 
 def test_switched_off_the_limit_0_5_326_wrote_down_comes_back(foreign_off):

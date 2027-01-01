@@ -1253,7 +1253,13 @@ def _hides_contents(n) -> bool:
     """`aria-v24`: True when `n` has `hidden="until-found"` and a box that hides what it holds."""
     if not _has(n, "hidden") or (_attr(n, "hidden") or "").lower() != "until-found" or in_svg(n):
         return False
-    words = box_display(n).split()
+    return display_hides_contents(n, box_display(n))
+
+
+def display_hides_contents(n, display: str) -> bool:
+    """`aria-v24`: True when `n`, drawn with `display`, makes a box that can hide what it holds
+    (split out in 0.5.328 so `a11y_check`'s `display-v1` can pass a blockified `display`)."""
+    words = display.split()
     w = set(words)
     if w == {"contents"} or w & {"table", "inline-table"}:
         return False
