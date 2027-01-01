@@ -1193,6 +1193,77 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### `display` from stylesheets, at a laptop width and a phone width (0.5.329, `sheet-display-v1`)
+
+Tested in software, and every answer checked against the Tab key in Chromium 159; no screen reader.
+Closes the limit 0.5.328 wrote down: "a `.hidden { display: none }` class still leaves a link a Tab
+stop here".
+
+- **Why it mattered on this site.** `site.css` hides the Menu button on a wide screen
+  (`.menu{display:none}`) and the menu links on a phone (`.links{display:none}` at 760 px and below);
+  the homepage does the same at 620 px. The checker read neither, so its Tab order held both the
+  button and the links at every width: 18 of the 24 site page-and-width Tab orders didn't match
+  Chromium.
+- **Asked the real thing first.** 71 hand pages, each opened at 1280 x 720 and 390 x 844, pinned the
+  rules: `!important` in `style` wins, then `!important` in a sheet, then `style`, then a sheet;
+  between sheet rules the higher specificity, then the later rule. Any sheet rule beats `hidden` (a
+  sheet's `display: block` shows a `hidden` element; `[hidden]{display:none !important}` beats
+  `style="display:block"`) and the browser's own rules for `<dialog>` and `<datalist>`. `revert` in
+  `style` skips the sheets; `revert-layer` in `style` goes back to the sheets' value (it doesn't skip
+  them). `dis/**/play` is no `display` (a comment splits the word). SVG's `display` attribute loses
+  to any sheet rule.
+- **Fixed** (`app/a11y_check.py`, standard library only): `page_sheet_rules` (every `<style>` and
+  local `<link rel="stylesheet">` in page order, a `media` attribute kept, nothing inside a
+  `<template>`), `apply_sheets` (puts each element's winning sheet `display` on `Node.sheet` for one
+  window size), `media_applies` (`min-width`/`max-width`/`width` in px or em, `orientation`,
+  `all`/`screen`/`print`, `not`/`only`, comma lists, nested `@media`, and the untouched window's
+  `prefers-reduced-motion`, `prefers-color-scheme` and `forced-colors`), a selector reader
+  (`_display_selector`: tags, classes, ids, `[a]`, `[a=v]`, descendant and `>`, `:root`,
+  `:first-child`, `:last-child`, `:link`; `:hover`, `:active`, `:visited`, the `:focus` ones and
+  pseudo-elements never match the page at rest), `declared_display` and `_box_display`, which the
+  `display-v1` code now uses in place of the `style` attribute alone. `aria_check.display_decl` is
+  `inline_display`'s reader split out so a sheet rule's text is read the same way. `parse_css` keeps
+  a rule's text as written (`Rule.raw`, comments read as a space); its `decls` are unchanged.
+- **The site check runs at both widths.** The checks that need the Tab order (the skip link,
+  `aria-hidden` holding something reachable, scroll regions) run once per width in
+  `SHEET_WIDTHS`; a finding only one width has ends with "(at 390 px wide)" or "(at 1280 px wide)".
+
+**Checked against Chromium:** new `tests/make_sheet_display_chromium.py` reuses the Tab-stop
+recorder's pieces: 371 pages (71 by hand, 300 from a fixed seed) at two sizes, 2,454 element
+answers, 856 Tab stops, plus every site page at both sizes from a local web server with scripts
+off (each stop written as `tag:k`, with a hash of the page and its stylesheet so a later page edit
+skips that replay instead of failing it), in about 40 seconds; twice gave the same file byte for
+byte (`tests/sheet_display_chromium.json`). The checker matches Chromium on **all 2,454** element
+answers, the Tab order of every page at both sizes, and **all 24** site page-and-width Tab orders.
+Without the pass (what 0.5.328 did): **246** answers wrong on **190** page-and-size runs. Two fresh
+runs of 600 pages each at both sizes (other seeds, not kept): **0 of 3,934** and **0 of 3,966**
+wrong. Three misses the first record run found were fixed before it was kept: `revert-layer` in
+`style` over a sheet, a comment inside `display`, and a quoted attribute value with a space.
+
+**Proof:** `tests/test_a11y_sheet_display.py`, 181 tests: the record is whole, from Chromium 159,
+uses nothing the checker skips, and its two widths differ on at least 20 pages; all 71 hand pages
+one by one at both widths; the generated pages; every element answer; 246 wrong without sheets;
+every site page at both widths (skipped, not failed, if the page changed since) and 18 of 24 wrong
+without sheets; the Menu button only on a phone; the cascade order case by case; with no sheets
+`declared_display` and `_box_display` give `aria_check`'s answers on every element of this record
+and 0.5.328's; media queries read and not read; selectors not read and never at rest; specificity;
+skipped rules counted; the comment gap; a page with a skip link hidden on a phone gets one finding
+marked "(at 390 px wide)". Deliberate breaks, each caught by the record: **9 of 9** (no
+`!important`, no specificity, every `@media` true, the old `revert-layer`, `>` read as a space,
+pseudo-classes ignored, `hidden` read past the sheets, `:hover` read as matching, comments dropped).
+
+**The real site** gives the same answer: `a11y_check` 12 pass, 17 notes, 0 failures, the same
+findings (none is width-only), and `python -m app.aria_check` prints exactly what it printed before.
+
+**Not checked (honest limits):** no screen reader was run; Firefox and Safari weren't asked. A rule
+is skipped (the element keeps what it had, and `apply_sheets` counts it) when it uses `+`, `~`,
+`:not()`, `:is()`, `:has()`, `:nth-*()`, `:checked`, `:disabled`, attribute operators (`~=`, `^=`,
+...), `@supports`, `@layer`, `@container`, `@import` or a media feature not listed above. `:focus`
+rules are read as not matching: Tab itself changes what they match, and that isn't modelled. A
+selector list keeps the parts this checker reads even if another part is invalid CSS (a browser
+drops the whole rule). `revert-layer !important` in `style` wasn't recorded. `aria_check` still
+reads the `style` attribute only. `visibility` is still not read.
+
 ### What `display` takes out of the Tab order (0.5.328, `display-v1`)
 
 Tested in software, and every answer checked against the Tab key in Chromium 159; no screen reader.

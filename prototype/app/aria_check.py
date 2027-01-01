@@ -1186,9 +1186,15 @@ def inline_display(n) -> str | None:
     """`aria-v24`: the `display` value `n`'s own `style` attribute gives it (lowercase, one space
     between words), or None when it has no valid one. Comments and CSS escapes are read the way
     CSS reads them; the last valid declaration wins, one with `!important` over any without."""
-    style = _attr(n, "style")
+    return display_decl(_attr(n, "style") or "")[0]
+
+
+def display_decl(style: str) -> tuple[str | None, bool]:
+    """`inline_display`'s reading of one block of declarations (a `style` attribute, or the inside
+    of a stylesheet rule's braces; split out in 0.5.329 for `a11y_check`'s `sheet-display-v1`):
+    (the winning valid `display` value or None, whether it has `!important`)."""
     if not style or "display" not in _css_unescape(style).lower():
-        return None
+        return None, False
     style = _CSS_COMMENT.sub(" ", style)
     best, best_important = None, False
     for part in _split_decls(style):
@@ -1203,7 +1209,7 @@ def inline_display(n) -> str | None:
             continue
         if important or not best_important:
             best, best_important = value, important
-    return best
+    return best, best_important
 
 
 def _sheet_hidden(n) -> tuple[bool, bool]:

@@ -41,6 +41,10 @@ the page loads (local stylesheets and `<style>` blocks) and checks:
     `display` attribute), `hidden`, a closed `<dialog>` and a `<datalist>` take an element and
     its inside out unless `style` shows them again, `display: contents` takes the element itself
     out, and `hidden="until-found"` hides what's inside only on a box that can hide it;
+    (`sheet-display-v1`, 0.5.329) and `display` from the page's `<style>`s and local
+    stylesheets too (cascade order, `@media` at a 1280 px and a 390 px window), so the checks that
+    need the Tab order (skip link, `aria-hidden`, scroll regions) run at both widths and a
+    finding only one width has says which;
   * CSS: text colour against its own background (each gradient stop), or the page
     background when it sets none, is at least 4.5:1 (WCAG AA for normal text; we use it
     for large text too); a background with no text colour is checked against the body text
@@ -150,6 +154,7 @@ class Node:
     parent: "Node | None" = None
     children: list = field(default_factory=list)  # Node or str
     ns: str = "html"   # `foreign-v1`: "html", "svg" or "math", as the HTML parser decides
+    sheet: tuple | None = None   # `sheet-display-v1`: (value, important) stylesheets give `display`
 
     def get(self, name: str, default: str | None = None) -> str | None:
         return self.attrs.get(name, default)
@@ -222,6 +227,7 @@ class _TreeBuilder(HTMLParser):
         self.cur = self.root
         self.styles: list[str] = []
         self.stylesheets: list[str] = []
+        self.sheet_sources: list[tuple[str, str, "Node"]] = []   # sheet-display-v1: in page order
         self.scripts: list[str] = []         # `src` of each <script src=...>
         self.inline_scripts: list[str] = []  # text of each inline <script>
         self._in_style = False
@@ -236,9 +242,11 @@ class _TreeBuilder(HTMLParser):
         self.cur.children.append(node)
         if tag == "link" and "stylesheet" in a.get("rel", "").lower().split() and a.get("href"):
             self.stylesheets.append(a["href"])
+            self.sheet_sources.append(("link", a["href"], node))
         if tag == "style":
             self._in_style = True
             self.styles.append("")
+            self.sheet_sources.append(("style", str(len(self.styles) - 1), node))
         if tag == "script":
             if a.get("src"):
                 self.scripts.append(a["src"])
@@ -474,8 +482,8 @@ def foreign_not_drawn(n: Node) -> bool:
 #   * `hidden="until-found"` on an HTML box that hides what it holds (`aria_check._hides_contents`)
 #     takes out what's inside, not the element;
 #   * an `<area>` follows its image (its own `display` and its `<map>`'s don't count).
-# Not read: stylesheets (only the `style` attribute and SVG's attribute), `visibility`, a `display`
-# that changes an element's own kind of box beyond `none` and `contents`.
+# Not read: `visibility`, a `display` that changes an element's own kind of box beyond `none` and
+# `contents`. Stylesheets are read since `sheet-display-v1` (0.5.329, `declared_display`).
 _REPLACED = frozenset({"br", "wbr", "meter", "progress", "canvas", "embed", "object", "audio",
                        "iframe", "img", "video", "frame", "frameset", "input", "textarea", "select"})
 _SVG_CONTENTS = frozenset({"g", "use", "tspan"})
@@ -497,7 +505,7 @@ def _sheet_none(n: Node) -> bool:
     parser's namespace (`Node.ns`, `foreign-v1`) instead of `aria_check.in_svg`'s tag names: a
     `display: none` in `style`, or the `hidden` attribute (not `until-found`), a `<dialog>` without
     `open` or a `<datalist>` with no `display` in `style` that shows them again."""
-    d = aria_check.inline_display(n)
+    d = declared_display(n)
     if d == "none":
         return True
     by_attr = n.get("hidden") is not None and (n.get("hidden") or "").lower() != "until-found"
@@ -515,9 +523,9 @@ def computed_display(n: Node) -> str:
     if _html(n):
         if _sheet_none(n):
             return "none"
-        d = aria_check.box_display(n)
+        d = _box_display(n)
         return "none" if d == "contents" and n.tag in _REPLACED else d
-    d = aria_check.inline_display(n)
+    d = declared_display(n)
     if d is None and n.ns == "svg":
         d = _svg_display_attr(n)
     if d == "inherit":
@@ -568,7 +576,7 @@ def hides_contents(n: Node) -> bool:
     container (`_blockified`)."""
     if not _until_found(n):
         return False
-    d = aria_check.box_display(n)
+    d = _box_display(n)
     if _blockified(n):
         words = d.split()
         d = _BLOCKIFY.get(d, d) if len(words) == 1 else " ".join("block" if w == "inline" else w for w in words)
@@ -625,6 +633,307 @@ def _out_of_page(n: Node) -> bool:
             return True
         below = a
     return foreign_not_drawn(n) or display_none(n)
+
+
+# `sheet-display-v1` (0.5.329): `display` from stylesheets, the limit 0.5.328 wrote down ("a
+# `.hidden { display: none }` class still leaves a link a Tab stop here"). Recorded in Chromium 159
+# at two window widths (`tests/sheet_display_chromium.json`, and the real site's pages). Until
+# 0.5.329 only the `style` attribute and SVG's `display` attribute were read, so on this site the
+# Menu button (`.menu{display:none}` on a wide screen) and the menu links (`.links{display:none}`
+# on a phone) both counted as Tab stops at every width. Now `apply_sheets` reads every `<style>`
+# and local `<link rel="stylesheet">` in page order, at one window size, and puts on each element
+# the `display` they give it (`Node.sheet`); `declared_display` then picks between that and
+# `style` the way the cascade does:
+#   * `!important` in `style`, then `!important` in a sheet, then `style`, then a sheet; between
+#     sheet rules the higher specificity wins, then the later rule;
+#   * every author rule beats what `hidden` does (Chromium maps `hidden` like a presentational
+#     attribute: a sheet's `display: block` shows a `hidden` element) and the browser's own
+#     stylesheet (a closed `<dialog>`, a `<datalist>`); `revert` and `revert-layer` from a sheet
+#     work the way they already did in `style` (`display-v1`); SVG's `display` attribute loses to
+#     any sheet rule;
+#   * `@media` is read for `min-width`/`max-width` (px or em), `width`, `orientation`, media types
+#     (`all`, `screen`; `print` never), `prefers-reduced-motion` (no-preference),
+#     `prefers-color-scheme` (light) and `forced-colors` (none): the window Playwright opens, with
+#     no settings changed. A `media` attribute on `<style>` or `<link>` is read the same way.
+# Not read (a rule is skipped, so the element keeps what it had; `sheet_rules_skipped` counts them):
+# selectors with `+`, `~`, `:not()`, `:is()`, `:has()`, `:nth-*()` or any pseudo-class but `:root`,
+# `:first-child`, `:last-child` and `:link` (`:hover`, `:active`, `:visited` and the `:focus` ones
+# never match here: the page at rest, nothing focused, which Tab itself changes), attribute
+# selectors other than `[a]` and `[a=v]`, `@supports`, `@layer`, `@container`, `@import`, a
+# media feature not listed above, and stylesheets that aren't local files.
+_MEDIA_TYPES = {"all": True, "screen": True, "print": False}
+_MEDIA_FIXED = {("prefers-reduced-motion", "no-preference"): True, ("prefers-reduced-motion", "reduce"): False,
+                ("prefers-color-scheme", "light"): True, ("prefers-color-scheme", "dark"): False,
+                ("forced-colors", "none"): True, ("forced-colors", "active"): False}
+_MEDIA_FEATURE = re.compile(r"\(\s*([a-z-]+)\s*(?::\s*([^)]*?)\s*)?\)\Z")
+_LENGTH = re.compile(r"(-?\d*\.?\d+)(px|em|rem)?\Z")
+
+
+def _px(value: str) -> float | None:
+    m = _LENGTH.match(value.strip().lower())
+    if not m or (m.group(2) is None and float(m.group(1)) != 0):
+        return None
+    return float(m.group(1)) * (16.0 if m.group(2) in ("em", "rem") else 1.0)
+
+
+def _feature(name: str, value: str | None, width: int, height: int) -> bool | None:
+    if name in ("width", "min-width", "max-width") and value is not None:
+        px = _px(value)
+        if px is None:
+            return None
+        return {"width": width == px, "min-width": width >= px, "max-width": width <= px}[name]
+    if name == "orientation" and value in ("portrait", "landscape"):
+        return (height >= width) == (value == "portrait")
+    if value is None:
+        return None
+    return _MEDIA_FIXED.get((name, value))
+
+
+def _one_query(q: str, width: int, height: int) -> bool | None:
+    q = _CSS_SPACE.sub(" ", q.strip().lower())
+    words = q.split(" ", 1) if q else [""]
+    negate = False
+    if words[0] in ("not", "only"):
+        negate, q = words[0] == "not", (words[1] if len(words) > 1 else "")
+    parts = [p.strip() for p in re.split(r"\s+and\s+|(?<=\))\s*and\s*(?=\()", q)] if q else []
+    if not parts:
+        return None
+    ok = True
+    for i, part in enumerate(parts):
+        if i == 0 and part in _MEDIA_TYPES:
+            got = _MEDIA_TYPES[part]
+        else:
+            m = _MEDIA_FEATURE.match(part)
+            got = _feature(m.group(1), m.group(2), width, height) if m else None
+        if got is None:
+            return None
+        ok = ok and got
+    return (not ok) if negate else ok
+
+
+def media_applies(media: str, width: int, height: int) -> bool | None:
+    """`sheet-display-v1`: whether `media` (a `Rule.media` string of nested `@media` heads, or a
+    `media` attribute's text) holds at a `width` x `height` px window: True, False, or None when
+    it uses something this checker doesn't read (`@supports`, `@layer`, an unknown feature)."""
+    media = media.strip()
+    if not media:
+        return True
+    heads = [h.strip() for h in media.split("@") if h.strip()] if media.startswith("@") else ["media " + media]
+    result = True
+    for head in heads:
+        if not head.lower().startswith("media"):
+            return None
+        got = [_one_query(q, width, height) for q in head[5:].split(",")]
+        if any(g is True for g in got):
+            continue
+        if any(g is None for g in got):
+            return None
+        result = False
+    return result
+
+
+_DISPLAY_PSEUDO = {"root", "first-child", "last-child", "link"}
+_AT_REST_NEVER = {"hover", "active", "visited", "focus", "focus-visible", "focus-within"}
+
+
+def _sel_tokens(sel: str) -> list[str]:
+    """A selector split into compounds and `>`, leaving spaces inside `[...]` and quotes alone."""
+    out, cur, quote, depth = [], "", "", 0
+    for ch in sel.strip():
+        if quote:
+            quote = "" if ch == quote else quote
+        elif ch in "\"'":
+            quote = ch
+        elif ch in "[(":
+            depth += 1
+        elif ch in "])":
+            depth = max(depth - 1, 0)
+        elif not depth and (ch in " \t\n\r\f" or ch == ">"):
+            if cur:
+                out.append(cur)
+            if ch == ">":
+                out.append(">")
+            cur = ""
+            continue
+        cur += ch
+    return out + ([cur] if cur else [])
+
+
+def _display_selector(sel: str):
+    """`sheet-display-v1`: [(combinator, need), ...] left to right and its specificity, "never"
+    for a selector that can't match the page at rest, or None when it's beyond this checker."""
+    tokens = _sel_tokens(sel)
+    if not tokens or any(c in sel for c in "+~\\"):
+        return None
+    out, comb, spec, never = [], " ", [0, 0, 0], False
+    for t in tokens:
+        if t == ">":
+            if comb == ">" or not out:
+                return None
+            comb = ">"
+            continue
+        m = _COMPOUND.match(t)
+        if not m or not t:
+            return None
+        need = {"tag": (m.group("tag") or "*").lower(), "classes": [], "ids": [], "attrs": [], "pseudo": []}
+        spec[2] += need["tag"] != "*"
+        for part in _PART.findall(m.group("rest") or ""):
+            if part.startswith("::"):
+                return "never"   # a pseudo-element's `display` isn't the element's
+            if part.startswith(":"):
+                name = part[1:].lower()
+                if name in _AT_REST_NEVER:
+                    never = True
+                elif name not in _DISPLAY_PSEUDO:
+                    return None
+                need["pseudo"].append(name)
+                spec[1] += 1
+            elif part.startswith("."):
+                need["classes"].append(part[1:])
+                spec[1] += 1
+            elif part.startswith("#"):
+                need["ids"].append(part[1:])
+                spec[0] += 1
+            else:
+                inner = part[1:-1].strip()
+                k, eq, v = inner.partition("=")
+                k = k.strip().lower()
+                v = v.strip()
+                if not re.fullmatch(r"[a-z_][\w-]*", k) or (eq and not re.fullmatch(
+                        r"""[\w-]+|"[^"]*"|'[^']*'""", v)):
+                    return None   # `~=`, `^=`, `|=`, ... and the ` i` flag aren't read
+                need["attrs"].append((k, v[1:-1] if v[:1] in "\"'" and v else (v if eq else None)))
+                spec[1] += 1
+        out.append((comb, need))
+        comb = " "
+    if comb == ">":
+        return None
+    return "never" if never else (out, tuple(spec))
+
+
+def _element_siblings(n: Node) -> list[Node]:
+    return [c for c in (n.parent.children if n.parent is not None else []) if isinstance(c, Node)]
+
+
+def _matches_need(n: Node, need) -> bool:
+    if n.tag == "#document" or (need["tag"] != "*" and n.tag != need["tag"]):
+        return False
+    if any(n.get("id") != i for i in need["ids"]):
+        return False
+    classes = (n.get("class") or "").split()
+    if any(c not in classes for c in need["classes"]):
+        return False
+    if any(k not in n.attrs or (v is not None and n.attrs[k] != v) for k, v in need["attrs"]):
+        return False
+    for p in need["pseudo"]:
+        if p == "root" and not (n.parent is not None and n.parent.tag == "#document"):
+            return False
+        sibs = _element_siblings(n) if p in ("first-child", "last-child") else [n]
+        if (p == "first-child" and sibs[0] is not n) or (p == "last-child" and sibs[-1] is not n):
+            return False
+        if p == "link" and not (n.tag in ("a", "area") and n.get("href") is not None):
+            return False
+    return True
+
+
+def _display_matches(n: Node, parsed) -> bool:
+    *rest, (comb, last) = parsed
+    if not _matches_need(n, last):
+        return False
+
+    def up(node, i, comb):   # does parsed[:i+1] match some ancestor chain above `node`?
+        if i < 0:
+            return True
+        need = rest[i][1]
+        p = node.parent
+        while p is not None and p.tag != "#document":
+            if _matches_need(p, need) and up(p, i - 1, rest[i][0]):
+                return True
+            if comb == ">":
+                return False
+            p = p.parent
+        return False
+    return up(n, len(rest) - 1, comb)
+
+
+def page_sheet_rules(root: Path, page: str, doc: "_TreeBuilder",
+                     origin: str = "https://site.invalid") -> tuple[list["Rule"], list[str]]:
+    """`sheet-display-v1`: every rule of the page's `<style>`s and local stylesheets, in page order
+    (the order the cascade uses), with a `media` attribute kept as an outer `@media`; and the
+    `href`s that aren't local files."""
+    rules: list[Rule] = []
+    missing = []
+    for kind, value, node in doc.sheet_sources:
+        if any(a.tag in ("template", "noscript") for a in node.ancestors()):
+            continue
+        media = (node.get("media") or "").strip()
+        head = f"@media {media}" if media else ""
+        if kind == "style":
+            rules.extend(parse_css(doc.styles[int(value)], head))
+            continue
+        url = urllib.parse.urljoin(origin + "/" + page, value)
+        path = resolve_local(root, urllib.parse.urlsplit(url).path) if url.startswith(origin + "/") else None
+        if path is None:
+            missing.append(value)
+            continue
+        rules.extend(parse_css(path.read_text(encoding="utf-8", errors="replace"), head))
+    return rules, missing
+
+
+SHEET_WIDTHS = ((1280, 720), (390, 844))   # a laptop window and a phone (the site's 390 px check)
+
+
+def apply_sheets(root: Node, rules: list["Rule"], width: int = 1280, height: int = 720) -> dict:
+    """`sheet-display-v1`: put on every element below `root` the `display` the stylesheet `rules`
+    give it at a `width` x `height` window (`Node.sheet`: (value, important), or None), replacing
+    what an earlier call put there. Returns {"read": rules read, "skipped": rules not read}."""
+    entries, skipped = [], 0
+    for order, r in enumerate(rules):
+        value, important = aria_check.display_decl(r.raw)
+        if value is None:
+            continue
+        applies = media_applies(r.media, width, height)
+        if applies is None:
+            skipped += 1
+            continue
+        if not applies:
+            continue
+        for sel in r.selector.split(","):
+            parsed = _display_selector(sel)
+            if parsed is None:
+                skipped += 1
+            elif parsed != "never":
+                entries.append((parsed[0], (important, parsed[1], order), value, important))
+    for n in root.walk():
+        best = None
+        for parsed, key, value, important in entries:
+            if (best is None or key > best[0]) and _display_matches(n, parsed):
+                best = (key, value, important)
+        n.sheet = (best[1], best[2]) if best else None
+    return {"read": len(entries), "skipped": skipped}
+
+
+def declared_display(n: Node) -> str | None:
+    """`sheet-display-v1`: the `display` the page's author gives `n`: `!important` in `style`, then
+    `!important` in a sheet, then `style`, then a sheet (`Node.sheet`, from `apply_sheets`); None
+    when neither gives one (with no sheets applied, `aria_check.inline_display`)."""
+    value, important = aria_check.display_decl(n.get("style") or "")
+    sheet = getattr(n, "sheet", None)
+    if sheet is None or (value not in (None, "revert-layer") and (important or not sheet[1])):
+        return value
+    return sheet[0]   # `revert-layer` in `style` goes back to the sheets' value, not past it
+
+
+def _box_display(n: Node) -> str:
+    """`aria_check.box_display`, with `declared_display` in place of the `style` attribute alone."""
+    d = declared_display(n)
+    if d in ("initial", "unset"):
+        return "inline"
+    if d == "inherit":
+        return _box_display(n.parent) if getattr(n.parent, "tag", "#document") != "#document" else "inline"
+    if d is None or d in ("revert", "revert-layer"):
+        return "block" if n.tag in aria_check._BLOCK_TAGS else aria_check._TAG_DISPLAY.get(n.tag, "inline")
+    return d
 
 
 def _disabled(n: Node) -> bool:
@@ -941,21 +1250,25 @@ class Rule:
     selector: str
     decls: dict[str, str]
     media: str
+    raw: str = ""   # `sheet-display-v1`: the text inside the braces, as written
 
 
 def _strip_comments(css: str) -> str:
     return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
 
 
+_GAP = "\x00"   # `sheet-display-v1`: where a comment was (CSS reads one as a space between words)
+
+
 def parse_css(css: str, media: str = "") -> list[Rule]:
-    css = _strip_comments(css)
+    css = re.sub(r"/\*.*?\*/", _GAP, css, flags=re.S)
     rules: list[Rule] = []
     i, n = 0, len(css)
     while i < n:
         j = css.find("{", i)
         if j < 0:
             break
-        head = css[i:j].strip()
+        head = css[i:j].replace(_GAP, "").strip()
         depth, k = 1, j + 1
         while k < n and depth:
             if css[k] == "{":
@@ -969,11 +1282,11 @@ def parse_css(css: str, media: str = "") -> list[Rule]:
                 rules.extend(parse_css(body, (media + " " + head).strip()))
         else:
             decls = {}
-            for d in body.split(";"):
+            for d in body.replace(_GAP, "").split(";"):
                 if ":" in d:
                     prop, val = d.split(":", 1)
                     decls[prop.strip().lower()] = re.sub(r"\s*!important\s*$", "", val.strip())
-            rules.append(Rule(" ".join(head.split()), decls, media))
+            rules.append(Rule(" ".join(head.split()), decls, media, body.replace(_GAP, " ")))
         i = k
     return rules
 
@@ -2177,6 +2490,25 @@ def _load_css(root: Path, page: str, doc: _TreeBuilder, origin: str = "https://s
     return rules, missing
 
 
+def _at_widths(doc: _TreeBuilder, sheets: list[Rule], check) -> list[Finding]:
+    """`sheet-display-v1`: `check()`'s findings with the page's stylesheets applied at each of
+    `SHEET_WIDTHS` in turn (what the keyboard reaches can differ between a laptop and a phone),
+    each finding once, marked with its width when only one width has it."""
+    runs = []
+    for w, h in SHEET_WIDTHS:
+        apply_sheets(doc.root, sheets, w, h)
+        runs.append((w, check()))
+    apply_sheets(doc.root, [], *SHEET_WIDTHS[0])   # leave no sheet display behind
+    out: list[Finding] = []
+    for w, found in runs:
+        for f in found:
+            everywhere = all(f in other for _, other in runs)
+            g = f if everywhere else Finding(f.status, f.name, f"{f.detail} (at {w} px wide)")
+            if g not in out:
+                out.append(g)
+    return out
+
+
 def check_site(root: Path = DEFAULT_ROOT, owner_pages=DEFAULT_OWNER_PAGES) -> dict:
     root = Path(root)
     if not root.is_dir():
@@ -2187,13 +2519,14 @@ def check_site(root: Path = DEFAULT_ROOT, owner_pages=DEFAULT_OWNER_PAGES) -> di
             "owner_pages": sorted(owner), "ok": True, "checks": []}
     for page in _list_pages(root, hidden_prefixes(root)):
         doc = parse_html((root / page).read_text(encoding="utf-8", errors="replace"))
-        findings = check_html(doc)
-        findings.extend(check_names_roles(doc))
         rules, missing = _load_css(root, page, doc)
+        sheets = page_sheet_rules(root, page, doc)[0]
+        findings = _at_widths(doc, sheets, lambda: check_html(doc))
+        findings.extend(check_names_roles(doc))
         for href in missing:
             findings.append(Finding("note", "css", f"stylesheet {href!r} isn't a local file, not checked"))
         findings.extend(check_css(rules, "CSS", doc))
-        findings.extend(check_scroll_keys(doc, rules))
+        findings.extend(_at_widths(doc, sheets, lambda: check_scroll_keys(doc, rules)))
         findings.extend(check_long_words(doc, rules))
         findings.extend(_check_scripts(root, page, doc))
         is_owner = page in owner
