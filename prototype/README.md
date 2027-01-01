@@ -1193,6 +1193,72 @@ With neither file there it is only a note. `live` now also asks for `/robots.txt
 No `lastmod` dates: a date nobody updates is worse than none. Not run against the live site
 from here (this sandbox can't reach it); the next Monday `site-check` run is the first.
 
+### A `role="none"` that Chromium undoes is reported (0.5.322, `aria-v21`)
+
+Tested in software, and every message checked against Chromium's own accessibility tree; no
+screen reader. Closes the limit 0.5.321 wrote down: "A blank label (`aria-label=""`) also undoes
+`role="none"` in Chromium, silently, and the checker still says nothing about it."
+
+- **Asked the real thing first.** A probe in Chromium 159 (216 pages: eight tags, 27 attributes)
+  pinned the rule before any code changed. Every attribute in `_UNDOES_NONE` undoes
+  `role="none"`/`"presentation"` even when empty (`aria-label=""`, `aria-labelledby=" "`,
+  `aria-describedby=""`, `aria-live=""`, `aria-busy="false"`, ...), and so does focus
+  (`tabindex="0"`/`"-1"`, `contenteditable`). `aria-hidden`, `aria-disabled`, `aria-invalid`,
+  `aria-haspopup`, `tabindex=""`, `tabindex="x"` and `title=""` don't. A surprise: a `disabled`
+  button keeps `role="none"` even with `tabindex="0"` or `contenteditable`, because Chromium
+  doesn't focus a disabled control at all.
+- **Found (0.5.321)**, with the real checker against the new record: **no message at all** for
+  the **297** recorded elements whose `none` Chromium undoes into a role a screen reader announces
+  (and no other message covers), and the role of **54** disabled controls wrong (read as focusable,
+  so as a button, textbox, checkbox or combobox, where Chromium hides them).
+- **Fixed** (`app/aria_check.py`, `aria-v21`, standard library only): new `none_undone_problem`,
+  `_control_disabled` and `_tag_focus`; `_focusable` now says no for a disabled control, the way
+  `a11y_check._disabled` already did for Tab's stops. The message names what undoes the role and
+  the role Chromium reads: `<nav role="none" aria-label="">` gets "role="none" doesn't hide this
+  <nav>: aria-label (even empty) undoes role="none" in Chromium, so it reads it as "navigation";
+  remove aria-label so role="none" hides it as meant, or drop role="none" to keep its role
+  "navigation"". A tag that takes focus itself (`<button role="none">`, a link with `href`) is told
+  Chromium never hides what takes focus, and to drop the role. No message where Chromium reads the
+  element as `generic` (a `<div>` or `<span>`: nothing is announced), beside `aria-v20`'s label
+  message or `aria-v17`'s list message, or where the `none` sticks.
+
+**Checked against Chromium:** new `tests/make_none_undone_chromium.py` writes 320 pages (20 by
+hand, 300 from a fixed seed), each holding one to three targets: one of 26 tags (some `disabled`
+or inside a `<fieldset disabled>`, with and without a `<legend>`), a role (12 shapes) and zero to
+two attributes from the 18 that undo `none` (empty, blank or filled), 13 that don't, six focus
+shapes or `disabled`. It records Chromium's role, name and parent for 1,000 elements in about 3
+seconds; twice gave the same file byte for byte (`tests/none_undone_chromium.json`). Of 626
+elements with `role="none"`/`"presentation"`, the new message appears on exactly the **297**
+Chromium says should have one and names Chromium's role every time; the only misses are **15**
+`<p>` elements (below). A second run of 600 new pages (another seed, not kept, so the fix wasn't
+only tuned to the kept file) gave **527** right messages; its **18** misses are all `<p>` too.
+
+**Proof:** `tests/test_aria_none_undone.py`, 39 tests: the record is whole, from Chromium 159, and
+its pages are the generator's pages; the parser builds Chromium's page; Chromium's own answers on
+the hand pages show the rule; the record holds enough; roles match Chromium except the 15 known
+paragraphs; a disabled control keeps `none` (unless an attribute Chromium counts undoes it);
+`_control_disabled` agrees with `a11y_check._disabled` on every element; 0.5.321's reading gets 54
+disabled controls wrong and said nothing for 297 elements; the message appears exactly where
+Chromium undoes `none`; it names Chromium's role; it names only attributes that are there and that
+Chromium counts; one per element; seven hand cases name what undoes it; three focusable tags are
+told to drop the role; ten cases where `none` holds or nothing is announced get nothing; a
+legend's control isn't disabled; the label and list messages are left alone; the real site gets
+nothing new; `--help` names `aria-v21`. Deliberate breaks of the fix: **12 of 13 caught**
+(disabled ignored, the fieldset ignored, the legend exception off, disabled read after `tabindex`,
+"even empty" never said, a focusable tag treated like the rest, the list message doubled, `generic`
+reported, `tabindex` not named, `contenteditable` not named, the message beside a label message,
+the rule off). The one not caught: dropping the caller's `none_sticks` guard changes nothing,
+because `chromium_role` already gives no role where the `none` sticks, so the guard is a second lock.
+
+**The real site** gives the same answer: 12 pass, 17 notes (no page uses `role="none"` or
+`"presentation"`).
+
+**Not checked (honest limits):** no screen reader was run; Firefox and Safari weren't asked. A
+focusable `<div role="none" tabindex="0">` is read as `generic` and gets no message, though a
+keyboard stops on something with no role there (a different rule). The `<p>` gap 0.5.321 wrote down
+is unchanged: `chromium_role` reads it as no role where Chromium says `paragraph`, so
+`<p role="none" aria-describedby>` gets no message (15 elements on the record, 18 on the fresh run).
+
 ### A label on `role="none"` is read the way Chromium reads it (0.5.321, `aria-v20`)
 
 Tested in software, and every message checked against Chromium's own accessibility tree; no

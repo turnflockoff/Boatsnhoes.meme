@@ -186,11 +186,14 @@ STRICTER = [
     r"write it in lowercase", r"write the role in lowercase", r"lists \d roles", r"names no role",
     r"points at an id that doesn't exist", r"has spaces around it", r"isn't supported on",
     r"<x-widget[^>]*>: an? <x-widget> with no role can't be named", r"is deprecated",
+    # aria-v21: axe-core's aria rules don't say when focus or a global attribute undoes role="none"
+    # (its separate presentation-role-conflict rule does, and isn't in this record)
+    r"doesn't hide this",
     # on aria-hidden elements only (axe-core skips those)
     r"isn't one of", r"isn't a whole number", r"isn't a number", r"is below its minimum", r"is empty",
     r"isn't an ARIA (attribute|role)", r"abstract role", r"needs aria-", r"may not have",
 ]
-HIDDEN_ONLY = STRICTER[9:]
+HIDDEN_ONLY = STRICTER[10:]
 
 
 def test_stricter_than_axe_core_only_in_the_listed_ways():

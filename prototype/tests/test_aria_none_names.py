@@ -251,7 +251,7 @@ def test_a_none_that_sticks_keeps_the_old_message(html):
 
 def test_an_empty_or_blank_label_gets_no_label_message():
     """Unchanged: ARIA's prohibition is about a label with text (a blank one undoes the `none`
-    in Chromium too; that is written down as not yet checked)."""
+    in Chromium too; since 0.5.322 `aria-v21` says so, in its own message)."""
     for v in ('""', '" "'):
         assert _msgs(f'<nav role="none" aria-label={v} id="t1">n</nav>') == []
 

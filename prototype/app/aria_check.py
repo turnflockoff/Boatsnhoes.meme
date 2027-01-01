@@ -1,4 +1,4 @@
-"""`aria-v1` to `aria-v20`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
+"""`aria-v1` to `aria-v21`: every ARIA attribute and role on a page read against the WAI-ARIA 1.2 tables.
 
     python -m app.aria_check page.html [more.html ...]
 
@@ -259,6 +259,20 @@ it there)", which stays only for a `none` reached by passing over an unnamed `re
 where Chromium does ignore the label. A list that `aria-v17`'s message already covers gets no
 second message.
 
+`aria-v21` says when something else undoes `role="none"`/`"presentation"` (recorded in
+`tests/none_undone_chromium.json`). In Chromium 159 every attribute in `_UNDOES_NONE` does it even
+when empty (`aria-label=""`, `aria-describedby=""`, `aria-live`, ...), and so does focus
+(`tabindex`, `contenteditable`, or a tag that takes focus itself: a `<button>`, a link with
+`href`); `aria-hidden`, `aria-disabled`, `aria-invalid`, `aria-haspopup`, `tabindex=""` and
+`title=""` don't. Until 0.5.321 nothing was said, so an author took the element to be hidden while
+a screen reader announced its role. The message names what undoes it and the role Chromium reads
+(`<h2 role="none" tabindex="-1">`: "tabindex (it makes the element focusable) undoes role="none" in
+Chromium, so it reads it as "heading""). None when Chromium then reads the element as `generic`
+(nothing is announced), beside `aria-v20`'s label message or `aria-v17`'s list message, or where the
+`none` sticks. A `disabled` control (or one inside a `<fieldset disabled>`, outside its first
+`<legend>`) isn't focusable, even with a `tabindex`, so `role="none"` holds on it; until 0.5.321
+this checker read it as focusable.
+
 Standard library only. Exit 0 when nothing failed, 1 when something did, 2 on a usage error.
 """
 from __future__ import annotations
@@ -326,18 +340,52 @@ def html_int(value: str | None) -> int | None:
     return -int(m.group(2)) if m.group(1) == "-" else int(m.group(2))
 
 
+# `aria-v21`: the controls `disabled` turns off, on themselves or from a `<fieldset disabled>`
+# (the same list `a11y_check._disabled` uses for Tab's stops)
+_DISABLES = ("button", "input", "select", "textarea")
+
+
+def _control_disabled(n) -> bool:
+    """`aria-v21`: a `<button>`, `<input>`, `<select>` or `<textarea>` with `disabled` (any value),
+    or inside a `<fieldset disabled>` but not inside that fieldset's first `<legend>` child.
+    Chromium 159 doesn't focus it even with a `tabindex` or `contenteditable` (recorded in
+    `tests/none_undone_chromium.json`), so `role="none"` holds on it."""
+    if n.tag not in _DISABLES:
+        return False
+    if _has(n, "disabled"):
+        return True
+    below = n
+    for a in _ancestors(n):
+        if a.tag == "fieldset" and _has(a, "disabled"):
+            legend = next((c for c in _elements(a) if c.tag == "legend"), None)
+            if below is not legend:
+                return True
+        below = a
+    return False
+
+
+def _tag_focus(n) -> bool:
+    """`aria-v21`: focus the tag itself gives, with no `tabindex` or `contenteditable`: a link or
+    image-map area with `href`, a control that isn't disabled, a `<summary>` or an `<iframe>`."""
+    if n.tag in ("a", "area"):
+        return _has(n, "href")
+    if _control_disabled(n):
+        return False
+    if n.tag in ("button", "select", "textarea", "summary", "iframe"):
+        return True
+    return n.tag == "input" and (_attr(n, "type") or "").lower() != "hidden"
+
+
 def _focusable(n) -> bool:
     # `tab-stops-v1`: until 0.5.318 only `\s*-?\d+\s*` counted, so `tabindex="0abc"`, `"+0"` and
     # `"1.5"` (focusable in Chromium) didn't, and `"\u00a00"` (not focusable) did
+    # `aria-v21`: until 0.5.321 a disabled control counted, even though Chromium 159 doesn't focus
+    # it, whatever `tabindex` or `contenteditable` it has
+    if _control_disabled(n):
+        return False
     if html_int(_attr(n, "tabindex")) is not None:
         return True
-    if n.tag in ("a", "area") and _has(n, "href"):
-        return True
-    if n.tag in ("button", "select", "textarea", "summary", "iframe"):
-        return True
-    if n.tag == "input" and (_attr(n, "type") or "").lower() != "hidden":
-        return True
-    return _editing_host(n)
+    return _tag_focus(n) or _editing_host(n)
 
 
 # `aria-v18`: the `contenteditable` values HTML reads as "editable" (any letter case, no spaces
@@ -610,6 +658,11 @@ def check_element(n, ids: dict | None = None) -> list[str]:
         else:
             for p in used:
                 out.append(f"{where}: role=\"{role}\" may not have {p} (screen readers ignore it there)")
+        if not used and role in _PRESENTATIONAL and not none_sticks(n):
+            # aria-v21: something else undoes role="none" in Chromium, with nothing said until now
+            said = none_undone_problem(n, role, ids)
+            if said:
+                out.append(f"{where}: {said}")
     elif not _has(n, "role"):
         no_name = n.tag in T.NAMING_PROHIBITED or n.tag not in T.HTML_ELEMENTS \
             or (n.tag in ("a", "area") and not _has(n, "href"))
@@ -859,6 +912,42 @@ def none_name_problem(n, role: str, used: list[str], ids: dict | None = None) ->
     return (f"role=\"{role}\" may not have {attrs}, and Chromium doesn't ignore it there: a label "
             f"attribute undoes role=\"{role}\", so {became}{_name_said(n, ids)}; remove {attrs} so "
             f"role=\"{role}\" hides it as meant, or {keep}")
+
+
+def none_undone_problem(n, role: str, ids: dict | None = None) -> str | None:
+    """`aria-v21`: the message for `role="none"`/`"presentation"` that Chromium 159 undoes for a
+    reason other than a label with text (`none_name_problem`, `aria-v20`): an attribute in
+    `_UNDOES_NONE` even when empty (`aria-label=""`, `aria-describedby`, `aria-live`, ...), or
+    focus (a `tabindex`, `contenteditable`, or a tag that takes focus itself, such as a `<button>`
+    or a link with `href`; a disabled control doesn't). Recorded in
+    `tests/none_undone_chromium.json`; until 0.5.322 nothing was said, so the page's author took
+    the element to be hidden while a screen reader announced its role. None when Chromium then
+    reads it as `generic` (nothing is announced), when `dropped_items_problem` already covers a
+    list, or when the `none` sticks (`none_sticks`; the caller checks)."""
+    if not _conflict(n) or dropped_items_problem(n, ids) is not None:
+        return None
+    r = chromium_role(n, ids or _page_ids(n) or {}, None)
+    if r is None:
+        return None
+    head = f"role=\"{role}\" doesn't hide this <{n.tag}>"
+    if _tag_focus(n):
+        return (f"{head}: Chromium never hides an element that takes focus, so it reads it as \"{r}\"; "
+                f"drop role=\"{role}\", or use an element that doesn't take focus if it isn't meant to be "
+                f"{'an' if r[0] in 'aeiou' else 'a'} \"{r}\"")
+    why = []
+    for a in n.attrs:
+        if a in _UNDOES_NONE:
+            blank = not (_attr(n, a) or "").strip(_ASCII_WS)
+            why.append((a, f"{a} (even empty)" if blank else a))
+    if html_int(_attr(n, "tabindex")) is not None:
+        why.append(("tabindex", "tabindex (it makes the element focusable)"))
+    if _editing_host(n):
+        why.append(("contenteditable", "contenteditable (it makes the element focusable)"))
+    said = " and ".join(w for _a_, w in why)
+    names = " and ".join(a for a, _w in why)
+    verb = "undoes" if len(why) == 1 else "undo"
+    return (f"{head}: {said} {verb} role=\"{role}\" in Chromium, so it reads it as \"{r}\"; remove "
+            f"{names} so role=\"{role}\" hides it as meant, or drop role=\"{role}\" to keep its role \"{r}\"")
 
 
 def _undoers(n) -> list[str]:
@@ -1872,7 +1961,7 @@ def check_nodes(nodes) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.aria_check",
-                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17, aria-v18, aria-v19, aria-v20).")
+                                 description="Check every ARIA attribute and role in HTML pages (aria-v1, aria-v2, aria-v3, aria-v4, aria-v5, aria-v6, aria-v7, aria-v8, aria-v9, aria-v10, aria-v11, aria-v12, aria-v13, aria-v14, aria-v15, aria-v16, aria-v17, aria-v18, aria-v19, aria-v20, aria-v21).")
     ap.add_argument("pages", nargs="+", type=Path, help="HTML files to check")
     args = ap.parse_args(argv)
     from app.a11y_check import parse_html

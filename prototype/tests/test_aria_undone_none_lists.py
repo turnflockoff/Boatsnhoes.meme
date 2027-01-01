@@ -62,6 +62,8 @@ def rule_0_5_315(monkeypatch):
         return now(n, ids, taken)
 
     monkeypatch.setattr(ar, "dropped_items_problem", old)
+    # 0.5.315 had no `aria-v21` message (0.5.322) either, which would otherwise step in for a list
+    monkeypatch.setattr(ar, "none_undone_problem", lambda n, role, ids=None: None)
 
 
 def _cases():
