@@ -397,7 +397,7 @@ CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items bel
 ## Ideas (small, noted, not built)
 - ~~Add `?v=2` version tags to share-picture URLs~~ done 0.5.205; bump the number each time the pictures change.
 - Show "last live check: date, pass/fail" on the Reports page from the weekly site-check run.
-- Add a link-preview check (paste the URL into each network's card checker) to the release checklist.
+- ~~Add a link-preview check (paste the URL into each network's card checker) to the release checklist.~~ done 0.5.337: `USER_TODO.md` now opens with a release checklist (site-check run, then Facebook's Sharing Debugger, LinkedIn's Post Inspector, an unposted X draft, a private Discord/Telegram paste, and bumping `?v=` when a share picture changes). Owner steps, so nothing is automated.
 
 ## Phase 7: Launch
 - [ ] Mainnet plan, miner onboarding, listings outreach
