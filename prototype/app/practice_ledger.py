@@ -38,7 +38,9 @@ Honest limits: the mark lives in the ledger file, so a coordinator that lies abo
 health page (or a ledger edited by hand) can still fool the rehearsal; this stops a slip,
 not a liar. There is no command to remove the mark; a ledger that was practice stays
 practice (make a new file for real work). A backup of a practice ledger is a practice
-ledger too, which is what you want.
+ledger too, which is what you want, and `backup restore` never swaps one kind for the other
+(`restore-purpose-v1`, app/backup.py): not a practice backup over a real ledger, not a real
+backup over a practice one.
 """
 from __future__ import annotations
 

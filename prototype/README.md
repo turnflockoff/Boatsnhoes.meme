@@ -883,6 +883,18 @@ Code audit pass 229. **Found** (shown on 0.5.340): `backup check` allowed a back
 
 **Limits:** a format-0 file (from before formats were numbered, 0.5.67 or older) has no frozen layout, so it may still miss columns; the coordinator adds them on start. No real coordinator has run on such a ledger. And these checks are about the file's shape: someone who can write to a backup can still edit its rows (for example clear a revocation), which no layout check can see; keep backups owner-only and somewhere only you can write.
 
+### A restore never swaps a practice ledger for a real one (since 0.5.342, `restore-purpose-v1`)
+
+Code audit pass 230. **Found** (shown on 0.5.341): `practice_ledger make` refuses the real coordinator's ledger, because a practice ledger's points are never signed and the rehearsal (which makes up rigs and jobs) runs only where the health page says `practice_ledger: true`. But `backup restore` never looked at what a ledger is for.
+- `restore <practice backup> --db <real ledger> --yes` said "Restored". The real coordinator came back up on a practice ledger: health said `practice_ledger: true` (so the rehearsal would run against the coordinator the real rigs use) and no later period could be signed.
+- The other way round, a real backup restored over the practice ledger put a second, unmarked copy of the real ledger (rig keys, hidden-test answers, points) where the practice coordinator runs, and a report signed there would count.
+
+**Fixed** (`app/backup.py`, `_purpose_refusal`): both swaps are refused, dry run or `--yes`, before the live ledger is touched (read-only; a `-wal` left by a crash is read too, so a mark still in it counts). The message says which way round it was and what to do instead, and ends `[rule=restore-purpose-v1]`. Restoring to a path with no ledger yet swaps nothing, so it stays allowed: the new file is whatever the backup was. `backup check` now says `practice_ledger: true/false`.
+
+**Tests:** `tests/test_restore_purpose.py`, 11 new: both swaps refused with every file left as it was, the dry run and the command line refuse too, same-kind restores and restores to a new file still work, a mark still in a running ledger's `-wal` and one left in a crashed `-wal` are both seen, and `check` reports the kind. On 0.5.341, 7 of the 11 fail (the 4 that pass are the restores that should work). Five deliberate breaks (no check in `restore`, none in the dry run, a crashed `-wal` ignored, only one direction refused, `check` always saying "real") fail 4, 3, 1, 5 and 5 tests.
+
+**Limits:** the mark lives inside the ledger file, so a ledger edited by hand can still lie about what it is (the same limit `practice-ledger-v1` states). Moving the live ledger aside yourself and then restoring into the empty path is allowed on purpose: that's a deliberate step, not a slip.
+
 ## Implemented: the coordinator on a full disk (0.5.66, `storage-full-v1`)
 
 Tested in software, plus a real uvicorn server on a real 8 MB ext4 disk on this sandbox. Fifteenth pass of the "code audit" item: **what happens when the disk under the ledger fills up?** (Logs, backups and model files share that disk; a 4 GB model download is enough.)
