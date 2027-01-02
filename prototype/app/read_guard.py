@@ -23,11 +23,12 @@ on every plain read-only connection (not on the coordinator's own writing ones):
      uses, has no way to switch views off at the connection, so this look is the guard
      there, and it runs on every connection, not once: the file may change between them.
 
-What it doesn't do: it doesn't check values' types in a file that isn't a copy (a copy
-still gets `copy-types-v1`; a stripped copy with a time kept as text still makes
-`review` stop with a traceback). Reading every row of a live ledger on every read-only
-open would cost the operator time during an incident, for a file only the operator can
-write. It doesn't harden the coordinator's own connections either.
+What it doesn't do: it doesn't check values' types in a file that isn't a copy up front
+(a copy still gets `copy-types-v1`). Reading every row of a live ledger on every
+read-only open would cost the operator time during an incident, for a file only the
+operator can write. Since `plain-types-v1` (app/read_types.py, 0.5.352) a tool that
+fails on such a value looks at the types then and names the column in one line, instead
+of a traceback. It doesn't harden the coordinator's own connections either.
 """
 from __future__ import annotations
 

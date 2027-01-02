@@ -43,7 +43,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import code_files, config, ledger_clock, ledger_role
+from . import code_files, config, ledger_clock, ledger_role, read_types
 from .config import _int_env
 from .ledger import PAUSE_VERSION, Ledger
 from .screen import say_lines
@@ -102,15 +102,19 @@ def main(argv: list[str] | None = None) -> int:
     now = int(time.time())
     if args.cmd == "status":
         # `copy-read-v1`: a shared copy is vetted like any stranger's file.
-        try:
+        # `plain-types-v1` (app/read_types.py): a wrong-typed value that trips the
+        # reading or the rendering is named in that same line.
+        def work() -> str:
             state = status(Ledger(args.db, read_only=True), now)
+            if args.json:
+                return json.dumps(state, indent=2, sort_keys=True) + "\n"
+            return _render(state)
+        try:
+            text = read_types.guarded(args.db, work)
         except sqlite3.DatabaseError as exc:  # includes copy_guard.UnsafeCopyError
             print(f"refusing to read {args.db}: {exc}", file=sys.stderr)
             return 2
-        if args.json:
-            sys.stdout.write(json.dumps(state, indent=2, sort_keys=True) + "\n")
-        else:
-            sys.stdout.write(_render(state))
+        sys.stdout.write(text)
         return 0
 
     try:
