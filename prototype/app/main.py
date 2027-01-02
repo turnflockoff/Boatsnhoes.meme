@@ -183,6 +183,8 @@ def create_app(settings: Settings | None = None,
         held re-checks at their own (random) second, not at the moment some rig happens to
         call: a release inside a rig's request would share that request's second with its
         lease or accepted result, a new tell. Errors are logged and retried next tick.
+        `public-counts-timer-v1`: the same thread takes each window's public readings at
+        its first tick in the window (app/public_counts.py).
         `one-coordinator-v1` (app/coordinator_lock.py): first, take the ledger's
         coordinator lock, so a second serving process on the same ledger (uvicorn
         `--workers 4`, a second `uvicorn`) refuses to start instead of multiplying the
@@ -246,7 +248,18 @@ def create_app(settings: Settings | None = None,
         tick = settings.recheck_release_tick_seconds
 
         def run() -> None:
-            while not stop.wait(tick):
+            # `public-counts-timer-v1`: the same timer takes each window's public readings
+            # (first thing, then on every tick; a no-op inside a window). Each step has its
+            # own guard, so a failing read never stops the releases, nor the other way round.
+            while True:
+                try:
+                    app.state.refresh_public_counts()
+                except Exception as exc:  # noqa: BLE001 - keep the timer alive
+                    log.error("public counts reading failed",
+                              extra={"error_type": type(exc).__name__,
+                                     "rule": public_counts.TIMER_RULE})
+                if stop.wait(tick):
+                    return
                 try:
                     app.state.release_held()
                 except Exception as exc:  # noqa: BLE001 - keep the timer alive
@@ -312,6 +325,16 @@ def create_app(settings: Settings | None = None,
         settings.public_counts_interval_seconds,
         lambda: ledger_summary(now() - settings.public_settle_delay_seconds
                                if settings.public_settle_delay_seconds else None))
+    app.state.public_snapshots = (batched_counts, batched_summary)
+
+    def refresh_public_counts() -> None:
+        """`public-counts-timer-v1` (app/public_counts.py): the timer takes each window's
+        public readings when the window starts, so no rig chooses their moment by being the
+        first to ask. Tests call it directly."""
+        t = now()
+        batched_counts.refresh(t)
+        batched_summary.refresh(t)
+    app.state.refresh_public_counts = refresh_public_counts
     # Threat model #17 follow-up: behind a listed proxy, limits apply to the real client.
     resolver = client_address.ClientResolver(
         client_address.parse_trusted_proxies(settings.trusted_proxies))
@@ -1780,7 +1803,11 @@ def create_app(settings: Settings | None = None,
         rules = [] if operator else ((["public-delay-v1"] if delay else [])
                                      + ["public-no-hashes-v1"]
                                      + ([public_counts.RULE]
-                                        if counts["public_counts_interval_seconds"] else []))
+                                        if counts["public_counts_interval_seconds"] else [])
+                                     + ([public_counts.TIMER_RULE]
+                                        if counts["public_counts_interval_seconds"]
+                                        and settings.recheck_release_tick_seconds > 0
+                                        else []))
         rules = rules if operator else rules + [LEDGER_PAGES_RULE, LIVE_RULE_RULE]
         entries, next_cursor = ledger.entries_page(cutoff, with_hashes=operator, limit=limit,
                                                    after=cursor,
