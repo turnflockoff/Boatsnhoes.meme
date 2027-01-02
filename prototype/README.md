@@ -6762,6 +6762,32 @@ It is checked twice. First from a read-only, immutable look at the file: no lock
 
 Proof: 12 tests in `tests/test_copy_write.py`: opening a published or `chmod 600` copy is refused with no byte changed and no side file; `pause`, `enroll`, `revoke` and `resume` on a copy exit 2 with nothing written and no code printed, while the live ledger can still be paused; the coordinator refuses to start on a copy; the second check refuses even when the first look says "can't tell" or "not a copy"; a hand-made file with a trigger in it is refused and left byte-for-byte unchanged; the look answers while another program holds the file's write lock; the live ledger still opens while the coordinator writes; a backup keeps its own message. **With the two checks taken out of `Ledger()`, 7 of 12 fail**; the 5 that pass are the still-works checks and the look on its own. 11 deliberate breaks, **10 caught** (either check removed; the look never refusing; a view counted as the table; "can't tell" read as "not a copy"; the refusal not a `NotLiveLedger`; the look after the permission check; the header check skipped; a locking read instead of an immutable one; the wrong table name). The eleventh, dropping the look's `trusted_schema`/`query_only` settings, changes nothing a test can see: that look only reads SQLite's own table list. **Limits:** a copy someone edited to drop its `copy_info` table is no longer recognised as a copy (it would also fail every checker that reads copies). `review` and `vouches` still read a copy with the ordinary read-only opener, not the hardened one strangers' copies get. Software only.
 
+## A ledger opened for reading never runs code of its own (0.5.351, `plain-read-v1`)
+
+Code audit, two-hundred-and-thirty-ninth pass, in `app/read_guard.py` and `Ledger()` (app/ledger.py). Since `copy-read-v1` (0.5.350) a read-only open vets a shared ledger copy like any stranger's file. It knows a copy by its `copy_info` table, so the lead 0.5.350 left was: what if someone drops that table?
+
+**Shown on 0.5.350**, with a copy made exactly as for publishing, then `copy_info` dropped and `workers` renamed and replaced by a view, `SELECT * FROM w2 WHERE date('now') < '2027-02-01'`: `review`, `vouches` and `incident status` read it and exited 0, and `practice_ledger status` said "not a practice ledger" (exit 1). None of them said anything about the view. The same bytes list every rig today and none from February. (`rewards verify` refuses that file, because it isn't a copy any more.)
+
+**Why refusing is safe:** `ledger.py` makes tables and indexes only. No ledger it made, at any format, has a view, a trigger or a virtual table, and a test checks that on a fresh ledger. So a file with one isn't a ledger we made, whatever its name.
+
+**Now** every plain read-only connection (not the coordinator's writing ones):
+
+- is hardened: `trusted_schema=OFF`, `query_only=ON`, no `ATTACH`, and on Python 3.12+ defensive mode with views and triggers switched off at the connection itself;
+- looks at `sqlite_master` before any query of ours. A view, trigger or virtual table is refused with `read_guard.UnsafeLedgerError` (a kind of `copy_guard.UnsafeCopyError`, so every tool already prints it as one line, exit 2). Names are passed through `screen.say`, at most three are listed.
+
+The look runs on every connection, not once, because the file can change between them. On Python 3.11 (what CI uses) there is no way to switch views off at the connection, so this look is the guard there.
+
+```
+$ python -m app.review --db shared/view.sqlite3
+refusing to read shared/view.sqlite3: view.sqlite3 has a view named 'workers', and a ledger holds tables and indexes only (a view or trigger is code written by whoever made the file, and would run while we read it) [rule=plain-read-v1]
+```
+
+The operator's own ledger (also while the coordinator has it open in WAL mode), backups, honest copies and a stripped copy with no code in it read as before.
+
+Proof: 34 tests in `tests/test_plain_read.py` (one runs only on Python 3.12+): all four tools and `review --json` refuse a stripped copy with a view, a trigger or a virtual table in one line, exit 2, no traceback, no byte changed and no side file; `Ledger(read_only=True)` raises `UnsafeLedgerError`; with the guard switched off `review` reads the view and exits 0 (the old behaviour); on 3.12+ the connection setting alone still stops the view; a file that gets a view after it was opened is refused on the next read; a view name with terminal escape codes and a line break prints as `?`; six views name three "and more"; a read-only connection can't `ATTACH` or make a temp table; the writing ledger is not set `query_only`; the live ledger, a stripped copy with no code and an honest copy still read. With the look taken out, 21 of the 33 that run on Python 3.11 fail; 8 of 8 deliberate breaks are caught. One older test, `test_a_time_bomb_view_is_refused_everywhere` (`tests/test_copy_guard.py`), showed the danger by switching copy detection off; that no longer lets the view through, so it now expects this refusal first and switches this guard off too to show what a plain reader would get.
+
+Not covered: value types in a file that isn't a copy. A stripped copy with a result's time kept as text still makes `review` stop with a Python traceback (`copy-types-v1` applies only to files with `copy_info`). Reading every row of a live ledger on every read-only open would slow `incident status` during an incident, for a file only the operator can write. The coordinator's own writing connections aren't hardened. Nothing here touches a GPU.
+
 ## Every read-only tool reads a shared copy as a stranger's file (0.5.350, `copy-read-v1`)
 
 Code audit, two-hundred-and-thirty-eighth pass, in `Ledger()` (app/ledger.py). A shared ledger copy is a file from a stranger, so `rewards verify`, `ledger_copy compare` and `publish_report` open it with `untrusted=True`: vetted once by `app/copy_guard.py` (tables only, intact, every value the right type, size limits) and then read through an immutable, hardened connection. `review`, `vouches`, `incident status` and `practice_ledger status` asked for plain `read_only=True` instead, which skipped all of that.
@@ -6782,7 +6808,7 @@ The operator's own ledger (and a backup) is read as before. An honest copy reads
 
 Proof: 23 tests in `tests/test_copy_read.py`: each of the four tools (and `review --json`) refuses both hostile copies in one line with exit 2, no traceback, no byte changed and no side file; `Ledger(read_only=True)` raises `UnsafeCopyError` on both; a plain `mode=ro` open really does read the view (what the old path did); the second check still catches a copy when the first look says "can't tell" or "not a copy"; an honest copy opens hardened and unchanged, the tools still read it, and its review queue matches the live ledger's; a copy switched to WAL mode is vetted before any plain open, so no `-wal` or `-shm` appears beside it; the live ledger is never taken for a copy. 15 of the 23 fail on 0.5.349, and 9 of 9 deliberate breaks are caught. Two older tests that read hostile or old-shaped copies through plain `read_only` now expect the refusal (their point, the danger of a plain read and the consistency check on a ledger from before aimed tests, is kept).
 
-Not covered: a copy someone edited to remove its `copy_info` table is read as an ordinary ledger by these four tools (the checkers that expect a copy refuse it). Nothing here touches a GPU.
+Not covered: a copy someone edited to remove its `copy_info` table is read as an ordinary ledger by these four tools (the checkers that expect a copy refuse it). Since 0.5.351 (`plain-read-v1`, above) such a file is still refused if it holds a view, trigger or virtual table. Nothing here touches a GPU.
 
 ## One `publish_report` change at a time (0.5.125, `publish-lock-v1`)
 

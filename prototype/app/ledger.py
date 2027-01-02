@@ -75,6 +75,7 @@ from . import (
     ledger_role,
     lock_alias,
     owners,
+    read_guard,
     run_lock,
     secret_file,
     tasks,
@@ -790,6 +791,15 @@ class Ledger:
         elif self.read_only:
             db = sqlite3.connect(f"{self.path.resolve().as_uri()}?mode=ro", uri=True,
                                  timeout=10, isolation_level=None)
+            # `plain-read-v1` (app/read_guard.py): a file that isn't a copy (a copy with its
+            # copy_info dropped, say) still never runs code of its own while we read it.
+            # Every connection, not once: the file may change between them.
+            try:
+                read_guard.harden(db)
+                read_guard.refuse_code(db, self.path)
+            except BaseException:
+                db.close()
+                raise
         else:
             db = sqlite3.connect(self.path, timeout=10, isolation_level=None)
             # `durable-v1`: every commit is on disk before the reply says "accepted". Some

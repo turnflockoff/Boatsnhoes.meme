@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from app import copy_guard, ledger_copy, ledger_role, publish_report, rewards
+from app import copy_guard, ledger_copy, ledger_role, publish_report, read_guard, rewards
 from app.copy_guard import UnsafeCopyError
 from app.ledger import Ledger
 from app.ledger_compare import CompareError, compare_copies
@@ -135,6 +135,12 @@ def test_a_time_bomb_view_is_refused_everywhere(honest: dict, capsys,
     with monkeypatch.context() as m:
         m.setattr(ledger_role, "copy_in_file", lambda path: False)
         m.setattr(ledger_role, "_has_copy_table", lambda db: False)
+        # `plain-read-v1` (0.5.351): even taken for an ordinary ledger, a file with a view
+        # is refused. Switch that off too to see what a plain reader would get.
+        with pytest.raises(read_guard.UnsafeLedgerError, match="view"):
+            Ledger(far, read_only=True)
+        m.setattr(read_guard, "harden", lambda db: None)
+        m.setattr(read_guard, "refuse_code", lambda db, path: None)
         plain = Ledger(far, read_only=True)
         assert rewards.verify_report(honest["report"], plain, honest["key"]) == []
         assert rewards.verify_report(honest["report"], Ledger(past, read_only=True),
