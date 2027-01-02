@@ -1,0 +1,8118 @@
+{
+"cases": [
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": null,
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<div style=\"display:none\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></div><a href=\"#\" id=\"t2\">x</a>",
+"id": "p0"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": []
+},
+"html": "<a href=\"#\" style=\"display:none\" id=\"t1\">x</a><button style=\"display: none !important\" id=\"t2\">x</button>",
+"id": "p1"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div style=\"display:none;display:block\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></div>",
+"id": "p2"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div style=\"display:none !important;display:block\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></div>",
+"id": "p3"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w2",
+"w1": null,
+"w2": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<div style=\"DISPLAY : NONE\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></div><div style=\"display:bogus\" id=\"w2\"><a href=\"#\" id=\"t2\">x</a></div>",
+"id": "p4"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div style=\"display:none\" id=\"w1\"><div style=\"display:block\" id=\"w2\"><a href=\"#\" id=\"t1\">x</a></div></div>",
+"id": "p5"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<div style=\"display:none\" tabindex=\"1\" id=\"t1\"></div><a href=\"#\" tabindex=\"2\" id=\"t2\">x</a><a href=\"#\" style=\"display:contents\" tabindex=\"1\" id=\"t3\">x</a>",
+"id": "p6"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": null,
+"w1": null
+},
+"tabs": []
+},
+"html": "<details id=\"w1\" style=\"display:none\"><summary id=\"t1\">s</summary></details><details id=\"t2\" style=\"display:none\"></details>",
+"id": "p7"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<select style=\"display:none\" id=\"t1\"><option>x</option></select><input type=\"radio\" name=\"r\" style=\"display:none\" id=\"t2\" checked><input type=\"radio\" name=\"r\" id=\"t3\">",
+"id": "p8"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<input type=\"radio\" name=\"r\" id=\"t1\"><input type=\"radio\" name=\"r\" style=\"display:none\" id=\"t2\" checked><input type=\"radio\" name=\"r\" id=\"t3\">",
+"id": "p9"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": []
+},
+"html": "<iframe style=\"display:none\" srcdoc=\"\" title=\"f\" id=\"t1\"></iframe><div contenteditable style=\"display:none\" id=\"t2\">x</div>",
+"id": "p10"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div display=\"none\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></div>",
+"id": "p11"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div hidden style=\"display:block\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></div>",
+"id": "p12"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div hidden style=\"display:revert\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></div>",
+"id": "p13"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div hidden style=\"display:revert-layer\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></div>",
+"id": "p14"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": "t1"
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<div hidden style=\"display:contents\" tabindex=\"0\" id=\"t1\"><a href=\"#\" id=\"t2\">x</a></div>",
+"id": "p15"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<dialog id=\"w1\"><button id=\"t1\">x</button></dialog>",
+"id": "p16"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"w1": true
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<dialog open id=\"w1\"><button id=\"t1\">x</button></dialog>",
+"id": "p17"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"w1": true
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<dialog style=\"display:block\" id=\"w1\"><button id=\"t1\">x</button></dialog>",
+"id": "p18"
+},
+{
+"chromium": {
+"focus": {
+"t0": false,
+"t1": false
+},
+"parents": {
+"t0": null,
+"t1": "t0"
+},
+"tabs": []
+},
+"html": "<dialog tabindex=\"0\" id=\"t0\"><button id=\"t1\">x</button></dialog>",
+"id": "p19"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w2",
+"w1": null,
+"w2": null
+},
+"tabs": []
+},
+"html": "<dialog open style=\"display:none\" id=\"w1\"><button id=\"t1\">x</button></dialog><dialog style=\"display:revert\" id=\"w2\"><button id=\"t2\">x</button></dialog>",
+"id": "p20"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t1": "w1",
+"t2": "w2",
+"w1": null,
+"w2": null
+},
+"tabs": [
+"t1",
+"t2"
+]
+},
+"html": "<dialog style=\"display:contents\" id=\"w1\"><button id=\"t1\">x</button></dialog><dialog style=\"display:inherit\" id=\"w2\"><button id=\"t2\">x</button></dialog>",
+"id": "p21"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div style=\"display:contents\" id=\"w1\"><dialog style=\"display:inherit\" id=\"w2\"><button id=\"t1\">x</button></dialog></div>",
+"id": "p22"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<datalist id=\"w1\"><option tabindex=\"0\" id=\"t1\">x</option><a href=\"#\" id=\"t2\">y</a></datalist>",
+"id": "p23"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<datalist style=\"display:block\" id=\"w1\"><a href=\"#\" id=\"t2\">y</a></datalist>",
+"id": "p24"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div hidden=\"until-found\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></div>",
+"id": "p25"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<span hidden=\"until-found\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></span>",
+"id": "p26"
+},
+{
+"chromium": {
+"focus": {
+"t0": true,
+"t1": false
+},
+"parents": {
+"t0": null,
+"t1": "t0"
+},
+"tabs": [
+"t0"
+]
+},
+"html": "<div hidden=\"until-found\" tabindex=\"0\" id=\"t0\"><a href=\"#\" id=\"t1\">x</a></div>",
+"id": "p27"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w2",
+"w1": null,
+"w2": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div hidden=\"until-found\" style=\"display:inline\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></div><span hidden=\"until-found\" style=\"display:block\" id=\"w2\"><a href=\"#\" id=\"t2\">x</a></span>",
+"id": "p28"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": null,
+"t3": "t2",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div hidden=\"UNTIL-FOUND\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></div><div hidden=\"until-found\" style=\"display:none\" tabindex=\"0\" id=\"t2\"><a href=\"#\" id=\"t3\">x</a></div>",
+"id": "p29"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": false,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": "t1",
+"t3": null,
+"t4": "t3"
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<button hidden=\"until-found\" id=\"t1\">x<a href=\"#\" id=\"t2\">y</a></button><details hidden=\"until-found\" open id=\"t3\"><summary id=\"t4\">s</summary></details>",
+"id": "p30"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div style=\"display:contents\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></div>",
+"id": "p31"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": []
+},
+"html": "<button style=\"display:contents\" id=\"t1\">x</button><div tabindex=\"0\" style=\"display:contents\" id=\"t2\">x</div><a href=\"#\" style=\"display:contents\" id=\"t3\">x</a>",
+"id": "p32"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": "t1",
+"t3": null
+},
+"tabs": [
+"t2",
+"t3"
+]
+},
+"html": "<details style=\"display:contents\" id=\"t1\"><summary id=\"t2\">s</summary>y</details><details style=\"display:contents\" id=\"t3\">y</details>",
+"id": "p33"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": "t2"
+},
+"tabs": [
+"t1",
+"t3"
+]
+},
+"html": "<details style=\"display:contents\" tabindex=\"0\" id=\"t1\">y</details><details style=\"display:contents\" tabindex=\"0\" id=\"t2\"><summary id=\"t3\">s</summary></details>",
+"id": "p34"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<details open id=\"w1\"><summary style=\"display:contents\" id=\"t1\">s</summary><a href=\"#\" id=\"t2\">x</a></details>",
+"id": "p35"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": []
+},
+"html": "<select style=\"display:contents\" id=\"t1\"><option>x</option></select><input style=\"display:contents\" id=\"t2\"><textarea style=\"display:contents\" id=\"t3\"></textarea>",
+"id": "p36"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": []
+},
+"html": "<iframe style=\"display:contents\" srcdoc=\"\" title=\"f\" id=\"t1\"></iframe><video controls style=\"display:contents\" id=\"t2\"></video><div contenteditable style=\"display:contents\" id=\"t3\">x</div>",
+"id": "p37"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": true,
+"w1": false
+},
+"parents": {
+"t1": null,
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": [
+"t1",
+"t3"
+]
+},
+"html": "<a href=\"#\" style=\"display:inherit\" id=\"t1\">x</a><div style=\"display:contents\" id=\"w1\"><a href=\"#\" style=\"display:inherit\" id=\"t2\">x</a><span tabindex=\"0\" style=\"display:initial\" id=\"t3\">x</span></div>",
+"id": "p38"
+},
+{
+"chromium": {
+"focus": {
+"w1": false,
+"w2": false
+},
+"parents": {
+"w1": null,
+"w2": null
+},
+"tabs": []
+},
+"html": "<noscript style=\"display:block\" id=\"w1\"><a href=\"#\" id=\"t1\">x</a></noscript><template style=\"display:block\" id=\"w2\"><a href=\"#\" id=\"t2\">x</a></template>",
+"id": "p39"
+},
+{
+"chromium": {
+"focus": {
+"i1": false,
+"t1": true,
+"w1": false
+},
+"parents": {
+"i1": null,
+"t1": "w1",
+"w1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<map name=\"m\" id=\"w1\" style=\"display:none\"><area href=\"#\" id=\"t1\"></map><img usemap=\"#m\" src=\"data:,\" width=\"9\" height=\"9\" id=\"i1\">",
+"id": "p40"
+},
+{
+"chromium": {
+"focus": {
+"i1": false,
+"t1": true,
+"w1": false
+},
+"parents": {
+"i1": null,
+"t1": "w1",
+"w1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<map name=\"m\" id=\"w1\"><area href=\"#\" id=\"t1\" style=\"display:none\"></map><img usemap=\"#m\" src=\"data:,\" width=\"9\" height=\"9\" id=\"i1\">",
+"id": "p41"
+},
+{
+"chromium": {
+"focus": {
+"i1": false,
+"t1": false,
+"w1": false
+},
+"parents": {
+"i1": null,
+"t1": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<map name=\"m\" id=\"w1\"><area href=\"#\" id=\"t1\"></map><img usemap=\"#m\" src=\"data:,\" width=\"9\" height=\"9\" style=\"display:none\" id=\"i1\">",
+"id": "p42"
+},
+{
+"chromium": {
+"focus": {
+"i1": false,
+"t1": false,
+"w1": false
+},
+"parents": {
+"i1": null,
+"t1": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<map name=\"m\" id=\"w1\"><area href=\"#\" id=\"t1\"></map><img usemap=\"#m\" src=\"data:,\" width=\"9\" height=\"9\" style=\"display:contents\" id=\"i1\">",
+"id": "p43"
+},
+{
+"chromium": {
+"focus": {
+"i1": false,
+"t1": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"i1": null,
+"t1": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div style=\"display:none\" id=\"w1\"><map name=\"m\" id=\"w2\"><area href=\"#\" id=\"t1\"></map></div><img usemap=\"#m\" src=\"data:,\" width=\"9\" height=\"9\" id=\"i1\">",
+"id": "p44"
+},
+{
+"chromium": {
+"focus": {
+"i1": false,
+"t1": true,
+"w1": false
+},
+"parents": {
+"i1": null,
+"t1": "w1",
+"w1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<map name=\"m\" id=\"w1\"><area href=\"#\" id=\"t1\" style=\"display:contents\"></map><img usemap=\"#m\" src=\"data:,\" width=\"9\" height=\"9\" id=\"i1\">",
+"id": "p45"
+},
+{
+"chromium": {
+"focus": {
+"i1": false,
+"t1": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"i1": "w2",
+"t1": "w1",
+"w1": null,
+"w2": null
+},
+"tabs": []
+},
+"html": "<map name=\"m\" id=\"w1\"><area href=\"#\" id=\"t1\"></map><div style=\"display:none\" id=\"w2\"><img usemap=\"#m\" src=\"data:,\" width=\"9\" height=\"9\" id=\"i1\"></div>",
+"id": "p46"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w2",
+"t3": "w1",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\"><a href=\"#\" style=\"display:none\" id=\"t1\"><text>x</text></a><g style=\"display:none\" id=\"w2\"><rect tabindex=\"0\" id=\"t2\"/></g><rect tabindex=\"0\" display=\"none\" id=\"t3\"/></svg>",
+"id": "p47"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg style=\"display:none\" id=\"w1\"><a href=\"#\" id=\"t1\"><text>x</text></a></svg>",
+"id": "p48"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w2",
+"t3": "w1",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<svg id=\"w1\"><rect tabindex=\"0\" display=\"none\" id=\"t1\"/><g display=\"none\" id=\"w2\"><rect tabindex=\"0\" id=\"t2\"/></g><rect tabindex=\"0\" id=\"t3\"/></svg>",
+"id": "p49"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<svg id=\"w1\"><rect tabindex=\"0\" display=\"none\" style=\"display:inline\" id=\"t1\"/><rect tabindex=\"0\" display=\"inline\" style=\"display:none\" id=\"t2\"/><rect tabindex=\"0\" display=\"NONE\" id=\"t3\"/></svg>",
+"id": "p50"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<svg id=\"w1\"><rect tabindex=\"0\" display=\" none \" id=\"t1\"/><rect tabindex=\"0\" display=\"bogus\" id=\"t2\"/><rect tabindex=\"0\" display=\"contents\" id=\"t3\"/></svg>",
+"id": "p51"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w2",
+"w1": null,
+"w2": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<svg display=\"none\" id=\"w1\"><rect tabindex=\"0\" id=\"t1\"/></svg><div display=\"none\" id=\"w2\"><a href=\"#\" id=\"t2\">x</a></div>",
+"id": "p52"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w2",
+"t3": "w1",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t1",
+"t3"
+]
+},
+"html": "<svg id=\"w1\"><rect tabindex=\"0\" display=\"inherit\" id=\"t1\"/><g style=\"display:none\" id=\"w2\"><rect tabindex=\"0\" display=\"inline\" id=\"t2\"/></g><rect tabindex=\"0\" display=\"none\" style=\"display:revert\" id=\"t3\"/></svg>",
+"id": "p53"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\"><foreignObject width=\"50\" height=\"50\" style=\"display:none\" id=\"w2\"><button id=\"t1\">x</button></foreignObject></svg>",
+"id": "p54"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"w1": false,
+"w2": false,
+"w3": false,
+"w4": false
+},
+"parents": {
+"t1": "w2",
+"t2": "w4",
+"w1": null,
+"w2": "w1",
+"w3": "w1",
+"w4": "w3"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\"><foreignObject width=\"50\" height=\"50\" display=\"none\" id=\"w2\"><button id=\"t1\">x</button></foreignObject><foreignObject width=\"50\" height=\"50\" id=\"w3\"><div style=\"display:none\" id=\"w4\"><button id=\"t2\">x</button></div></foreignObject></svg>",
+"id": "p55"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w1",
+"t3": "t2",
+"w1": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<svg id=\"w1\"><a href=\"#\" style=\"display:contents\" id=\"t1\"><text>x</text></a><g tabindex=\"0\" style=\"display:contents\" id=\"t2\"><rect tabindex=\"0\" id=\"t3\"/></g></svg>",
+"id": "p56"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<svg id=\"w1\"><rect tabindex=\"0\" style=\"display:contents\" id=\"t1\"/><rect tabindex=\"0\" style=\"display:block\" id=\"t2\"/></svg>",
+"id": "p57"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": "t1"
+},
+"tabs": []
+},
+"html": "<svg style=\"display:contents\" tabindex=\"0\" id=\"t1\"><rect tabindex=\"0\" id=\"t2\"/></svg>",
+"id": "p58"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": "t1",
+"t3": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<svg id=\"w1\"><svg style=\"display:contents\" tabindex=\"0\" id=\"t1\"><rect tabindex=\"0\" id=\"t2\"/></svg><use style=\"display:contents\" tabindex=\"0\" id=\"t3\" href=\"#none\"/></svg>",
+"id": "p59"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w2",
+"t2": "t1",
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<svg id=\"w1\"><text id=\"w2\"><tspan style=\"display:contents\" tabindex=\"0\" id=\"t1\"><a href=\"#\" id=\"t2\">y</a></tspan><a href=\"#\" style=\"display:contents\" id=\"t3\">z</a></text></svg>",
+"id": "p60"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w1",
+"t2": "t1",
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<svg id=\"w1\"><g display=\"contents\" tabindex=\"0\" id=\"t1\"><rect tabindex=\"0\" id=\"t2\"/></g><switch style=\"display:contents\" id=\"w2\"><rect tabindex=\"0\" id=\"t3\"/></switch></svg>",
+"id": "p61"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\"><foreignObject width=\"50\" height=\"50\" style=\"display:contents\" id=\"w2\"><button id=\"t1\">x</button></foreignObject></svg>",
+"id": "p62"
+},
+{
+"chromium": {
+"focus": {
+"t0": true,
+"t1": false,
+"t2": true
+},
+"parents": {
+"t0": null,
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t2",
+"t0",
+"t1"
+]
+},
+"html": "<a href=\"#\" id=\"t0\">x</a><details style=\"display:contents\" tabindex=\"1\" id=\"t1\">y</details><a href=\"#\" tabindex=\"2\" id=\"t2\">x</a>",
+"id": "p63"
+},
+{
+"chromium": {
+"focus": {
+"t0": true,
+"t1": true,
+"t2": true,
+"w1": false
+},
+"parents": {
+"t0": null,
+"t1": "w1",
+"t2": null,
+"w1": null
+},
+"tabs": [
+"t2",
+"t0",
+"t1"
+]
+},
+"html": "<a href=\"#\" id=\"t0\">x</a><details open style=\"display:contents\" tabindex=\"1\" id=\"w1\"><summary id=\"t1\">s</summary></details><a href=\"#\" tabindex=\"2\" id=\"t2\">x</a>",
+"id": "p64"
+},
+{
+"chromium": {
+"focus": {
+"t0": true,
+"t1": true,
+"t3": true,
+"w1": false
+},
+"parents": {
+"t0": null,
+"t1": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": [
+"t0",
+"t1",
+"t3"
+]
+},
+"html": "<a href=\"#\" id=\"t0\">x</a><details open style=\"display:contents\" tabindex=\"-1\" id=\"w1\"><summary id=\"t1\">s</summary><a href=\"#\" id=\"t3\">x</a></details>",
+"id": "p65"
+},
+{
+"chromium": {
+"focus": {
+"t0": true,
+"t1": true,
+"t2": true,
+"w1": true
+},
+"parents": {
+"t0": null,
+"t1": "w1",
+"t2": null,
+"w1": null
+},
+"tabs": [
+"w1",
+"t1",
+"t2",
+"t0"
+]
+},
+"html": "<a href=\"#\" id=\"t0\">x</a><details open tabindex=\"1\" id=\"w1\"><summary id=\"t1\">s</summary></details><a href=\"#\" tabindex=\"2\" id=\"t2\">x</a>",
+"id": "p66"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t2",
+"t3"
+]
+},
+"html": "<details hidden=\"until-found\" id=\"t1\">y</details><details hidden=\"until-found\" tabindex=\"0\" id=\"t2\">y</details><details hidden=\"until-found\" style=\"display:inline\" id=\"t3\">y</details>",
+"id": "p67"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div style=\"display:flex\" id=\"w1\"><span hidden=\"until-found\" id=\"w2\"><a href=\"#\" id=\"t1\">x</a></span></div>",
+"id": "p68"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div style=\"display:grid\" id=\"w1\"><span hidden=\"until-found\" id=\"w2\"><a href=\"#\" id=\"t1\">x</a></span></div>",
+"id": "p69"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<span style=\"display:inline-flex\" id=\"w1\"><span hidden=\"until-found\" id=\"w2\"><a href=\"#\" id=\"t1\">x</a></span></span>",
+"id": "p70"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"w1": false,
+"w2": false,
+"w3": false,
+"w4": false
+},
+"parents": {
+"t1": "w2",
+"t2": "w4",
+"w1": null,
+"w2": "w1",
+"w3": null,
+"w4": "w3"
+},
+"tabs": []
+},
+"html": "<span style=\"display:-webkit-inline-flex\" id=\"w1\"><span hidden=\"until-found\" id=\"w2\"><a href=\"#\" id=\"t1\">x</a></span></span><div style=\"display:inline grid\" id=\"w3\"><span hidden=\"until-found\" id=\"w4\"><a href=\"#\" id=\"t2\">x</a></span></div>",
+"id": "p71"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t1": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"tabs": []
+},
+"html": "<div style=\"display:flex\" id=\"w1\"><div style=\"display:contents\" id=\"w2\"><span hidden=\"until-found\" id=\"w3\"><a href=\"#\" id=\"t1\">x</a></span></div></div>",
+"id": "p72"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t1": "w2",
+"t2": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w1"
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div style=\"display:flex\" id=\"w1\"><span hidden=\"until-found\" style=\"display:inline-table\" id=\"w2\"><a href=\"#\" id=\"t1\">x</a></span><span hidden=\"until-found\" style=\"display:table-row\" id=\"w3\"><a href=\"#\" id=\"t2\">x</a></span></div>",
+"id": "p73"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"w1": false,
+"w2": false,
+"w3": false,
+"w4": false
+},
+"parents": {
+"t1": "w2",
+"t2": "w4",
+"w1": null,
+"w2": "w1",
+"w3": null,
+"w4": "w3"
+},
+"tabs": [
+"t1",
+"t2"
+]
+},
+"html": "<div style=\"display:-webkit-box\" id=\"w1\"><span hidden=\"until-found\" id=\"w2\"><a href=\"#\" id=\"t1\">x</a></span></div><div style=\"display:block\" id=\"w3\"><span hidden=\"until-found\" id=\"w4\"><a href=\"#\" id=\"t2\">x</a></span></div>",
+"id": "p74"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": "t1",
+"w1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div style=\"display:flex\" id=\"w1\"><a href=\"#\" hidden=\"until-found\" id=\"t1\">x<span tabindex=\"0\" id=\"t2\">y</span></a></div>",
+"id": "p75"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<ul style=\"display:flex\" id=\"w1\"><li hidden=\"until-found\" style=\"display:inline list-item\" id=\"w2\"><a href=\"#\" id=\"t1\">x</a></li></ul>",
+"id": "p76"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t1": "w2",
+"t2": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w1"
+},
+"tabs": [
+"t1",
+"t2"
+]
+},
+"html": "<div style=\"display:flex\" id=\"w1\"><svg id=\"w2\"><a href=\"#\" id=\"t1\"><text>x</text></a></svg><math id=\"w3\"><mi tabindex=\"0\" id=\"t2\">x</mi></math></div>",
+"id": "p77"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w2",
+"t2": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<svg id=\"w1\"><g style=\"display:contents\" id=\"w2\"><rect tabindex=\"0\" style=\"display:inherit\" id=\"t1\"/><rect tabindex=\"0\" id=\"t2\"/></g></svg>",
+"id": "p78"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": "t1",
+"t3": null,
+"w1": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<div style=\"display:contents\" id=\"w1\"><svg style=\"display:inherit\" tabindex=\"0\" id=\"t1\"><rect tabindex=\"0\" id=\"t2\"/></svg></div><a href=\"#\" id=\"t3\">x</a>",
+"id": "p79"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"w1": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<math id=\"w1\"><mi style=\"display:none\" tabindex=\"0\" id=\"t1\">x</mi><mi tabindex=\"0\" id=\"t2\">x</mi></math>",
+"id": "p80"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<math id=\"w1\"><mi style=\"display:contents\" tabindex=\"0\" id=\"t1\">x</mi><mrow style=\"display:contents\" id=\"w2\"><mi tabindex=\"0\" id=\"t2\">x</mi></mrow></math>",
+"id": "p81"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": true,
+"w1": false
+},
+"parents": {
+"t1": null,
+"t2": "t1",
+"t3": "w1",
+"w1": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<math style=\"display:contents\" tabindex=\"0\" id=\"t1\"><mi tabindex=\"0\" id=\"t2\">x</mi></math><math display=\"none\" id=\"w1\"><mi tabindex=\"0\" id=\"t3\">x</mi></math>",
+"id": "p82"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t1": "w1",
+"t2": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<math id=\"w1\"><mi display=\"none\" tabindex=\"0\" id=\"t1\">x</mi><mi id=\"w2\"><span style=\"display:none\" id=\"w3\"><a href=\"#\" id=\"t2\">x</a></span></mi></math>",
+"id": "p83"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<datalist id=\"w1\"><details id=\"t2\" style=\"display:none !important;display:block\">y</details><a href=\"#\" id=\"t3\" style=\"display:revert-layer\">x</a></datalist>",
+"id": "p84"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w1s": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w1s": "w1",
+"w2": "w1"
+},
+"tabs": [
+"w1s"
+]
+},
+"html": "<details open id=\"w1\"><summary id=\"w1s\">s</summary><div style=\"display:block;display:none\" id=\"w2\"><span id=\"t3\" style=\"display:revert-layer\" hidden=\"until-found\">x</span></div></details>",
+"id": "p85"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<datalist id=\"w1\"><video controls id=\"t2\" style=\"display:block;display:none\" tabindex=\"0\"></video><div contenteditable id=\"t3\" style=\"display:inline\">x</div><span id=\"t4\" style=\"display:none !important;display:block\" hidden=\"until-found\">x</span></datalist>",
+"id": "p86"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": true,
+"t3a": true,
+"t3s": true,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t3a": "t3",
+"t3s": "t3",
+"t4": null
+},
+"tabs": [
+"t2",
+"t3",
+"t3s",
+"t3a"
+]
+},
+"html": "<video controls id=\"t1\" style=\"DISPLAY:NONE\"></video><input id=\"t2\" style=\"display:bogus\"><details open id=\"t3\" tabindex=\"0\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><button id=\"t4\" style=\"display:none\">x</button>",
+"id": "p87"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t1",
+"t3"
+]
+},
+"html": "<iframe srcdoc=\"\" title=\"f\" id=\"t1\"></iframe><span id=\"t2\" style=\"display: flex\">x</span><input id=\"t3\" tabindex=\"0\">",
+"id": "p88"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t4a": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4a": "t4",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div hidden style=\"display:revert\" id=\"w1\"><div style=\"display:none\" id=\"w2\"><div contenteditable id=\"t3\" style=\"display:revert\">x</div><dialog id=\"t4\" style=\"DISPLAY:NONE\" hidden><a href=\"#\" id=\"t4a\">y</a></dialog><select id=\"t5\"><option>x</option></select><button id=\"t6\" style=\"display:none !important;display:block\">x</button></div></div>",
+"id": "p89"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t1a": true,
+"t1s": true,
+"t2": false,
+"t3": true,
+"t4": true
+},
+"parents": {
+"t1": null,
+"t1a": "t1",
+"t1s": "t1",
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t1s",
+"t1a",
+"t3",
+"t4"
+]
+},
+"html": "<details open id=\"t1\" style=\"display:bogus\"><summary id=\"t1s\">s</summary><a href=\"#\" id=\"t1a\">y</a></details><input id=\"t2\" hidden><input id=\"t3\"><div tabindex=\"0\" id=\"t4\" style=\"display: flex\" tabindex=\"1\">x</div>",
+"id": "p90"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t3a": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3a": "t3",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div hidden style=\"display:contents\" id=\"w1\"><span id=\"t2\" style=\"display:block;display:none\">x</span><dialog id=\"t3\" style=\"display:revert\"><a href=\"#\" id=\"t3a\">y</a></dialog></div>",
+"id": "p91"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": true,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div style=\"display:block;display:none\" id=\"w1\"><span id=\"t2\">x</span><textarea id=\"t3\" style=\"display:bogus\"></textarea><video controls id=\"t4\"></video><a href=\"#\" id=\"t5\" style=\"display:none\">x</a></div>",
+"id": "p92"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t3a": false,
+"t3s": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3a": "t3",
+"t3s": "t3",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div hidden=\"until-found\" id=\"w1\"><select id=\"t2\"><option>x</option></select><details open id=\"t3\" style=\"display:revert\" hidden=\"until-found\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details></div>",
+"id": "p93"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<div id=\"w1\"><div hidden style=\"display:contents\" id=\"w2\"><span id=\"t3\">x</span><select id=\"t4\" style=\"display:bogus\"><option>x</option></select></div></div>",
+"id": "p94"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div style=\"display:none\" id=\"w1\"><dialog open id=\"w2\"><details id=\"t3\" style=\"display:none\">y</details><a href=\"#\" id=\"t4\" hidden>x</a><div contenteditable id=\"t5\">x</div></dialog></div>",
+"id": "p95"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div hidden=\"until-found\" id=\"w1\"><iframe srcdoc=\"\" title=\"f\" id=\"t2\"></iframe><select id=\"t3\" style=\"display:none !important;display:block\"><option>x</option></select><details id=\"t4\">y</details><div tabindex=\"0\" id=\"t5\">x</div></div>",
+"id": "p96"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3b": false,
+"t4": true,
+"t4r": true,
+"t5": false,
+"t5b": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3b": "t3",
+"t4": "w2",
+"t4r": "t4",
+"t5": "w2",
+"t5b": "t5",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4",
+"t4r"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><foreignObject width=\"50\" height=\"50\" id=\"t3\" display=\"contents\"><button id=\"t3b\">x</button></foreignObject><g tabindex=\"0\" id=\"t4\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g><foreignObject width=\"50\" height=\"50\" id=\"t5\" display=\"NONE\"><button id=\"t5b\">x</button></foreignObject></g></svg>",
+"id": "p97"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"t5": true,
+"t5r": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"t5r": "t5",
+"w1": null
+},
+"tabs": [
+"t5",
+"t5r"
+]
+},
+"html": "<svg id=\"w1\" style=\"display:block\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2\" display=\"inline\" style=\"display:none\"/><use tabindex=\"0\" href=\"#x\" id=\"t3\" display=\"inline\" style=\"display:none\"/><text tabindex=\"0\" id=\"t4\" style=\"display:contents\">x</text><g tabindex=\"0\" id=\"t5\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5r\"/></g></svg>",
+"id": "p98"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"t5": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t5"
+]
+},
+"html": "<div style=\"display:contents\" id=\"w1\"><details id=\"t2\">y</details><iframe srcdoc=\"\" title=\"f\" id=\"t3\" style=\"display:none !important;display:block\" tabindex=\"-1\"></iframe><a href=\"#\" id=\"t4\" style=\"display:none\">x</a><select id=\"t5\"><option>x</option></select></div>",
+"id": "p99"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div hidden style=\"display:revert\" id=\"w1\"><div style=\"display:none\" id=\"w2\"><iframe srcdoc=\"\" title=\"f\" id=\"t3\" hidden=\"until-found\"></iframe><select id=\"t4\"><option>x</option></select></div></div>",
+"id": "p100"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div id=\"w1\"><span id=\"t2\" hidden=\"until-found\">x</span><iframe srcdoc=\"\" title=\"f\" id=\"t3\" tabindex=\"-1\"></iframe></div>",
+"id": "p101"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"t5": false,
+"t6": true,
+"w1": false,
+"w2": false,
+"w2s": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1",
+"w2s": "w2"
+},
+"tabs": [
+"w2s",
+"t4",
+"t5",
+"t6"
+]
+},
+"html": "<div hidden style=\"display:contents\" id=\"w1\"><details open id=\"w2\"><summary id=\"w2s\">s</summary><textarea id=\"t3\" style=\"display:bogus\" tabindex=\"-1\"></textarea><div contenteditable id=\"t4\">x</div><details id=\"t5\" style=\"display:inline\">y</details><input id=\"t6\"></details></div>",
+"id": "p102"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t2a": false,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t2a": "t2",
+"t3": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<iframe srcdoc=\"\" title=\"f\" id=\"t1\" style=\"display:block;display:none\" hidden=\"until-found\"></iframe><dialog id=\"t2\" style=\"DISPLAY:NONE\"><a href=\"#\" id=\"t2a\">y</a></dialog><div tabindex=\"0\" id=\"t3\" style=\"display:revert\" tabindex=\"-1\">x</div>",
+"id": "p103"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2b": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2b": "t2",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" style=\"display:contents\"><foreignObject width=\"50\" height=\"50\" id=\"t2\" style=\"display:contents\"><button id=\"t2b\">x</button></foreignObject></svg>",
+"id": "p104"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<div style=\"display:contents\" id=\"w1\"><div hidden style=\"display:block\" id=\"w2\"><iframe srcdoc=\"\" title=\"f\" id=\"t3\"></iframe><div contenteditable id=\"t4\" style=\"display:revert\" tabindex=\"-1\">x</div></div></div>",
+"id": "p105"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"t5": false,
+"t6": true,
+"t6r": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"t6r": "t6",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t4",
+"t6",
+"t6r"
+]
+},
+"html": "<svg id=\"w1\" display=\"none\" style=\"display:inline\"><g id=\"w2\" style=\"display:block\"><use tabindex=\"0\" href=\"#x\" id=\"t3\"/><a href=\"#\" id=\"t4\"><text>x</text></a><text tabindex=\"0\" id=\"t5\" display=\"NONE\">x</text><g tabindex=\"0\" id=\"t6\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t6r\"/></g></g></svg>",
+"id": "p106"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"none\"><text tabindex=\"0\" id=\"t2\">x</text></svg>",
+"id": "p107"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" style=\"display:none\"><g id=\"w2\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3\"/><a href=\"#\" id=\"t4\" style=\"display:block\"><text>x</text></a></g></svg>",
+"id": "p108"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<video controls id=\"t1\" style=\"display: flex\"></video>",
+"id": "p109"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t3a": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3a": "t3",
+"w1": null
+},
+"tabs": [
+"t3a"
+]
+},
+"html": "<div id=\"w1\"><details id=\"t2\" style=\"DISPLAY:NONE\" hidden>y</details><dialog id=\"t3\" style=\"display:block\" hidden><a href=\"#\" id=\"t3a\">y</a></dialog></div>",
+"id": "p110"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<dialog id=\"w1\"><iframe srcdoc=\"\" title=\"f\" id=\"t2\" style=\"display:revert-layer\" hidden></iframe><a href=\"#\" id=\"t3\" style=\"display:none !important;display:block\" tabindex=\"-1\">x</a></dialog>",
+"id": "p111"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3b": true,
+"t4": false,
+"t4r": false,
+"t5": true,
+"t5r": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3b": "t3",
+"t4": "w2",
+"t4r": "t4",
+"t5": "w2",
+"t5r": "t5",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3b",
+"t5",
+"t5r"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><foreignObject width=\"50\" height=\"50\" id=\"t3\"><button id=\"t3b\">x</button></foreignObject><g tabindex=\"0\" id=\"t4\" style=\"display:none\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g><g tabindex=\"0\" id=\"t5\" display=\"none\" style=\"display:inline\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5r\"/></g></g></svg>",
+"id": "p112"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": []
+},
+"html": "<a href=\"#\" id=\"t1\" style=\"DISPLAY:NONE\">x</a>",
+"id": "p113"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div style=\"display:block;display:none\" id=\"w1\"><div hidden=\"until-found\" id=\"w2\"><dialog id=\"t3\"><a href=\"#\" id=\"t3a\">y</a></dialog><select id=\"t4\" style=\"display:block;display:none\"><option>x</option></select><a href=\"#\" id=\"t5\" style=\"display:inherit\" hidden=\"until-found\">x</a><input id=\"t6\"></div></div>",
+"id": "p114"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div tabindex=\"0\" id=\"t1\" hidden=\"until-found\">x</div>",
+"id": "p115"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3b": false,
+"t4": false,
+"t4b": false,
+"t5": false,
+"t5r": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3b": "t3",
+"t4": "w2",
+"t4b": "t4",
+"t5": "w2",
+"t5r": "t5",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"contents\"><g id=\"w2\" display=\"NONE\"><foreignObject width=\"50\" height=\"50\" id=\"t3\" style=\"display:none\"><button id=\"t3b\">x</button></foreignObject><foreignObject width=\"50\" height=\"50\" id=\"t4\"><button id=\"t4b\">x</button></foreignObject><g tabindex=\"0\" id=\"t5\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5r\"/></g></g></svg>",
+"id": "p116"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"t4": false,
+"t4a": true,
+"t4s": true,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t4a": "t4",
+"t4s": "t4",
+"t5": "w1",
+"w1": null
+},
+"tabs": [
+"t4s",
+"t4a"
+]
+},
+"html": "<span hidden=\"until-found\" id=\"w1\"><div contenteditable id=\"t2\" style=\"display:inline\" tabindex=\"-1\">x</div><a href=\"#\" id=\"t3\" style=\"display:revert\" tabindex=\"-1\">x</a><details open id=\"t4\"><summary id=\"t4s\">s</summary><a href=\"#\" id=\"t4a\">y</a></details><div tabindex=\"0\" id=\"t5\" hidden>x</div></span>",
+"id": "p117"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t3r": true,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3r": "t3",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t3r",
+"t4"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><g tabindex=\"0\" id=\"t3\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g><use tabindex=\"0\" href=\"#x\" id=\"t4\" display=\"none\" style=\"display:inline\"/></g></svg>",
+"id": "p118"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t4a": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4a": "t4",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4a"
+]
+},
+"html": "<div hidden style=\"display:block\" id=\"w1\"><div hidden style=\"display:revert\" id=\"w2\"><details id=\"t3\" style=\"DISPLAY:NONE\" hidden>y</details><dialog id=\"t4\" style=\"display:contents\"><a href=\"#\" id=\"t4a\">y</a></dialog></div></div>",
+"id": "p119"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"t6a": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"t6a": "t6",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<dialog style=\"display:block\" id=\"w1\"><div hidden style=\"display:revert-layer\" id=\"w2\"><span id=\"t3\" style=\"display:bogus\" tabindex=\"0\">x</span><div contenteditable id=\"t4\">x</div><a href=\"#\" id=\"t5\" style=\"display:revert-layer\">x</a><dialog id=\"t6\" style=\"display:block\"><a href=\"#\" id=\"t6a\">y</a></dialog></div></dialog>",
+"id": "p120"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2b": true,
+"t3": true,
+"t3r": true,
+"t4": false,
+"t4b": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2b": "t2",
+"t3": "w1",
+"t3r": "t3",
+"t4": "w1",
+"t4b": "t4",
+"w1": null
+},
+"tabs": [
+"t2b",
+"t3",
+"t3r"
+]
+},
+"html": "<svg id=\"w1\"><foreignObject width=\"50\" height=\"50\" id=\"t2\"><button id=\"t2b\">x</button></foreignObject><g tabindex=\"0\" id=\"t3\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g><foreignObject width=\"50\" height=\"50\" id=\"t4\" display=\"none\"><button id=\"t4b\">x</button></foreignObject></svg>",
+"id": "p121"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": true,
+"t4": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<a href=\"#\" id=\"t1\" style=\"display:block;display:none\">x</a><input id=\"t2\" style=\"display:none\"><video controls id=\"t3\"></video><textarea id=\"t4\" style=\"display:bogus\" tabindex=\"-1\"></textarea>",
+"id": "p122"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t1a": false,
+"t2": true,
+"t3": true,
+"t4": true
+},
+"parents": {
+"t1": null,
+"t1a": "t1",
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t2",
+"t3",
+"t4"
+]
+},
+"html": "<dialog id=\"t1\"><a href=\"#\" id=\"t1a\">y</a></dialog><div contenteditable id=\"t2\" style=\"display:inline\">x</div><div contenteditable id=\"t3\">x</div><div tabindex=\"0\" id=\"t4\" style=\"display:block\" tabindex=\"0\">x</div>",
+"id": "p123"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<span hidden=\"until-found\" id=\"w1\"><div hidden style=\"display:block\" id=\"w2\"><div tabindex=\"0\" id=\"t3\" style=\"display:inline\">x</div><select id=\"t4\" style=\"display:none !important;display:block\" tabindex=\"0\"><option>x</option></select></div></span>",
+"id": "p124"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<video controls id=\"t1\" style=\"display:none !important;display:block\" tabindex=\"0\"></video><textarea id=\"t2\"></textarea><video controls id=\"t3\" style=\"display:none !important;display:block\"></video>",
+"id": "p125"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3r": false,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3r": "t3",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<svg id=\"w1\" display=\"none\" style=\"display:inline\"><g id=\"w2\" display=\"contents\"><g tabindex=\"0\" id=\"t3\" display=\"NONE\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\" style=\"display:block\"/></g></svg>",
+"id": "p126"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"none\"><g id=\"w2\"><text tabindex=\"0\" id=\"t3\" display=\"none\" style=\"display:inline\">x</text><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\"/><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5\" style=\"display:contents\"/></g></svg>",
+"id": "p127"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": false,
+"t2s": false,
+"t3": true,
+"t4": true,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t2s": "t2",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t3",
+"t4"
+]
+},
+"html": "<dialog style=\"display:block\" id=\"w1\"><details open id=\"t2\" style=\"display:revert-layer\" hidden=\"until-found\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details><span id=\"t3\" tabindex=\"1\">x</span><div contenteditable id=\"t4\">x</div></dialog>",
+"id": "p128"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false,
+"t3a": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t3a": "t3"
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<details id=\"t1\" style=\"display:bogus\">y</details><div contenteditable id=\"t2\" style=\"display:inline\" tabindex=\"-1\">x</div><dialog id=\"t3\"><a href=\"#\" id=\"t3a\">y</a></dialog>",
+"id": "p129"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<span hidden=\"until-found\" id=\"w1\"><div style=\"display:contents\" id=\"w2\"><input id=\"t3\"><span id=\"t4\" style=\"display:inline\">x</span><iframe srcdoc=\"\" title=\"f\" id=\"t5\" style=\"display:none !important;display:block\"></iframe></div></span>",
+"id": "p130"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"w1": false,
+"w1s": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null,
+"w1s": "w1"
+},
+"tabs": [
+"w1s",
+"t2",
+"t3"
+]
+},
+"html": "<details open id=\"w1\"><summary id=\"w1s\">s</summary><div tabindex=\"0\" id=\"t2\">x</div><button id=\"t3\">x</button></details>",
+"id": "p131"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<dialog style=\"display:block\" id=\"w1\"><div hidden=\"until-found\" style=\"display:inline\" id=\"w2\"><button id=\"t3\" style=\"DISPLAY:NONE\">x</button></div></dialog>",
+"id": "p132"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t4"
+]
+},
+"html": "<section style=\"display:flex\" id=\"w1\"><div style=\"display:contents\" id=\"w2\"><iframe srcdoc=\"\" title=\"f\" id=\"t3\" style=\"display: flex\"></iframe><video controls id=\"t4\"></video></div></section>",
+"id": "p133"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<video controls id=\"t1\" hidden></video><video controls id=\"t2\"></video>",
+"id": "p134"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<datalist id=\"w1\"><span id=\"t2\" tabindex=\"-1\">x</span><video controls id=\"t3\"></video><div contenteditable id=\"t4\" style=\"display:block\">x</div></datalist>",
+"id": "p135"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false,
+"w2s": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1",
+"w2s": "w2"
+},
+"tabs": []
+},
+"html": "<dialog id=\"w1\"><details open id=\"w2\"><summary id=\"w2s\">s</summary><input id=\"t3\" hidden><details id=\"t4\">y</details><div contenteditable id=\"t5\" style=\"display:inherit\">x</div></details></dialog>",
+"id": "p136"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div hidden style=\"display:revert-layer\" id=\"w1\"><iframe srcdoc=\"\" title=\"f\" id=\"t2\" tabindex=\"1\"></iframe></div>",
+"id": "p137"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false,
+"w2s": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1",
+"w2s": "w2"
+},
+"tabs": [
+"w2s",
+"t3"
+]
+},
+"html": "<div hidden style=\"display:contents\" id=\"w1\"><details open id=\"w2\"><summary id=\"w2s\">s</summary><div contenteditable id=\"t3\">x</div><span id=\"t4\" style=\"display:revert\">x</span><details id=\"t5\" style=\"display:none !important;display:block\">y</details><span id=\"t6\">x</span></details></div>",
+"id": "p138"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": false,
+"t3": true,
+"t4": false,
+"t4a": false,
+"t5": true,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t3": "w1",
+"t4": "w1",
+"t4a": "t4",
+"t5": "w1",
+"w1": null
+},
+"tabs": [
+"t3",
+"t5"
+]
+},
+"html": "<dialog style=\"display:block\" id=\"w1\"><dialog id=\"t2\" style=\"display:revert\"><a href=\"#\" id=\"t2a\">y</a></dialog><a href=\"#\" id=\"t3\" style=\"display:block\" tabindex=\"1\">x</a><dialog id=\"t4\"><a href=\"#\" id=\"t4a\">y</a></dialog><div contenteditable id=\"t5\">x</div></dialog>",
+"id": "p139"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t3"
+]
+},
+"html": "<section style=\"display:flex\" id=\"w1\"><input id=\"t2\" hidden=\"until-found\"><div contenteditable id=\"t3\">x</div><div contenteditable id=\"t4\" style=\"display:contents\">x</div></section>",
+"id": "p140"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div hidden style=\"display:revert-layer\" id=\"w1\"><div hidden=\"until-found\" style=\"display:inline\" id=\"w2\"><button id=\"t3\" tabindex=\"-1\">x</button><details id=\"t4\" style=\"display: flex\">y</details><a href=\"#\" id=\"t5\">x</a></div></div>",
+"id": "p141"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t4b": false,
+"t5": false,
+"t5b": false,
+"t6": false,
+"t6r": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4b": "t4",
+"t5": "w2",
+"t5b": "t5",
+"t6": "w2",
+"t6r": "t6",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"NONE\"><g id=\"w2\" display=\"NONE\"><text tabindex=\"0\" id=\"t3\">x</text><foreignObject width=\"50\" height=\"50\" id=\"t4\" style=\"display:none\"><button id=\"t4b\">x</button></foreignObject><foreignObject width=\"50\" height=\"50\" id=\"t5\" style=\"display:none\"><button id=\"t5b\">x</button></foreignObject><g tabindex=\"0\" id=\"t6\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t6r\"/></g></g></svg>",
+"id": "p142"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t4"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><use tabindex=\"0\" href=\"#x\" id=\"t3\"/><a href=\"#\" id=\"t4\" display=\"none\" style=\"display:inline\"><text>x</text></a></g></svg>",
+"id": "p143"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t4"
+]
+},
+"html": "<div hidden style=\"display:block\" id=\"w1\"><video controls id=\"t2\"></video><iframe srcdoc=\"\" title=\"f\" id=\"t3\" style=\"DISPLAY:NONE\" tabindex=\"0\"></iframe><textarea id=\"t4\"></textarea></div>",
+"id": "p144"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t2",
+"t1"
+]
+},
+"html": "<div contenteditable id=\"t1\" style=\"display:inline\">x</div><button id=\"t2\" tabindex=\"1\">x</button>",
+"id": "p145"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<div hidden=\"until-found\" style=\"display:inline\" id=\"w1\"><span hidden=\"until-found\" id=\"w2\"><input id=\"t3\" tabindex=\"1\"></span></div>",
+"id": "p146"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": []
+},
+"html": "<select id=\"t1\" style=\"DISPLAY:NONE\" hidden=\"until-found\"><option>x</option></select>",
+"id": "p147"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<svg id=\"w1\" display=\"none\" style=\"display:inline\"><use tabindex=\"0\" href=\"#x\" id=\"t2\"/><use tabindex=\"0\" href=\"#x\" id=\"t3\" style=\"display:none\"/><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\" style=\"display:none\"/></svg>",
+"id": "p148"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<datalist id=\"w1\"><div style=\"display:block;display:none\" id=\"w2\"><select id=\"t3\"><option>x</option></select><button id=\"t4\" style=\"display:inherit\">x</button></div></datalist>",
+"id": "p149"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": false,
+"t5a": false,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t5a": "t5",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<div style=\"display:contents\" id=\"w1\"><dialog open id=\"w2\"><input id=\"t3\"><div contenteditable id=\"t4\" style=\"display:none\">x</div><dialog id=\"t5\" tabindex=\"0\"><a href=\"#\" id=\"t5a\">y</a></dialog></dialog></div>",
+"id": "p150"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"contents\"><g id=\"w2\" style=\"display:contents\"><a href=\"#\" id=\"t3\" style=\"display:contents\"><text>x</text></a></g></svg>",
+"id": "p151"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": true,
+"t4": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t1",
+"t2",
+"t3",
+"t4"
+]
+},
+"html": "<div tabindex=\"0\" id=\"t1\" tabindex=\"0\">x</div><button id=\"t2\" style=\"display:inherit\">x</button><div tabindex=\"0\" id=\"t3\" style=\"display: flex\" tabindex=\"1\">x</div><textarea id=\"t4\"></textarea>",
+"id": "p152"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t2a": true,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t2a": "t2",
+"t3": null
+},
+"tabs": [
+"t2a"
+]
+},
+"html": "<textarea id=\"t1\" style=\"display:block;display:none\" hidden=\"until-found\"></textarea><dialog id=\"t2\" style=\"display:contents\" hidden><a href=\"#\" id=\"t2a\">y</a></dialog><textarea id=\"t3\" hidden></textarea>",
+"id": "p153"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3r": false,
+"t4": false,
+"t4b": false,
+"t5": false,
+"t5r": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3r": "t3",
+"t4": "w2",
+"t4b": "t4",
+"t5": "w2",
+"t5r": "t5",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"NONE\"><g id=\"w2\" style=\"display:none\"><g tabindex=\"0\" id=\"t3\" style=\"display:block\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g><foreignObject width=\"50\" height=\"50\" id=\"t4\" display=\"inline\" style=\"display:none\"><button id=\"t4b\">x</button></foreignObject><g tabindex=\"0\" id=\"t5\" display=\"NONE\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5r\"/></g><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t6\"/></g></svg>",
+"id": "p154"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<dialog id=\"w1\"><video controls id=\"t2\" style=\"DISPLAY:NONE\"></video></dialog>",
+"id": "p155"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div hidden style=\"display:revert-layer\" id=\"w1\"><div hidden=\"until-found\" id=\"w2\"><select id=\"t3\" style=\"display:none !important;display:block\"><option>x</option></select><details id=\"t4\" style=\"display:block\" tabindex=\"-1\">y</details></div></div>",
+"id": "p156"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3r": false,
+"t4": false,
+"t5": false,
+"t5r": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3r": "t3",
+"t4": "w2",
+"t5": "w2",
+"t5r": "t5",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" style=\"display:block\"><g id=\"w2\" display=\"inline\" style=\"display:none\"><g tabindex=\"0\" id=\"t3\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g><text tabindex=\"0\" id=\"t4\">x</text><g tabindex=\"0\" id=\"t5\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5r\"/></g></g></svg>",
+"id": "p157"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div hidden id=\"w1\"><textarea id=\"t2\" style=\"display:inherit\" hidden=\"until-found\"></textarea><div contenteditable id=\"t3\">x</div><div tabindex=\"0\" id=\"t4\">x</div></div>",
+"id": "p158"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<svg id=\"w1\"><a href=\"#\" id=\"t2\"><text>x</text></a></svg>",
+"id": "p159"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": []
+},
+"html": "<div tabindex=\"0\" id=\"t1\" style=\"display:none !important;display:block\">x</div>",
+"id": "p160"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<details id=\"t1\" style=\"display:inline\">y</details>",
+"id": "p161"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3r": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3r": "t3",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" style=\"display:none\"><g id=\"w2\" display=\"NONE\"><g tabindex=\"0\" id=\"t3\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g><text tabindex=\"0\" id=\"t4\">x</text></g></svg>",
+"id": "p162"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2b": false,
+"t3": false,
+"t4": false,
+"t4r": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2b": "t2",
+"t3": "w1",
+"t4": "w1",
+"t4r": "t4",
+"t5": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" style=\"display:contents\"><foreignObject width=\"50\" height=\"50\" id=\"t2\" style=\"display:contents\"><button id=\"t2b\">x</button></foreignObject><a href=\"#\" id=\"t3\" style=\"display:block\"><text>x</text></a><g tabindex=\"0\" id=\"t4\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g><text tabindex=\"0\" id=\"t5\" style=\"display:block\">x</text></svg>",
+"id": "p163"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t3b": false,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3b": "t3",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<svg id=\"w1\" style=\"display:block\"><use tabindex=\"0\" href=\"#x\" id=\"t2\" display=\"inline\" style=\"display:none\"/><foreignObject width=\"50\" height=\"50\" id=\"t3\" display=\"NONE\"><button id=\"t3b\">x</button></foreignObject><text tabindex=\"0\" id=\"t4\">x</text></svg>",
+"id": "p164"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<dialog id=\"w1\"><div hidden style=\"display:block\" id=\"w2\"><details id=\"t3\" style=\"display:inline\">y</details><iframe srcdoc=\"\" title=\"f\" id=\"t4\"></iframe><div tabindex=\"0\" id=\"t5\">x</div><input id=\"t6\" style=\"display:none !important;display:block\"></div></dialog>",
+"id": "p165"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div tabindex=\"0\" id=\"t1\" style=\"display:inherit\" tabindex=\"0\">x</div><textarea id=\"t2\" style=\"display:none !important;display:block\"></textarea>",
+"id": "p166"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t3a": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3a": "t3",
+"w1": null
+},
+"tabs": [
+"t2",
+"t3a"
+]
+},
+"html": "<div hidden=\"until-found\" style=\"display:inline\" id=\"w1\"><details id=\"t2\">y</details><dialog id=\"t3\" style=\"display:inline\" tabindex=\"-1\"><a href=\"#\" id=\"t3a\">y</a></dialog></div>",
+"id": "p167"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false,
+"t4": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t2",
+"t4"
+]
+},
+"html": "<a href=\"#\" id=\"t1\" style=\"display:none\">x</a><video controls id=\"t2\"></video><span id=\"t3\" style=\"display:block\">x</span><video controls id=\"t4\" style=\"display:inline\"></video>",
+"id": "p168"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<datalist id=\"w1\"><dialog id=\"w2\"><div contenteditable id=\"t3\">x</div><iframe srcdoc=\"\" title=\"f\" id=\"t4\"></iframe><iframe srcdoc=\"\" title=\"f\" id=\"t5\" style=\"display:bogus\"></iframe><button id=\"t6\" style=\"display:revert-layer\">x</button></dialog></datalist>",
+"id": "p169"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div style=\"display:block;display:none\" id=\"w1\"><span id=\"t2\" style=\"display:none !important;display:block\" tabindex=\"1\">x</span><span id=\"t3\">x</span><input id=\"t4\" style=\"display:block;display:none\"></div>",
+"id": "p170"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" style=\"display:none\"><use tabindex=\"0\" href=\"#x\" id=\"t2\" style=\"display:block\"/><a href=\"#\" id=\"t3\"><text>x</text></a><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\"/></svg>",
+"id": "p171"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div hidden id=\"w1\"><video controls id=\"t2\" style=\"display:block;display:none\"></video><button id=\"t3\" style=\"display:block\" tabindex=\"1\">x</button><a href=\"#\" id=\"t4\" style=\"display:none !important;display:block\" tabindex=\"-1\">x</a><select id=\"t5\" style=\"display:bogus\"><option>x</option></select></div>",
+"id": "p172"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<span hidden=\"until-found\" id=\"w1\"><div hidden style=\"display:block\" id=\"w2\"><span id=\"t3\" style=\"display:inline\">x</span></div></span>",
+"id": "p173"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3b": true,
+"t4": true,
+"t5": true,
+"t5r": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3b": "t3",
+"t4": "w2",
+"t5": "w2",
+"t5r": "t5",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3b",
+"t4",
+"t5",
+"t5r"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><foreignObject width=\"50\" height=\"50\" id=\"t3\"><button id=\"t3b\">x</button></foreignObject><use tabindex=\"0\" href=\"#x\" id=\"t4\" style=\"display:block\"/><g tabindex=\"0\" id=\"t5\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5r\"/></g></g></svg>",
+"id": "p174"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t1",
+"t2"
+]
+},
+"html": "<iframe srcdoc=\"\" title=\"f\" id=\"t1\" hidden=\"until-found\"></iframe><div tabindex=\"0\" id=\"t2\" style=\"display:block\">x</div>",
+"id": "p175"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t1",
+"t2",
+"t3"
+]
+},
+"html": "<div tabindex=\"0\" id=\"t1\" style=\"display:inherit\">x</div><a href=\"#\" id=\"t2\">x</a><button id=\"t3\" style=\"display:revert-layer\">x</button>",
+"id": "p176"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div hidden=\"until-found\" id=\"w1\"><div hidden=\"until-found\" id=\"w2\"><a href=\"#\" id=\"t3\" style=\"display: flex\">x</a><div contenteditable id=\"t4\" style=\"display:revert-layer\">x</div><a href=\"#\" id=\"t5\">x</a></div></div>",
+"id": "p177"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<div hidden style=\"display:block\" id=\"w1\"><a href=\"#\" id=\"t2\">x</a></div>",
+"id": "p178"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t3a": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3a": "t3",
+"w1": null
+},
+"tabs": []
+},
+"html": "<span hidden=\"until-found\" id=\"w1\"><span id=\"t2\" style=\"display:revert-layer\">x</span><dialog id=\"t3\"><a href=\"#\" id=\"t3a\">y</a></dialog></span>",
+"id": "p179"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t2r": true,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2r": "t2",
+"t3": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t2r"
+]
+},
+"html": "<svg id=\"w1\"><g tabindex=\"0\" id=\"t2\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2r\"/></g><use tabindex=\"0\" href=\"#x\" id=\"t3\" display=\"inline\" style=\"display:none\"/></svg>",
+"id": "p180"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": true,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t1",
+"t3"
+]
+},
+"html": "<select id=\"t1\"><option>x</option></select><input id=\"t2\" style=\"display:none\"><div contenteditable id=\"t3\" style=\"display:revert-layer\">x</div><input id=\"t4\" style=\"display:none !important;display:block\">",
+"id": "p181"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div hidden=\"until-found\" id=\"w1\"><section style=\"display:flex\" id=\"w2\"><button id=\"t3\">x</button><textarea id=\"t4\"></textarea><span id=\"t5\" style=\"display:inherit\" tabindex=\"-1\">x</span></section></div>",
+"id": "p182"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"t6b": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"t6b": "t6",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"contents\"><g id=\"w2\"><use tabindex=\"0\" href=\"#x\" id=\"t3\"/><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\"/><use tabindex=\"0\" href=\"#x\" id=\"t5\"/><foreignObject width=\"50\" height=\"50\" id=\"t6\"><button id=\"t6b\">x</button></foreignObject></g></svg>",
+"id": "p183"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t2",
+"t1"
+]
+},
+"html": "<video controls id=\"t1\" style=\"display:inherit\"></video><a href=\"#\" id=\"t2\" style=\"display: flex\" tabindex=\"1\">x</a>",
+"id": "p184"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t1a": false
+},
+"parents": {
+"t1": null,
+"t1a": "t1"
+},
+"tabs": []
+},
+"html": "<dialog id=\"t1\"><a href=\"#\" id=\"t1a\">y</a></dialog>",
+"id": "p185"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"t4a": false,
+"t4s": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t4a": "t4",
+"t4s": "t4",
+"w1": null
+},
+"tabs": []
+},
+"html": "<datalist id=\"w1\"><iframe srcdoc=\"\" title=\"f\" id=\"t2\" style=\"display:none !important;display:block\"></iframe><span id=\"t3\" style=\"display:block\" hidden=\"until-found\">x</span><details open id=\"t4\" style=\"display:bogus\"><summary id=\"t4s\">s</summary><a href=\"#\" id=\"t4a\">y</a></details></datalist>",
+"id": "p186"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"t5": false,
+"t6": false,
+"t6a": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"t6a": "t6",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t4"
+]
+},
+"html": "<div id=\"w1\"><div id=\"w2\"><button id=\"t3\" style=\"display:revert-layer\">x</button><input id=\"t4\" style=\"display: flex\"><span id=\"t5\" hidden=\"until-found\">x</span><dialog id=\"t6\"><a href=\"#\" id=\"t6a\">y</a></dialog></div></div>",
+"id": "p187"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" style=\"display:contents\"><g id=\"w2\" display=\"inline\" style=\"display:none\"><use tabindex=\"0\" href=\"#x\" id=\"t3\"/><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\" display=\"none\"/><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5\"/></g></svg>",
+"id": "p188"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<div hidden style=\"display:revert\" id=\"w1\"><div contenteditable id=\"t2\" style=\"display:revert-layer\" hidden=\"until-found\">x</div></div>",
+"id": "p189"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false,
+"w1s": true
+},
+"parents": {
+"t2": "w1",
+"w1": null,
+"w1s": "w1"
+},
+"tabs": [
+"w1s",
+"t2"
+]
+},
+"html": "<details open id=\"w1\"><summary id=\"w1s\">s</summary><a href=\"#\" id=\"t2\">x</a></details>",
+"id": "p190"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<details id=\"t1\">y</details>",
+"id": "p191"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"inline\" style=\"display:none\"><g id=\"w2\"><a href=\"#\" id=\"t3\" display=\"inline\" style=\"display:none\"><text>x</text></a><a href=\"#\" id=\"t4\"><text>x</text></a></g></svg>",
+"id": "p192"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": true,
+"t5": true,
+"t5a": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"t5a": "t5",
+"w1": null
+},
+"tabs": [
+"t2",
+"t4",
+"t5a"
+]
+},
+"html": "<div hidden=\"until-found\" style=\"display:inline\" id=\"w1\"><iframe srcdoc=\"\" title=\"f\" id=\"t2\"></iframe><span id=\"t3\" style=\"display:none !important;display:block\" tabindex=\"-1\">x</span><div tabindex=\"0\" id=\"t4\">x</div><dialog id=\"t5\" style=\"display: flex\"><a href=\"#\" id=\"t5a\">y</a></dialog></div>",
+"id": "p193"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div hidden style=\"display:revert\" id=\"w1\"><dialog style=\"display:block\" id=\"w2\"><div contenteditable id=\"t3\" style=\"display:none\">x</div></dialog></div>",
+"id": "p194"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div hidden style=\"display:block\" id=\"w1\"><div hidden=\"until-found\" style=\"display:inline\" id=\"w2\"><div tabindex=\"0\" id=\"t3\" style=\"display:contents\">x</div></div></div>",
+"id": "p195"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div tabindex=\"0\" id=\"t1\">x</div>",
+"id": "p196"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3b": false,
+"t4": false,
+"t4r": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3b": "t3",
+"t4": "w2",
+"t4r": "t4",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"NONE\"><g id=\"w2\" style=\"display:block\"><foreignObject width=\"50\" height=\"50\" id=\"t3\" display=\"none\" style=\"display:inline\"><button id=\"t3b\">x</button></foreignObject><g tabindex=\"0\" id=\"t4\" style=\"display:contents\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5\" display=\"inline\" style=\"display:none\"/><text tabindex=\"0\" id=\"t6\" display=\"none\" style=\"display:inline\">x</text></g></svg>",
+"id": "p197"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t4"
+]
+},
+"html": "<div hidden=\"until-found\" style=\"display:inline\" id=\"w1\"><span hidden=\"until-found\" id=\"w2\"><div contenteditable id=\"t3\" hidden=\"until-found\">x</div><details id=\"t4\">y</details></span></div>",
+"id": "p198"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t4"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\" display=\"none\" style=\"display:inline\"><use tabindex=\"0\" href=\"#x\" id=\"t3\"/><use tabindex=\"0\" href=\"#x\" id=\"t4\"/></g></svg>",
+"id": "p199"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": true,
+"t4": false,
+"t4a": true,
+"t4s": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null,
+"t4a": "t4",
+"t4s": "t4"
+},
+"tabs": [
+"t1",
+"t2",
+"t3",
+"t4s",
+"t4a"
+]
+},
+"html": "<a href=\"#\" id=\"t1\">x</a><div tabindex=\"0\" id=\"t2\" style=\"display:inline\" hidden>x</div><a href=\"#\" id=\"t3\">x</a><details open id=\"t4\"><summary id=\"t4s\">s</summary><a href=\"#\" id=\"t4a\">y</a></details>",
+"id": "p200"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false,
+"w2s": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1",
+"w2s": "w2"
+},
+"tabs": []
+},
+"html": "<div hidden id=\"w1\"><details open id=\"w2\"><summary id=\"w2s\">s</summary><div tabindex=\"0\" id=\"t3\">x</div></details></div>",
+"id": "p201"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t3a": false,
+"t4": false,
+"t5": false,
+"t5a": true,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3a": "t3",
+"t4": "w1",
+"t5": "w1",
+"t5a": "t5",
+"w1": null
+},
+"tabs": [
+"t2",
+"t5a"
+]
+},
+"html": "<dialog style=\"display:block\" id=\"w1\"><details id=\"t2\">y</details><dialog id=\"t3\"><a href=\"#\" id=\"t3a\">y</a></dialog><button id=\"t4\" hidden>x</button><dialog id=\"t5\" style=\"display:contents\"><a href=\"#\" id=\"t5a\">y</a></dialog></dialog>",
+"id": "p202"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3r": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3r": "t3",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\"><g id=\"w2\" display=\"none\" style=\"display:inline\"><g tabindex=\"0\" id=\"t3\" style=\"display:none\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g></g></svg>",
+"id": "p203"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t4a": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4a": "t4",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div id=\"w1\"><div hidden=\"until-found\" id=\"w2\"><span id=\"t3\">x</span><dialog id=\"t4\" style=\"display:revert-layer\" hidden><a href=\"#\" id=\"t4a\">y</a></dialog></div></div>",
+"id": "p204"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t1a": true
+},
+"parents": {
+"t1": null,
+"t1a": "t1"
+},
+"tabs": [
+"t1a"
+]
+},
+"html": "<dialog id=\"t1\" style=\"display:contents\" tabindex=\"0\"><a href=\"#\" id=\"t1a\">y</a></dialog>",
+"id": "p205"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t1a": false
+},
+"parents": {
+"t1": null,
+"t1a": "t1"
+},
+"tabs": []
+},
+"html": "<dialog id=\"t1\"><a href=\"#\" id=\"t1a\">y</a></dialog>",
+"id": "p206"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t1a": false,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t1a": "t1",
+"t2": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<dialog id=\"t1\"><a href=\"#\" id=\"t1a\">y</a></dialog><textarea id=\"t2\" style=\"display:inherit\"></textarea>",
+"id": "p207"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": false,
+"t4": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div contenteditable id=\"t1\" style=\"display:revert\">x</div><details id=\"t2\" style=\"display:none\">y</details><span id=\"t3\" style=\"display:inherit\">x</span><video controls id=\"t4\" style=\"DISPLAY:NONE\"></video>",
+"id": "p208"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t4b": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4b": "t4",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\"><g id=\"w2\" display=\"none\"><a href=\"#\" id=\"t3\"><text>x</text></a><foreignObject width=\"50\" height=\"50\" id=\"t4\" style=\"display:block\"><button id=\"t4b\">x</button></foreignObject><a href=\"#\" id=\"t5\" display=\"none\" style=\"display:inline\"><text>x</text></a></g></svg>",
+"id": "p209"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<svg id=\"w1\"><a href=\"#\" id=\"t2\" style=\"display:block\"><text>x</text></a></svg>",
+"id": "p210"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t3a": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3a": "t3",
+"w1": null
+},
+"tabs": [
+"t3",
+"t2",
+"t3a"
+]
+},
+"html": "<div hidden style=\"display:revert\" id=\"w1\"><details id=\"t2\">y</details><dialog id=\"t3\" style=\"display: flex\" tabindex=\"1\"><a href=\"#\" id=\"t3a\">y</a></dialog></div>",
+"id": "p211"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"t4": true,
+"t5": true,
+"w1": false,
+"w1s": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null,
+"w1s": "w1"
+},
+"tabs": [
+"w1s",
+"t4",
+"t5"
+]
+},
+"html": "<details open id=\"w1\"><summary id=\"w1s\">s</summary><iframe srcdoc=\"\" title=\"f\" id=\"t2\" tabindex=\"-1\"></iframe><span id=\"t3\" style=\"display:revert-layer\" tabindex=\"-1\">x</span><a href=\"#\" id=\"t4\" style=\"display: flex\">x</a><div tabindex=\"0\" id=\"t5\" style=\"display:inline\">x</div></details>",
+"id": "p212"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t4b": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4b": "t4",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"NONE\"><g id=\"w2\" display=\"inline\" style=\"display:none\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3\" display=\"none\" style=\"display:inline\"/><foreignObject width=\"50\" height=\"50\" id=\"t4\" style=\"display:contents\"><button id=\"t4b\">x</button></foreignObject></g></svg>",
+"id": "p213"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": false,
+"t4": true,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<div hidden style=\"display:revert\" id=\"w1\"><dialog style=\"display:block\" id=\"w2\"><dialog id=\"t3\" style=\"display:none\" tabindex=\"-1\"><a href=\"#\" id=\"t3a\">y</a></dialog><div tabindex=\"0\" id=\"t4\">x</div></dialog></div>",
+"id": "p214"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<span id=\"t1\">x</span><input id=\"t2\" style=\"DISPLAY:NONE\"><div contenteditable id=\"t3\">x</div>",
+"id": "p215"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": false,
+"t3s": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t3s": "t3",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div hidden=\"until-found\" id=\"w1\"><span hidden=\"until-found\" id=\"w2\"><details open id=\"t3\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><input id=\"t4\" style=\"display:contents\"><a href=\"#\" id=\"t5\" style=\"display:inline\">x</a><div contenteditable id=\"t6\">x</div></span></div>",
+"id": "p216"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t3r": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3r": "t3",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<svg id=\"w1\"><use tabindex=\"0\" href=\"#x\" id=\"t2\"/><g tabindex=\"0\" id=\"t3\" display=\"inline\" style=\"display:none\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g><text tabindex=\"0\" id=\"t4\" display=\"NONE\">x</text></svg>",
+"id": "p217"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"tabs": []
+},
+"html": "<button id=\"t1\" hidden>x</button>",
+"id": "p218"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": false,
+"t3": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t3": "w1",
+"w1": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<div hidden=\"until-found\" style=\"display:inline\" id=\"w1\"><dialog id=\"t2\" style=\"display:revert-layer\" tabindex=\"-1\"><a href=\"#\" id=\"t2a\">y</a></dialog><input id=\"t3\"></div>",
+"id": "p219"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t5b": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t5b": "t5",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><a href=\"#\" id=\"t3\" display=\"contents\"><text>x</text></a><a href=\"#\" id=\"t4\" style=\"display:none\"><text>x</text></a><foreignObject width=\"50\" height=\"50\" id=\"t5\" display=\"none\"><button id=\"t5b\">x</button></foreignObject></g></svg>",
+"id": "p220"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": false,
+"t4": false,
+"t5": false,
+"t5a": false,
+"t5s": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t4": "w2",
+"t5": "w2",
+"t5a": "t5",
+"t5s": "t5",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div id=\"w1\"><div style=\"display:block;display:none\" id=\"w2\"><dialog id=\"t3\" style=\"display:block\" hidden=\"until-found\"><a href=\"#\" id=\"t3a\">y</a></dialog><textarea id=\"t4\" style=\"DISPLAY:NONE\"></textarea><details open id=\"t5\" style=\"display:block\"><summary id=\"t5s\">s</summary><a href=\"#\" id=\"t5a\">y</a></details></div></div>",
+"id": "p221"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<datalist id=\"w1\"><a href=\"#\" id=\"t2\" style=\"display:contents\">x</a></datalist>",
+"id": "p222"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<input id=\"t1\" style=\"display:inherit\"><iframe srcdoc=\"\" title=\"f\" id=\"t2\" style=\"display:none !important;display:block\"></iframe>",
+"id": "p223"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t2a": true,
+"t2s": true,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t2a": "t2",
+"t2s": "t2",
+"t3": null
+},
+"tabs": [
+"t1",
+"t2s",
+"t2a",
+"t3"
+]
+},
+"html": "<details id=\"t1\">y</details><details open id=\"t2\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details><div contenteditable id=\"t3\" style=\"display:revert-layer\">x</div>",
+"id": "p224"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" style=\"display:contents\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2\" display=\"contents\"/></svg>",
+"id": "p225"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<div id=\"w1\"><div tabindex=\"0\" id=\"t2\" style=\"display:inline\">x</div></div>",
+"id": "p226"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t2a": true,
+"t2s": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t2a": "t2",
+"t2s": "t2"
+},
+"tabs": [
+"t2s",
+"t2a"
+]
+},
+"html": "<div contenteditable id=\"t1\" hidden>x</div><details open id=\"t2\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details>",
+"id": "p227"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t5"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\" style=\"display:block\"><a href=\"#\" id=\"t3\" style=\"display:block\"><text>x</text></a><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\" display=\"inline\" style=\"display:none\"/><text tabindex=\"0\" id=\"t5\">x</text></g></svg>",
+"id": "p228"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3r": false,
+"t4": false,
+"t4r": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3r": "t3",
+"t4": "w2",
+"t4r": "t4",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" style=\"display:none\"><g id=\"w2\" style=\"display:block\"><g tabindex=\"0\" id=\"t3\" style=\"display:none\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g><g tabindex=\"0\" id=\"t4\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g><use tabindex=\"0\" href=\"#x\" id=\"t5\"/><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t6\" display=\"contents\"/></g></svg>",
+"id": "p229"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": true,
+"t2s": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t2s": "t2",
+"w1": null
+},
+"tabs": [
+"t2s",
+"t2a"
+]
+},
+"html": "<div id=\"w1\"><details open id=\"t2\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details></div>",
+"id": "p230"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": false,
+"t5b": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t5b": "t5",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t5b"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\" style=\"display:block\"><use tabindex=\"0\" href=\"#x\" id=\"t3\"/><use tabindex=\"0\" href=\"#x\" id=\"t4\" display=\"inline\" style=\"display:none\"/><foreignObject width=\"50\" height=\"50\" id=\"t5\"><button id=\"t5b\">x</button></foreignObject></g></svg>",
+"id": "p231"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": false,
+"t3s": false,
+"t4": true,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t3s": "t3",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div style=\"display:contents\" id=\"w1\"><div style=\"display:block;display:none\" id=\"w2\"><details open id=\"t3\" style=\"display:revert-layer\" hidden=\"until-found\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><video controls id=\"t4\" style=\"display:block;display:none\"></video><a href=\"#\" id=\"t5\" hidden=\"until-found\">x</a><div contenteditable id=\"t6\">x</div></div></div>",
+"id": "p232"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div hidden style=\"display:revert\" id=\"w1\"><dialog id=\"w2\"><div contenteditable id=\"t3\" tabindex=\"0\">x</div><button id=\"t4\" style=\"display:revert\">x</button><video controls id=\"t5\" style=\"display:none\"></video></dialog></div>",
+"id": "p233"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div style=\"display:contents\" id=\"w1\"><select id=\"t2\" style=\"display:none\" tabindex=\"0\"><option>x</option></select></div>",
+"id": "p234"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": false,
+"t3s": false,
+"t4": false,
+"t5": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t3s": "t3",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<div hidden style=\"display:contents\" id=\"w1\"><div hidden=\"until-found\" style=\"display:inline\" id=\"w2\"><details open id=\"t3\" hidden><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><details id=\"t4\">y</details><input id=\"t5\" tabindex=\"-1\"></div></div>",
+"id": "p235"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div hidden=\"until-found\" style=\"display:inline\" id=\"w1\"><iframe srcdoc=\"\" title=\"f\" id=\"t2\" tabindex=\"-1\"></iframe></div>",
+"id": "p236"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": false,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div style=\"display:block;display:none\" id=\"w1\"><dialog id=\"t2\" tabindex=\"-1\"><a href=\"#\" id=\"t2a\">y</a></dialog><textarea id=\"t3\" style=\"display:contents\"></textarea><span id=\"t4\" style=\"display:inherit\">x</span></div>",
+"id": "p237"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t2a": false,
+"t3": true,
+"t4": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t2a": "t2",
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<span id=\"t1\" style=\"display:inline\">x</span><dialog id=\"t2\" style=\"display:bogus\"><a href=\"#\" id=\"t2a\">y</a></dialog><video controls id=\"t3\" hidden></video><video controls id=\"t4\" style=\"display: flex\"></video>",
+"id": "p238"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div style=\"display:none\" id=\"w1\"><a href=\"#\" id=\"t2\">x</a></div>",
+"id": "p239"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div hidden style=\"display:contents\" id=\"w1\"><div hidden id=\"w2\"><select id=\"t3\"><option>x</option></select></div></div>",
+"id": "p240"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"contents\"><g id=\"w2\"><text tabindex=\"0\" id=\"t3\" display=\"NONE\">x</text><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\" display=\"none\"/><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5\" style=\"display:block\"/></g></svg>",
+"id": "p241"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2\" display=\"contents\"/></svg>",
+"id": "p242"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div style=\"display:contents\" id=\"w1\"><div hidden id=\"w2\"><details id=\"t3\" style=\"display:none\">y</details><button id=\"t4\" tabindex=\"-1\">x</button></div></div>",
+"id": "p243"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div hidden=\"until-found\" id=\"w1\"><div tabindex=\"0\" id=\"t2\" hidden=\"until-found\">x</div><div contenteditable id=\"t3\" style=\"display:contents\" tabindex=\"0\">x</div><video controls id=\"t4\" style=\"display:inherit\"></video></div>",
+"id": "p244"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3b": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3b": "t3",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" style=\"display:block\"><g id=\"w2\" display=\"none\"><foreignObject width=\"50\" height=\"50\" id=\"t3\"><button id=\"t3b\">x</button></foreignObject><use tabindex=\"0\" href=\"#x\" id=\"t4\" style=\"display:contents\"/></g></svg>",
+"id": "p245"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"t5": false,
+"t5r": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"t5r": "t5",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"contents\"><text tabindex=\"0\" id=\"t2\">x</text><text tabindex=\"0\" id=\"t3\">x</text><use tabindex=\"0\" href=\"#x\" id=\"t4\" display=\"none\"/><g tabindex=\"0\" id=\"t5\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5r\"/></g></svg>",
+"id": "p246"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t1",
+"t3"
+]
+},
+"html": "<video controls id=\"t1\" style=\"display:bogus\" tabindex=\"1\"></video><a href=\"#\" id=\"t2\" style=\"display:none !important;display:block\">x</a><textarea id=\"t3\" style=\"display:revert\"></textarea>",
+"id": "p247"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div style=\"display:none\" id=\"w1\"><iframe srcdoc=\"\" title=\"f\" id=\"t2\" style=\"display:inherit\"></iframe><span id=\"t3\">x</span><span id=\"t4\" style=\"display: flex\">x</span></div>",
+"id": "p248"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t5a": false,
+"t5s": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t5a": "t5",
+"t5s": "t5",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div hidden style=\"display:revert-layer\" id=\"w1\"><section style=\"display:flex\" id=\"w2\"><span id=\"t3\">x</span><iframe srcdoc=\"\" title=\"f\" id=\"t4\" style=\"display:block;display:none\"></iframe><details open id=\"t5\" style=\"display:block\"><summary id=\"t5s\">s</summary><a href=\"#\" id=\"t5a\">y</a></details></section></div>",
+"id": "p249"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": false,
+"t2s": false,
+"t3": true,
+"t4": true,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t2s": "t2",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": [
+"t3",
+"t4"
+]
+},
+"html": "<div id=\"w1\"><details open id=\"t2\" style=\"display:none !important;display:block\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details><button id=\"t3\">x</button><video controls id=\"t4\"></video><span id=\"t5\">x</span></div>",
+"id": "p250"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t3a": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3a": "t3",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div style=\"display:block;display:none\" id=\"w1\"><input id=\"t2\" tabindex=\"-1\"><dialog id=\"t3\" style=\"display:inherit\"><a href=\"#\" id=\"t3a\">y</a></dialog></div>",
+"id": "p251"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<div hidden=\"until-found\" style=\"display:inline\" id=\"w1\"><div hidden style=\"display:revert\" id=\"w2\"><span id=\"t3\" style=\"DISPLAY:NONE\" tabindex=\"-1\">x</span><input id=\"t4\" style=\"display:inline\"></div></div>",
+"id": "p252"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<select id=\"t1\"><option>x</option></select>",
+"id": "p253"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t4b": false,
+"t5": false,
+"t6": false,
+"t6b": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4b": "t4",
+"t5": "w2",
+"t6": "w2",
+"t6b": "t6",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" style=\"display:block\"><g id=\"w2\" display=\"inline\" style=\"display:none\"><text tabindex=\"0\" id=\"t3\" display=\"none\">x</text><foreignObject width=\"50\" height=\"50\" id=\"t4\"><button id=\"t4b\">x</button></foreignObject><use tabindex=\"0\" href=\"#x\" id=\"t5\" style=\"display:none\"/><foreignObject width=\"50\" height=\"50\" id=\"t6\" display=\"NONE\"><button id=\"t6b\">x</button></foreignObject></g></svg>",
+"id": "p254"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div hidden style=\"display:revert-layer\" id=\"w1\"><span id=\"t2\" style=\"display:none !important;display:block\" tabindex=\"-1\">x</span><iframe srcdoc=\"\" title=\"f\" id=\"t3\" style=\"DISPLAY:NONE\" hidden></iframe><iframe srcdoc=\"\" title=\"f\" id=\"t4\" tabindex=\"-1\"></iframe></div>",
+"id": "p255"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<div hidden=\"until-found\" style=\"display:inline\" id=\"w1\"><a href=\"#\" id=\"t2\">x</a></div>",
+"id": "p256"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<svg id=\"w1\" display=\"none\" style=\"display:inline\"><g id=\"w2\"><a href=\"#\" id=\"t3\" display=\"NONE\"><text>x</text></a><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\"/><use tabindex=\"0\" href=\"#x\" id=\"t5\" style=\"display:contents\"/></g></svg>",
+"id": "p257"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"tabs": []
+},
+"html": "<video controls id=\"t1\" style=\"display:none\"></video>",
+"id": "p258"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": false,
+"t3s": false,
+"t4": false,
+"t5": false,
+"t6": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t3s": "t3",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div hidden=\"until-found\" id=\"w1\"><div hidden=\"until-found\" id=\"w2\"><details open id=\"t3\" hidden><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><button id=\"t4\">x</button><span id=\"t5\" style=\"display: flex\">x</span><video controls id=\"t6\" style=\"display:block\" tabindex=\"-1\"></video></div></div>",
+"id": "p259"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"inline\" style=\"display:none\"><g id=\"w2\" display=\"none\"><text tabindex=\"0\" id=\"t3\" style=\"display:none\">x</text><a href=\"#\" id=\"t4\" display=\"NONE\"><text>x</text></a><a href=\"#\" id=\"t5\"><text>x</text></a></g></svg>",
+"id": "p260"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": []
+},
+"html": "<video controls id=\"t1\" hidden></video><span id=\"t2\" style=\"display:revert-layer\">x</span><a href=\"#\" id=\"t3\" style=\"display:block;display:none\">x</a>",
+"id": "p261"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2b": false,
+"t3": false,
+"t3b": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2b": "t2",
+"t3": "w1",
+"t3b": "t3",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"none\"><foreignObject width=\"50\" height=\"50\" id=\"t2\" display=\"NONE\"><button id=\"t2b\">x</button></foreignObject><foreignObject width=\"50\" height=\"50\" id=\"t3\" display=\"NONE\"><button id=\"t3b\">x</button></foreignObject></svg>",
+"id": "p262"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"NONE\"><a href=\"#\" id=\"t2\" display=\"none\" style=\"display:inline\"><text>x</text></a><use tabindex=\"0\" href=\"#x\" id=\"t3\" style=\"display:none\"/></svg>",
+"id": "p263"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<svg id=\"w1\" display=\"none\" style=\"display:inline\"><g id=\"w2\"><use tabindex=\"0\" href=\"#x\" id=\"t3\" display=\"none\"/><text tabindex=\"0\" id=\"t4\">x</text></g></svg>",
+"id": "p264"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"inline\" style=\"display:none\"><g id=\"w2\" style=\"display:none\"><text tabindex=\"0\" id=\"t3\">x</text></g></svg>",
+"id": "p265"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t2",
+"t3"
+]
+},
+"html": "<span id=\"t1\">x</span><textarea id=\"t2\" style=\"display: flex\"></textarea><iframe srcdoc=\"\" title=\"f\" id=\"t3\"></iframe>",
+"id": "p266"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t4"
+]
+},
+"html": "<span hidden=\"until-found\" id=\"w1\"><select id=\"t2\" style=\"display:revert-layer\" hidden=\"until-found\"><option>x</option></select><span id=\"t3\">x</span><select id=\"t4\" hidden=\"until-found\"><option>x</option></select></span>",
+"id": "p267"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"none\"><use tabindex=\"0\" href=\"#x\" id=\"t2\"/><use tabindex=\"0\" href=\"#x\" id=\"t3\"/></svg>",
+"id": "p268"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"t6a": false,
+"t6s": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"t6a": "t6",
+"t6s": "t6",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div style=\"display:none\" id=\"w1\"><dialog id=\"w2\"><span id=\"t3\" style=\"display:revert\">x</span><span id=\"t4\" style=\"display:none\">x</span><input id=\"t5\" style=\"display:inherit\"><details open id=\"t6\"><summary id=\"t6s\">s</summary><a href=\"#\" id=\"t6a\">y</a></details></dialog></div>",
+"id": "p269"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"t5": true,
+"t5r": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t5r": "t5",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4",
+"t5",
+"t5r"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><a href=\"#\" id=\"t3\" display=\"none\"><text>x</text></a><a href=\"#\" id=\"t4\" display=\"none\" style=\"display:inline\"><text>x</text></a><g tabindex=\"0\" id=\"t5\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5r\"/></g></g></svg>",
+"id": "p270"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<button id=\"t1\" style=\"display:none\">x</button><textarea id=\"t2\" style=\"DISPLAY:NONE\" hidden></textarea><div tabindex=\"0\" id=\"t3\">x</div>",
+"id": "p271"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2r": false,
+"t3": false,
+"t3b": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2r": "t2",
+"t3": "w1",
+"t3b": "t3",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"none\"><g tabindex=\"0\" id=\"t2\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2r\"/></g><foreignObject width=\"50\" height=\"50\" id=\"t3\"><button id=\"t3b\">x</button></foreignObject></svg>",
+"id": "p272"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"t5": true,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t4",
+"t5"
+]
+},
+"html": "<div hidden style=\"display:block\" id=\"w1\"><div hidden=\"until-found\" style=\"display:inline\" id=\"w2\"><textarea id=\"t3\" style=\"display:inherit\"></textarea><div contenteditable id=\"t4\" style=\"display:bogus\">x</div><textarea id=\"t5\"></textarea><select id=\"t6\" style=\"display:none\" tabindex=\"0\"><option>x</option></select></div></div>",
+"id": "p273"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t3a": false,
+"w1": false,
+"w1s": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3a": "t3",
+"w1": null,
+"w1s": "w1"
+},
+"tabs": [
+"w1s",
+"t2"
+]
+},
+"html": "<details open id=\"w1\"><summary id=\"w1s\">s</summary><iframe srcdoc=\"\" title=\"f\" id=\"t2\" style=\"display: flex\"></iframe><dialog id=\"t3\"><a href=\"#\" id=\"t3a\">y</a></dialog></details>",
+"id": "p274"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"t4b": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t4b": "t4",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" style=\"display:contents\"><use tabindex=\"0\" href=\"#x\" id=\"t2\"/><use tabindex=\"0\" href=\"#x\" id=\"t3\"/><foreignObject width=\"50\" height=\"50\" id=\"t4\" style=\"display:block\"><button id=\"t4b\">x</button></foreignObject></svg>",
+"id": "p275"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2b": true,
+"t3": false,
+"t3b": true,
+"t4": true,
+"t4r": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2b": "t2",
+"t3": "w1",
+"t3b": "t3",
+"t4": "w1",
+"t4r": "t4",
+"w1": null
+},
+"tabs": [
+"t2b",
+"t3b",
+"t4",
+"t4r"
+]
+},
+"html": "<svg id=\"w1\"><foreignObject width=\"50\" height=\"50\" id=\"t2\"><button id=\"t2b\">x</button></foreignObject><foreignObject width=\"50\" height=\"50\" id=\"t3\"><button id=\"t3b\">x</button></foreignObject><g tabindex=\"0\" id=\"t4\" display=\"none\" style=\"display:inline\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g></svg>",
+"id": "p276"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t3r": false,
+"t4": false,
+"t4r": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3r": "t3",
+"t4": "w1",
+"t4r": "t4",
+"t5": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" style=\"display:contents\"><use tabindex=\"0\" href=\"#x\" id=\"t2\"/><g tabindex=\"0\" id=\"t3\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g><g tabindex=\"0\" id=\"t4\" style=\"display:none\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g><text tabindex=\"0\" id=\"t5\" style=\"display:block\">x</text></svg>",
+"id": "p277"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<video controls id=\"t1\" tabindex=\"-1\"></video><select id=\"t2\" style=\"display:contents\"><option>x</option></select><button id=\"t3\" style=\"display:revert-layer\" tabindex=\"0\">x</button>",
+"id": "p278"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t4b": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4b": "t4",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" style=\"display:contents\"><g id=\"w2\" display=\"none\" style=\"display:inline\"><text tabindex=\"0\" id=\"t3\">x</text><foreignObject width=\"50\" height=\"50\" id=\"t4\" display=\"none\"><button id=\"t4b\">x</button></foreignObject></g></svg>",
+"id": "p279"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2r": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2r": "t2",
+"t3": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"none\" style=\"display:inline\"><g tabindex=\"0\" id=\"t2\" display=\"inline\" style=\"display:none\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2r\"/></g><a href=\"#\" id=\"t3\" style=\"display:contents\"><text>x</text></a></svg>",
+"id": "p280"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"w1": false,
+"w1s": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null,
+"w1s": "w1"
+},
+"tabs": [
+"w1s",
+"t2",
+"t3"
+]
+},
+"html": "<details open id=\"w1\"><summary id=\"w1s\">s</summary><div tabindex=\"0\" id=\"t2\" style=\"display: flex\">x</div><a href=\"#\" id=\"t3\">x</a></details>",
+"id": "p281"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"tabs": []
+},
+"html": "<details id=\"t1\" style=\"display:inherit\" tabindex=\"-1\">y</details>",
+"id": "p282"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t2a": false,
+"t2s": false,
+"t3": false,
+"t4": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t2a": "t2",
+"t2s": "t2",
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t1",
+"t3",
+"t4"
+]
+},
+"html": "<input id=\"t1\" hidden=\"until-found\"><details open id=\"t2\" style=\"display:block;display:none\" hidden><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details><details id=\"t3\">y</details><iframe srcdoc=\"\" title=\"f\" id=\"t4\" hidden=\"until-found\"></iframe>",
+"id": "p283"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"t5": true,
+"w1": false,
+"w1s": true,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w1s": "w1",
+"w2": "w1"
+},
+"tabs": [
+"w1s",
+"t4",
+"t5"
+]
+},
+"html": "<details open id=\"w1\"><summary id=\"w1s\">s</summary><dialog style=\"display:block\" id=\"w2\"><div tabindex=\"0\" id=\"t3\" style=\"display:none\">x</div><select id=\"t4\" style=\"display:revert\"><option>x</option></select><input id=\"t5\"></dialog></details>",
+"id": "p284"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t3r": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3r": "t3",
+"w1": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<svg id=\"w1\" style=\"display:block\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2\" style=\"display:block\"/><g tabindex=\"0\" id=\"t3\" style=\"display:none\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g></svg>",
+"id": "p285"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<svg id=\"w1\"><use tabindex=\"0\" href=\"#x\" id=\"t2\" display=\"NONE\"/><a href=\"#\" id=\"t3\" display=\"contents\"><text>x</text></a><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\" display=\"none\" style=\"display:inline\"/></svg>",
+"id": "p286"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t3",
+"t4"
+]
+},
+"html": "<div hidden style=\"display:contents\" id=\"w1\"><a href=\"#\" id=\"t2\" style=\"display:inline\" hidden=\"until-found\">x</a><details id=\"t3\">y</details><details id=\"t4\">y</details></div>",
+"id": "p287"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<dialog style=\"display:block\" id=\"w1\"><div style=\"display:contents\" id=\"w2\"><button id=\"t3\">x</button><iframe srcdoc=\"\" title=\"f\" id=\"t4\" style=\"display:block;display:none\"></iframe><span id=\"t5\" style=\"display:inline\">x</span><button id=\"t6\" style=\"display:block;display:none\">x</button></div></dialog>",
+"id": "p288"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t2",
+"t3"
+]
+},
+"html": "<video controls id=\"t1\" hidden></video><video controls id=\"t2\"></video><video controls id=\"t3\"></video>",
+"id": "p289"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<div hidden style=\"display:revert\" id=\"w1\"><div style=\"display:contents\" id=\"w2\"><textarea id=\"t3\"></textarea></div></div>",
+"id": "p290"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t3b": false,
+"t4": false,
+"t4r": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3b": "t3",
+"t4": "w1",
+"t4r": "t4",
+"t5": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"inline\" style=\"display:none\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2\"/><foreignObject width=\"50\" height=\"50\" id=\"t3\" style=\"display:none\"><button id=\"t3b\">x</button></foreignObject><g tabindex=\"0\" id=\"t4\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g><text tabindex=\"0\" id=\"t5\" style=\"display:none\">x</text></svg>",
+"id": "p291"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"t4r": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t4r": "t4",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"contents\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2\" display=\"inline\" style=\"display:none\"/><use tabindex=\"0\" href=\"#x\" id=\"t3\" display=\"none\"/><g tabindex=\"0\" id=\"t4\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g></svg>",
+"id": "p292"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t4"
+]
+},
+"html": "<div hidden=\"until-found\" style=\"display:inline\" id=\"w1\"><div style=\"display:contents\" id=\"w2\"><video controls id=\"t3\" style=\"display:block\"></video><video controls id=\"t4\"></video></div></div>",
+"id": "p293"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3b": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3b": "t3",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"inline\" style=\"display:none\"><g id=\"w2\" display=\"contents\"><foreignObject width=\"50\" height=\"50\" id=\"t3\" style=\"display:block\"><button id=\"t3b\">x</button></foreignObject></g></svg>",
+"id": "p294"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<svg id=\"w1\" display=\"none\" style=\"display:inline\"><g id=\"w2\"><a href=\"#\" id=\"t3\" display=\"contents\"><text>x</text></a><a href=\"#\" id=\"t4\" style=\"display:block\"><text>x</text></a></g></svg>",
+"id": "p295"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div hidden style=\"display:revert-layer\" id=\"w1\"><details id=\"t2\" style=\"display:revert-layer\" tabindex=\"1\">y</details><video controls id=\"t3\"></video></div>",
+"id": "p296"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t3a": true,
+"t3s": true,
+"t4": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3a": "t3",
+"t3s": "t3",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t3s",
+"t3a"
+]
+},
+"html": "<dialog style=\"display:block\" id=\"w1\"><details id=\"t2\" style=\"display:revert-layer\">y</details><details open id=\"t3\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><div tabindex=\"0\" id=\"t4\" style=\"display:none !important;display:block\">x</div></dialog>",
+"id": "p297"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4"
+]
+},
+"html": "<div hidden style=\"display:revert\" id=\"w1\"><section style=\"display:flex\" id=\"w2\"><select id=\"t3\" tabindex=\"-1\"><option>x</option></select><input id=\"t4\" style=\"display:bogus\" hidden=\"until-found\"></section></div>",
+"id": "p298"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t5b": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t5b": "t5",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\"><g id=\"w2\" style=\"display:none\"><a href=\"#\" id=\"t3\" style=\"display:contents\"><text>x</text></a><text tabindex=\"0\" id=\"t4\">x</text><foreignObject width=\"50\" height=\"50\" id=\"t5\" display=\"contents\"><button id=\"t5b\">x</button></foreignObject></g></svg>",
+"id": "p299"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div hidden id=\"w1\"><div hidden style=\"display:contents\" id=\"w2\"><textarea id=\"t3\" style=\"DISPLAY:NONE\" hidden=\"until-found\"></textarea><textarea id=\"t4\" style=\"display:inline\"></textarea><textarea id=\"t5\" style=\"display:bogus\" hidden=\"until-found\"></textarea><details id=\"t6\" tabindex=\"0\">y</details></div></div>",
+"id": "p300"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"t3r": true,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3r": "t3",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t3",
+"t3r"
+]
+},
+"html": "<svg id=\"w1\" style=\"display:block\"><a href=\"#\" id=\"t2\"><text>x</text></a><g tabindex=\"0\" id=\"t3\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4\" style=\"display:none\"/></svg>",
+"id": "p301"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": false,
+"t3": true,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t3": "w1",
+"w1": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<dialog style=\"display:block\" id=\"w1\"><dialog id=\"t2\"><a href=\"#\" id=\"t2a\">y</a></dialog><input id=\"t3\"></dialog>",
+"id": "p302"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t2a": true,
+"t2s": true,
+"t3": true,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t2s": "t2",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t2s",
+"t2a",
+"t3"
+]
+},
+"html": "<div hidden=\"until-found\" style=\"display:inline\" id=\"w1\"><details open id=\"t2\" tabindex=\"1\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details><textarea id=\"t3\" style=\"display:block\"></textarea><details id=\"t4\" style=\"DISPLAY:NONE\">y</details></div>",
+"id": "p303"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2b": true,
+"t3": false,
+"t4": true,
+"t4r": true,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2b": "t2",
+"t3": "w1",
+"t4": "w1",
+"t4r": "t4",
+"t5": "w1",
+"w1": null
+},
+"tabs": [
+"t2b",
+"t4",
+"t4r"
+]
+},
+"html": "<svg id=\"w1\"><foreignObject width=\"50\" height=\"50\" id=\"t2\"><button id=\"t2b\">x</button></foreignObject><a href=\"#\" id=\"t3\" display=\"NONE\"><text>x</text></a><g tabindex=\"0\" id=\"t4\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g><a href=\"#\" id=\"t5\" style=\"display:contents\"><text>x</text></a></svg>",
+"id": "p304"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": true,
+"t6": true,
+"t6r": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"t6r": "t6",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t5",
+"t6",
+"t6r"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3\" style=\"display:block\"/><use tabindex=\"0\" href=\"#x\" id=\"t4\" style=\"display:contents\"/><use tabindex=\"0\" href=\"#x\" id=\"t5\"/><g tabindex=\"0\" id=\"t6\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t6r\"/></g></g></svg>",
+"id": "p305"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div hidden style=\"display:revert-layer\" id=\"w1\"><div hidden style=\"display:contents\" id=\"w2\"><iframe srcdoc=\"\" title=\"f\" id=\"t3\" style=\"DISPLAY:NONE\" hidden></iframe><details id=\"t4\" style=\"DISPLAY:NONE\">y</details><textarea id=\"t5\" hidden></textarea><video controls id=\"t6\" hidden></video></div></div>",
+"id": "p306"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": false,
+"t4": false,
+"t5": false,
+"t5a": false,
+"t5s": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t4": "w2",
+"t5": "w2",
+"t5a": "t5",
+"t5s": "t5",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<dialog id=\"w1\"><div id=\"w2\"><dialog id=\"t3\"><a href=\"#\" id=\"t3a\">y</a></dialog><div contenteditable id=\"t4\" style=\"display:none !important;display:block\">x</div><details open id=\"t5\" style=\"display:inline\"><summary id=\"t5s\">s</summary><a href=\"#\" id=\"t5a\">y</a></details></div></dialog>",
+"id": "p307"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div contenteditable id=\"t1\" style=\"display:block\">x</div>",
+"id": "p308"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t1",
+"t2"
+]
+},
+"html": "<div tabindex=\"0\" id=\"t1\" style=\"display:bogus\">x</div><details id=\"t2\" style=\"display:block\">y</details>",
+"id": "p309"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": true,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t5"
+]
+},
+"html": "<div style=\"display:contents\" id=\"w1\"><span hidden=\"until-found\" id=\"w2\"><iframe srcdoc=\"\" title=\"f\" id=\"t3\" style=\"display:revert\"></iframe><details id=\"t4\" style=\"display:block;display:none\">y</details><input id=\"t5\" style=\"display:revert-layer\"><div tabindex=\"0\" id=\"t6\" style=\"DISPLAY:NONE\">x</div></span></div>",
+"id": "p310"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"t5": true,
+"t6": true,
+"w1": false,
+"w1s": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w1s": "w1",
+"w2": "w1"
+},
+"tabs": [
+"w1s",
+"t4",
+"t5",
+"t6"
+]
+},
+"html": "<details open id=\"w1\"><summary id=\"w1s\">s</summary><div hidden style=\"display:revert\" id=\"w2\"><div contenteditable id=\"t3\" style=\"display:none\">x</div><select id=\"t4\"><option>x</option></select><input id=\"t5\" style=\"display:bogus\" hidden=\"until-found\"><iframe srcdoc=\"\" title=\"f\" id=\"t6\"></iframe></div></details>",
+"id": "p311"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t1a": true,
+"t1s": true
+},
+"parents": {
+"t1": null,
+"t1a": "t1",
+"t1s": "t1"
+},
+"tabs": [
+"t1s",
+"t1a"
+]
+},
+"html": "<details open id=\"t1\"><summary id=\"t1s\">s</summary><a href=\"#\" id=\"t1a\">y</a></details>",
+"id": "p312"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"t5": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<dialog id=\"w1\"><a href=\"#\" id=\"t2\" style=\"display:block\" hidden>x</a><button id=\"t3\" style=\"display:none\" hidden>x</button><textarea id=\"t4\" style=\"DISPLAY:NONE\"></textarea><video controls id=\"t5\" tabindex=\"0\"></video></dialog>",
+"id": "p313"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t1",
+"t2",
+"t3"
+]
+},
+"html": "<input id=\"t1\" style=\"display:inherit\"><select id=\"t2\" style=\"display: flex\" hidden><option>x</option></select><select id=\"t3\"><option>x</option></select>",
+"id": "p314"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": false,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<input id=\"t1\" style=\"display:revert-layer\" tabindex=\"1\"><textarea id=\"t2\" hidden></textarea><span id=\"t3\">x</span><div tabindex=\"0\" id=\"t4\" style=\"display:none\">x</div>",
+"id": "p315"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t1",
+"t2"
+]
+},
+"html": "<select id=\"t1\"><option>x</option></select><a href=\"#\" id=\"t2\">x</a>",
+"id": "p316"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\"><use tabindex=\"0\" href=\"#x\" id=\"t2\" display=\"contents\"/><a href=\"#\" id=\"t3\" display=\"contents\"><text>x</text></a></svg>",
+"id": "p317"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div hidden style=\"display:contents\" id=\"w1\"><dialog id=\"w2\"><iframe srcdoc=\"\" title=\"f\" id=\"t3\" style=\"display:block\" tabindex=\"-1\"></iframe><video controls id=\"t4\" style=\"display:block\" tabindex=\"1\"></video><button id=\"t5\" style=\"DISPLAY:NONE\">x</button></dialog></div>",
+"id": "p318"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3b": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3b": "t3",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3b"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><foreignObject width=\"50\" height=\"50\" id=\"t3\"><button id=\"t3b\">x</button></foreignObject></g></svg>",
+"id": "p319"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<select id=\"t1\" style=\"display:inline\" hidden><option>x</option></select>",
+"id": "p320"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<span id=\"t1\" style=\"display:revert\" hidden>x</span><button id=\"t2\" style=\"display:revert\">x</button>",
+"id": "p321"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3b": false,
+"t4": false,
+"t5": false,
+"t5b": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3b": "t3",
+"t4": "w2",
+"t5": "w2",
+"t5b": "t5",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" style=\"display:none\"><g id=\"w2\"><foreignObject width=\"50\" height=\"50\" id=\"t3\"><button id=\"t3b\">x</button></foreignObject><a href=\"#\" id=\"t4\" display=\"none\"><text>x</text></a><foreignObject width=\"50\" height=\"50\" id=\"t5\" display=\"none\"><button id=\"t5b\">x</button></foreignObject><text tabindex=\"0\" id=\"t6\" style=\"display:none\">x</text></g></svg>",
+"id": "p322"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"tabs": [
+"t1",
+"t3"
+]
+},
+"html": "<input id=\"t1\" style=\"display:inline\"><span id=\"t2\">x</span><details id=\"t3\" style=\"display:bogus\">y</details>",
+"id": "p323"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3r": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3r": "t3",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"none\"><g id=\"w2\" style=\"display:contents\"><g tabindex=\"0\" id=\"t3\" display=\"contents\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t3r\"/></g><use tabindex=\"0\" href=\"#x\" id=\"t4\"/></g></svg>",
+"id": "p324"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t1",
+"t2"
+]
+},
+"html": "<textarea id=\"t1\" style=\"display:inherit\"></textarea><div tabindex=\"0\" id=\"t2\" style=\"display:revert-layer\">x</div>",
+"id": "p325"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": false,
+"t4": false,
+"t4a": false,
+"t5": false,
+"t5a": false,
+"t5s": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t4": "w2",
+"t4a": "t4",
+"t5": "w2",
+"t5a": "t5",
+"t5s": "t5",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<dialog id=\"w1\"><dialog style=\"display:block\" id=\"w2\"><dialog id=\"t3\" style=\"display:revert-layer\"><a href=\"#\" id=\"t3a\">y</a></dialog><dialog id=\"t4\" style=\"display:inherit\" tabindex=\"0\"><a href=\"#\" id=\"t4a\">y</a></dialog><details open id=\"t5\" style=\"display:inherit\"><summary id=\"t5s\">s</summary><a href=\"#\" id=\"t5a\">y</a></details><div tabindex=\"0\" id=\"t6\" style=\"display:inline\" tabindex=\"-1\">x</div></dialog></dialog>",
+"id": "p326"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": false,
+"t3a": false,
+"t3s": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t3a": "t3",
+"t3s": "t3"
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<textarea id=\"t1\"></textarea><div tabindex=\"0\" id=\"t2\" style=\"display:none\">x</div><details open id=\"t3\" style=\"display:revert\" hidden=\"until-found\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details>",
+"id": "p327"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": true,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t1",
+"t2"
+]
+},
+"html": "<a href=\"#\" id=\"t1\" style=\"display:revert\">x</a><details id=\"t2\">y</details><video controls id=\"t3\" style=\"display:block\" tabindex=\"-1\"></video><a href=\"#\" id=\"t4\" style=\"DISPLAY:NONE\">x</a>",
+"id": "p328"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"inline\" style=\"display:none\"><g id=\"w2\" style=\"display:none\"><text tabindex=\"0\" id=\"t3\" display=\"contents\">x</text><text tabindex=\"0\" id=\"t4\">x</text><a href=\"#\" id=\"t5\" display=\"inline\" style=\"display:none\"><text>x</text></a></g></svg>",
+"id": "p329"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div style=\"display:none\" id=\"w1\"><div hidden style=\"display:contents\" id=\"w2\"><details id=\"t3\" style=\"display:none !important;display:block\">y</details></div></div>",
+"id": "p330"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t3b": false,
+"t4": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3b": "t3",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"NONE\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2\" display=\"none\"/><foreignObject width=\"50\" height=\"50\" id=\"t3\" display=\"inline\" style=\"display:none\"><button id=\"t3b\">x</button></foreignObject><text tabindex=\"0\" id=\"t4\" style=\"display:contents\">x</text><use tabindex=\"0\" href=\"#x\" id=\"t5\"/></svg>",
+"id": "p331"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t2a": true,
+"t2s": true,
+"t3": true,
+"t3a": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t2a": "t2",
+"t2s": "t2",
+"t3": null,
+"t3a": "t3"
+},
+"tabs": [
+"t3",
+"t1",
+"t3a"
+]
+},
+"html": "<details id=\"t1\" style=\"display:inherit\">y</details><details open id=\"t2\" style=\"display:inline\" tabindex=\"-1\"><summary id=\"t2s\">s</summary><a href=\"#\" id=\"t2a\">y</a></details><dialog id=\"t3\" style=\"display: flex\" tabindex=\"1\"><a href=\"#\" id=\"t3a\">y</a></dialog>",
+"id": "p332"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": true,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t5"
+]
+},
+"html": "<div hidden style=\"display:block\" id=\"w1\"><dialog style=\"display:block\" id=\"w2\"><button id=\"t3\" style=\"display:revert-layer\">x</button><span id=\"t4\">x</span><iframe srcdoc=\"\" title=\"f\" id=\"t5\"></iframe></dialog></div>",
+"id": "p333"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t4a": false,
+"t5": true,
+"t6": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4a": "t4",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t5",
+"t6"
+]
+},
+"html": "<div hidden style=\"display:contents\" id=\"w1\"><div style=\"display:contents\" id=\"w2\"><iframe srcdoc=\"\" title=\"f\" id=\"t3\" style=\"display:block;display:none\"></iframe><dialog id=\"t4\"><a href=\"#\" id=\"t4a\">y</a></dialog><select id=\"t5\" tabindex=\"1\"><option>x</option></select><div contenteditable id=\"t6\">x</div></div></div>",
+"id": "p334"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div hidden style=\"display:revert-layer\" id=\"w1\"><div id=\"w2\"><a href=\"#\" id=\"t3\">x</a><div contenteditable id=\"t4\" tabindex=\"0\">x</div><textarea id=\"t5\" style=\"display:none\"></textarea></div></div>",
+"id": "p335"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t3",
+"t4"
+]
+},
+"html": "<div hidden style=\"display:block\" id=\"w1\"><video controls id=\"t2\" style=\"display:block;display:none\"></video><select id=\"t3\"><option>x</option></select><details id=\"t4\">y</details></div>",
+"id": "p336"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": true,
+"t4": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t2",
+"t1",
+"t4"
+]
+},
+"html": "<details id=\"t1\">y</details><video controls id=\"t2\" style=\"display:bogus\" tabindex=\"1\"></video><iframe srcdoc=\"\" title=\"f\" id=\"t3\" tabindex=\"-1\"></iframe><textarea id=\"t4\"></textarea>",
+"id": "p337"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t5"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><text tabindex=\"0\" id=\"t3\">x</text><use tabindex=\"0\" href=\"#x\" id=\"t4\" display=\"NONE\"/><text tabindex=\"0\" id=\"t5\">x</text></g></svg>",
+"id": "p338"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": true,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<span id=\"t1\" style=\"display:inherit\">x</span><div contenteditable id=\"t2\" style=\"display:none\">x</div><textarea id=\"t3\" style=\"display:revert-layer\"></textarea><details id=\"t4\" style=\"display:block;display:none\">y</details>",
+"id": "p339"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": true,
+"t4r": true,
+"t5": true,
+"t5r": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t4r": "t4",
+"t5": "w1",
+"t5r": "t5",
+"w1": null
+},
+"tabs": [
+"t4",
+"t4r",
+"t5",
+"t5r"
+]
+},
+"html": "<svg id=\"w1\" style=\"display:block\"><use tabindex=\"0\" href=\"#x\" id=\"t2\" display=\"inline\" style=\"display:none\"/><use tabindex=\"0\" href=\"#x\" id=\"t3\" display=\"contents\"/><g tabindex=\"0\" id=\"t4\" style=\"display:block\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t4r\"/></g><g tabindex=\"0\" id=\"t5\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t5r\"/></g></svg>",
+"id": "p340"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"t4": true,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t3",
+"t4"
+]
+},
+"html": "<div hidden style=\"display:block\" id=\"w1\"><textarea id=\"t2\" style=\"display:bogus\"></textarea><div tabindex=\"0\" id=\"t3\" style=\"display:revert\" tabindex=\"1\">x</div><iframe srcdoc=\"\" title=\"f\" id=\"t4\" style=\"display:bogus\"></iframe><span id=\"t5\">x</span></div>",
+"id": "p341"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<div tabindex=\"0\" id=\"t1\" style=\"display:block\">x</div><button id=\"t2\" style=\"display:none !important;display:block\">x</button>",
+"id": "p342"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": false,
+"w2s": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1",
+"w2s": "w2"
+},
+"tabs": []
+},
+"html": "<div hidden=\"until-found\" id=\"w1\"><details open id=\"w2\"><summary id=\"w2s\">s</summary><select id=\"t3\" style=\"display:contents\" tabindex=\"-1\"><option>x</option></select><span id=\"t4\" style=\"display: flex\">x</span></details></div>",
+"id": "p343"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t1",
+"t2"
+]
+},
+"html": "<video controls id=\"t1\" style=\"display:block\" hidden></video><select id=\"t2\" style=\"display:block\" hidden=\"until-found\"><option>x</option></select>",
+"id": "p344"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<div id=\"w1\"><details id=\"t2\" style=\"display:bogus\" tabindex=\"-1\">y</details><textarea id=\"t3\"></textarea><span id=\"t4\" style=\"display:inherit\">x</span></div>",
+"id": "p345"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<input id=\"t1\">",
+"id": "p346"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t3a": true,
+"t4": false,
+"t5": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3a": "t3",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t3a",
+"t5"
+]
+},
+"html": "<div style=\"display:contents\" id=\"w1\"><details id=\"t2\">y</details><dialog id=\"t3\" style=\"display:inherit\"><a href=\"#\" id=\"t3a\">y</a></dialog><a href=\"#\" id=\"t4\" style=\"display:inherit\">x</a><div tabindex=\"0\" id=\"t5\" style=\"display:inline\">x</div></div>",
+"id": "p347"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t1a": false,
+"t2": false,
+"t3": true,
+"t4": true,
+"t4a": true
+},
+"parents": {
+"t1": null,
+"t1a": "t1",
+"t2": null,
+"t3": null,
+"t4": null,
+"t4a": "t4"
+},
+"tabs": [
+"t3",
+"t4",
+"t4a"
+]
+},
+"html": "<dialog id=\"t1\" hidden><a href=\"#\" id=\"t1a\">y</a></dialog><details id=\"t2\" style=\"display:block;display:none\">y</details><select id=\"t3\" style=\"display:inline\"><option>x</option></select><dialog id=\"t4\" style=\"display:inline\" tabindex=\"0\"><a href=\"#\" id=\"t4a\">y</a></dialog>",
+"id": "p348"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"t5": false,
+"t5b": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t5b": "t5",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3",
+"t4"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><use tabindex=\"0\" href=\"#x\" id=\"t3\"/><use tabindex=\"0\" href=\"#x\" id=\"t4\"/><foreignObject width=\"50\" height=\"50\" id=\"t5\" display=\"NONE\"><button id=\"t5b\">x</button></foreignObject></g></svg>",
+"id": "p349"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t4"
+]
+},
+"html": "<svg id=\"w1\"><use tabindex=\"0\" href=\"#x\" id=\"t2\"/><use tabindex=\"0\" href=\"#x\" id=\"t3\" style=\"display:contents\"/><text tabindex=\"0\" id=\"t4\" style=\"display:block\">x</text></svg>",
+"id": "p350"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": true,
+"t3s": true,
+"w1": true,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t3s": "t3",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3s",
+"t3a"
+]
+},
+"html": "<dialog style=\"display:block\" id=\"w1\"><dialog open id=\"w2\"><details open id=\"t3\" style=\"display:inherit\" hidden><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details></dialog></dialog>",
+"id": "p351"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t2r": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2r": "t2",
+"w1": null
+},
+"tabs": [
+"t2",
+"t2r"
+]
+},
+"html": "<svg id=\"w1\"><g tabindex=\"0\" id=\"t2\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2r\"/></g></svg>",
+"id": "p352"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" style=\"display:block\"><g id=\"w2\" display=\"inline\" style=\"display:none\"><use tabindex=\"0\" href=\"#x\" id=\"t3\"/><use tabindex=\"0\" href=\"#x\" id=\"t4\"/><use tabindex=\"0\" href=\"#x\" id=\"t5\"/></g></svg>",
+"id": "p353"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3b": false,
+"t4": false,
+"t5": false,
+"t5b": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3b": "t3",
+"t4": "w2",
+"t5": "w2",
+"t5b": "t5",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" style=\"display:contents\"><g id=\"w2\" style=\"display:none\"><foreignObject width=\"50\" height=\"50\" id=\"t3\" display=\"none\" style=\"display:inline\"><button id=\"t3b\">x</button></foreignObject><a href=\"#\" id=\"t4\"><text>x</text></a><foreignObject width=\"50\" height=\"50\" id=\"t5\"><button id=\"t5b\">x</button></foreignObject><text tabindex=\"0\" id=\"t6\">x</text></g></svg>",
+"id": "p354"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<div hidden style=\"display:block\" id=\"w1\"><section style=\"display:flex\" id=\"w2\"><video controls id=\"t3\"></video></section></div>",
+"id": "p355"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": false,
+"t4": false,
+"t4a": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t4": "w2",
+"t4a": "t4",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div style=\"display:block;display:none\" id=\"w1\"><div style=\"display:contents\" id=\"w2\"><dialog id=\"t3\"><a href=\"#\" id=\"t3a\">y</a></dialog><dialog id=\"t4\" style=\"display:none\"><a href=\"#\" id=\"t4a\">y</a></dialog><iframe srcdoc=\"\" title=\"f\" id=\"t5\" tabindex=\"1\"></iframe><textarea id=\"t6\" style=\"display:block;display:none\"></textarea></div></div>",
+"id": "p356"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t2"
+]
+},
+"html": "<span id=\"t1\">x</span><div contenteditable id=\"t2\" style=\"display:revert-layer\">x</div>",
+"id": "p357"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t3a": false,
+"t3s": false,
+"t4": false,
+"t4a": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t3a": "t3",
+"t3s": "t3",
+"t4": "w1",
+"t4a": "t4",
+"t5": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div style=\"display:none\" id=\"w1\"><input id=\"t2\"><details open id=\"t3\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><dialog id=\"t4\" style=\"display:inherit\" hidden=\"until-found\"><a href=\"#\" id=\"t4a\">y</a></dialog><div tabindex=\"0\" id=\"t5\" style=\"display:none\" hidden>x</div></div>",
+"id": "p358"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": false,
+"t3s": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t3s": "t3",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div hidden=\"until-found\" id=\"w1\"><div style=\"display:block;display:none\" id=\"w2\"><details open id=\"t3\" style=\"display:contents\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><a href=\"#\" id=\"t4\" style=\"display:revert-layer\">x</a></div></div>",
+"id": "p359"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": true,
+"t3s": true,
+"t4": true,
+"t5": false,
+"w1": false,
+"w2": false,
+"w2s": true
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t3s": "t3",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1",
+"w2s": "w2"
+},
+"tabs": [
+"w2s",
+"t3s",
+"t3a",
+"t4"
+]
+},
+"html": "<span hidden=\"until-found\" id=\"w1\"><details open id=\"w2\"><summary id=\"w2s\">s</summary><details open id=\"t3\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><input id=\"t4\" style=\"display:bogus\"><div contenteditable id=\"t5\" hidden>x</div></details></span>",
+"id": "p360"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t2r": true,
+"t3": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2r": "t2",
+"t3": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t2r",
+"t3"
+]
+},
+"html": "<svg id=\"w1\"><g tabindex=\"0\" id=\"t2\"><rect tabindex=\"0\" width=\"5\" height=\"5\" id=\"t2r\"/></g><a href=\"#\" id=\"t3\"><text>x</text></a></svg>",
+"id": "p361"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": false,
+"t5b": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t5b": "t5",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t3"
+]
+},
+"html": "<svg id=\"w1\"><g id=\"w2\"><a href=\"#\" id=\"t3\"><text>x</text></a><text tabindex=\"0\" id=\"t4\" display=\"none\">x</text><foreignObject width=\"50\" height=\"50\" id=\"t5\" style=\"display:none\"><button id=\"t5b\">x</button></foreignObject></g></svg>",
+"id": "p362"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": true,
+"t4": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"tabs": [
+"t2",
+"t3",
+"t4"
+]
+},
+"html": "<a href=\"#\" id=\"t1\" hidden>x</a><div contenteditable id=\"t2\" style=\"display:inherit\">x</div><div tabindex=\"0\" id=\"t3\">x</div><div tabindex=\"0\" id=\"t4\">x</div>",
+"id": "p363"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t4b": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4b": "t4",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"inline\" style=\"display:none\"><g id=\"w2\"><use tabindex=\"0\" href=\"#x\" id=\"t3\" display=\"inline\" style=\"display:none\"/><foreignObject width=\"50\" height=\"50\" id=\"t4\" display=\"none\" style=\"display:inline\"><button id=\"t4b\">x</button></foreignObject><use tabindex=\"0\" href=\"#x\" id=\"t5\"/><use tabindex=\"0\" href=\"#x\" id=\"t6\" display=\"none\"/></g></svg>",
+"id": "p364"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\" display=\"NONE\"><g id=\"w2\" display=\"inline\" style=\"display:none\"><a href=\"#\" id=\"t3\"><text>x</text></a><use tabindex=\"0\" href=\"#x\" id=\"t4\"/></g></svg>",
+"id": "p365"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t1a": true
+},
+"parents": {
+"t1": null,
+"t1a": "t1"
+},
+"tabs": [
+"t1a"
+]
+},
+"html": "<dialog id=\"t1\" style=\"display:inline\"><a href=\"#\" id=\"t1a\">y</a></dialog>",
+"id": "p366"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"t5": true,
+"t6": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4",
+"t3",
+"t5",
+"t6"
+]
+},
+"html": "<span hidden=\"until-found\" id=\"w1\"><div hidden=\"until-found\" style=\"display:inline\" id=\"w2\"><input id=\"t3\" style=\"display:revert\"><input id=\"t4\" tabindex=\"1\"><div tabindex=\"0\" id=\"t5\" style=\"display:revert-layer\" hidden=\"until-found\">x</div><select id=\"t6\"><option>x</option></select></div></span>",
+"id": "p367"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"w1": false,
+"w1s": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w1s": "w1",
+"w2": "w1"
+},
+"tabs": [
+"w1s",
+"t5"
+]
+},
+"html": "<details open id=\"w1\"><summary id=\"w1s\">s</summary><div style=\"display:contents\" id=\"w2\"><select id=\"t3\" style=\"DISPLAY:NONE\" tabindex=\"0\"><option>x</option></select><button id=\"t4\" style=\"display:block;display:none\" tabindex=\"-1\">x</button><video controls id=\"t5\" tabindex=\"1\"></video></div></details>",
+"id": "p368"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t2a": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t2a": "t2"
+},
+"tabs": [
+"t1"
+]
+},
+"html": "<textarea id=\"t1\" style=\"display:inherit\" hidden></textarea><dialog id=\"t2\" tabindex=\"-1\"><a href=\"#\" id=\"t2a\">y</a></dialog>",
+"id": "p369"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<datalist id=\"w1\"><div style=\"display:block;display:none\" id=\"w2\"><details id=\"t3\">y</details></div></datalist>",
+"id": "p370"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false,
+"t3a": false,
+"t4": false,
+"t4a": true,
+"t4s": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t3a": "t3",
+"t4": null,
+"t4a": "t4",
+"t4s": "t4"
+},
+"tabs": [
+"t4s",
+"t4a"
+]
+},
+"html": "<input id=\"t1\" style=\"display:contents\"><details id=\"t2\" tabindex=\"-1\">y</details><dialog id=\"t3\" hidden=\"until-found\"><a href=\"#\" id=\"t3a\">y</a></dialog><details open id=\"t4\"><summary id=\"t4s\">s</summary><a href=\"#\" id=\"t4a\">y</a></details>",
+"id": "p371"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t3": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div style=\"display:none\" id=\"w1\"><dialog id=\"t2\" tabindex=\"0\"><a href=\"#\" id=\"t2a\">y</a></dialog><iframe srcdoc=\"\" title=\"f\" id=\"t3\" style=\"display:block\" tabindex=\"1\"></iframe></div>",
+"id": "p372"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": []
+},
+"html": "<div style=\"display:none\" id=\"w1\"><details id=\"t2\" style=\"display:none\">y</details><div tabindex=\"0\" id=\"t3\" style=\"DISPLAY:NONE\">x</div></div>",
+"id": "p373"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t2a": false,
+"t3": true,
+"t4": false,
+"t4a": true,
+"t4s": true,
+"t5": false,
+"t5a": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t2a": "t2",
+"t3": "w1",
+"t4": "w1",
+"t4a": "t4",
+"t4s": "t4",
+"t5": "w1",
+"t5a": "t5",
+"w1": null
+},
+"tabs": [
+"t3",
+"t4s",
+"t4a"
+]
+},
+"html": "<dialog open id=\"w1\"><dialog id=\"t2\" style=\"display:revert-layer\"><a href=\"#\" id=\"t2a\">y</a></dialog><textarea id=\"t3\" style=\"display:inherit\"></textarea><details open id=\"t4\"><summary id=\"t4s\">s</summary><a href=\"#\" id=\"t4a\">y</a></details><dialog id=\"t5\"><a href=\"#\" id=\"t5a\">y</a></dialog></dialog>",
+"id": "p374"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"tabs": [
+"t2",
+"t3"
+]
+},
+"html": "<dialog style=\"display:block\" id=\"w1\"><button id=\"t2\">x</button><iframe srcdoc=\"\" title=\"f\" id=\"t3\"></iframe></dialog>",
+"id": "p375"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": false,
+"t4": true,
+"t5": false,
+"t5a": false,
+"t5s": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t4": "w2",
+"t5": "w2",
+"t5a": "t5",
+"t5s": "t5",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<dialog id=\"w1\"><div style=\"display:block;display:none\" id=\"w2\"><dialog id=\"t3\" style=\"display:none\"><a href=\"#\" id=\"t3a\">y</a></dialog><video controls id=\"t4\" style=\"DISPLAY:NONE\" hidden=\"until-found\"></video><details open id=\"t5\"><summary id=\"t5s\">s</summary><a href=\"#\" id=\"t5a\">y</a></details></div></dialog>",
+"id": "p376"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<svg id=\"w1\"><g id=\"w2\" display=\"none\"><text tabindex=\"0\" id=\"t3\">x</text><use tabindex=\"0\" href=\"#x\" id=\"t4\"/><use tabindex=\"0\" href=\"#x\" id=\"t5\"/><use tabindex=\"0\" href=\"#x\" id=\"t6\" display=\"contents\"/></g></svg>",
+"id": "p377"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t3a": false,
+"t3s": false,
+"t4": true,
+"t5": true,
+"t6": false,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t3a": "t3",
+"t3s": "t3",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t4",
+"t5"
+]
+},
+"html": "<div hidden style=\"display:block\" id=\"w1\"><dialog style=\"display:block\" id=\"w2\"><details open id=\"t3\" style=\"display:block;display:none\" tabindex=\"0\"><summary id=\"t3s\">s</summary><a href=\"#\" id=\"t3a\">y</a></details><div contenteditable id=\"t4\">x</div><button id=\"t5\" style=\"display: flex\">x</button><span id=\"t6\" style=\"display:bogus\">x</span></dialog></div>",
+"id": "p378"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t1",
+"t2"
+]
+},
+"html": "<iframe srcdoc=\"\" title=\"f\" id=\"t1\" hidden=\"until-found\"></iframe><textarea id=\"t2\" style=\"display:revert\"></textarea>",
+"id": "p379"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": []
+},
+"html": "<div hidden style=\"display:contents\" id=\"w1\"><div style=\"display:block;display:none\" id=\"w2\"><a href=\"#\" id=\"t3\">x</a></div></div>",
+"id": "p380"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"tabs": [
+"t1",
+"t2"
+]
+},
+"html": "<div contenteditable id=\"t1\" style=\"display:inline\">x</div><div tabindex=\"0\" id=\"t2\">x</div>",
+"id": "p381"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"t6": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"tabs": [
+"t5",
+"t6"
+]
+},
+"html": "<div hidden style=\"display:revert\" id=\"w1\"><span hidden=\"until-found\" id=\"w2\"><select id=\"t3\" style=\"display:contents\" tabindex=\"0\"><option>x</option></select><iframe srcdoc=\"\" title=\"f\" id=\"t4\" style=\"display:none\" tabindex=\"1\"></iframe><iframe srcdoc=\"\" title=\"f\" id=\"t5\" style=\"display:inherit\"></iframe><iframe srcdoc=\"\" title=\"f\" id=\"t6\" style=\"display:revert\"></iframe></span></div>",
+"id": "p382"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t4a": false,
+"t5": false,
+"w1": false,
+"w2": false,
+"w2s": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t4a": "t4",
+"t5": "w2",
+"w1": null,
+"w2": "w1",
+"w2s": "w2"
+},
+"tabs": []
+},
+"html": "<div hidden style=\"display:revert-layer\" id=\"w1\"><details open id=\"w2\"><summary id=\"w2s\">s</summary><div tabindex=\"0\" id=\"t3\" style=\"display:block;display:none\">x</div><dialog id=\"t4\" style=\"display:revert\"><a href=\"#\" id=\"t4a\">y</a></dialog><textarea id=\"t5\"></textarea></details></div>",
+"id": "p383"
+}
+],
+"chromium": "159.0.8154.112",
+"generated": 300,
+"generator": "tests/make_display_tab_stops_chromium.py",
+"hand": 84,
+"seed": 20270105
+}

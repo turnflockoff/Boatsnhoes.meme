@@ -17,11 +17,15 @@ the program holding it exits or crashes, so a crash never leaves the ledger lock
 Honest limits: these are advisory `flock` locks. They work between programs on the same
 machine (Linux, macOS); not on Windows (no lock is taken there), and not reliably for a
 ledger on a network drive. Read-only views don't take the lock.
+Since 0.5.345 (`lock-alias-v1`, app/lock_alias.py) a ledger path that is a symbolic link
+is refused, so the lock can't be taken under one name while the ledger is open under another.
 """
 from __future__ import annotations
 
 import os
 from pathlib import Path
+
+from . import lock_alias
 
 try:
     import fcntl
@@ -48,6 +52,8 @@ class RunLock:
     """An flock on `<ledger>.lock`, shared or exclusive. Never waits."""
 
     def __init__(self, ledger: Path, exclusive: bool) -> None:
+        # `lock-alias-v1`: a lock under a second name wouldn't meet the one under the first.
+        lock_alias.refuse_ledger(ledger)
         self.path = lock_path(ledger)
         self.exclusive = exclusive
         self._fd: int | None = None

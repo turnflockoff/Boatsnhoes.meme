@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from app import ledger_copy
+from app.ledger import Ledger
 from app.ledger_compare import CompareError, compare_copies
 from app.ledger_copy import _file_sha256, export_copy
 from tests.test_audits import T0, make, pinned  # noqa: F401  (pytest fixture)
@@ -242,3 +243,44 @@ def test_changed_revocation_time_is_caught(tmp_path: Path) -> None:
     assert compare_copies(s["old"], s["new"])["ok"]
     edit(s["new"], "UPDATE workers SET revoked_at=? WHERE worker_id='wk-b'", (T0 + 90,))
     assert "rig wk-b changed: revoked_at" in compare_copies(s["old"], s["new"])["problems"]
+
+
+# `compare-columns-v1` (code audit two-hundred-and-twenty-seventh pass, 0.5.339): the
+# `release_at` column (`recheck-release-v1`) was added to jobs after this tool was written
+# and never joined JOB_COLUMNS, so a newer copy could set it on an older job unnoticed.
+# A job with `release_at` set counts as "held": `status_counts()` leaves it out, so the
+# rewrite quietly hid a failed hidden test from the copy's job counts.
+
+SHAPE_OR_KEY = {"jobs": {"job_id", "payload_hash"}, "submissions": {"job_id"},
+                "workers": {"worker_id", "owner", "revoked_at"}, "events": {"id"}}
+
+
+def test_every_column_of_every_compared_table_is_compared(tmp_path: Path) -> None:
+    """A column added to the ledger later must be compared one way or another."""
+    from app.ledger_compare import (EVENT_COLUMNS, JOB_COLUMNS, SUBMISSION_COLUMNS,
+                                    WORKER_COLUMNS)
+    compared = {"jobs": JOB_COLUMNS, "submissions": SUBMISSION_COLUMNS,
+                "workers": WORKER_COLUMNS, "events": EVENT_COLUMNS}
+    path = tmp_path / "fresh.sqlite3"
+    Ledger(path)
+    with closing(sqlite3.connect(path)) as db:
+        for table, columns in compared.items():
+            real = {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
+            assert len(set(columns)) == len(columns), table
+            assert set(columns).isdisjoint(SHAPE_OR_KEY[table]), table
+            assert set(columns) | SHAPE_OR_KEY[table] == real, (
+                table, sorted(real - set(columns) - SHAPE_OR_KEY[table]))
+
+
+@pytest.mark.usefixtures("pinned")
+def test_a_job_later_marked_held_is_caught(tmp_path: Path) -> None:
+    s = two_copies(tmp_path)
+    job = s["ids"]["challenge"]
+    before = Ledger(s["new"], untrusted=True).status_counts()
+    edit(s["new"], "UPDATE jobs SET release_at=? WHERE job_id=?", (T0 + 1, job))
+    after = Ledger(s["new"], untrusted=True).status_counts()
+    assert sum(after.values()) == sum(before.values()) - 1  # the job vanished from the counts
+    result = compare_copies(s["old"], s["new"])
+    assert not result["ok"]
+    assert f"job {job} changed: release_at" in result["problems"]
+

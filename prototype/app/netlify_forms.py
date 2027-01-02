@@ -29,6 +29,8 @@ import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
+from app import html_attrs
+
 RULE = "netlify-forms-v1"
 NETLIFY_OWN = {"form-name"}  # Netlify's routing field, not a field of the form
 NOT_SENT = {"submit", "button", "reset", "image"}
@@ -73,7 +75,7 @@ class _FormParser(HTMLParser):
         self._script: list[str] | None = None
 
     def handle_starttag(self, tag, attrs):
-        a = {k.lower(): (v if v is not None else "") for k, v in attrs}
+        a = html_attrs.first_copy(attrs)  # `attr-once-v1`: a browser keeps the first copy
         if tag == "script" and not a.get("src"):
             self._script = []
         elif tag == "form":

@@ -6,6 +6,7 @@ import logging
 import random
 import re
 import sqlite3
+import sys
 import threading
 import time
 import uuid
@@ -18,10 +19,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from .config import Settings, get_settings
-from . import (audit_policy, browser_guard, client_address, code_files, coordinator_lock,
-               input_limits, key_lock, key_rotation, model_registry, observability, owners, points, public_counts,
-               rate_limit, review, rewards, schemas, secret_file, storage, tasks, vouches,
-               workers)
+from . import (audit_policy, body_framing, browser_guard, client_address, code_files, coordinator_lock,
+               expect_auth, expect_close, head_size, head_too, input_limits, key_lock, key_rotation, length_only, log_budget, model_registry, no_framework_pages, no_get_body, no_upgrade, observability, owners, plain_coding, plain_expect, plain_head, plain_path, plain_query, plain_type, points,
+               public_counts,
+               rate_limit, reply_headers, request_line, review, rewards, schemas, secret_file, slow_client, storage,
+               tasks, vouches,
+               whole_body, workers)
 from .ledger import (MAX_JOB_EVENTS, MAX_PAGE, PAUSE_VERSION, PUBLIC_EVENTS_RULE,
                      MAX_PINS, RELEASE_OVERDUE_SECONDS, SIBLING_SHARE_RULE, SIBLING_SPOT_NOTE,
                      STALE_MODEL_RULE, TEST_POINTS_RULE, WITHDRAWN_EVENTS, TEST_SPREAD_RULE, TEST_WINDOW_RULE,
@@ -180,6 +183,8 @@ def create_app(settings: Settings | None = None,
         held re-checks at their own (random) second, not at the moment some rig happens to
         call: a release inside a rig's request would share that request's second with its
         lease or accepted result, a new tell. Errors are logged and retried next tick.
+        `public-counts-timer-v1`: the same thread takes each window's public readings at
+        its first tick in the window (app/public_counts.py).
         `one-coordinator-v1` (app/coordinator_lock.py): first, take the ledger's
         coordinator lock, so a second serving process on the same ledger (uvicorn
         `--workers 4`, a second `uvicorn`) refuses to start instead of multiplying the
@@ -192,6 +197,18 @@ def create_app(settings: Settings | None = None,
             log.error("coordinator not started", extra={"reason": str(exc),
                                                         "rule": code_files.RULE})
             raise
+        # `plain-path-v1`: httptools drops an `http://host` part and a `#` fragment before
+        # the app sees the path, so say so when uvicorn was started without --http h11.
+        note = plain_path.parser_note(sys.argv, plain_path.httptools_installed())
+        if note is not None:
+            log.warning("request parser hides part of the target",
+                        extra={"reason": note, "rule": plain_path.RULE})
+        # `slow-client-v1`: uvicorn's own command can't add the connection limits.
+        app.state.slow_client_note = slow_client.start_note(sys.argv)
+        if app.state.slow_client_note is not None:
+            log.warning("slow clients aren't cut off",
+                        extra={"reason": app.state.slow_client_note,
+                               "rule": slow_client.RULE})
         try:
             held = coordinator_lock.take(settings.database_path)
         except (coordinator_lock.CoordinatorRunning, secret_file.UnsafeFileError) as exc:
@@ -231,7 +248,18 @@ def create_app(settings: Settings | None = None,
         tick = settings.recheck_release_tick_seconds
 
         def run() -> None:
-            while not stop.wait(tick):
+            # `public-counts-timer-v1`: the same timer takes each window's public readings
+            # (first thing, then on every tick; a no-op inside a window). Each step has its
+            # own guard, so a failing read never stops the releases, nor the other way round.
+            while True:
+                try:
+                    app.state.refresh_public_counts()
+                except Exception as exc:  # noqa: BLE001 - keep the timer alive
+                    log.error("public counts reading failed",
+                              extra={"error_type": type(exc).__name__,
+                                     "rule": public_counts.TIMER_RULE})
+                if stop.wait(tick):
+                    return
                 try:
                     app.state.release_held()
                 except Exception as exc:  # noqa: BLE001 - keep the timer alive
@@ -250,7 +278,14 @@ def create_app(settings: Settings | None = None,
             key_held.release()
             held.release()
 
-    app = FastAPI(title="Boats N Hoes Useful-Compute MVP", version="0.5.0", lifespan=lifespan)
+    # `no-get-body-v1`: no trailing-slash redirect. A 307 built from the request's Host (and
+    # X-Forwarded-Proto) was followed by `curl -L`, which sent the token again, over http
+    # behind an https proxy that sets no X-Forwarded-Proto. A trailing slash is a plain 404.
+    # `no-framework-pages-v1` (app/no_framework_pages.py): none of FastAPI's own pages
+    # (/docs, /redoc, /openapi.json). Swagger UI loaded its code from a CDN into the
+    # coordinator's own origin, past the browser guard, with a form for the operator token.
+    app = FastAPI(title="Boats N Hoes Useful-Compute MVP", version="0.5.0", lifespan=lifespan,
+                  redirect_slashes=False, **no_framework_pages.OPTIONS)
     app.state.ledger = ledger
     app.state.storage = disk
     app.state.settings = settings
@@ -262,6 +297,12 @@ def create_app(settings: Settings | None = None,
     app.state.limiter = limiter
     browser_refusals = browser_guard.Refusals()
     app.state.browser_refusals = browser_refusals
+    # `log-budget-v1` (app/log_budget.py): request log lines per client and in all, so a
+    # flood (refused or not, `/health` included) can't fill the disk through the log.
+    line_budget = log_budget.LogBudget(settings.log_lines_per_client_per_minute,
+                                       settings.log_lines_per_minute, limiter_clock,
+                                       max_clients=settings.rate_limit_max_clients)
+    app.state.line_budget = line_budget
     # `input-limits-v1` (app/input_limits.py): body size and nesting limits. Added before the
     # request logger below, so it runs inside it: refused bodies are still logged and counted.
     app.add_middleware(input_limits.BodyLimit, max_bytes=settings.max_body_bytes)
@@ -284,6 +325,16 @@ def create_app(settings: Settings | None = None,
         settings.public_counts_interval_seconds,
         lambda: ledger_summary(now() - settings.public_settle_delay_seconds
                                if settings.public_settle_delay_seconds else None))
+    app.state.public_snapshots = (batched_counts, batched_summary)
+
+    def refresh_public_counts() -> None:
+        """`public-counts-timer-v1` (app/public_counts.py): the timer takes each window's
+        public readings when the window starts, so no rig chooses their moment by being the
+        first to ask. Tests call it directly."""
+        t = now()
+        batched_counts.refresh(t)
+        batched_summary.refresh(t)
+    app.state.refresh_public_counts = refresh_public_counts
     # Threat model #17 follow-up: behind a listed proxy, limits apply to the real client.
     resolver = client_address.ClientResolver(
         client_address.parse_trusted_proxies(settings.trusted_proxies))
@@ -320,20 +371,236 @@ def create_app(settings: Settings | None = None,
         to the coordinator's log line."""
         request_id = (observability.safe_request_id(request.headers.get("x-request-id"))
                       or uuid.uuid4().hex)
-        fields = {"request_id": request_id, "method": request.method,
-                  "path": request.url.path}
+        # `request-line-v1`: an unknown method or an overlong path is logged cut short, so
+        # no request can make the log line longer than a few hundred bytes.
+        fields = {"request_id": request_id,
+                  "method": request_line.logged_method(request.method),
+                  "path": request_line.logged_path(request.url.path)}
         started = time.perf_counter()
+        # `head-size-v1`: more header lines or a bigger head than any client of ours sends
+        # (100 lines, 8,192 bytes) is refused first of all, before any other guard reads the
+        # header list, with the connection closed: 431, whichever reader took it in.
+        oversize = head_size.problem(request.scope)
+        # `log-budget-v1`: this request's log lines are paid for out of its client's budget
+        # and the shared one; with none left it is answered as usual but not logged (a 5xx
+        # or an exception always is). A head too large is counted under the address that
+        # connected, so its thousands of header lines are never walked for X-Forwarded-For.
+        budget_key = (limiter.key(request.client.host if request.client else "unknown")
+                      if oversize is not None else limiter.key(client_of(request)))
+        if line_budget.allow(budget_key):
+            req_log, req_access = log, access_log
+        else:
+            req_log = req_access = log_budget.SILENT
+        skipped = line_budget.summary_due()
+        if skipped is not None:
+            log.warning("log lines skipped", extra=skipped | {"rule": log_budget.RULE})
+        if oversize is not None:
+            req_log.warning("request head too large", extra={"rule": head_size.RULE})
+            response = JSONResponse(status_code=431,
+                                    content={"detail": f"request header fields too large: "
+                                                       f"{oversize[1]}"},
+                                    headers={"Connection": "close"})
+            response.headers["X-Request-ID"] = request_id
+            req_access.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `one-frame-v1`: a body whose length is given two ways (Content-Length and
+        # Transfer-Encoding, or a coding we don't apply) is refused first, before it is
+        # counted or any token is looked at, and the connection is closed, so bytes a proxy
+        # in front passed on as body can never be read here as a second request.
+        framing = body_framing.problem(request.scope)
+        if framing is not None:
+            req_log.warning("ambiguous body framing refused", extra={"rule": body_framing.RULE})
+            response = JSONResponse(status_code=400,
+                                    content={"detail": f"ambiguous request: {framing}"},
+                                    headers={"Connection": "close"})
+            response.headers["X-Request-ID"] = request_id
+            req_access.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `length-only-v1`: a chunked body can end with header lines sent after it (a
+        # trailer). httptools adds them to the request's own headers before any of our code
+        # runs, so a token sent after the body got in while a proxy checking the headers
+        # never saw it. No client of ours sends one, so any Transfer-Encoding gets 411 and
+        # the connection is closed, before it is counted or any token is looked at.
+        unframed = length_only.problem(request.scope)
+        if unframed is not None:
+            req_log.warning("chunked body refused", extra={"rule": length_only.RULE})
+            response = JSONResponse(status_code=411,
+                                    content={"detail": f"length required: {unframed}"},
+                                    headers={"Connection": "close"})
+            response.headers["X-Request-ID"] = request_id
+            req_access.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `plain-head-v1`: a request head uvicorn's two parsers read differently (a version
+        # but HTTP/1.0 or 1.1, no Host or two, a control character in a header value, a
+        # Content-Length not written one plain way) is refused next, with the connection
+        # closed, before it is counted or any token is looked at.
+        head = plain_head.problem(request.scope)
+        if head is not None:
+            status, why = head
+            req_log.warning("ambiguous request head refused", extra={"rule": plain_head.RULE})
+            prefix = "http version not supported" if status == 505 else "ambiguous request"
+            response = JSONResponse(status_code=status,
+                                    content={"detail": f"{prefix}: {why}"},
+                                    headers={"Connection": "close"})
+            response.headers["X-Request-ID"] = request_id
+            req_access.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `request-line-v1`: a method that isn't one of the standard nine in capitals (`get`,
+        # `FOO`, 14,000 `X`s) gets 501, and a path over 256 bytes or a query over 2,048 gets
+        # 414, next, with the connection closed, before it is counted or any token is looked
+        # at: no client of ours sends either, and both used to be written whole to the log.
+        line = request_line.problem(request.scope)
+        if line is not None:
+            status, why = line
+            req_log.warning("request line refused", extra={"rule": request_line.RULE,
+                                                       "status": status})
+            prefix = "not implemented" if status == 501 else "uri too long"
+            response = JSONResponse(status_code=status,
+                                    content={"detail": f"{prefix}: {why}"},
+                                    headers={"Connection": "close"})
+            response.headers["X-Request-ID"] = request_id
+            req_access.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `no-upgrade-v1`: a request asking to switch protocols (an `Upgrade` header, or
+        # `upgrade` in `Connection`) is refused next, with the connection closed: the
+        # coordinator speaks only HTTP/1, and a reader in front that thinks the connection
+        # switched would pass on what follows unread while the coordinator reads it as HTTP.
+        switch = no_upgrade.problem(request.scope)
+        if switch is not None:
+            req_log.warning("protocol switch refused", extra={"rule": no_upgrade.RULE})
+            response = JSONResponse(status_code=400,
+                                    content={"detail": f"ambiguous request: {switch}"},
+                                    headers={"Connection": "close"})
+            response.headers["X-Request-ID"] = request_id
+            req_access.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `no-get-body-v1`: a GET (or any method but POST, PUT and PATCH) that declares a body
+        # is refused next, with the connection closed: a reader in front may take the request
+        # to end at its head and pass the body on as the next request, while the coordinator
+        # would read the start of the next request as this one's body (RFC 9110 9.3.1).
+        bodiless = no_get_body.problem(request.scope)
+        if bodiless is not None:
+            req_log.warning("body on a bodiless request refused", extra={"rule": no_get_body.RULE})
+            response = JSONResponse(status_code=400,
+                                    content={"detail": f"ambiguous request: {bodiless}"},
+                                    headers={"Connection": "close"})
+            response.headers["X-Request-ID"] = request_id
+            req_access.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `plain-path-v1`: a path two readers could route differently (`%2F` that uvicorn
+        # decodes and a proxy may not, `http://host/...`, a fragment, `..`) is refused next,
+        # before it is counted or any token is looked at.
+        target = plain_path.problem(request.scope)
+        if target is not None:
+            req_log.warning("ambiguous request path refused", extra={"rule": plain_path.RULE})
+            response = JSONResponse(status_code=400,
+                                    content={"detail": f"ambiguous request: {target}"})
+            response.headers["X-Request-ID"] = request_id
+            req_access.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `plain-query-v1`: a query string written any way but the one plain way (`sign=1` or
+        # `sign=on` for `sign=true`, `si%67n`, `until=1_0` or `+10` or `010`, `+`, `;`) is
+        # refused next, before it is counted or any token is looked at: the framework reads
+        # all of those as the plain spelling, a reader in front may not.
+        unplain = plain_query.problem(request.scope)
+        if unplain is not None:
+            status, why = unplain
+            req_log.warning("ambiguous query refused", extra={"rule": plain_query.RULE})
+            prefix = "ambiguous request" if status == 400 else "invalid query"
+            response = JSONResponse(status_code=status, content={"detail": f"{prefix}: {why}"})
+            response.headers["X-Request-ID"] = request_id
+            req_access.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `plain-type-v1`: a body not declared as plain `application/json` (another charset,
+        # a `+json` type, an extra parameter, another spelling) is refused next, with the
+        # connection closed and the body unread, before it is counted or any token is
+        # looked at: the coordinator reads every body as UTF-8 JSON, a reader in front may not.
+        mistyped = plain_type.problem(request.scope)
+        if mistyped is not None:
+            req_log.warning("body type refused", extra={"rule": plain_type.RULE})
+            response = JSONResponse(status_code=415,
+                                    content={"detail": f"unsupported media type: {mistyped}"},
+                                    headers={"Connection": "close"})
+            response.headers["X-Request-ID"] = request_id
+            req_access.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `plain-coding-v1`: a request that says its body is coded (`Content-Encoding`: gzip,
+        # br, an unknown coding, even `identity`) is refused next, with the connection closed
+        # and the body unread: the coordinator never unpacks a body, a reader in front may.
+        coded = plain_coding.problem(request.scope)
+        if coded is not None:
+            req_log.warning("body coding refused", extra={"rule": plain_coding.RULE})
+            response = JSONResponse(status_code=415,
+                                    content={"detail": f"unsupported media type: {coded}"},
+                                    headers={"Connection": "close",
+                                             "Accept-Encoding": plain_coding.ACCEPTED})
+            response.headers["X-Request-ID"] = request_id
+            req_access.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `whole-body-v1`: a request that says its body is only part of something bigger
+        # (`Content-Range`) or carries a body checksum the coordinator never checks
+        # (`Content-MD5`, `Digest`, `Content-Digest`, `Repr-Digest`) is refused next, with the
+        # connection closed and the body unread: a reader in front may join the parts or
+        # check the sum, the coordinator would take the body as whole and unchanged.
+        unwhole = whole_body.problem(request.scope)
+        if unwhole is not None:
+            req_log.warning("partial or checksummed body refused", extra={"rule": whole_body.RULE})
+            response = JSONResponse(status_code=400,
+                                    content={"detail": f"ambiguous request: {unwhole}"},
+                                    headers={"Connection": "close"})
+            response.headers["X-Request-ID"] = request_id
+            req_access.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
+        # `plain-expect-v1`: an `Expect` header other than one plain `100-continue` (an
+        # unknown expectation, an empty value, a list, the header twice) gets 417 next, with
+        # the connection closed and the body unread: uvicorn's two readers act on those
+        # differently, a proxy in front may refuse them, and the coordinator used to ignore them.
+        unmet = plain_expect.problem(request.scope)
+        if unmet is not None:
+            req_log.warning("expectation refused", extra={"rule": plain_expect.RULE})
+            response = JSONResponse(status_code=417,
+                                    content={"detail": f"expectation failed: {unmet}"},
+                                    headers={"Connection": "close"})
+            response.headers["X-Request-ID"] = request_id
+            req_access.info("request", extra=fields | {
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
+            return response
         # `browser-guard-v1`: a request from a web page (address trick or another site) is
         # refused before it is counted, so a page can't use up or lock out this address.
         refused = browser_guard.check(request.headers, request.url.path, settings.allowed_hosts)
         if refused:
             browser_refusals.record(refused)
-            log.warning("browser request refused", extra={
+            req_log.warning("browser request refused", extra={
                 "reason": refused, "rule": browser_guard.RULE,
                 "host": browser_guard.shown_host(request.headers)})
             response = browser_guard.refusal(refused)
             response.headers["X-Request-ID"] = request_id
-            access_log.info("request", extra=fields | {
+            req_access.info("request", extra=fields | {
                 "status": response.status_code,
                 "duration_ms": round((time.perf_counter() - started) * 1000, 2)})
             return response
@@ -353,12 +620,18 @@ def create_app(settings: Settings | None = None,
             if blocked:
                 reason, retry_after = blocked
                 # The client's address is never logged, only a tag that groups its lines.
-                log.warning("request limited", extra={
+                req_log.warning("request limited", extra={
                     "reason": reason, "retry_after": retry_after,
                     "client_tag": limiter.tag(client_of(request))})
                 detail = LIMITED_DETAIL.get(reason, "too many requests; slow down")
                 response = JSONResponse(status_code=429, content={"detail": detail},
                                         headers={"Retry-After": str(retry_after)})
+            elif (early := expect_auth.problem(request.scope)) is not None:
+                # `expect-auth-v1`: the body is held back behind `Expect` and the route needs
+                # a credential the head doesn't carry, so the route's own "missing" answer
+                # goes out before anything asks for the body: no `100 Continue`, no body
+                # sent, and `expect-close-v1` closes the connection. Not a failed login.
+                response = missing_credential_reply(early)
             else:
                 response = await call_next(request)
         except Exception:
@@ -370,9 +643,28 @@ def create_app(settings: Settings | None = None,
         duration_ms = round((time.perf_counter() - started) * 1000, 2)
         response.headers["X-Request-ID"] = request_id
         level = logging.WARNING if response.status_code >= 500 else logging.INFO
-        access_log.log(level, "request", extra=fields | {"status": response.status_code,
-                                                          "duration_ms": duration_ms})
+        # `log-budget-v1`: a fault in the coordinator (5xx) is always logged.
+        writer = access_log if response.status_code >= 500 else req_access
+        writer.log(level, "request", extra=fields | {"status": response.status_code,
+                                                     "duration_ms": duration_ms})
         return response
+
+    def missing_credential_reply(kind: str) -> JSONResponse:
+        """`expect-auth-v1`: what the route itself answers when its credential is missing,
+        made by the route's own check so the early and the late answer can't differ."""
+        check: dict[str, Callable[[], object]] = {
+            expect_auth.OPERATOR: lambda: require_operator(None),
+            expect_auth.JOB_CREATOR: lambda: require_job_creator(None, None),
+            expect_auth.WORKER: lambda: authenticate_worker(None, None),
+        }
+        try:
+            check[kind]()
+        except AuthRefused:  # pragma: no cover - nothing was sent, so nothing can be wrong
+            raise
+        except HTTPException as exc:
+            return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail},
+                                headers=exc.headers)
+        raise AssertionError(f"{expect_auth.RULE}: {kind} check let a missing credential in")
 
     @app.exception_handler(AuthRefused)
     async def count_auth_failure(request: Request, exc: AuthRefused) -> JSONResponse:
@@ -706,6 +998,8 @@ def create_app(settings: Settings | None = None,
         snap = ledger.health_snapshot(t)
         problems = ledger.check_consistency()
         warnings: list[str] = []
+        if getattr(app.state, "slow_client_note", None):
+            warnings.append(app.state.slow_client_note)
         pause = ledger.pause_state()
         if pause:
             warnings.append(f"coordinator PAUSED since {pause['since']} ({t - pause['since']} s, "
@@ -791,6 +1085,7 @@ def create_app(settings: Settings | None = None,
         limits = limiter.snapshot() | {"proxies": resolver.snapshot()}
         warnings.extend(resolver.warnings())
         warnings.extend(browser_guard.warnings(browser_refusals))  # `browser-guard-v1`
+        warnings.extend(line_budget.warnings())  # `log-budget-v1`
         if limits["locked_out_clients"]:
             warnings.append(f"{len(limits['locked_out_clients'])} client address(es) locked out "
                             "after repeated wrong keys, tokens or enrollment codes: see "
@@ -1015,6 +1310,11 @@ def create_app(settings: Settings | None = None,
                 "one_coordinator": (app.state.coordinator_lock.describe()
                                     if getattr(app.state, "coordinator_lock", None)
                                     else coordinator_lock.not_started()),
+                # `slow-client-v1`: connection limits (on with `python -m app.serve`).
+                "slow_clients": slow_client.snapshot(),
+                # `log-budget-v1`: requests answered but not logged, so a flood can't fill
+                # the disk through the log.
+                "log_budget": line_budget.snapshot(),
                 "signing_key_lock": (app.state.signing_key_lock.describe()
                                      if getattr(app.state, "signing_key_lock", None)
                                      else key_lock.not_started()),
@@ -1503,7 +1803,11 @@ def create_app(settings: Settings | None = None,
         rules = [] if operator else ((["public-delay-v1"] if delay else [])
                                      + ["public-no-hashes-v1"]
                                      + ([public_counts.RULE]
-                                        if counts["public_counts_interval_seconds"] else []))
+                                        if counts["public_counts_interval_seconds"] else [])
+                                     + ([public_counts.TIMER_RULE]
+                                        if counts["public_counts_interval_seconds"]
+                                        and settings.recheck_release_tick_seconds > 0
+                                        else []))
         rules = rules if operator else rules + [LEDGER_PAGES_RULE, LIVE_RULE_RULE]
         entries, next_cursor = ledger.entries_page(cutoff, with_hashes=operator, limit=limit,
                                                    after=cursor,
@@ -1524,6 +1828,21 @@ def create_app(settings: Settings | None = None,
                 **counts,
                 "notice": "Simulated points only; not tokens or money."}
 
+    # `head-v1` (app/head_too.py): every GET route answers HEAD too, as RFC 9110 9.1 asks of
+    # a general-purpose server (`curl -I`, uptime monitors); the same code runs, uvicorn
+    # sends no body. POST routes never answer HEAD.
+    head_too.add_head(app)
+    # `expect-close-v1` (app/expect_close.py): a request with `Expect: 100-continue` that is
+    # answered before anything asked for its body gets `Connection: close`, so a client that
+    # leaves the body out (as the RFC allows) can't have its next request read as that body.
+    # Wrapped first, so no-store-v1 below stays the outermost layer.
+    expect_close.wrap(app)
+    # `no-store-v1` (app/reply_headers.py): every reply, from any route, guard or error
+    # handler (the framework's own 500 included), says `Cache-Control: no-store`, so a
+    # cache in front never keeps an operator's or a rig's reply and hands it to a stranger.
+    reply_headers.wrap(app)
+    # `no-framework-pages-v1`: every route is one we listed, or the app doesn't start.
+    no_framework_pages.check(app)
     return app
 
 

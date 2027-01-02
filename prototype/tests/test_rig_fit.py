@@ -293,7 +293,8 @@ def test_a_leased_job_is_not_taken_back(tmp_path: Path) -> None:
 def test_bad_pins_are_refused(tmp_path: Path, pins: str) -> None:
     client, _clock, _ledger = make_fit(tmp_path)
     r = client.post("/v1/jobs/next", params={"worker_id": "wk-a", "pins": pins})
-    assert r.status_code == 422, r.text
+    # `plain-query-v1` (0.5.261): the leading space (sent as `+`) is refused with 400 first.
+    assert r.status_code in (400, 422), r.text
     assert pins.strip() not in r.text or len(pins) < 8
 
 

@@ -168,7 +168,8 @@ def test_new_results_show_up_on_later_pages(tmp_path: Path) -> None:
     {"after": "nonsense"}, {"after": "123"}, {"after": ":abc"}, {"after": "12:"},
     {"after": "-5:abc"}, {"after": "1e9:abc"}, {"after": "12:a b"}, {"after": "12:ab;--"},
     {"after": "12:" + "a" * 81}, {"after": "9" * 17 + ":abc"},
-    {"after": f"{2 ** 53 + 1}:abc"}, {"after": "12:abc\n"}, {"after": "x" * 5000},
+    {"after": f"{2 ** 53 + 1}:abc"}, {"after": "12:abc\n"},
+    {"after": "x" * 1500},  # a longer query gets 414 first (request-line-v1)
     {"after": "12:аbc"},  # Cyrillic a
 ])
 def test_bad_page_parameters_are_refused_without_echoing_them(tmp_path: Path,
@@ -177,7 +178,9 @@ def test_bad_page_parameters_are_refused_without_echoing_them(tmp_path: Path,
     add_results(ledger, 3)
     for headers in ({}, OP):
         r = client.get("/v1/ledger", params=params, headers=headers)
-        assert r.status_code == 422, (params, r.status_code)
+        # `plain-query-v1` (0.5.261): a space, `;`, a line feed or a non-ASCII letter in the
+        # query is refused with 400 before the route; anything else plain but wrong still 422.
+        assert r.status_code in (400, 422), (params, r.status_code)
         for value in params.values():
             if isinstance(value, str) and len(value) > 3:
                 assert value not in r.text

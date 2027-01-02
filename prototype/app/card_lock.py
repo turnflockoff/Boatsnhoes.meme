@@ -38,6 +38,11 @@ one was busy?) are the point of the recording, so work on any other card would s
 Refused, either one runs nothing, writes nothing and exits 2. The busy message no longer
 assumes the holder is a worker, since it can be one of these tools.
 
+`card-lock-v3` (0.5.216): `python -m app.llm_device_check` (0.5.213), which runs llama-cli
+once exactly like a worker to see whether it really used the GPU, follows the worker's rule
+too (card N, every card when unset, nothing on the CPU). It had taken no lock, so it could
+load a second model copy onto a card a worker was using. The busy message names it.
+
 Honest limits: advisory `flock`, same machine *and same account* only (rigs under two
 different Linux accounts each have their own folder; give them separate cards); no lock on
 Windows. Card numbers are Vulkan's (`LLM_VK_DEVICE`), not the sysfs `card0`/`card1` names
@@ -56,7 +61,7 @@ from . import secret_file
 from .screen import say
 from .worker_lock import BUSY_EXIT, fcntl, holder, open_lock_file, write_note
 
-RULE = "card-lock-v2"
+RULE = "card-lock-v3"
 SETTING = "BNH_CARD_LOCK_DIR"
 ALL_CARDS = "all-cards.lock"
 MAX_CARD = 15  # same range as llm_runner.MAX_VK_DEVICE
@@ -91,7 +96,8 @@ def card_name(vk_device: int | None) -> str:
 
 def _busy(what: str, who: str, path: Path) -> CardBusy:
     return CardBusy(
-        f"another worker or rig tool (gpu_run, repeat_check collect) on this machine is "
+        f"another worker or rig tool (gpu_run, repeat_check collect, llm_device_check) on "
+        f"this machine is "
         f"already using {what}{who}. Nothing was done; this run is skipped. Two AI jobs on "
         "one card don't fit in its memory, and a gpu_run recording needs every card to "
         "itself. Give each rig its own card (LLM_VK_DEVICE=0 for one, LLM_VK_DEVICE=1 for "

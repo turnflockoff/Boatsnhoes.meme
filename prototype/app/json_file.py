@@ -33,7 +33,7 @@ They read those files with a plain `json.loads(path.read_text())`, so before thi
      fifth audit pass found that `NaN` and `Infinity` were refused but `1e400` slipped in as
      infinity), and no key twice in the same object.
 
-`say(text)` (from `worker_guard`) makes any text taken from such a file safe to print:
+`say(text)` (from `screen`) makes any text taken from such a file safe to print:
 terminal control codes and invisible characters become `?`.
 
 This makes *reading* the file safe. Whether its contents are true is still decided by the
@@ -47,8 +47,9 @@ import stat
 from pathlib import Path
 from typing import Any
 
-from app.input_limits import MAX_JSON_DEPTH, json_depth
-from app.worker_guard import finite_float, say
+# bare-python-v1: standard library only, so the file readers run on a plain `python3`.
+from app.json_limits import MAX_JSON_DEPTH, finite_float, json_depth
+from app.screen import say
 
 JSON_FILE_VERSION = "json-file-v1"
 
@@ -98,6 +99,27 @@ def parse(raw: bytes, what: str = "file", max_depth: int = MAX_JSON_DEPTH) -> An
         # Bad JSON, NaN/Infinity, a duplicated key, or a 4,300+ digit number.
         reason = str(exc).split(":")[0] if isinstance(exc, json.JSONDecodeError) else str(exc)
         raise UnsafeJSONError(f"{what} is not plain JSON ({say(reason, 80)})") from None
+
+
+JSONL_RULE = "jsonl-lines-v1"
+
+
+def jsonl_lines(raw: bytes) -> list[tuple[int, bytes]]:
+    """A JSON-lines file cut into (line number, line) pairs the way `jq`, `wc -l`, `sed -n`
+    and every editor count lines (`jsonl-lines-v1`, 0.5.283).
+
+    Lines end at `\\n` only; a `\\r` just before it is dropped (Windows files); a byte-order
+    mark at the very start is ignored. Nothing else ends a line. Python's `str.splitlines()`
+    also cuts at U+2028, U+2029, U+0085 (NEL), form feed, vertical tab and `\\x1c`-`\\x1e`:
+    the first three are allowed raw inside JSON text (`json.dumps(ensure_ascii=False)`, jq
+    and JavaScript write them as they are), so a prompt holding one was cut in two and the
+    line numbers after it no longer matched the file; and one line holding two objects
+    joined by any of them, which every JSON-lines reader calls one broken line, was read as
+    two good lines. Blank lines are returned too (as empty bytes or whitespace); callers
+    skip them, so the numbers stay those of the file."""
+    raw = raw.removeprefix(b"\xef\xbb\xbf")
+    return [(number, line.removesuffix(b"\r"))
+            for number, line in enumerate(raw.split(b"\n"), start=1)]
 
 
 def read_bytes(path: str | os.PathLike[str], what: str = "file",

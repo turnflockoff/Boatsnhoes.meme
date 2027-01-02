@@ -231,8 +231,8 @@ def test_the_refusal_names_both_and_how_to_clear_them():
 def test_no_git_runs_with_loader_code_set(repo, monkeypatch, name):
     root, _good, _evil = repo
     calls = []
-    real = subprocess.run
-    monkeypatch.setattr(release.subprocess, "run",
+    real = subprocess.Popen  # git runs through Popen since 0.5.224 (release-git-run-v1)
+    monkeypatch.setattr(subprocess, "Popen",
                         lambda *a, **k: calls.append(a) or real(*a, **k))
     monkeypatch.setenv(name, "/nonexistent/x.so")
     with pytest.raises(ReleaseError, match="release-git-env-v1"):
@@ -249,13 +249,13 @@ def test_every_git_call_gets_the_allow_list_and_no_replacements(repo, monkeypatc
     monkeypatch.setenv("HOME", "/home/someone")
     monkeypatch.setenv("LD_LIBRARY_PATH", "/tmp/libs")
     seen = []
-    real = subprocess.run
+    real = subprocess.Popen  # git runs through Popen since 0.5.224 (release-git-run-v1)
 
     def spy(*a, **k):
         seen.append((a[0], k.get("env")))
         return real(*a, **k)
 
-    monkeypatch.setattr(release.subprocess, "run", spy)
+    monkeypatch.setattr(subprocess, "Popen", spy)
     _make(root)
     release.replacements(root)
     assert len(seen) >= 4

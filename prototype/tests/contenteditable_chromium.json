@@ -1,0 +1,7608 @@
+{
+"cases": [
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "navigation"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\" contenteditable>x</nav>",
+"id": "p0"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "list"
+}
+},
+"html": "<ul role=\"none\" id=\"t1\" contenteditable=\"\"><li>x</li></ul>",
+"id": "p1"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "image"
+}
+},
+"html": "<img alt=\"\" src=\"data:,\" id=\"t1\" contenteditable>",
+"id": "p2"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "separator"
+}
+},
+"html": "<div role=\"separator\" id=\"t1\" contenteditable></div>",
+"id": "p3"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "navigation"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\" contenteditable=\"TRUE\">x</nav>",
+"id": "p4"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "navigation"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\" contenteditable=\"PlainText-Only\">x</nav>",
+"id": "p5"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "none"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\" contenteditable=\" true\">x</nav>",
+"id": "p6"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "none"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\" contenteditable=\"false\">x</nav>",
+"id": "p7"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "none"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\" contenteditable=\"inherit\">x</nav>",
+"id": "p8"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": true
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"roles": {
+"t1": "none",
+"w1": "generic"
+}
+},
+"html": "<div contenteditable id=\"w1\"><nav role=\"none\" id=\"t1\" contenteditable=\"true\">x</nav></div>",
+"id": "p9"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": true
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"roles": {
+"t1": "image",
+"w1": "generic"
+}
+},
+"html": "<div contenteditable id=\"w1\"><img alt=\"\" src=\"data:,\" id=\"t1\" contenteditable=\"true\"></div>",
+"id": "p10"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": true
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"roles": {
+"t1": "separator",
+"w1": "generic"
+}
+},
+"html": "<div contenteditable id=\"w1\"><div role=\"separator\" id=\"t1\" contenteditable></div></div>",
+"id": "p11"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t1": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t1": "navigation",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div contenteditable id=\"w1\"><span contenteditable=\"false\" id=\"w2\"><nav role=\"none\" id=\"t1\" contenteditable>x</nav></span></div>",
+"id": "p12"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t1": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t1": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div contenteditable id=\"w1\"><span contenteditable=\"foo\" id=\"w2\"><nav role=\"none\" id=\"t1\" contenteditable>x</nav></span></div>",
+"id": "p13"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t1": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t1": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div contenteditable=\"false\" id=\"w1\"><span contenteditable=\"true\" id=\"w2\"><nav role=\"none\" id=\"t1\" contenteditable>x</nav></span></div>",
+"id": "p14"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"w1": true
+},
+"parents": {
+"t1": "w1",
+"w1": null
+},
+"roles": {
+"t1": "navigation",
+"w1": "generic"
+}
+},
+"html": "<div contenteditable id=\"w1\"><nav role=\"none\" id=\"t1\" tabindex=\"0\">x</nav></div>",
+"id": "p15"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"roles": {
+"t2": "heading",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"\"><h2 role=\"presentation\" id=\"t2\" contenteditable=\"1\" tabindex=\"-1\">x</h2></div>",
+"id": "p16"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"t5": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "image",
+"t4": "heading",
+"t5": "list",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\"><span id=\"w2\" contenteditable=\" true\"><img alt=\"\" src=\"data:,\" id=\"t3\" tabindex=\"-1\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"\">x</h2><ul role=\"none\" id=\"t5\" contenteditable=\"true\" tabindex=\"-1\"><li>x</li></ul></span></span>",
+"id": "p17"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "separator",
+"t3": "separator",
+"t4": "separator",
+"t5": "separator",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"plaintext-only\"><div role=\"separator\" id=\"t2\" contenteditable=\"foo\"></div><div role=\"separator\" id=\"t3\" contenteditable=\"true\"></div><div role=\"separator\" id=\"t4\"></div><div role=\"separator\" id=\"t5\"></div></span>",
+"id": "p18"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "image",
+"t5": "none",
+"t6": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"true \"><span id=\"w2\"><div id=\"w3\"><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"PlainText-Only\"><h2 role=\"presentation\" id=\"t5\" contenteditable=\"true \">x</h2><ul role=\"none\" id=\"t6\" contenteditable=\"yes\"><li>x</li></ul></div></span></span>",
+"id": "p19"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": true,
+"t5": true,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "none",
+"t4": "separator",
+"t5": "separator",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"\"><img alt=\"\" src=\"data:,\" id=\"t2\" contenteditable=\"true \"><nav role=\"none\" id=\"t3\" contenteditable=\"plaintext-only\">x</nav><div role=\"separator\" id=\"t4\" contenteditable=\"inherit\" tabindex=\"-1\"></div><div role=\"separator\" id=\"t5\" contenteditable=\"false\" tabindex=\"-1\"></div></span>",
+"id": "p20"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\" true\"><div id=\"w2\"><ul role=\"none\" id=\"t3\"><li>x</li></ul></div></div>",
+"id": "p21"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"roles": {
+"t1": "image",
+"t2": "image",
+"t3": "image"
+}
+},
+"html": "<img alt=\"\" src=\"data:,\" id=\"t1\" contenteditable=\"plaintext-only\" tabindex=\"-1\"><img alt=\"\" src=\"data:,\" id=\"t2\" contenteditable tabindex=\"0\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"FALSE\" tabindex=\"-1\">",
+"id": "p22"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": true,
+"t6": true,
+"t7": false,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "image",
+"t6": "list",
+"t7": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\"><div id=\"w2\" contenteditable=\"false\"><div id=\"w3\"><ul role=\"none\" id=\"t4\"><li>x</li></ul><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"TRUE\" tabindex=\"-1\"><ul role=\"none\" id=\"t6\" contenteditable=\"TRUE\"><li>x</li></ul><nav role=\"none\" id=\"t7\">x</nav></div></div></span>",
+"id": "p23"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"w1": false,
+"w2": false,
+"w3": true
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"t5": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"FALSE\"><div id=\"w2\"><div id=\"w3\" contenteditable=\"TRUE\"><div role=\"separator\" id=\"t4\" contenteditable tabindex=\"0\"></div><h2 role=\"presentation\" id=\"t5\" contenteditable=\"true\">x</h2></div></div></div>",
+"id": "p24"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": true,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "list",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\"><div id=\"w2\" contenteditable=\"inherit\"><div id=\"w3\" contenteditable=\" true\"><h2 role=\"presentation\" id=\"t4\">x</h2><ul role=\"none\" id=\"t5\" contenteditable=\"false\" tabindex=\"0\"><li>x</li></ul></div></div></span>",
+"id": "p25"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": false,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"roles": {
+"t1": "list",
+"t2": "list",
+"t3": "none",
+"t4": "separator"
+}
+},
+"html": "<ul role=\"none\" id=\"t1\" tabindex=\"-1\"><li>x</li></ul><ul role=\"none\" id=\"t2\" contenteditable=\"TRUE\"><li>x</li></ul><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"yes\"><div role=\"separator\" id=\"t4\" contenteditable=\"inherit\"></div>",
+"id": "p26"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"\"><ul role=\"none\" id=\"t2\" contenteditable=\"false\"><li>x</li></ul><ul role=\"none\" id=\"t3\"><li>x</li></ul></span>",
+"id": "p27"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"w1": false,
+"w2": false,
+"w3": true
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"1\"><span id=\"w2\" contenteditable=\" true\"><span id=\"w3\" contenteditable=\"plaintext-only\"><div role=\"separator\" id=\"t4\" contenteditable=\"TRUE\"></div></span></span></div>",
+"id": "p28"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"t5": true,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "separator",
+"t3": "none",
+"t4": "none",
+"t5": "image",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"TRUE\"><div role=\"separator\" id=\"t2\"></div><nav role=\"none\" id=\"t3\" contenteditable=\"PlainText-Only\">x</nav><ul role=\"none\" id=\"t4\" contenteditable><li>x</li></ul><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"yes\" tabindex=\"0\"></span>",
+"id": "p29"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": true,
+"t6": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "image",
+"t4": "none",
+"t5": "image",
+"t6": "list",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"true \"><span id=\"w2\" contenteditable=\"true \"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable><h2 role=\"presentation\" id=\"t4\" contenteditable=\"inherit\">x</h2><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"false\" tabindex=\"0\"><ul role=\"none\" id=\"t6\" contenteditable=\"TRUE\"><li>x</li></ul></span></div>",
+"id": "p30"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"roles": {
+"t1": "heading",
+"t2": "image"
+}
+},
+"html": "<h2 role=\"presentation\" id=\"t1\" contenteditable=\"false\" tabindex=\"-1\">x</h2><img alt=\"\" src=\"data:,\" id=\"t2\" contenteditable>",
+"id": "p31"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "image",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"yes\"><span id=\"w2\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"\"></span></span>",
+"id": "p32"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "separator",
+"t4": "separator",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"false\"><div id=\"w2\"><div role=\"separator\" id=\"t3\" contenteditable=\"foo\"></div><div role=\"separator\" id=\"t4\" contenteditable=\"1\"></div></div></div>",
+"id": "p33"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": false,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"roles": {
+"t1": "navigation",
+"t2": "heading",
+"t3": "none",
+"t4": "none"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\" contenteditable=\"True\">x</nav><h2 role=\"presentation\" id=\"t2\" contenteditable=\"\" tabindex=\"0\">x</h2><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"false\"><nav role=\"none\" id=\"t4\">x</nav>",
+"id": "p34"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\" true\"><div id=\"w2\" contenteditable=\"false\"><h2 role=\"presentation\" id=\"t3\" contenteditable=\"false\">x</h2></div></div>",
+"id": "p35"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\"><ul role=\"none\" id=\"t2\" contenteditable=\" true\"><li>x</li></ul><ul role=\"none\" id=\"t3\" contenteditable=\" true\"><li>x</li></ul></span>",
+"id": "p36"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"t5": true,
+"t6": true,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "list",
+"t5": "navigation",
+"t6": "image",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"PlainText-Only\"><div id=\"w2\" contenteditable=\"false\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"FALSE\"><ul role=\"none\" id=\"t4\" contenteditable=\"TRUE\"><li>x</li></ul><nav role=\"none\" id=\"t5\" contenteditable=\"\" tabindex=\"-1\">x</nav><img alt=\"\" src=\"data:,\" id=\"t6\" contenteditable=\"True\"></div></div>",
+"id": "p37"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "none"
+}
+},
+"html": "<ul role=\"none\" id=\"t1\"><li>x</li></ul>",
+"id": "p38"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": true,
+"t6": true,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"t5": "navigation",
+"t6": "image",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable><span id=\"w2\" contenteditable=\"TRUE\"><div id=\"w3\" contenteditable=\"true \"><div role=\"separator\" id=\"t4\" contenteditable=\"true \"></div><nav role=\"none\" id=\"t5\" tabindex=\"0\">x</nav><img alt=\"\" src=\"data:,\" id=\"t6\" contenteditable=\"plaintext-only\" tabindex=\"0\"></div></span></span>",
+"id": "p39"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\"><span id=\"w2\" contenteditable=\"yes\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"1\"><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\" true\"></span></div>",
+"id": "p40"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "image",
+"t6": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"True\"><span id=\"w2\" contenteditable=\"inherit\"><div id=\"w3\" contenteditable=\"TRUE\"><nav role=\"none\" id=\"t4\" contenteditable=\"inherit\">x</nav><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"PlainText-Only\"><div role=\"separator\" id=\"t6\" contenteditable=\"true \"></div></div></span></div>",
+"id": "p41"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "image",
+"t4": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"1\"><div id=\"w2\" contenteditable=\"TRUE\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"true\">x</h2></div></span>",
+"id": "p42"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "separator",
+"t6": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"true \"><div id=\"w2\" contenteditable=\" true\"><div id=\"w3\" contenteditable=\"inherit\"><h2 role=\"presentation\" id=\"t4\">x</h2><div role=\"separator\" id=\"t5\"></div><div role=\"separator\" id=\"t6\" contenteditable=\"FALSE\"></div></div></div></div>",
+"id": "p43"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"plaintext-only\"><div id=\"w2\" contenteditable=\"TRUE\"><h2 role=\"presentation\" id=\"t3\" contenteditable=\"FALSE\">x</h2></div></div>",
+"id": "p44"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"t4": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "navigation",
+"t3": "heading",
+"t4": "none",
+"t5": "separator",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"foo\"><nav role=\"none\" id=\"t2\" contenteditable=\"True\">x</nav><h2 role=\"presentation\" id=\"t3\" contenteditable=\"plaintext-only\">x</h2><h2 role=\"presentation\" id=\"t4\" contenteditable=\"FALSE\">x</h2><div role=\"separator\" id=\"t5\" contenteditable=\"1\"></div></span>",
+"id": "p45"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "none",
+"t4": "heading",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"false\"><ul role=\"none\" id=\"t2\" contenteditable=\"1\"><li>x</li></ul><h2 role=\"presentation\" id=\"t3\" contenteditable=\"foo\">x</h2><h2 role=\"presentation\" id=\"t4\" contenteditable>x</h2></div>",
+"id": "p46"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"roles": {
+"t1": "navigation",
+"t2": "separator"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\" contenteditable=\"True\">x</nav><div role=\"separator\" id=\"t2\" contenteditable=\"true \"></div>",
+"id": "p47"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": true,
+"t6": false,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "list",
+"t6": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"false\"><span id=\"w2\"><div id=\"w3\"><img alt=\"\" src=\"data:,\" id=\"t4\"><ul role=\"none\" id=\"t5\" contenteditable=\"True\"><li>x</li></ul><ul role=\"none\" id=\"t6\" contenteditable=\"yes\"><li>x</li></ul></div></span></span>",
+"id": "p48"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"true\"><h2 role=\"presentation\" id=\"t2\" contenteditable=\"\">x</h2></div>",
+"id": "p49"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "heading",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"\"><span id=\"w2\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"foo\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"true \" tabindex=\"0\">x</h2></span></span>",
+"id": "p50"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": true,
+"t6": false,
+"t7": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "navigation",
+"t5": "navigation",
+"t6": "none",
+"t7": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"plaintext-only\"><div id=\"w2\"><span id=\"w3\" contenteditable=\"true\"><nav role=\"none\" id=\"t4\" tabindex=\"0\">x</nav><nav role=\"none\" id=\"t5\" contenteditable=\"\" tabindex=\"-1\">x</nav><img alt=\"\" src=\"data:,\" id=\"t6\" contenteditable=\"1\"><ul role=\"none\" id=\"t7\" contenteditable=\"True\"><li>x</li></ul></span></div></div>",
+"id": "p51"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": true,
+"t5": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "navigation",
+"t3": "none",
+"t4": "separator",
+"t5": "image",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"false\"><nav role=\"none\" id=\"t2\" tabindex=\"-1\">x</nav><h2 role=\"presentation\" id=\"t3\" contenteditable=\"yes\">x</h2><div role=\"separator\" id=\"t4\" tabindex=\"-1\"></div><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"PlainText-Only\"></span>",
+"id": "p52"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"true \"><div id=\"w2\" contenteditable=\"inherit\"><span id=\"w3\" contenteditable=\"foo\"><div role=\"separator\" id=\"t4\" contenteditable=\"inherit\"></div></span></div></div>",
+"id": "p53"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": true,
+"t6": true,
+"t7": true,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "image",
+"t5": "list",
+"t6": "list",
+"t7": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"false\"><span id=\"w2\"><div id=\"w3\" contenteditable=\"false\"><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"FALSE\" tabindex=\"0\"><ul role=\"none\" id=\"t5\" contenteditable=\"true\"><li>x</li></ul><ul role=\"none\" id=\"t6\" contenteditable=\"true \" tabindex=\"-1\"><li>x</li></ul><div role=\"separator\" id=\"t7\" contenteditable=\"plaintext-only\"></div></div></span></span>",
+"id": "p54"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"t4": false,
+"t5": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "heading",
+"t3": "image",
+"t4": "none",
+"t5": "separator",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"yes\"><h2 role=\"presentation\" id=\"t2\" contenteditable=\"plaintext-only\">x</h2><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"TRUE\"><nav role=\"none\" id=\"t4\">x</nav><div role=\"separator\" id=\"t5\" contenteditable=\"true \" tabindex=\"-1\"></div></div>",
+"id": "p55"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "heading",
+"t3": "separator",
+"t4": "list",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"yes\"><h2 role=\"presentation\" id=\"t2\" contenteditable=\"true \" tabindex=\"0\">x</h2><div role=\"separator\" id=\"t3\" contenteditable=\"TRUE\" tabindex=\"-1\"></div><ul role=\"none\" id=\"t4\" contenteditable=\"PlainText-Only\"><li>x</li></ul></div>",
+"id": "p56"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "list"
+}
+},
+"html": "<ul role=\"none\" id=\"t1\" contenteditable=\"true \" tabindex=\"0\"><li>x</li></ul>",
+"id": "p57"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"t4": true,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "heading",
+"t3": "heading",
+"t4": "heading",
+"t5": "none",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\" true\"><h2 role=\"presentation\" id=\"t2\" contenteditable>x</h2><h2 role=\"presentation\" id=\"t3\" contenteditable=\"1\" tabindex=\"0\">x</h2><h2 role=\"presentation\" id=\"t4\" contenteditable>x</h2><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"foo\"></div>",
+"id": "p58"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "image",
+"t3": "none",
+"t4": "none",
+"t5": "none",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"1\"><img alt=\"\" src=\"data:,\" id=\"t2\" contenteditable=\"true\"><ul role=\"none\" id=\"t3\"><li>x</li></ul><ul role=\"none\" id=\"t4\" contenteditable=\"true \"><li>x</li></ul><h2 role=\"presentation\" id=\"t5\">x</h2></div>",
+"id": "p59"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"t6": true,
+"t7": false,
+"w1": false,
+"w2": true,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "heading",
+"t5": "none",
+"t6": "list",
+"t7": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\" true\"><span id=\"w2\" contenteditable=\"TRUE\"><div id=\"w3\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"true\" tabindex=\"0\">x</h2><ul role=\"none\" id=\"t5\" contenteditable=\"TRUE\"><li>x</li></ul><ul role=\"none\" id=\"t6\" contenteditable=\"plaintext-only\" tabindex=\"0\"><li>x</li></ul><ul role=\"none\" id=\"t7\" contenteditable=\"PlainText-Only\"><li>x</li></ul></div></span></span>",
+"id": "p60"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "list",
+"t4": "none",
+"t5": "separator",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"foo\"><span id=\"w2\" contenteditable=\"1\"><ul role=\"none\" id=\"t3\" contenteditable=\"TRUE\"><li>x</li></ul><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"FALSE\"><div role=\"separator\" id=\"t5\" contenteditable></div></span></span>",
+"id": "p61"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"roles": {
+"t2": "image",
+"t3": "separator",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"true\"><img alt=\"\" src=\"data:,\" id=\"t2\" contenteditable=\"true\"><div role=\"separator\" id=\"t3\" contenteditable=\"1\" tabindex=\"0\"></div></div>",
+"id": "p62"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "none",
+"t4": "separator",
+"t5": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"foo\"><h2 role=\"presentation\" id=\"t2\">x</h2><nav role=\"none\" id=\"t3\">x</nav><div role=\"separator\" id=\"t4\" contenteditable=\" true\"></div><nav role=\"none\" id=\"t5\" contenteditable=\" true\">x</nav></span>",
+"id": "p63"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"roles": {
+"t1": "separator",
+"t2": "navigation",
+"t3": "heading"
+}
+},
+"html": "<div role=\"separator\" id=\"t1\" contenteditable=\"True\"></div><nav role=\"none\" id=\"t2\" contenteditable=\"TRUE\">x</nav><h2 role=\"presentation\" id=\"t3\" contenteditable>x</h2>",
+"id": "p64"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "separator",
+"t4": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"FALSE\"><span id=\"w2\" contenteditable=\"yes\"><div role=\"separator\" id=\"t3\" contenteditable=\"True\"></div><nav role=\"none\" id=\"t4\" contenteditable=\"1\">x</nav></span></span>",
+"id": "p65"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "list",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\"><div id=\"w2\" contenteditable=\"foo\"><div id=\"w3\" contenteditable=\"yes\"><ul role=\"none\" id=\"t4\" contenteditable=\"plaintext-only\" tabindex=\"-1\"><li>x</li></ul></div></div></span>",
+"id": "p66"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"roles": {
+"t1": "none",
+"t2": "none"
+}
+},
+"html": "<ul role=\"none\" id=\"t1\"><li>x</li></ul><ul role=\"none\" id=\"t2\"><li>x</li></ul>",
+"id": "p67"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "heading",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"1\"><span id=\"w2\" contenteditable=\"true\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"inherit\"><h2 role=\"presentation\" id=\"t4\" tabindex=\"0\">x</h2></span></span>",
+"id": "p68"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": true,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"inherit\"><span id=\"w2\" contenteditable=\"TRUE\"><span id=\"w3\" contenteditable=\"foo\"><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"1\"><h2 role=\"presentation\" id=\"t5\" contenteditable=\"FALSE\">x</h2></span></span></span>",
+"id": "p69"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "heading"
+}
+},
+"html": "<h2 role=\"presentation\" id=\"t1\" contenteditable=\"TRUE\">x</h2>",
+"id": "p70"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"t5": "image",
+"t6": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"foo\"><span id=\"w2\" contenteditable=\"PlainText-Only\"><img alt=\"\" src=\"data:,\" id=\"t3\"><nav role=\"none\" id=\"t4\" contenteditable=\"false\">x</nav><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"True\"><ul role=\"none\" id=\"t6\" contenteditable><li>x</li></ul></span></div>",
+"id": "p71"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "separator",
+"t4": "none",
+"t5": "image",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"True\"><nav role=\"none\" id=\"t2\" contenteditable=\"plaintext-only\">x</nav><div role=\"separator\" id=\"t3\"></div><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"foo\"><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"PlainText-Only\"></span>",
+"id": "p72"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "list",
+"t5": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\" true\"><span id=\"w2\" contenteditable=\"false\"><div id=\"w3\"><ul role=\"none\" id=\"t4\" contenteditable=\"true \" tabindex=\"-1\"><li>x</li></ul><h2 role=\"presentation\" id=\"t5\" contenteditable=\"false\">x</h2></div></span></div>",
+"id": "p73"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"roles": {
+"t2": "image",
+"t3": "list",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"inherit\"><img alt=\"\" src=\"data:,\" id=\"t2\" contenteditable=\"\"><ul role=\"none\" id=\"t3\" tabindex=\"0\"><li>x</li></ul></span>",
+"id": "p74"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": true,
+"t4": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"roles": {
+"t1": "heading",
+"t2": "none",
+"t3": "navigation",
+"t4": "image"
+}
+},
+"html": "<h2 role=\"presentation\" id=\"t1\" contenteditable=\"foo\" tabindex=\"-1\">x</h2><nav role=\"none\" id=\"t2\">x</nav><nav role=\"none\" id=\"t3\" contenteditable=\"TRUE\">x</nav><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"True\">",
+"id": "p75"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"t5": "image",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"1\"><div id=\"w2\" contenteditable=\"plaintext-only\"><h2 role=\"presentation\" id=\"t3\" contenteditable=\"TRUE\">x</h2><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"false\"><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"PlainText-Only\"></div></span>",
+"id": "p76"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"inherit\"><span id=\"w2\"><ul role=\"none\" id=\"t3\"><li>x</li></ul></span></div>",
+"id": "p77"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"t6": false,
+"t7": false,
+"w1": false,
+"w2": false,
+"w3": true
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "image",
+"t5": "none",
+"t6": "none",
+"t7": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\" true\"><div id=\"w2\" contenteditable=\"FALSE\"><span id=\"w3\" contenteditable><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable tabindex=\"-1\"><h2 role=\"presentation\" id=\"t5\" contenteditable>x</h2><nav role=\"none\" id=\"t6\" contenteditable=\"True\">x</nav><div role=\"separator\" id=\"t7\"></div></span></div></span>",
+"id": "p78"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": true,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "image",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"\"><div id=\"w2\"><div id=\"w3\"><ul role=\"none\" id=\"t4\"><li>x</li></ul><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"PlainText-Only\" tabindex=\"0\"></div></div></div>",
+"id": "p79"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"roles": {
+"t2": "separator",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"inherit\"><div role=\"separator\" id=\"t2\" contenteditable=\"PlainText-Only\" tabindex=\"-1\"></div></div>",
+"id": "p80"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"t6": true,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"t5": "navigation",
+"t6": "image",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"1\"><span id=\"w2\" contenteditable=\"True\"><h2 role=\"presentation\" id=\"t3\" contenteditable>x</h2><h2 role=\"presentation\" id=\"t4\" contenteditable=\"false\">x</h2><nav role=\"none\" id=\"t5\" contenteditable=\"true \" tabindex=\"0\">x</nav><img alt=\"\" src=\"data:,\" id=\"t6\" contenteditable=\"true \" tabindex=\"-1\"></span></div>",
+"id": "p81"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false,
+"t4": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"roles": {
+"t1": "none",
+"t2": "heading",
+"t3": "none",
+"t4": "heading"
+}
+},
+"html": "<ul role=\"none\" id=\"t1\" contenteditable=\"foo\"><li>x</li></ul><h2 role=\"presentation\" id=\"t2\" contenteditable=\"TRUE\">x</h2><img alt=\"\" src=\"data:,\" id=\"t3\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"foo\" tabindex=\"-1\">x</h2>",
+"id": "p82"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"roles": {
+"t1": "list",
+"t2": "image"
+}
+},
+"html": "<ul role=\"none\" id=\"t1\" contenteditable=\"PlainText-Only\"><li>x</li></ul><img alt=\"\" src=\"data:,\" id=\"t2\" contenteditable=\"yes\" tabindex=\"-1\">",
+"id": "p83"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"roles": {
+"t2": "heading",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"true \"><h2 role=\"presentation\" id=\"t2\" contenteditable=\"\">x</h2></span>",
+"id": "p84"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "none",
+"t4": "heading",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\" true\"><h2 role=\"presentation\" id=\"t2\" contenteditable=\" true\">x</h2><img alt=\"\" src=\"data:,\" id=\"t3\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"true\">x</h2></div>",
+"id": "p85"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "navigation",
+"t5": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\"><span id=\"w2\" contenteditable=\"1\"><div id=\"w3\" contenteditable=\"yes\"><nav role=\"none\" id=\"t4\" contenteditable=\"TRUE\">x</nav><h2 role=\"presentation\" id=\"t5\" contenteditable=\"true \">x</h2></div></span></span>",
+"id": "p86"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"roles": {
+"t1": "navigation",
+"t2": "separator",
+"t3": "separator"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\" contenteditable=\"PlainText-Only\">x</nav><div role=\"separator\" id=\"t2\" contenteditable></div><div role=\"separator\" id=\"t3\" contenteditable=\" true\"></div>",
+"id": "p87"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": false,
+"t6": true,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"t5": "none",
+"t6": "heading",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"false\"><div id=\"w2\" contenteditable=\"inherit\"><div id=\"w3\" contenteditable=\"inherit\"><div role=\"separator\" id=\"t4\"></div><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\" true\"><h2 role=\"presentation\" id=\"t6\" contenteditable=\"foo\" tabindex=\"0\">x</h2></div></div></div>",
+"id": "p88"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"TRUE\"><div id=\"w2\" contenteditable=\"PlainText-Only\"><div id=\"w3\" contenteditable=\"true\"><div role=\"separator\" id=\"t4\" contenteditable=\"false\"></div></div></div></div>",
+"id": "p89"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "none",
+"t6": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"plaintext-only\"><span id=\"w2\" contenteditable=\"false\"><div id=\"w3\" contenteditable=\"1\"><ul role=\"none\" id=\"t4\" contenteditable=\"yes\"><li>x</li></ul><h2 role=\"presentation\" id=\"t5\" contenteditable=\"yes\">x</h2><img alt=\"\" src=\"data:,\" id=\"t6\"></div></span></span>",
+"id": "p90"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "heading",
+"t3": "separator",
+"t4": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"false\"><h2 role=\"presentation\" id=\"t2\" contenteditable=\"1\" tabindex=\"0\">x</h2><div role=\"separator\" id=\"t3\" contenteditable=\"1\"></div><nav role=\"none\" id=\"t4\">x</nav></span>",
+"id": "p91"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"roles": {
+"t2": "list",
+"t3": "none",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable><ul role=\"none\" id=\"t2\" contenteditable=\" true\" tabindex=\"0\"><li>x</li></ul><h2 role=\"presentation\" id=\"t3\" contenteditable>x</h2></div>",
+"id": "p92"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"true\"><div id=\"w2\" contenteditable><span id=\"w3\" contenteditable=\"True\"><nav role=\"none\" id=\"t4\" contenteditable=\"FALSE\">x</nav></span></div></span>",
+"id": "p93"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "image",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"inherit\"><span id=\"w2\" contenteditable=\"1\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"PlainText-Only\" tabindex=\"-1\"></span></span>",
+"id": "p94"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"roles": {
+"t2": "separator",
+"t3": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"foo\"><div role=\"separator\" id=\"t2\" contenteditable=\"PlainText-Only\"></div><nav role=\"none\" id=\"t3\" contenteditable=\"1\">x</nav></span>",
+"id": "p95"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"roles": {
+"t2": "list",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"PlainText-Only\"><ul role=\"none\" id=\"t2\" contenteditable=\"false\" tabindex=\"0\"><li>x</li></ul></div>",
+"id": "p96"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "separator",
+"t4": "none",
+"t5": "separator",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"true\"><span id=\"w2\" contenteditable=\"true\"><div role=\"separator\" id=\"t3\" contenteditable=\"PlainText-Only\"></div><nav role=\"none\" id=\"t4\" contenteditable=\"true\">x</nav><div role=\"separator\" id=\"t5\" contenteditable=\"\"></div></span></span>",
+"id": "p97"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "heading",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"true \"><span id=\"w2\" contenteditable=\"1\"><span id=\"w3\" contenteditable=\"foo\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"true\">x</h2></span></span></div>",
+"id": "p98"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "list",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"false\"><div id=\"w2\" contenteditable=\"true \"><img alt=\"\" src=\"data:,\" id=\"t3\"><ul role=\"none\" id=\"t4\" contenteditable tabindex=\"-1\"><li>x</li></ul></div></span>",
+"id": "p99"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"t5": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "image",
+"t4": "heading",
+"t5": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\"><span id=\"w2\" contenteditable=\"yes\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"TRUE\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"PlainText-Only\">x</h2><h2 role=\"presentation\" id=\"t5\" contenteditable=\" true\">x</h2></span></span>",
+"id": "p100"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "list",
+"t3": "none",
+"t4": "none",
+"t5": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\"><ul role=\"none\" id=\"t2\" contenteditable=\"TRUE\"><li>x</li></ul><h2 role=\"presentation\" id=\"t3\" contenteditable=\"FALSE\">x</h2><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"yes\"><h2 role=\"presentation\" id=\"t5\" contenteditable=\"false\">x</h2></span>",
+"id": "p101"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "separator",
+"t4": "image",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"1\"><div id=\"w2\" contenteditable=\"true \"><div role=\"separator\" id=\"t3\" contenteditable=\"1\" tabindex=\"-1\"></div><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"true\"></div></span>",
+"id": "p102"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"w1": false,
+"w2": true,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\"><span id=\"w2\" contenteditable=\"TRUE\"><span id=\"w3\" contenteditable=\"1\"><div role=\"separator\" id=\"t4\" contenteditable=\"true \" tabindex=\"0\"></div></span></span></span>",
+"id": "p103"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "navigation",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\" true\"><span id=\"w2\" contenteditable=\"false\"><ul role=\"none\" id=\"t3\" contenteditable=\"inherit\"><li>x</li></ul><nav role=\"none\" id=\"t4\" contenteditable=\"TRUE\">x</nav></span></span>",
+"id": "p104"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"t6": true,
+"t7": true,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "heading",
+"t5": "image",
+"t6": "list",
+"t7": "heading",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"PlainText-Only\"><div id=\"w2\" contenteditable=\"true\"><span id=\"w3\" contenteditable=\"PlainText-Only\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"true \" tabindex=\"-1\">x</h2><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"\"><ul role=\"none\" id=\"t6\" contenteditable=\"PlainText-Only\" tabindex=\"0\"><li>x</li></ul><h2 role=\"presentation\" id=\"t7\" contenteditable=\"FALSE\" tabindex=\"0\">x</h2></span></div></span>",
+"id": "p105"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "image",
+"t4": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\"><div id=\"w2\" contenteditable=\"PlainText-Only\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable><ul role=\"none\" id=\"t4\" contenteditable=\" true\"><li>x</li></ul></div></div>",
+"id": "p106"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "none"
+}
+},
+"html": "<h2 role=\"presentation\" id=\"t1\" contenteditable=\"false\">x</h2>",
+"id": "p107"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": true,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"roles": {
+"t1": "heading",
+"t2": "list",
+"t3": "navigation",
+"t4": "separator"
+}
+},
+"html": "<h2 role=\"presentation\" id=\"t1\" contenteditable=\"\">x</h2><ul role=\"none\" id=\"t2\" contenteditable><li>x</li></ul><nav role=\"none\" id=\"t3\" contenteditable=\"plaintext-only\">x</nav><div role=\"separator\" id=\"t4\"></div>",
+"id": "p108"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"True\"><span id=\"w2\" contenteditable=\"True\"><div id=\"w3\" contenteditable=\"TRUE\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"foo\">x</h2></div></span></span>",
+"id": "p109"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "image",
+"t3": "heading",
+"t4": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"FALSE\"><img alt=\"\" src=\"data:,\" id=\"t2\" contenteditable><h2 role=\"presentation\" id=\"t3\" contenteditable>x</h2><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"true \"></span>",
+"id": "p110"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"roles": {
+"t1": "none",
+"t2": "separator",
+"t3": "separator",
+"t4": "none"
+}
+},
+"html": "<ul role=\"none\" id=\"t1\" contenteditable=\"inherit\"><li>x</li></ul><div role=\"separator\" id=\"t2\" contenteditable=\"true\"></div><div role=\"separator\" id=\"t3\" contenteditable=\"false\"></div><nav role=\"none\" id=\"t4\">x</nav>",
+"id": "p111"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "separator"
+}
+},
+"html": "<div role=\"separator\" id=\"t1\" contenteditable=\"FALSE\"></div>",
+"id": "p112"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"foo\"><span id=\"w2\" contenteditable=\"\"><h2 role=\"presentation\" id=\"t3\">x</h2><ul role=\"none\" id=\"t4\" contenteditable=\"TRUE\"><li>x</li></ul></span></div>",
+"id": "p113"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"t6": true,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"t5": "navigation",
+"t6": "separator",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"plaintext-only\"><div id=\"w2\" contenteditable=\"True\"><nav role=\"none\" id=\"t3\" contenteditable=\"true\">x</nav><ul role=\"none\" id=\"t4\" contenteditable=\"true \"><li>x</li></ul><nav role=\"none\" id=\"t5\" contenteditable=\"1\" tabindex=\"-1\">x</nav><div role=\"separator\" id=\"t6\" contenteditable=\"FALSE\" tabindex=\"-1\"></div></div></span>",
+"id": "p114"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": true,
+"t6": true,
+"t7": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"t5": "navigation",
+"t6": "list",
+"t7": "image",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"true\"><div id=\"w2\"><span id=\"w3\" contenteditable=\"PlainText-Only\"><div role=\"separator\" id=\"t4\" contenteditable=\"true\"></div><nav role=\"none\" id=\"t5\" contenteditable=\"yes\" tabindex=\"0\">x</nav><ul role=\"none\" id=\"t6\" contenteditable=\"True\" tabindex=\"0\"><li>x</li></ul><img alt=\"\" src=\"data:,\" id=\"t7\" contenteditable=\"PlainText-Only\"></span></div></span>",
+"id": "p115"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "separator",
+"t4": "heading",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\"><ul role=\"none\" id=\"t2\" contenteditable=\"1\"><li>x</li></ul><div role=\"separator\" id=\"t3\" contenteditable=\"inherit\" tabindex=\"-1\"></div><h2 role=\"presentation\" id=\"t4\" contenteditable=\"true\">x</h2></div>",
+"id": "p116"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"\"><span id=\"w2\" contenteditable=\"1\"><span id=\"w3\"><img alt=\"\" src=\"data:,\" id=\"t4\"><nav role=\"none\" id=\"t5\">x</nav></span></span></div>",
+"id": "p117"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"TRUE\"><div id=\"w2\" contenteditable=\"True\"><div id=\"w3\" contenteditable=\"plaintext-only\"><nav role=\"none\" id=\"t4\" contenteditable=\"inherit\">x</nav></div></div></span>",
+"id": "p118"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "image",
+"t3": "none",
+"t4": "separator",
+"t5": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"True\"><img alt=\"\" src=\"data:,\" id=\"t2\" contenteditable=\"PlainText-Only\"><img alt=\"\" src=\"data:,\" id=\"t3\"><div role=\"separator\" id=\"t4\" contenteditable=\"1\"></div><nav role=\"none\" id=\"t5\" contenteditable=\"false\">x</nav></span>",
+"id": "p119"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "image",
+"t4": "navigation",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"foo\"><img alt=\"\" src=\"data:,\" id=\"t2\" contenteditable=\" true\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"true\"><nav role=\"none\" id=\"t4\" contenteditable=\"true\">x</nav></span>",
+"id": "p120"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"plaintext-only\"><div id=\"w2\" contenteditable=\"True\"><div id=\"w3\" contenteditable=\"inherit\"><div role=\"separator\" id=\"t4\" contenteditable=\"1\"></div></div></div></div>",
+"id": "p121"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"t6": false,
+"t7": false,
+"w1": false,
+"w2": true,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"t5": "separator",
+"t6": "separator",
+"t7": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\"><div id=\"w2\" contenteditable=\"\"><div id=\"w3\" contenteditable=\" true\"><div role=\"separator\" id=\"t4\" contenteditable=\"FALSE\" tabindex=\"-1\"></div><div role=\"separator\" id=\"t5\" contenteditable=\"true\"></div><div role=\"separator\" id=\"t6\" contenteditable=\"FALSE\"></div><div role=\"separator\" id=\"t7\" contenteditable=\"inherit\"></div></div></div></div>",
+"id": "p122"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"t5": "separator",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"true\"><div id=\"w2\" contenteditable=\"yes\"><h2 role=\"presentation\" id=\"t3\" contenteditable=\"true\">x</h2><nav role=\"none\" id=\"t4\" contenteditable=\"plaintext-only\">x</nav><div role=\"separator\" id=\"t5\" contenteditable=\"\"></div></div></div>",
+"id": "p123"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"foo\"><span id=\"w2\" contenteditable=\"1\"><div id=\"w3\" contenteditable=\"true \"><nav role=\"none\" id=\"t4\">x</nav></div></span></span>",
+"id": "p124"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "separator",
+"t4": "none",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"True\"><nav role=\"none\" id=\"t2\" contenteditable=\"true \">x</nav><div role=\"separator\" id=\"t3\" contenteditable=\"false\"></div><ul role=\"none\" id=\"t4\" contenteditable=\"true\"><li>x</li></ul></div>",
+"id": "p125"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"roles": {
+"t2": "separator",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"PlainText-Only\"><div role=\"separator\" id=\"t2\" contenteditable=\"\" tabindex=\"-1\"></div></span>",
+"id": "p126"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "navigation"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\" contenteditable=\"PlainText-Only\" tabindex=\"0\">x</nav>",
+"id": "p127"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "separator",
+"t4": "separator",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"foo\"><nav role=\"none\" id=\"t2\" contenteditable=\"yes\">x</nav><div role=\"separator\" id=\"t3\" contenteditable=\"true\"></div><div role=\"separator\" id=\"t4\"></div></span>",
+"id": "p128"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "list",
+"t5": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"true\"><span id=\"w2\" contenteditable><span id=\"w3\" contenteditable=\"foo\"><ul role=\"none\" id=\"t4\" tabindex=\"0\"><li>x</li></ul><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"1\"></span></span></span>",
+"id": "p129"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "none",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"foo\"><img alt=\"\" src=\"data:,\" id=\"t2\" contenteditable=\"yes\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"false\"></div>",
+"id": "p130"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "image"
+}
+},
+"html": "<img alt=\"\" src=\"data:,\" id=\"t1\" contenteditable=\"True\" tabindex=\"-1\">",
+"id": "p131"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"PlainText-Only\"><span id=\"w2\" contenteditable=\"plaintext-only\"><div id=\"w3\" contenteditable=\"TRUE\"><ul role=\"none\" id=\"t4\" contenteditable=\"true\"><li>x</li></ul></div></span></div>",
+"id": "p132"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"t5": "heading",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"false\"><div id=\"w2\" contenteditable=\"True\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"1\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"PlainText-Only\">x</h2><h2 role=\"presentation\" id=\"t5\" contenteditable tabindex=\"-1\">x</h2></div></div>",
+"id": "p133"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"TRUE\"><div id=\"w2\" contenteditable=\"\"><nav role=\"none\" id=\"t3\" contenteditable=\"FALSE\">x</nav><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"foo\"></div></span>",
+"id": "p134"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "separator",
+"t4": "image",
+"t5": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable><span id=\"w2\" contenteditable=\"True\"><div role=\"separator\" id=\"t3\" contenteditable=\"PlainText-Only\" tabindex=\"0\"></div><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"true\"><nav role=\"none\" id=\"t5\" contenteditable=\"true \">x</nav></span></div>",
+"id": "p135"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "navigation",
+"t4": "none",
+"t5": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"TRUE\"><span id=\"w2\" contenteditable=\"FALSE\"><nav role=\"none\" id=\"t3\" contenteditable=\"\">x</nav><h2 role=\"presentation\" id=\"t4\" contenteditable=\" true\">x</h2><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"true \"></span></div>",
+"id": "p136"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": true,
+"t6": true,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"t5": "image",
+"t6": "list",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"True\"><div id=\"w2\" contenteditable=\"true\"><div id=\"w3\" contenteditable=\"FALSE\"><div role=\"separator\" id=\"t4\" contenteditable=\"false\" tabindex=\"0\"></div><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"true\"><ul role=\"none\" id=\"t6\" contenteditable=\"\" tabindex=\"0\"><li>x</li></ul></div></div></span>",
+"id": "p137"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "separator",
+"t4": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"false\"><div id=\"w2\" contenteditable=\"yes\"><div role=\"separator\" id=\"t3\" contenteditable=\"true \" tabindex=\"0\"></div><img alt=\"\" src=\"data:,\" id=\"t4\"></div></span>",
+"id": "p138"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t4": false,
+"t5": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "navigation",
+"t4": "none",
+"t5": "separator",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"True\"><nav role=\"none\" id=\"t2\" contenteditable=\"TRUE\">x</nav><nav role=\"none\" id=\"t3\" contenteditable=\" true\" tabindex=\"0\">x</nav><ul role=\"none\" id=\"t4\"><li>x</li></ul><div role=\"separator\" id=\"t5\" contenteditable=\"\"></div></span>",
+"id": "p139"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"t6": false,
+"t7": true,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"t5": "separator",
+"t6": "separator",
+"t7": "image",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"TRUE\"><span id=\"w2\" contenteditable=\"inherit\"><div id=\"w3\" contenteditable=\"FALSE\"><div role=\"separator\" id=\"t4\" contenteditable></div><div role=\"separator\" id=\"t5\" contenteditable=\"foo\"></div><div role=\"separator\" id=\"t6\" contenteditable=\"inherit\"></div><img alt=\"\" src=\"data:,\" id=\"t7\" contenteditable=\"PlainText-Only\"></div></span></div>",
+"id": "p140"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"roles": {
+"t2": "separator",
+"t3": "separator",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"TRUE\"><div role=\"separator\" id=\"t2\"></div><div role=\"separator\" id=\"t3\"></div></div>",
+"id": "p141"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"True\"><div id=\"w2\" contenteditable=\"true\"><nav role=\"none\" id=\"t3\" contenteditable=\" true\">x</nav></div></span>",
+"id": "p142"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "heading"
+}
+},
+"html": "<h2 role=\"presentation\" id=\"t1\" contenteditable=\"yes\" tabindex=\"-1\">x</h2>",
+"id": "p143"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": false,
+"t6": false,
+"t7": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "image",
+"t6": "image",
+"t7": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"TRUE\"><div id=\"w2\" contenteditable=\"yes\"><div id=\"w3\" contenteditable=\"true \"><nav role=\"none\" id=\"t4\">x</nav><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"True\"><img alt=\"\" src=\"data:,\" id=\"t6\" contenteditable=\"TRUE\"><ul role=\"none\" id=\"t7\" contenteditable=\"inherit\"><li>x</li></ul></div></div></div>",
+"id": "p144"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"t4": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "list",
+"t3": "separator",
+"t4": "none",
+"t5": "separator",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"inherit\"><ul role=\"none\" id=\"t2\" contenteditable=\"FALSE\" tabindex=\"-1\"><li>x</li></ul><div role=\"separator\" id=\"t3\" contenteditable=\"\" tabindex=\"0\"></div><h2 role=\"presentation\" id=\"t4\" contenteditable=\"inherit\">x</h2><div role=\"separator\" id=\"t5\" contenteditable=\"true \"></div></div>",
+"id": "p145"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"roles": {
+"t1": "none",
+"t2": "separator",
+"t3": "none",
+"t4": "none"
+}
+},
+"html": "<img alt=\"\" src=\"data:,\" id=\"t1\" contenteditable=\" true\"><div role=\"separator\" id=\"t2\" contenteditable=\"plaintext-only\"></div><nav role=\"none\" id=\"t3\" contenteditable=\"false\">x</nav><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"false\">",
+"id": "p146"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"\"><span id=\"w2\" contenteditable><span id=\"w3\" contenteditable=\"True\"><ul role=\"none\" id=\"t4\"><li>x</li></ul></span></span></div>",
+"id": "p147"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": false,
+"t4": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"roles": {
+"t1": "separator",
+"t2": "list",
+"t3": "none",
+"t4": "separator"
+}
+},
+"html": "<div role=\"separator\" id=\"t1\" contenteditable=\"TRUE\"></div><ul role=\"none\" id=\"t2\" contenteditable><li>x</li></ul><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"true \"><div role=\"separator\" id=\"t4\" contenteditable=\"PlainText-Only\" tabindex=\"-1\"></div>",
+"id": "p148"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"roles": {
+"t2": "list",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"1\"><ul role=\"none\" id=\"t2\" contenteditable=\"PlainText-Only\"><li>x</li></ul></span>",
+"id": "p149"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false,
+"w3": true
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "image",
+"t5": "none",
+"t6": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"true \"><div id=\"w2\" contenteditable=\"foo\"><div id=\"w3\" contenteditable><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"false\" tabindex=\"-1\"><nav role=\"none\" id=\"t5\">x</nav><div role=\"separator\" id=\"t6\" contenteditable=\"TRUE\"></div></div></div></div>",
+"id": "p150"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": true,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "list",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"true\"><span id=\"w2\"><span id=\"w3\" contenteditable=\"\"><ul role=\"none\" id=\"t4\" contenteditable=\"1\"><li>x</li></ul><ul role=\"none\" id=\"t5\" contenteditable=\"inherit\" tabindex=\"0\"><li>x</li></ul></span></span></span>",
+"id": "p151"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "navigation"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\" contenteditable=\" true\" tabindex=\"0\">x</nav>",
+"id": "p152"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "separator",
+"t4": "none",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"\"><ul role=\"none\" id=\"t2\" contenteditable=\"True\"><li>x</li></ul><div role=\"separator\" id=\"t3\" contenteditable=\"false\"></div><nav role=\"none\" id=\"t4\" contenteditable=\"true\">x</nav></div>",
+"id": "p153"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": false,
+"t6": true,
+"t7": false,
+"w1": false,
+"w2": false,
+"w3": true
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "none",
+"t6": "image",
+"t7": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\" true\"><span id=\"w2\"><div id=\"w3\" contenteditable=\"plaintext-only\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"true\">x</h2><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"false\"><img alt=\"\" src=\"data:,\" id=\"t6\" tabindex=\"-1\"><div role=\"separator\" id=\"t7\" contenteditable=\"yes\"></div></div></span></div>",
+"id": "p154"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": false,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"roles": {
+"t1": "image",
+"t2": "none",
+"t3": "none",
+"t4": "none"
+}
+},
+"html": "<img alt=\"\" src=\"data:,\" id=\"t1\" contenteditable=\"PlainText-Only\" tabindex=\"0\"><img alt=\"\" src=\"data:,\" id=\"t2\" contenteditable=\"foo\"><nav role=\"none\" id=\"t3\" contenteditable=\" true\">x</nav><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"yes\">",
+"id": "p155"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": true,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "separator",
+"t5": "separator",
+"t6": "heading",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable><span id=\"w2\" contenteditable=\"TRUE\"><ul role=\"none\" id=\"t3\" contenteditable><li>x</li></ul><div role=\"separator\" id=\"t4\" contenteditable=\"\"></div><div role=\"separator\" id=\"t5\" contenteditable=\"PlainText-Only\"></div><h2 role=\"presentation\" id=\"t6\" contenteditable=\"True\" tabindex=\"-1\">x</h2></span></div>",
+"id": "p156"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "separator",
+"t4": "image",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"1\"><span id=\"w2\" contenteditable=\"yes\"><div role=\"separator\" id=\"t3\" contenteditable=\"True\"></div><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"false\" tabindex=\"-1\"></span></span>",
+"id": "p157"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"roles": {
+"t1": "navigation",
+"t2": "list",
+"t3": "image"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\" contenteditable=\" true\" tabindex=\"-1\">x</nav><ul role=\"none\" id=\"t2\" contenteditable=\"inherit\" tabindex=\"-1\"><li>x</li></ul><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"TRUE\">",
+"id": "p158"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": true,
+"t6": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "separator",
+"t6": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"true\"><div id=\"w2\" contenteditable=\"foo\"><div id=\"w3\" contenteditable=\"\"><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"1\"><div role=\"separator\" id=\"t5\" tabindex=\"-1\"></div><div role=\"separator\" id=\"t6\" contenteditable=\"plaintext-only\"></div></div></div></span>",
+"id": "p159"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"roles": {
+"t1": "separator",
+"t2": "navigation",
+"t3": "separator"
+}
+},
+"html": "<div role=\"separator\" id=\"t1\" contenteditable=\"TRUE\"></div><nav role=\"none\" id=\"t2\" tabindex=\"-1\">x</nav><div role=\"separator\" id=\"t3\" contenteditable=\"inherit\"></div>",
+"id": "p160"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"w1": false,
+"w2": true,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "image",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\"><div id=\"w2\" contenteditable=\"PlainText-Only\"><div id=\"w3\" contenteditable=\"false\"><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"PlainText-Only\"></div></div></span>",
+"id": "p161"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": true,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"roles": {
+"t1": "none",
+"t2": "image",
+"t3": "heading",
+"t4": "none"
+}
+},
+"html": "<h2 role=\"presentation\" id=\"t1\">x</h2><img alt=\"\" src=\"data:,\" id=\"t2\" contenteditable=\"True\"><h2 role=\"presentation\" id=\"t3\" contenteditable=\"True\">x</h2><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"true \">",
+"id": "p162"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"t6": false,
+"t7": false,
+"w1": false,
+"w2": false,
+"w3": true
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "heading",
+"t5": "none",
+"t6": "separator",
+"t7": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"false\"><div id=\"w2\" contenteditable=\"true \"><div id=\"w3\" contenteditable=\"plaintext-only\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"inherit\" tabindex=\"-1\">x</h2><nav role=\"none\" id=\"t5\" contenteditable=\" true\">x</nav><div role=\"separator\" id=\"t6\" contenteditable=\"\"></div><nav role=\"none\" id=\"t7\" contenteditable=\"TRUE\">x</nav></div></div></div>",
+"id": "p163"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": true,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "none",
+"t6": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\" true\"><span id=\"w2\" contenteditable=\"TRUE\"><div id=\"w3\" contenteditable=\"plaintext-only\"><nav role=\"none\" id=\"t4\" contenteditable>x</nav><h2 role=\"presentation\" id=\"t5\" contenteditable=\" true\">x</h2><img alt=\"\" src=\"data:,\" id=\"t6\" contenteditable=\"yes\"></div></span></div>",
+"id": "p164"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\"><ul role=\"none\" id=\"t2\"><li>x</li></ul></div>",
+"id": "p165"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"1\"><h2 role=\"presentation\" id=\"t2\" contenteditable=\"1\">x</h2></div>",
+"id": "p166"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"roles": {
+"t1": "image",
+"t2": "separator",
+"t3": "none"
+}
+},
+"html": "<img alt=\"\" src=\"data:,\" id=\"t1\" contenteditable=\"true\" tabindex=\"-1\"><div role=\"separator\" id=\"t2\"></div><nav role=\"none\" id=\"t3\" contenteditable=\"yes\">x</nav>",
+"id": "p167"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"t5": "image",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"plaintext-only\"><span id=\"w2\" contenteditable=\" true\"><ul role=\"none\" id=\"t3\" contenteditable=\"plaintext-only\"><li>x</li></ul><nav role=\"none\" id=\"t4\">x</nav><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"false\" tabindex=\"0\"></span></span>",
+"id": "p168"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "none",
+"t4": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable><ul role=\"none\" id=\"t2\" contenteditable=\"1\"><li>x</li></ul><nav role=\"none\" id=\"t3\" contenteditable=\"yes\">x</nav><ul role=\"none\" id=\"t4\" contenteditable=\"true \"><li>x</li></ul></span>",
+"id": "p169"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"false\"><span id=\"w2\" contenteditable=\" true\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\" true\"></span></span>",
+"id": "p170"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "navigation",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable><ul role=\"none\" id=\"t2\" contenteditable=\"FALSE\"><li>x</li></ul><nav role=\"none\" id=\"t3\" tabindex=\"-1\">x</nav></span>",
+"id": "p171"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "separator",
+"t5": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"true \"><div id=\"w2\" contenteditable=\"plaintext-only\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"false\"><div role=\"separator\" id=\"t4\"></div><ul role=\"none\" id=\"t5\" contenteditable=\"inherit\"><li>x</li></ul></div></div>",
+"id": "p172"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": false,
+"t6": true,
+"t7": false,
+"w1": false,
+"w2": false,
+"w3": true
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "separator",
+"t6": "image",
+"t7": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"true \"><div id=\"w2\" contenteditable=\"1\"><div id=\"w3\" contenteditable><ul role=\"none\" id=\"t4\"><li>x</li></ul><div role=\"separator\" id=\"t5\" contenteditable=\"inherit\"></div><img alt=\"\" src=\"data:,\" id=\"t6\" contenteditable=\"true\" tabindex=\"-1\"><div role=\"separator\" id=\"t7\" contenteditable=\"true\"></div></div></div></span>",
+"id": "p173"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"t5": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "image",
+"t4": "image",
+"t5": "heading",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"inherit\"><span id=\"w2\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"inherit\" tabindex=\"0\"><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"inherit\" tabindex=\"0\"><h2 role=\"presentation\" id=\"t5\" contenteditable=\"PlainText-Only\" tabindex=\"0\">x</h2></span></span>",
+"id": "p174"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"PlainText-Only\"><div id=\"w2\" contenteditable=\"false\"><span id=\"w3\" contenteditable=\"true \"><div role=\"separator\" id=\"t4\" contenteditable=\"FALSE\"></div></span></div></div>",
+"id": "p175"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": true,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"roles": {
+"t1": "image",
+"t2": "heading",
+"t3": "navigation",
+"t4": "separator"
+}
+},
+"html": "<img alt=\"\" src=\"data:,\" id=\"t1\" tabindex=\"0\"><h2 role=\"presentation\" id=\"t2\" contenteditable=\"PlainText-Only\">x</h2><nav role=\"none\" id=\"t3\" contenteditable=\"True\">x</nav><div role=\"separator\" id=\"t4\"></div>",
+"id": "p176"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "heading",
+"t4": "separator",
+"t5": "separator",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\"><div id=\"w2\" contenteditable=\"True\"><h2 role=\"presentation\" id=\"t3\" contenteditable=\"plaintext-only\" tabindex=\"0\">x</h2><div role=\"separator\" id=\"t4\" contenteditable=\"1\"></div><div role=\"separator\" id=\"t5\" contenteditable=\"foo\"></div></div></div>",
+"id": "p177"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": false,
+"t6": false,
+"t7": true,
+"w1": false,
+"w2": true,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "separator",
+"t6": "none",
+"t7": "image",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"foo\"><span id=\"w2\" contenteditable><span id=\"w3\" contenteditable=\"true \"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"false\">x</h2><div role=\"separator\" id=\"t5\" contenteditable=\"True\"></div><nav role=\"none\" id=\"t6\" contenteditable=\"false\">x</nav><img alt=\"\" src=\"data:,\" id=\"t7\" contenteditable=\"true \" tabindex=\"-1\"></span></span></div>",
+"id": "p178"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "separator",
+"t3": "image",
+"t4": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"True\"><div role=\"separator\" id=\"t2\"></div><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable><nav role=\"none\" id=\"t4\" contenteditable=\"true\">x</nav></span>",
+"id": "p179"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"roles": {
+"t2": "navigation",
+"t3": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"plaintext-only\"><nav role=\"none\" id=\"t2\" contenteditable=\" true\" tabindex=\"-1\">x</nav><nav role=\"none\" id=\"t3\" contenteditable=\"1\">x</nav></span>",
+"id": "p180"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": true,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"roles": {
+"t1": "none",
+"t2": "none",
+"t3": "separator",
+"t4": "none"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\">x</nav><h2 role=\"presentation\" id=\"t2\" contenteditable=\"inherit\">x</h2><div role=\"separator\" id=\"t3\" contenteditable=\"True\"></div><ul role=\"none\" id=\"t4\"><li>x</li></ul>",
+"id": "p181"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"t6": false,
+"t7": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "heading",
+"t5": "none",
+"t6": "none",
+"t7": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"True\"><div id=\"w2\"><div id=\"w3\" contenteditable=\"yes\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"\" tabindex=\"-1\">x</h2><nav role=\"none\" id=\"t5\" contenteditable=\"TRUE\">x</nav><ul role=\"none\" id=\"t6\"><li>x</li></ul><h2 role=\"presentation\" id=\"t7\">x</h2></div></div></span>",
+"id": "p182"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": false,
+"t6": false,
+"t7": false,
+"w1": false,
+"w2": false,
+"w3": true
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "none",
+"t6": "none",
+"t7": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\"><div id=\"w2\" contenteditable=\"true \"><div id=\"w3\" contenteditable=\"True\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"TRUE\">x</h2><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\" true\"><ul role=\"none\" id=\"t6\"><li>x</li></ul><nav role=\"none\" id=\"t7\" contenteditable=\"true\">x</nav></div></div></div>",
+"id": "p183"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"t5": true,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "navigation",
+"t5": "image",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\"><div id=\"w2\" contenteditable=\"true\"><nav role=\"none\" id=\"t3\" contenteditable=\"true\">x</nav><nav role=\"none\" id=\"t4\" contenteditable=\"true \" tabindex=\"0\">x</nav><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"True\" tabindex=\"-1\"></div></div>",
+"id": "p184"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"True\"><div id=\"w2\" contenteditable=\"PlainText-Only\"><nav role=\"none\" id=\"t3\" contenteditable=\"yes\">x</nav></div></span>",
+"id": "p185"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "navigation",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"true\"><ul role=\"none\" id=\"t2\" contenteditable=\"true\"><li>x</li></ul><nav role=\"none\" id=\"t3\" contenteditable=\"foo\" tabindex=\"-1\">x</nav></div>",
+"id": "p186"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": true,
+"w1": false,
+"w2": false,
+"w3": true
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\"><span id=\"w2\" contenteditable=\" true\"><span id=\"w3\" contenteditable=\"plaintext-only\"><nav role=\"none\" id=\"t4\" contenteditable>x</nav><div role=\"separator\" id=\"t5\" contenteditable=\"\" tabindex=\"0\"></div></span></span></div>",
+"id": "p187"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"t6": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"t5": "list",
+"t6": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"true\"><span id=\"w2\" contenteditable=\"true \"><nav role=\"none\" id=\"t3\" contenteditable=\"true\">x</nav><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"1\"><ul role=\"none\" id=\"t5\" contenteditable=\"false\" tabindex=\"0\"><li>x</li></ul><nav role=\"none\" id=\"t6\" contenteditable=\"plaintext-only\">x</nav></span></div>",
+"id": "p188"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": true,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"roles": {
+"t1": "navigation",
+"t2": "separator",
+"t3": "list",
+"t4": "none"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\" contenteditable=\"TRUE\">x</nav><div role=\"separator\" id=\"t2\" contenteditable=\"yes\"></div><ul role=\"none\" id=\"t3\" contenteditable=\"True\"><li>x</li></ul><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"FALSE\">",
+"id": "p189"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "none",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"foo\"><img alt=\"\" src=\"data:,\" id=\"t2\" contenteditable=\"false\"><ul role=\"none\" id=\"t3\" contenteditable=\"true \"><li>x</li></ul></div>",
+"id": "p190"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"roles": {
+"t1": "none",
+"t2": "separator",
+"t3": "none"
+}
+},
+"html": "<h2 role=\"presentation\" id=\"t1\">x</h2><div role=\"separator\" id=\"t2\" contenteditable=\"true \"></div><ul role=\"none\" id=\"t3\" contenteditable=\"inherit\"><li>x</li></ul>",
+"id": "p191"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": true,
+"t6": true,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"t5": "list",
+"t6": "image",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"plaintext-only\"><span id=\"w2\"><div id=\"w3\" contenteditable=\" true\"><div role=\"separator\" id=\"t4\" contenteditable=\"1\" tabindex=\"0\"></div><ul role=\"none\" id=\"t5\" contenteditable=\"true \" tabindex=\"0\"><li>x</li></ul><img alt=\"\" src=\"data:,\" id=\"t6\" contenteditable=\"foo\" tabindex=\"0\"></div></span></div>",
+"id": "p192"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"roles": {
+"t2": "navigation",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\"><nav role=\"none\" id=\"t2\" contenteditable=\" true\" tabindex=\"-1\">x</nav></div>",
+"id": "p193"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"true\"><ul role=\"none\" id=\"t2\"><li>x</li></ul></span>",
+"id": "p194"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"roles": {
+"t1": "navigation",
+"t2": "none",
+"t3": "none"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\" contenteditable=\"True\">x</nav><nav role=\"none\" id=\"t2\" contenteditable=\"inherit\">x</nav><h2 role=\"presentation\" id=\"t3\" contenteditable=\"foo\">x</h2>",
+"id": "p195"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"t5": false,
+"t6": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "navigation",
+"t5": "none",
+"t6": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"True\"><span id=\"w2\" contenteditable=\"plaintext-only\"><h2 role=\"presentation\" id=\"t3\">x</h2><nav role=\"none\" id=\"t4\" contenteditable=\"foo\" tabindex=\"-1\">x</nav><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"false\"><nav role=\"none\" id=\"t6\">x</nav></span></span>",
+"id": "p196"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "list",
+"t4": "none",
+"t5": "none",
+"t6": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable><div id=\"w2\" contenteditable=\" true\"><ul role=\"none\" id=\"t3\" contenteditable=\"foo\" tabindex=\"-1\"><li>x</li></ul><nav role=\"none\" id=\"t4\" contenteditable=\"PlainText-Only\">x</nav><nav role=\"none\" id=\"t5\">x</nav><ul role=\"none\" id=\"t6\" contenteditable=\"true\"><li>x</li></ul></div></div>",
+"id": "p197"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"roles": {
+"t1": "separator",
+"t2": "none",
+"t3": "none"
+}
+},
+"html": "<div role=\"separator\" id=\"t1\" contenteditable=\"True\" tabindex=\"0\"></div><nav role=\"none\" id=\"t2\">x</nav><nav role=\"none\" id=\"t3\" contenteditable=\"yes\">x</nav>",
+"id": "p198"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"\"><div id=\"w2\" contenteditable=\"FALSE\"><span id=\"w3\"><div role=\"separator\" id=\"t4\" contenteditable=\"true \"></div></span></div></span>",
+"id": "p199"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"t5": false,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "list",
+"t4": "separator",
+"t5": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"inherit\"><div id=\"w2\" contenteditable=\"plaintext-only\"><ul role=\"none\" id=\"t3\" contenteditable=\"True\" tabindex=\"-1\"><li>x</li></ul><div role=\"separator\" id=\"t4\" contenteditable=\"1\" tabindex=\"-1\"></div><nav role=\"none\" id=\"t5\">x</nav></div></span>",
+"id": "p200"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"roles": {
+"t1": "separator",
+"t2": "none",
+"t3": "none"
+}
+},
+"html": "<div role=\"separator\" id=\"t1\" contenteditable></div><h2 role=\"presentation\" id=\"t2\" contenteditable=\"FALSE\">x</h2><ul role=\"none\" id=\"t3\"><li>x</li></ul>",
+"id": "p201"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable><div id=\"w2\" contenteditable=\"FALSE\"><div id=\"w3\"><nav role=\"none\" id=\"t4\" contenteditable=\" true\">x</nav><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"inherit\"></div></div></div>",
+"id": "p202"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "none",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"TRUE\"><nav role=\"none\" id=\"t2\" contenteditable=\" true\">x</nav><ul role=\"none\" id=\"t3\" contenteditable=\"TRUE\"><li>x</li></ul></div>",
+"id": "p203"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"w1": false,
+"w2": false,
+"w3": true
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "heading",
+"t5": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\" true\"><div id=\"w2\" contenteditable=\"false\"><span id=\"w3\" contenteditable=\"plaintext-only\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"TRUE\" tabindex=\"0\">x</h2><h2 role=\"presentation\" id=\"t5\" contenteditable=\" true\">x</h2></span></div></span>",
+"id": "p204"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"roles": {
+"t1": "none",
+"t2": "separator"
+}
+},
+"html": "<img alt=\"\" src=\"data:,\" id=\"t1\"><div role=\"separator\" id=\"t2\" contenteditable=\"True\"></div>",
+"id": "p205"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"roles": {
+"t1": "list",
+"t2": "navigation",
+"t3": "none"
+}
+},
+"html": "<ul role=\"none\" id=\"t1\" contenteditable=\"\"><li>x</li></ul><nav role=\"none\" id=\"t2\" tabindex=\"-1\">x</nav><nav role=\"none\" id=\"t3\" contenteditable=\"foo\">x</nav>",
+"id": "p206"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"roles": {
+"t1": "separator",
+"t2": "none"
+}
+},
+"html": "<div role=\"separator\" id=\"t1\" contenteditable=\"1\"></div><nav role=\"none\" id=\"t2\" contenteditable=\"inherit\">x</nav>",
+"id": "p207"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"t6": true,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "image",
+"t5": "none",
+"t6": "list",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"\"><span id=\"w2\" contenteditable=\"1\"><div id=\"w3\" contenteditable=\"true \"><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"yes\" tabindex=\"0\"><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"foo\"><ul role=\"none\" id=\"t6\" contenteditable=\"1\" tabindex=\"0\"><li>x</li></ul></div></span></div>",
+"id": "p208"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "none",
+"t4": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\"><ul role=\"none\" id=\"t2\" contenteditable=\"false\"><li>x</li></ul><ul role=\"none\" id=\"t3\" contenteditable=\"1\"><li>x</li></ul><h2 role=\"presentation\" id=\"t4\" contenteditable=\"foo\">x</h2></span>",
+"id": "p209"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": true,
+"t6": false,
+"t7": true,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "heading",
+"t5": "image",
+"t6": "separator",
+"t7": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"True\"><span id=\"w2\" contenteditable=\"FALSE\"><span id=\"w3\" contenteditable=\"yes\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"plaintext-only\">x</h2><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable><div role=\"separator\" id=\"t6\" contenteditable=\"foo\"></div><div role=\"separator\" id=\"t7\" tabindex=\"-1\"></div></span></span></div>",
+"id": "p210"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "heading"
+}
+},
+"html": "<h2 role=\"presentation\" id=\"t1\" contenteditable=\" true\" tabindex=\"0\">x</h2>",
+"id": "p211"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "separator",
+"t3": "image",
+"t4": "navigation",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"false\"><div role=\"separator\" id=\"t2\" contenteditable=\"true\" tabindex=\"0\"></div><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"plaintext-only\"><nav role=\"none\" id=\"t4\" contenteditable=\"\">x</nav></span>",
+"id": "p212"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"t5": false,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "list",
+"t5": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"yes\"><span id=\"w2\" contenteditable=\"true\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"inherit\"><ul role=\"none\" id=\"t4\" contenteditable=\"yes\" tabindex=\"0\"><li>x</li></ul><nav role=\"none\" id=\"t5\" contenteditable=\"1\">x</nav></span></span>",
+"id": "p213"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "separator"
+}
+},
+"html": "<div role=\"separator\" id=\"t1\"></div>",
+"id": "p214"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"t6": true,
+"t7": false,
+"w1": false,
+"w2": true,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "list",
+"t5": "separator",
+"t6": "navigation",
+"t7": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"foo\"><span id=\"w2\" contenteditable=\"True\"><div id=\"w3\" contenteditable=\"false\"><ul role=\"none\" id=\"t4\" contenteditable=\"inherit\" tabindex=\"0\"><li>x</li></ul><div role=\"separator\" id=\"t5\" contenteditable=\"yes\"></div><nav role=\"none\" id=\"t6\" contenteditable=\"FALSE\" tabindex=\"-1\">x</nav><div role=\"separator\" id=\"t7\" contenteditable=\"foo\"></div></div></span></span>",
+"id": "p215"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": true,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "none",
+"t4": "separator",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"PlainText-Only\"><ul role=\"none\" id=\"t2\" contenteditable=\"1\"><li>x</li></ul><nav role=\"none\" id=\"t3\">x</nav><div role=\"separator\" id=\"t4\" contenteditable=\"foo\" tabindex=\"-1\"></div></div>",
+"id": "p216"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "separator",
+"t4": "none",
+"t5": "separator",
+"t6": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"1\"><span id=\"w2\" contenteditable=\"\"><div role=\"separator\" id=\"t3\" contenteditable=\"True\"></div><img alt=\"\" src=\"data:,\" id=\"t4\"><div role=\"separator\" id=\"t5\" contenteditable=\"TRUE\"></div><img alt=\"\" src=\"data:,\" id=\"t6\" contenteditable=\"FALSE\"></span></div>",
+"id": "p217"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "image",
+"t4": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\"><div id=\"w2\" contenteditable=\"FALSE\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"inherit\" tabindex=\"-1\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"1\">x</h2></div></span>",
+"id": "p218"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"t6": true,
+"t7": true,
+"w1": false,
+"w2": true,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"t5": "separator",
+"t6": "image",
+"t7": "list",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"true \"><div id=\"w2\" contenteditable=\"TRUE\"><span id=\"w3\" contenteditable=\"1\"><div role=\"separator\" id=\"t4\" contenteditable=\"yes\" tabindex=\"0\"></div><div role=\"separator\" id=\"t5\" contenteditable=\"false\"></div><img alt=\"\" src=\"data:,\" id=\"t6\" contenteditable=\" true\" tabindex=\"-1\"><ul role=\"none\" id=\"t7\" contenteditable=\"True\" tabindex=\"-1\"><li>x</li></ul></span></div></div>",
+"id": "p219"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "none",
+"t4": "none",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable><img alt=\"\" src=\"data:,\" id=\"t2\"><ul role=\"none\" id=\"t3\" contenteditable><li>x</li></ul><ul role=\"none\" id=\"t4\"><li>x</li></ul></div>",
+"id": "p220"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"roles": {
+"t2": "separator",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"TRUE\"><div role=\"separator\" id=\"t2\" contenteditable=\"plaintext-only\"></div></span>",
+"id": "p221"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\"><span id=\"w2\" contenteditable><nav role=\"none\" id=\"t3\">x</nav><ul role=\"none\" id=\"t4\" contenteditable=\"FALSE\"><li>x</li></ul></span></span>",
+"id": "p222"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"\"><span id=\"w2\" contenteditable=\"FALSE\"><div id=\"w3\"><div role=\"separator\" id=\"t4\" contenteditable=\"plaintext-only\" tabindex=\"0\"></div></div></span></span>",
+"id": "p223"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"PlainText-Only\"><img alt=\"\" src=\"data:,\" id=\"t2\"></span>",
+"id": "p224"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "image"
+}
+},
+"html": "<img alt=\"\" src=\"data:,\" id=\"t1\" contenteditable=\" true\" tabindex=\"-1\">",
+"id": "p225"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"inherit\"><ul role=\"none\" id=\"t2\"><li>x</li></ul></div>",
+"id": "p226"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"t5": "none",
+"t6": "separator",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"\"><div id=\"w2\" contenteditable=\"TRUE\"><nav role=\"none\" id=\"t3\">x</nav><ul role=\"none\" id=\"t4\" contenteditable=\" true\"><li>x</li></ul><nav role=\"none\" id=\"t5\">x</nav><div role=\"separator\" id=\"t6\" contenteditable=\"FALSE\"></div></div></span>",
+"id": "p227"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"w1": false,
+"w2": true,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"false\"><span id=\"w2\" contenteditable=\"PlainText-Only\"><span id=\"w3\" contenteditable=\"\"><div role=\"separator\" id=\"t4\" contenteditable=\"false\" tabindex=\"-1\"></div></span></span></div>",
+"id": "p228"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": true,
+"t6": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "separator",
+"t4": "none",
+"t5": "list",
+"t6": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable><div id=\"w2\" contenteditable=\"FALSE\"><div role=\"separator\" id=\"t3\" contenteditable=\"foo\" tabindex=\"-1\"></div><nav role=\"none\" id=\"t4\">x</nav><ul role=\"none\" id=\"t5\" contenteditable=\"true\"><li>x</li></ul><h2 role=\"presentation\" id=\"t6\" contenteditable=\"true \">x</h2></div></div>",
+"id": "p229"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": true,
+"t6": false,
+"w1": false,
+"w2": false,
+"w3": true
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "separator",
+"t6": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"false\"><span id=\"w2\" contenteditable=\"true \"><span id=\"w3\" contenteditable=\"PlainText-Only\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\" true\">x</h2><div role=\"separator\" id=\"t5\" contenteditable=\" true\" tabindex=\"-1\"></div><div role=\"separator\" id=\"t6\" contenteditable=\"false\"></div></span></span></span>",
+"id": "p230"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": true,
+"t6": true,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"t5": "navigation",
+"t6": "list",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\" true\"><div id=\"w2\" contenteditable=\"false\"><span id=\"w3\" contenteditable=\"true \"><div role=\"separator\" id=\"t4\" contenteditable=\"foo\"></div><nav role=\"none\" id=\"t5\" contenteditable>x</nav><ul role=\"none\" id=\"t6\" contenteditable=\"TRUE\"><li>x</li></ul></span></div></span>",
+"id": "p231"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"t5": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"\"><div id=\"w2\" contenteditable=\"false\"><h2 role=\"presentation\" id=\"t3\">x</h2><img alt=\"\" src=\"data:,\" id=\"t4\"><ul role=\"none\" id=\"t5\"><li>x</li></ul></div></span>",
+"id": "p232"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"t5": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "image",
+"t4": "heading",
+"t5": "heading",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\"><span id=\"w2\" contenteditable=\"1\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"plaintext-only\" tabindex=\"-1\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"True\">x</h2><h2 role=\"presentation\" id=\"t5\" contenteditable=\"true\">x</h2></span></span>",
+"id": "p233"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "image",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"True\"><div id=\"w2\"><div id=\"w3\" contenteditable=\"TRUE\"><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"FALSE\" tabindex=\"0\"></div></div></span>",
+"id": "p234"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": true,
+"t5": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "image",
+"t3": "none",
+"t4": "image",
+"t5": "heading",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"foo\"><img alt=\"\" src=\"data:,\" id=\"t2\" contenteditable=\"\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"FALSE\"><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"\"><h2 role=\"presentation\" id=\"t5\" contenteditable=\"inherit\" tabindex=\"-1\">x</h2></span>",
+"id": "p235"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "navigation",
+"t3": "separator",
+"t4": "image",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"TRUE\"><nav role=\"none\" id=\"t2\" contenteditable=\"foo\" tabindex=\"0\">x</nav><div role=\"separator\" id=\"t3\" contenteditable=\"PlainText-Only\"></div><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"True\"></div>",
+"id": "p236"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"roles": {
+"t1": "navigation",
+"t2": "heading"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\" contenteditable=\"PlainText-Only\">x</nav><h2 role=\"presentation\" id=\"t2\" contenteditable=\"PlainText-Only\" tabindex=\"0\">x</h2>",
+"id": "p237"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"t4": false,
+"t5": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "list",
+"t3": "image",
+"t4": "none",
+"t5": "separator",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\"><ul role=\"none\" id=\"t2\" tabindex=\"-1\"><li>x</li></ul><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"true\"><nav role=\"none\" id=\"t4\" contenteditable=\"false\">x</nav><div role=\"separator\" id=\"t5\" contenteditable=\"plaintext-only\"></div></div>",
+"id": "p238"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"roles": {
+"t1": "separator",
+"t2": "none"
+}
+},
+"html": "<div role=\"separator\" id=\"t1\" contenteditable=\"TRUE\" tabindex=\"0\"></div><img alt=\"\" src=\"data:,\" id=\"t2\">",
+"id": "p239"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"roles": {
+"t1": "none",
+"t2": "list",
+"t3": "separator"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\" contenteditable=\"foo\">x</nav><ul role=\"none\" id=\"t2\" contenteditable=\"plaintext-only\"><li>x</li></ul><div role=\"separator\" id=\"t3\" contenteditable=\"FALSE\"></div>",
+"id": "p240"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "separator",
+"t6": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"True\"><span id=\"w2\" contenteditable><div id=\"w3\" contenteditable=\"PlainText-Only\"><nav role=\"none\" id=\"t4\" contenteditable=\"FALSE\">x</nav><div role=\"separator\" id=\"t5\" contenteditable=\"yes\"></div><h2 role=\"presentation\" id=\"t6\" contenteditable=\"FALSE\">x</h2></div></span></span>",
+"id": "p241"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "navigation",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"plaintext-only\"><div id=\"w2\"><ul role=\"none\" id=\"t3\" contenteditable=\"PlainText-Only\"><li>x</li></ul><nav role=\"none\" id=\"t4\" contenteditable=\"true\" tabindex=\"0\">x</nav></div></div>",
+"id": "p242"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"t5": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"true \"><span id=\"w2\" contenteditable=\"true \"><div id=\"w3\" contenteditable=\"true \"><div role=\"separator\" id=\"t4\" contenteditable=\"true \" tabindex=\"0\"></div><ul role=\"none\" id=\"t5\" contenteditable=\"foo\"><li>x</li></ul></div></span></div>",
+"id": "p243"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": true,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "navigation",
+"t4": "image",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"true\"><div id=\"w2\" contenteditable=\"True\"><nav role=\"none\" id=\"t3\" contenteditable=\"false\" tabindex=\"-1\">x</nav><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"\" tabindex=\"-1\"></div></div>",
+"id": "p244"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": true,
+"t4": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"roles": {
+"t1": "none",
+"t2": "none",
+"t3": "separator",
+"t4": "list"
+}
+},
+"html": "<h2 role=\"presentation\" id=\"t1\" contenteditable=\"false\">x</h2><nav role=\"none\" id=\"t2\" contenteditable=\"foo\">x</nav><div role=\"separator\" id=\"t3\" contenteditable=\"plaintext-only\"></div><ul role=\"none\" id=\"t4\" contenteditable=\"plaintext-only\"><li>x</li></ul>",
+"id": "p245"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"roles": {
+"t2": "list",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"true\"><ul role=\"none\" id=\"t2\" contenteditable=\"false\" tabindex=\"-1\"><li>x</li></ul></div>",
+"id": "p246"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"roles": {
+"t1": "none",
+"t2": "heading"
+}
+},
+"html": "<h2 role=\"presentation\" id=\"t1\" contenteditable=\"true \">x</h2><h2 role=\"presentation\" id=\"t2\" contenteditable=\"\">x</h2>",
+"id": "p247"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"roles": {
+"t2": "separator",
+"t3": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"false\"><div role=\"separator\" id=\"t2\" contenteditable=\"inherit\"></div><nav role=\"none\" id=\"t3\" contenteditable=\" true\">x</nav></span>",
+"id": "p248"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"roles": {
+"t1": "none",
+"t2": "none"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\" contenteditable=\"false\">x</nav><img alt=\"\" src=\"data:,\" id=\"t2\" contenteditable=\"yes\">",
+"id": "p249"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "heading",
+"t3": "none",
+"t4": "none",
+"t5": "none",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"\"><h2 role=\"presentation\" id=\"t2\" contenteditable=\"TRUE\" tabindex=\"0\">x</h2><h2 role=\"presentation\" id=\"t3\" contenteditable>x</h2><nav role=\"none\" id=\"t4\" contenteditable=\"foo\">x</nav><h2 role=\"presentation\" id=\"t5\">x</h2></div>",
+"id": "p250"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "list",
+"t3": "none",
+"t4": "none",
+"t5": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"foo\"><ul role=\"none\" id=\"t2\" contenteditable=\"1\" tabindex=\"-1\"><li>x</li></ul><ul role=\"none\" id=\"t3\" contenteditable=\"FALSE\"><li>x</li></ul><ul role=\"none\" id=\"t4\"><li>x</li></ul><ul role=\"none\" id=\"t5\" contenteditable=\"false\"><li>x</li></ul></span>",
+"id": "p251"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"roles": {
+"t2": "separator",
+"t3": "separator",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"true\"><div role=\"separator\" id=\"t2\" contenteditable=\"inherit\"></div><div role=\"separator\" id=\"t3\"></div></span>",
+"id": "p252"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "navigation"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\" contenteditable>x</nav>",
+"id": "p253"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": true,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"yes\"><span id=\"w2\" contenteditable=\"true\"><span id=\"w3\" contenteditable><ul role=\"none\" id=\"t4\" contenteditable=\"false\"><li>x</li></ul><div role=\"separator\" id=\"t5\" contenteditable=\"foo\"></div></span></span></div>",
+"id": "p254"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"t4": false,
+"t5": true,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "list",
+"t3": "navigation",
+"t4": "none",
+"t5": "heading",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"TRUE\"><ul role=\"none\" id=\"t2\" contenteditable=\" true\" tabindex=\"-1\"><li>x</li></ul><nav role=\"none\" id=\"t3\" contenteditable=\"1\" tabindex=\"-1\">x</nav><h2 role=\"presentation\" id=\"t4\" contenteditable=\"true\">x</h2><h2 role=\"presentation\" id=\"t5\" contenteditable=\"foo\" tabindex=\"0\">x</h2></div>",
+"id": "p255"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"t6": false,
+"t7": false,
+"w1": false,
+"w2": false,
+"w3": true
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "list",
+"t5": "separator",
+"t6": "none",
+"t7": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"FALSE\"><div id=\"w2\" contenteditable=\"inherit\"><div id=\"w3\" contenteditable=\"True\"><ul role=\"none\" id=\"t4\" tabindex=\"0\"><li>x</li></ul><div role=\"separator\" id=\"t5\" contenteditable></div><h2 role=\"presentation\" id=\"t6\" contenteditable=\"PlainText-Only\">x</h2><h2 role=\"presentation\" id=\"t7\" contenteditable=\"True\">x</h2></div></div></div>",
+"id": "p256"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"PlainText-Only\"><span id=\"w2\"><span id=\"w3\" contenteditable=\"TRUE\"><div role=\"separator\" id=\"t4\" tabindex=\"0\"></div></span></span></span>",
+"id": "p257"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"FALSE\"><img alt=\"\" src=\"data:,\" id=\"t2\"></div>",
+"id": "p258"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": true,
+"t4": false,
+"t5": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "list",
+"t4": "none",
+"t5": "separator",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"false\"><ul role=\"none\" id=\"t2\" contenteditable=\"inherit\"><li>x</li></ul><ul role=\"none\" id=\"t3\" contenteditable=\"TRUE\"><li>x</li></ul><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"false\"><div role=\"separator\" id=\"t5\" contenteditable tabindex=\"-1\"></div></div>",
+"id": "p259"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"w1": false,
+"w2": true,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "navigation",
+"t5": "separator",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\"><span id=\"w2\" contenteditable=\"TRUE\"><div id=\"w3\" contenteditable><nav role=\"none\" id=\"t4\" contenteditable=\"true\" tabindex=\"0\">x</nav><div role=\"separator\" id=\"t5\" contenteditable=\"TRUE\"></div></div></span></span>",
+"id": "p260"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"roles": {
+"t1": "none",
+"t2": "navigation"
+}
+},
+"html": "<h2 role=\"presentation\" id=\"t1\" contenteditable=\"FALSE\">x</h2><nav role=\"none\" id=\"t2\" contenteditable=\"TRUE\">x</nav>",
+"id": "p261"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": true,
+"t6": false,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"t5": "image",
+"t6": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"inherit\"><span id=\"w2\" contenteditable=\"foo\"><div id=\"w3\" contenteditable=\"1\"><div role=\"separator\" id=\"t4\"></div><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable tabindex=\"0\"><nav role=\"none\" id=\"t6\" contenteditable=\"false\">x</nav></div></span></div>",
+"id": "p262"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"True\"><div id=\"w2\"><ul role=\"none\" id=\"t3\" contenteditable><li>x</li></ul></div></div>",
+"id": "p263"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": false,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"roles": {
+"t1": "separator",
+"t2": "none",
+"t3": "heading"
+}
+},
+"html": "<div role=\"separator\" id=\"t1\" contenteditable=\"true\"></div><h2 role=\"presentation\" id=\"t2\" contenteditable=\" true\">x</h2><h2 role=\"presentation\" id=\"t3\" contenteditable=\"True\" tabindex=\"-1\">x</h2>",
+"id": "p264"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"roles": {
+"t1": "heading",
+"t2": "list"
+}
+},
+"html": "<h2 role=\"presentation\" id=\"t1\" contenteditable=\"TRUE\">x</h2><ul role=\"none\" id=\"t2\" contenteditable=\" true\" tabindex=\"-1\"><li>x</li></ul>",
+"id": "p265"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": true,
+"t5": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "heading",
+"t3": "none",
+"t4": "list",
+"t5": "separator",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"1\"><h2 role=\"presentation\" id=\"t2\" contenteditable=\"false\" tabindex=\"-1\">x</h2><ul role=\"none\" id=\"t3\" contenteditable=\"FALSE\"><li>x</li></ul><ul role=\"none\" id=\"t4\" contenteditable=\"PlainText-Only\"><li>x</li></ul><div role=\"separator\" id=\"t5\" contenteditable></div></span>",
+"id": "p266"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "none",
+"t4": "image",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"1\"><img alt=\"\" src=\"data:,\" id=\"t2\" contenteditable=\"true \"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"foo\"><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"TRUE\"></span>",
+"id": "p267"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"t5": "none",
+"t6": "separator",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\"><span id=\"w2\" contenteditable><ul role=\"none\" id=\"t3\" contenteditable=\"plaintext-only\"><li>x</li></ul><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"1\"><h2 role=\"presentation\" id=\"t5\" contenteditable=\"1\">x</h2><div role=\"separator\" id=\"t6\" contenteditable=\"TRUE\"></div></span></span>",
+"id": "p268"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"true\"><span id=\"w2\"><h2 role=\"presentation\" id=\"t3\">x</h2><ul role=\"none\" id=\"t4\" contenteditable=\"true \"><li>x</li></ul></span></span>",
+"id": "p269"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": false,
+"t6": false,
+"t7": false,
+"w1": false,
+"w2": true,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"t5": "none",
+"t6": "separator",
+"t7": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\"><span id=\"w2\" contenteditable=\"\"><div id=\"w3\"><div role=\"separator\" id=\"t4\" contenteditable=\"1\"></div><nav role=\"none\" id=\"t5\" contenteditable=\"inherit\">x</nav><div role=\"separator\" id=\"t6\" contenteditable=\"false\"></div><ul role=\"none\" id=\"t7\" contenteditable=\" true\"><li>x</li></ul></div></span></div>",
+"id": "p270"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "separator",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"True\"><div id=\"w2\" contenteditable=\"true \"><div role=\"separator\" id=\"t3\" contenteditable=\"TRUE\"></div></div></span>",
+"id": "p271"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"t3": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"plaintext-only\"><img alt=\"\" src=\"data:,\" id=\"t2\" contenteditable=\"inherit\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"yes\"></span>",
+"id": "p272"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"roles": {
+"t1": "separator",
+"t2": "none"
+}
+},
+"html": "<div role=\"separator\" id=\"t1\"></div><nav role=\"none\" id=\"t2\">x</nav>",
+"id": "p273"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"t6": true,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "image",
+"t5": "none",
+"t6": "list",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"false\"><span id=\"w2\" contenteditable=\" true\"><div id=\"w3\"><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"true\"><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"inherit\"><ul role=\"none\" id=\"t6\" contenteditable><li>x</li></ul></div></span></span>",
+"id": "p274"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"1\"><div id=\"w2\"><span id=\"w3\" contenteditable=\"FALSE\"><ul role=\"none\" id=\"t4\" contenteditable=\"FALSE\"><li>x</li></ul></span></div></span>",
+"id": "p275"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "list",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\"><span id=\"w2\" contenteditable=\"1\"><ul role=\"none\" id=\"t3\" tabindex=\"0\"><li>x</li></ul></span></span>",
+"id": "p276"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "separator",
+"t4": "none",
+"t5": "none",
+"t6": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\"><span id=\"w2\" contenteditable=\"FALSE\"><div role=\"separator\" id=\"t3\" contenteditable=\"1\" tabindex=\"-1\"></div><ul role=\"none\" id=\"t4\" contenteditable=\"1\"><li>x</li></ul><nav role=\"none\" id=\"t5\">x</nav><ul role=\"none\" id=\"t6\" contenteditable=\"inherit\"><li>x</li></ul></span></div>",
+"id": "p277"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": true,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "separator",
+"t3": "none",
+"t4": "list",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"TRUE\"><div role=\"separator\" id=\"t2\" tabindex=\"-1\"></div><h2 role=\"presentation\" id=\"t3\">x</h2><ul role=\"none\" id=\"t4\" contenteditable=\" true\" tabindex=\"0\"><li>x</li></ul></div>",
+"id": "p278"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"roles": {
+"t2": "separator",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\"><div role=\"separator\" id=\"t2\" contenteditable=\"1\"></div></div>",
+"id": "p279"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"TRUE\"><span id=\"w2\" contenteditable=\"1\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"foo\"><nav role=\"none\" id=\"t4\">x</nav></span></div>",
+"id": "p280"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"roles": {
+"t2": "separator",
+"t3": "separator",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\"><div role=\"separator\" id=\"t2\" contenteditable=\"PlainText-Only\" tabindex=\"0\"></div><div role=\"separator\" id=\"t3\" contenteditable=\"\"></div></span>",
+"id": "p281"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"t5": false,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "list",
+"t5": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"foo\"><span id=\"w2\" contenteditable=\"plaintext-only\"><h2 role=\"presentation\" id=\"t3\" contenteditable=\"FALSE\">x</h2><ul role=\"none\" id=\"t4\" contenteditable=\"PlainText-Only\" tabindex=\"0\"><li>x</li></ul><h2 role=\"presentation\" id=\"t5\">x</h2></span></div>",
+"id": "p282"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": false,
+"t4": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"roles": {
+"t1": "none",
+"t2": "none",
+"t3": "none",
+"t4": "navigation"
+}
+},
+"html": "<h2 role=\"presentation\" id=\"t1\">x</h2><img alt=\"\" src=\"data:,\" id=\"t2\"><h2 role=\"presentation\" id=\"t3\" contenteditable=\" true\">x</h2><nav role=\"none\" id=\"t4\" contenteditable=\"PlainText-Only\">x</nav>",
+"id": "p283"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"roles": {
+"t1": "separator",
+"t2": "heading"
+}
+},
+"html": "<div role=\"separator\" id=\"t1\"></div><h2 role=\"presentation\" id=\"t2\" contenteditable=\"PlainText-Only\" tabindex=\"0\">x</h2>",
+"id": "p284"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"roles": {
+"t1": "none",
+"t2": "navigation"
+}
+},
+"html": "<h2 role=\"presentation\" id=\"t1\" contenteditable=\"FALSE\">x</h2><nav role=\"none\" id=\"t2\" contenteditable tabindex=\"-1\">x</nav>",
+"id": "p285"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": false,
+"t3": false,
+"t4": false
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null,
+"t4": null
+},
+"roles": {
+"t1": "separator",
+"t2": "none",
+"t3": "none",
+"t4": "separator"
+}
+},
+"html": "<div role=\"separator\" id=\"t1\"></div><nav role=\"none\" id=\"t2\" contenteditable=\"1\">x</nav><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"yes\"><div role=\"separator\" id=\"t4\" contenteditable=\"foo\"></div>",
+"id": "p286"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "separator",
+"t5": "image",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"true\"><span id=\"w2\" contenteditable><h2 role=\"presentation\" id=\"t3\" contenteditable=\"True\">x</h2><div role=\"separator\" id=\"t4\" contenteditable=\"FALSE\"></div><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"TRUE\"></span></div>",
+"id": "p287"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"w1": null
+},
+"roles": {
+"t2": "navigation",
+"t3": "navigation",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\" true\"><nav role=\"none\" id=\"t2\" contenteditable=\"True\">x</nav><nav role=\"none\" id=\"t3\" contenteditable>x</nav></span>",
+"id": "p288"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "image",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"true\"><span id=\"w2\" contenteditable=\"inherit\"><nav role=\"none\" id=\"t3\" contenteditable=\"TRUE\">x</nav><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable></span></div>",
+"id": "p289"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"t5": "none",
+"t6": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable><span id=\"w2\" contenteditable=\"true\"><ul role=\"none\" id=\"t3\" contenteditable=\"yes\"><li>x</li></ul><h2 role=\"presentation\" id=\"t4\" contenteditable=\"1\">x</h2><nav role=\"none\" id=\"t5\">x</nav><ul role=\"none\" id=\"t6\" contenteditable=\"false\"><li>x</li></ul></span></span>",
+"id": "p290"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"roles": {
+"t2": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"1\"><ul role=\"none\" id=\"t2\" contenteditable=\"false\"><li>x</li></ul></span>",
+"id": "p291"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": false,
+"w3": true
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"t5": "none",
+"t6": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"yes\"><div id=\"w2\"><span id=\"w3\" contenteditable><h2 role=\"presentation\" id=\"t4\" contenteditable=\"plaintext-only\">x</h2><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"inherit\"><h2 role=\"presentation\" id=\"t6\">x</h2></span></div></span>",
+"id": "p292"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"t6": false,
+"w1": false,
+"w2": true,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "navigation",
+"t5": "image",
+"t6": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"yes\"><span id=\"w2\" contenteditable=\"\"><div id=\"w3\"><nav role=\"none\" id=\"t4\" tabindex=\"0\">x</nav><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"TRUE\"><img alt=\"\" src=\"data:,\" id=\"t6\" contenteditable=\"yes\"></div></span></div>",
+"id": "p293"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": false,
+"w2": true
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"t5": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"yes\"><div id=\"w2\" contenteditable=\"\"><h2 role=\"presentation\" id=\"t3\" contenteditable=\"PlainText-Only\">x</h2><nav role=\"none\" id=\"t4\" contenteditable=\" true\">x</nav><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\" true\"></div></span>",
+"id": "p294"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": true,
+"t6": true,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"t5": "navigation",
+"t6": "list",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"plaintext-only\"><div id=\"w2\" contenteditable=\"false\"><span id=\"w3\"><div role=\"separator\" id=\"t4\" contenteditable=\"\"></div><nav role=\"none\" id=\"t5\" contenteditable tabindex=\"0\">x</nav><ul role=\"none\" id=\"t6\" contenteditable=\"true \" tabindex=\"-1\"><li>x</li></ul></span></div></span>",
+"id": "p295"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"t3": false,
+"t4": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "separator",
+"t3": "none",
+"t4": "separator",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"PlainText-Only\"><div role=\"separator\" id=\"t2\"></div><h2 role=\"presentation\" id=\"t3\" contenteditable=\"true \">x</h2><div role=\"separator\" id=\"t4\" contenteditable=\"yes\"></div></div>",
+"id": "p296"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": false,
+"t6": false,
+"w1": true,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "heading",
+"t5": "separator",
+"t6": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"True\"><span id=\"w2\" contenteditable=\"true \"><span id=\"w3\"><h2 role=\"presentation\" id=\"t4\" contenteditable=\"1\" tabindex=\"0\">x</h2><div role=\"separator\" id=\"t5\" contenteditable=\"false\"></div><nav role=\"none\" id=\"t6\" contenteditable=\"yes\">x</nav></span></span></span>",
+"id": "p297"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "image",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"TRUE\"><span id=\"w2\" contenteditable=\"true\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"\"></span></div>",
+"id": "p298"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "separator",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"1\"><div id=\"w2\" contenteditable=\"false\"><div role=\"separator\" id=\"t3\" contenteditable=\"FALSE\" tabindex=\"-1\"></div></div></div>",
+"id": "p299"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": false,
+"t5": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "separator",
+"t3": "none",
+"t4": "separator",
+"t5": "list",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"1\"><div role=\"separator\" id=\"t2\" contenteditable></div><nav role=\"none\" id=\"t3\" contenteditable=\"yes\">x</nav><div role=\"separator\" id=\"t4\" contenteditable=\"true \"></div><ul role=\"none\" id=\"t5\" contenteditable=\"plaintext-only\"><li>x</li></ul></div>",
+"id": "p300"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": true,
+"t6": false,
+"t7": false,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"t6": "w3",
+"t7": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "navigation",
+"t5": "list",
+"t6": "none",
+"t7": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"foo\"><span id=\"w2\" contenteditable=\"yes\"><div id=\"w3\" contenteditable=\" true\"><nav role=\"none\" id=\"t4\" contenteditable=\"True\">x</nav><ul role=\"none\" id=\"t5\" contenteditable=\"\"><li>x</li></ul><img alt=\"\" src=\"data:,\" id=\"t6\" contenteditable=\"inherit\"><ul role=\"none\" id=\"t7\" contenteditable=\" true\"><li>x</li></ul></div></span></div>",
+"id": "p301"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"yes\"><div id=\"w2\" contenteditable=\"foo\"><h2 role=\"presentation\" id=\"t3\" contenteditable=\"1\">x</h2></div></div>",
+"id": "p302"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"t5": "separator",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable><span id=\"w2\" contenteditable><nav role=\"none\" id=\"t3\">x</nav><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"inherit\"><div role=\"separator\" id=\"t5\" contenteditable=\"yes\" tabindex=\"-1\"></div></span></span>",
+"id": "p303"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": false,
+"t5": true,
+"t6": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"t6": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "none",
+"t5": "image",
+"t6": "separator",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"TRUE\"><span id=\"w2\" contenteditable=\"yes\"><h2 role=\"presentation\" id=\"t3\" contenteditable=\"PlainText-Only\">x</h2><img alt=\"\" src=\"data:,\" id=\"t4\" contenteditable=\"inherit\"><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"1\" tabindex=\"-1\"><div role=\"separator\" id=\"t6\" contenteditable=\"true\"></div></span></div>",
+"id": "p304"
+},
+{
+"chromium": {
+"focus": {
+"t4": true,
+"t5": true,
+"w1": false,
+"w2": false,
+"w3": false
+},
+"parents": {
+"t4": "w3",
+"t5": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "separator",
+"t5": "heading",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\"><div id=\"w2\"><span id=\"w3\" contenteditable=\"true \"><div role=\"separator\" id=\"t4\" contenteditable=\"false\" tabindex=\"-1\"></div><h2 role=\"presentation\" id=\"t5\" contenteditable=\"true \" tabindex=\"0\">x</h2></span></div></div>",
+"id": "p305"
+},
+{
+"chromium": {
+"focus": {
+"t3": false,
+"t4": true,
+"t5": true,
+"w1": false,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "none",
+"t4": "list",
+"t5": "navigation",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable=\"true \"><span id=\"w2\"><nav role=\"none\" id=\"t3\" contenteditable=\"inherit\">x</nav><ul role=\"none\" id=\"t4\" contenteditable=\"1\" tabindex=\"-1\"><li>x</li></ul><nav role=\"none\" id=\"t5\" contenteditable=\"true\">x</nav></span></span>",
+"id": "p306"
+},
+{
+"chromium": {
+"focus": {
+"t1": true,
+"t2": true
+},
+"parents": {
+"t1": null,
+"t2": null
+},
+"roles": {
+"t1": "heading",
+"t2": "heading"
+}
+},
+"html": "<h2 role=\"presentation\" id=\"t1\" contenteditable=\"1\" tabindex=\"0\">x</h2><h2 role=\"presentation\" id=\"t2\" contenteditable=\"PlainText-Only\">x</h2>",
+"id": "p307"
+},
+{
+"chromium": {
+"focus": {
+"t1": false
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "separator"
+}
+},
+"html": "<div role=\"separator\" id=\"t1\" contenteditable=\"foo\"></div>",
+"id": "p308"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": false,
+"t5": false,
+"w1": true
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"t5": "w1",
+"w1": null
+},
+"roles": {
+"t2": "separator",
+"t3": "none",
+"t4": "none",
+"t5": "none",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\" contenteditable><div role=\"separator\" id=\"t2\" contenteditable=\"plaintext-only\" tabindex=\"-1\"></div><nav role=\"none\" id=\"t3\" contenteditable=\"True\">x</nav><h2 role=\"presentation\" id=\"t4\" contenteditable=\" true\">x</h2><ul role=\"none\" id=\"t5\" contenteditable=\"\"><li>x</li></ul></span>",
+"id": "p309"
+},
+{
+"chromium": {
+"focus": {
+"t4": false,
+"w1": false,
+"w2": false,
+"w3": true
+},
+"parents": {
+"t4": "w3",
+"w1": null,
+"w2": "w1",
+"w3": "w2"
+},
+"roles": {
+"t4": "none",
+"w1": "generic",
+"w2": "generic",
+"w3": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"yes\"><span id=\"w2\" contenteditable=\"inherit\"><div id=\"w3\" contenteditable=\"TRUE\"><nav role=\"none\" id=\"t4\">x</nav></div></span></div>",
+"id": "p310"
+},
+{
+"chromium": {
+"focus": {
+"t3": true,
+"t4": false,
+"t5": false,
+"w1": true,
+"w2": false
+},
+"parents": {
+"t3": "w2",
+"t4": "w2",
+"t5": "w2",
+"w1": null,
+"w2": "w1"
+},
+"roles": {
+"t3": "navigation",
+"t4": "separator",
+"t5": "image",
+"w1": "generic",
+"w2": "generic"
+}
+},
+"html": "<div id=\"w1\" contenteditable=\"plaintext-only\"><span id=\"w2\" contenteditable=\"TRUE\"><nav role=\"none\" id=\"t3\" contenteditable=\"TRUE\" tabindex=\"0\">x</nav><div role=\"separator\" id=\"t4\" contenteditable=\"true\"></div><img alt=\"\" src=\"data:,\" id=\"t5\" contenteditable=\"TRUE\"></span></div>",
+"id": "p311"
+},
+{
+"chromium": {
+"focus": {
+"t2": false,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"w1": null
+},
+"roles": {
+"t2": "separator",
+"w1": "generic"
+}
+},
+"html": "<span id=\"w1\"><div role=\"separator\" id=\"t2\" contenteditable=\"inherit\"></div></span>",
+"id": "p312"
+},
+{
+"chromium": {
+"focus": {
+"t1": true
+},
+"parents": {
+"t1": null
+},
+"roles": {
+"t1": "navigation"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\" tabindex=\"-1\">x</nav>",
+"id": "p313"
+},
+{
+"chromium": {
+"focus": {
+"t2": true,
+"t3": false,
+"t4": true,
+"w1": false
+},
+"parents": {
+"t2": "w1",
+"t3": "w1",
+"t4": "w1",
+"w1": null
+},
+"roles": {
+"t2": "list",
+"t3": "separator",
+"t4": "separator",
+"w1": "generic"
+}
+},
+"html": "<div id=\"w1\"><ul role=\"none\" id=\"t2\" contenteditable=\"true \" tabindex=\"0\"><li>x</li></ul><div role=\"separator\" id=\"t3\" contenteditable=\" true\"></div><div role=\"separator\" id=\"t4\" contenteditable=\"TRUE\"></div></div>",
+"id": "p314"
+},
+{
+"chromium": {
+"focus": {
+"t1": false,
+"t2": true,
+"t3": true
+},
+"parents": {
+"t1": null,
+"t2": null,
+"t3": null
+},
+"roles": {
+"t1": "none",
+"t2": "image",
+"t3": "image"
+}
+},
+"html": "<nav role=\"none\" id=\"t1\" contenteditable=\"foo\">x</nav><img alt=\"\" src=\"data:,\" id=\"t2\" contenteditable=\"\"><img alt=\"\" src=\"data:,\" id=\"t3\" contenteditable=\"True\">",
+"id": "p315"
+}
+],
+"chromium": "159.0.8154.112",
+"generated": 300,
+"generator": "tests/make_contenteditable_chromium.py",
+"hand": 16,
+"seed": 20270102
+}

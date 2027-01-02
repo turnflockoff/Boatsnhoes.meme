@@ -9,6 +9,11 @@ on:
       - "_headers"
       - "netlify.toml"
       - "assets/**"
+      - "**.svg"
+      - "robots.txt"
+      - "sitemap.xml"
+      - "_redirects"
+      - "docs/plan/COMPLIANCE-DRAFTS.md"
       - ".github/workflows/**"
   pull_request:
     paths:
@@ -18,6 +23,11 @@ on:
       - "_headers"
       - "netlify.toml"
       - "assets/**"
+      - "**.svg"
+      - "robots.txt"
+      - "sitemap.xml"
+      - "_redirects"
+      - "docs/plan/COMPLIANCE-DRAFTS.md"
       - ".github/workflows/**"
 
 permissions:

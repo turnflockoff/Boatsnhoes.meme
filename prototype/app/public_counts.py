@@ -16,6 +16,18 @@ asking at a clever moment can't restart one. The operator's live view doesn't us
 One snapshot per coordinator process. Separate processes would each take their own
 snapshot at different moments, so only one may serve a ledger: since 0.5.121
 (`one-coordinator-v1`, app/coordinator_lock.py) a second one refuses to start.
+
+`public-counts-timer-v1` (since 0.5.344): *who* takes a window's reading, and when. It used
+to be taken by the first request in the window, at that request's second. On a quiet
+coordinator the rig asking is often the only one asking, so it chose both moments: ask at
+the last second of a window (reading A, after everyone else's work), submit, ask at the
+first second of the next (reading B). B minus A was one second of activity, its own submit
+alone, which is the tell the batching exists to blur. Now the coordinator's own timer (the
+thread that releases held re-checks, app/main.py, every RECHECK_RELEASE_TICK_SECONDS, 1 s by
+default) calls `refresh` on every tick, so each window's reading is taken within one tick
+of the window's start whoever asks, or nobody. A request still reads for itself if it
+comes before that tick (or there is no timer, as in tests), so the counts are never
+missing; that read is also within one tick of the window's start when the timer runs.
 """
 from __future__ import annotations
 
@@ -24,6 +36,7 @@ import threading
 from typing import Any, Callable
 
 RULE = "public-counts-v1"
+TIMER_RULE = "public-counts-timer-v1"
 
 
 class BatchedCounts:
@@ -51,6 +64,20 @@ class BatchedCounts:
                 self._counts, self._taken_at, self._window = self._read(), now, window
             value, taken_at = copy.deepcopy(self._counts), self._taken_at
         return value, taken_at, (window + 1) * self.interval
+
+    def refresh(self, now: int) -> bool:
+        """`public-counts-timer-v1`: take this window's reading now if nobody has yet. The
+        coordinator's timer calls this every tick, so the reading's moment is the window's
+        start, not the moment some rig chose to ask. True if it read. Cheap when there is
+        nothing to do (no copy is made); a failed read caches nothing and raises."""
+        if not self.interval:
+            return False
+        window = now // self.interval
+        with self._lock:
+            if self._window == window:
+                return False
+            self._counts, self._taken_at, self._window = self._read(), now, window
+        return True
 
     def view(self, now: int) -> dict[str, Any]:
         """The counts to show the public at `now`, and when they were taken."""

@@ -24,7 +24,9 @@ OperatorClient is an httpx.Client that the tools use unchanged (`client.post(...
   * redirects are never followed (the token and answers would go wherever they point);
   * no compressed replies, at most MAX_RESPONSE_BYTES, whole reply within
     RESPONSE_DEADLINE_SECONDS; breaking a limit raises ReplyRefused (an httpx.HTTPError),
-    so the tools' existing "lost contact, this test stays used" handling covers it;
+    so the tools' existing "lost contact, this test stays used" handling covers it. Since
+    0.5.221 (`reply-deadline-v1`, app/http_deadline.py) the deadline also covers connecting
+    and waiting for the headers; running out there raises httpx's own timeout errors;
   * `response.json()` refuses JSON nested deeper than 32 levels, NaN/Infinity and huge
     numbers with UnsafeJSON, a ValueError, which the tools already treat as "not JSON".
 Text from the coordinator is printed through `worker_guard.say()` by the tools themselves.
@@ -37,7 +39,7 @@ from typing import Any, Callable
 
 import httpx
 
-from app import ca_file, code_files, net_route
+from app import ca_file, code_files, http_deadline, net_route
 from app.worker_guard import (MAX_RESPONSE_BYTES, RESPONSE_DEADLINE_SECONDS, CoordinatorError,
                               check_url, parse_json, read_limited, say)
 
@@ -107,6 +109,8 @@ class OperatorClient(httpx.Client):
             if note:
                 print(say(note, 2000), file=sys.stderr, flush=True)
         super().__init__(base_url=base_url, **kwargs)
+        # `reply-deadline-v1`: the deadline covers connecting and the headers too.
+        http_deadline.guard(self)
         self._max_bytes = max_bytes
         self._deadline = deadline
         self._clock = clock
@@ -118,14 +122,16 @@ class OperatorClient(httpx.Client):
             raise TypeError("OperatorClient reads every reply itself; stream=True isn't offered")
         request.headers["Accept-Encoding"] = "identity"  # ask for an uncompressed reply
         started = self._clock()
-        response = super().send(request, stream=True, auth=auth, follow_redirects=False)
-        try:
-            body = read_limited(response, max_bytes=self._max_bytes, deadline=self._deadline,
-                                started=started, clock=self._clock)
-        except CoordinatorError as exc:
-            raise ReplyRefused(str(exc), request=request) from None
-        finally:
-            response.close()
+        with http_deadline.within(self._deadline):
+            response = super().send(request, stream=True, auth=auth, follow_redirects=False)
+            try:
+                body = read_limited(response, max_bytes=self._max_bytes,
+                                    deadline=self._deadline, started=started,
+                                    clock=self._clock)
+            except CoordinatorError as exc:
+                raise ReplyRefused(str(exc), request=request) from None
+            finally:
+                response.close()
         headers = [(k, v) for k, v in response.headers.multi_items()
                    if k.lower() not in ("content-encoding", "transfer-encoding")]
         return GuardedResponse(response.status_code, headers=headers, content=body,

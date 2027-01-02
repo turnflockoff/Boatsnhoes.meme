@@ -71,6 +71,10 @@ class Settings:
     # most this many clients in memory (more share one "overflow" bucket).
     ipv6_client_prefix: int = 64
     rate_limit_max_clients: int = 50_000
+    # `log-budget-v1` (app/log_budget.py): request log lines per client per minute (0 = off)
+    # and for all clients together; a request over either is answered but not logged.
+    log_lines_per_client_per_minute: int = 480
+    log_lines_per_minute: int = 6000
     # app/client_address.py: reverse proxies whose X-Forwarded-For header is believed, so
     # limits apply to the real client. Empty = the header is ignored (the safe default).
     trusted_proxies: tuple[str, ...] = ()
@@ -347,6 +351,9 @@ def get_settings() -> Settings:
         auth_failure_window_seconds=_int_env("AUTH_FAILURE_WINDOW_SECONDS", 600, 10, 86400),
         ipv6_client_prefix=_int_env("IPV6_CLIENT_PREFIX", 64, 32, 128),
         rate_limit_max_clients=_int_env("RATE_LIMIT_MAX_CLIENTS", 50_000, 1000, 10_000_000),
+        log_lines_per_client_per_minute=_int_env("LOG_LINES_PER_CLIENT_PER_MINUTE", 480, 0,
+                                                 1_000_000),
+        log_lines_per_minute=_int_env("LOG_LINES_PER_MINUTE", 6000, 60, 10_000_000),
         trusted_proxies=tuple(str(n) for n in
                               parse_trusted_proxies(os.getenv("TRUSTED_PROXIES"))),
         allowed_hosts=browser_guard.parse_allowed_hosts(os.getenv("ALLOWED_HOSTS")),

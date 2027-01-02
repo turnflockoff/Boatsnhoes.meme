@@ -293,8 +293,11 @@ def test_removing_the_focus_ring_without_a_replacement_fails(tmp_path):
     for css in ("a{outline:none}", "button:focus{outline:0}"):
         root = make_site(tmp_path / str(len(css)), {"p.html": page()}, css=GOOD_CSS + css)
         assert "focus" in names(fails(root, owner_pages=())), css
+    # since 0.5.249 (`focus-forced-v1`) a box-shadow alone isn't enough: forced colours drop it,
+    # so the replacement needs a forced-colours outline too (tests/test_focus_forced.py)
     ok = make_site(tmp_path / "ok", {"p.html": page()},
-                   css=GOOD_CSS + "input:focus{outline:none;box-shadow:0 0 0 3px #ff9c22}")
+                   css=GOOD_CSS + "input:focus{outline:none;box-shadow:0 0 0 3px #ff9c22}"
+                   "@media (forced-colors: active){input:focus{outline:2px solid}}")
     assert not fails(ok, owner_pages=())
 
 
@@ -456,3 +459,135 @@ def test_child_combinator_only_matches_direct_children(tmp_path):
     root = make_site(tmp_path, {"p.html": page(body)}, css=css)
     # `.light > span` matches nothing here, so it's compared with the dark page: fine
     assert not fails(root, owner_pages=())
+
+
+# ------------------------------------------------------------------ `name-role-v1` (0.5.282)
+# Label in name (WCAG 2.5.3) and list structure: what axe-core 4.14.1 found on the homepage
+# on 0.5.281 that the checks above never looked for.
+
+def _nr(body_extra: str, tmp_path, **kw) -> list[dict]:
+    body = BODY.replace("</main>", body_extra + "</main>")
+    root = make_site(tmp_path, {"p.html": page(body)})
+    return [c for c in fails(root, owner_pages=()) if c["name"] in ("label-in-name", "list")]
+
+
+def test_menu_button_whose_name_hides_its_word_fails(tmp_path):
+    # the homepage's button: shows "Menu", is read as "Toggle navigation"
+    got = _nr('<button type="button" id="m2" aria-label="Toggle navigation">Menu</button>', tmp_path)
+    assert [c["name"] for c in got] == ["label-in-name"]
+    assert "'Menu'" in got[0]["detail"] and "Toggle navigation" in got[0]["detail"]
+    assert "#m2" in got[0]["detail"]
+
+
+@pytest.mark.parametrize("label", ["Open menu", "Menu", "menu, main navigation", "MENU"])
+def test_name_that_contains_the_visible_word_passes(tmp_path, label):
+    assert not _nr(f'<button type="button" aria-label="{label}">Menu</button>', tmp_path)
+
+
+def test_name_must_contain_whole_words_not_a_fragment(tmp_path):
+    # "Menus" contains "Menu" as letters, but speech software matches words
+    assert _nr('<button type="button" aria-label="Menus">Men</button>', tmp_path)
+
+
+def test_logo_link_with_mark_run_into_the_name_fails(tmp_path):
+    # the homepage's logo: "B" and "BOATS N HOES" show run together as "BBOATS N HOES"
+    logo = ('<a class="brand" href="#top" aria-label="Boats N Hoes home"><span class="mark">B</span>'
+            '<span>BOATS <span>N</span> HOES</span></a>')
+    got = _nr(logo, tmp_path)
+    assert [c["name"] for c in got] == ["label-in-name"] and "link" in got[0]["detail"]
+
+
+def test_aria_hidden_text_still_counts_as_seen(tmp_path):
+    # hidden from screen readers, not from eyes: axe-core decides it the same way
+    logo = ('<a href="#top" aria-label="Boats N Hoes home"><span aria-hidden="true">B</span>'
+            '<span>BOATS N HOES</span></a>')
+    assert _nr(logo, tmp_path)
+
+
+def test_logo_without_aria_label_is_named_by_what_it_shows(tmp_path):
+    # the suggested homepage fix: no aria-label, so the visible words are the name
+    logo = '<a href="#top"><span aria-hidden="true">B</span><span>BOATS N HOES</span></a>'
+    assert not _nr(logo, tmp_path)
+
+
+@pytest.mark.parametrize("glyph", ["‹", "›", "×", "☰", "↗", "B", "  "])
+def test_icon_or_single_letter_button_is_left_alone(tmp_path, glyph):
+    assert not _nr(f'<button type="button" aria-label="Previous slide">{glyph}</button>', tmp_path)
+
+
+def test_images_and_hidden_elements_are_not_visible_text(tmp_path):
+    extra = ('<a href="/x" aria-label="Download"><img src="/a.png" alt="Save picture"></a>'
+             '<button type="button" aria-label="Close"><span hidden>Dismiss</span>×</button>')
+    assert not _nr(extra, tmp_path)
+
+
+def test_punctuation_and_case_are_ignored(tmp_path):
+    assert not _nr('<a href="/gh" aria-label="Explore the build on GitHub">Explore the build ↗</a>',
+                   tmp_path)
+
+
+def test_aria_labelledby_is_compared_too(tmp_path):
+    extra = ('<span id="lb">Toggle navigation</span>'
+             '<button type="button" aria-labelledby="lb">Menu</button>')
+    assert [c["name"] for c in _nr(extra, tmp_path)] == ["label-in-name"]
+
+
+def test_role_button_and_role_link_are_checked(tmp_path):
+    extra = ('<span role="button" tabindex="0" aria-label="Go">Start now</span>'
+             '<span role="link" tabindex="0" aria-label="Elsewhere">Read more</span>')
+    assert len(_nr(extra, tmp_path)) == 2
+
+
+def test_hidden_control_is_skipped(tmp_path):
+    extra = '<div aria-hidden="true"><button type="button" tabindex="-1" aria-label="X">Menu</button></div>'
+    assert not _nr(extra, tmp_path)
+
+
+def test_plain_list_passes(tmp_path):
+    assert not _nr('<ul><li>One</li><li role="listitem">Two</li><script></script></ul>'
+                   '<ol><li>A</li></ol><menu><li><button type="button">Cut</button></li></menu>', tmp_path)
+
+
+def test_carousel_slides_with_role_group_in_a_list_fail(tmp_path):
+    # the homepage's updates carousel
+    slides = "".join(f'<li class="slide" id="s{i}" role="group" aria-roledescription="slide" '
+                     f'aria-label="{i} of 3">Slide {i}</li>' for i in (1, 2, 3))
+    got = _nr(f'<ul class="track" id="track">{slides}</ul>', tmp_path)
+    assert [c["name"] for c in got] == ["list"] * 3
+    assert "#s1" in got[0]["detail"] and "'group'" in got[0]["detail"] and "#track" in got[0]["detail"]
+
+
+def test_same_slides_as_divs_pass(tmp_path):
+    # the suggested fix: the APG carousel pattern, slides as <div role="group">
+    slides = "".join(f'<div class="slide" role="group" aria-roledescription="slide" '
+                     f'aria-label="{i} of 3">Slide {i}</div>' for i in (1, 2, 3))
+    assert not _nr(f'<div class="track" id="track">{slides}</div>', tmp_path)
+
+
+@pytest.mark.parametrize("child", ["<div>x</div>", "<p>x</p>", "<a href='/a'>x</a>", "<span>x</span>"])
+def test_list_holding_a_non_item_fails(tmp_path, child):
+    got = _nr(f"<ul id='u'>{child}</ul>", tmp_path)
+    assert [c["name"] for c in got] == ["list"] and "#u" in got[0]["detail"]
+
+
+def test_stray_li_outside_a_list_fails(tmp_path):
+    got = _nr('<div><li id="lone">Lost</li></div>', tmp_path)
+    assert [c["name"] for c in got] == ["list"] and "#lone" in got[0]["detail"]
+
+
+def test_list_with_its_own_role_is_left_to_that_role(tmp_path):
+    # a tab list built on <ul>: the <li>s are tabs on purpose
+    extra = ('<ul role="tablist"><li role="tab" aria-selected="true">A</li><li role="tab">B</li></ul>'
+             '<div role="list"><li>Item in an ARIA list</li></div>')
+    assert not _nr(extra, tmp_path)
+
+
+def test_homepage_findings_are_notes_and_subpages_stay_clean():
+    result = ac.check_site(REPO)
+    found = [c for c in result["checks"] if c["name"] in ("label-in-name", "list")]
+    assert found and all(c["status"] == "note" and c["page"] == "index.html" for c in found)
+    assert {c["name"] for c in found} == {"label-in-name", "list"}
+    # strict mode (no owner pages) fails the homepage on exactly these, so a fix shows up
+    strict = [c for c in ac.check_site(REPO, owner_pages=())["checks"]
+              if c["status"] == "fail" and c["name"] in ("label-in-name", "list")]
+    assert len(strict) == len(found) and {c["page"] for c in strict} == {"index.html"}

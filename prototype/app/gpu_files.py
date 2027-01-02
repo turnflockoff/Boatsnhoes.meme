@@ -308,6 +308,27 @@ Rule:
      refused, naming the switches to turn on or the settings to take out. `TMP_NAMES` lists
      every `/tmp` name in the surveyed drivers and what kind it is; a test fails for a new one.
 
+**Read every manifest and settings file the way the loader reads it** (`loader-json-v1`,
+0.5.227, code audit hundred-and-thirty-first pass). The checks above read a manifest with
+Python's `json.loads`, which keeps the *last* copy of a key written twice; the Vulkan loader's
+own JSON reader (cJSON) keeps the *first*. Shown on 0.5.226 on this machine with the real
+loader (libvulkan 1.3.275) and a stand-in llama-cli: a manifest of the owner's own, in a safe
+folder, with `"library_path": "/tmp/shared/libvk_fast.so"` above `"library_path":
+"libvulkan_radeon.so"` (a new line pasted above the old instead of replacing it) passed every
+check (`problems` -> `[]`); the loader opened the first one, planted by another account, and
+its code read the hidden-test prompt. From the loader's own source: since 2024 it also matches
+keys **without regard to case** (`"Path"` is `"path"`, `"Layers"` is `"layers"`; 1.3.275 still
+matched case exactly), a `\\u0000` escape is dropped (1.3.275) or ends the text (newer), and a
+manifest with one `"layer"` (not `"layers"`) has every key *after* it read as another layer.
+
+ 16. Every driver manifest, layer manifest and loader settings file is read with one reader:
+     a key that appears twice in one object, **compared the way newer loaders compare keys
+     (ASCII letters without regard to case)**, is refused, so first-copy and last-copy
+     readers can't disagree; a `\\u0000` or a lone `\\ud800`-`\\udfff` escape in any key or
+     text is refused (no real manifest has one). Keys are then looked up without regard to
+     case, so `"Path"` is checked like `"path"`. In a single-`"layer"` manifest, every
+     object after `"layer"` that names a `library_path` is checked as a layer too.
+
 Honest limits: this guards against *other accounts* on the rig, not against root or
 programs running as the rig's owner. A bare `library_path`, the default driver list and the
 system's own layer folders (`/etc/vulkan`, `/usr/share/vulkan`...) are root's files, which this
@@ -336,6 +357,7 @@ WRITES_RULE = "gpu-writes-v1"
 ORDER_RULE = "device-order-v1"
 FLAGS_RULE = "debug-flags-v1"
 RUNTIME_RULE = "runtime-dir-v1"
+LOADER_JSON_RULE = "loader-json-v1"
 
 # runtime-dir-v1: passed to llama-cli only when it names a private folder of this account.
 RUNTIME_VAR = "XDG_RUNTIME_DIR"
@@ -618,6 +640,66 @@ def _strict_folder(folder: Path, what: str) -> list[str]:
     return found
 
 
+_ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+_LONE_HALF = re.compile("[\ud800-\udfff]")
+
+
+class _LoaderJsonError(ValueError):
+    pass
+
+
+def _loader_name(text: str) -> str:
+    """A key or text for a message: at most 40 characters, nothing that can't be printed."""
+    shown = "".join(c if c.isprintable() and not _LONE_HALF.match(c) else "?" for c in text)
+    return shown if len(shown) <= 40 else shown[:37] + "..."
+
+
+def _loader_text(text: str, where: str) -> None:
+    if "\x00" in text:
+        raise _LoaderJsonError(f"{where} has a \\u0000 in it, which the Vulkan loader drops or "
+                               f"stops at, so it would read something else there")
+    half = _LONE_HALF.search(text)
+    if half:
+        raise _LoaderJsonError(f"{where} has a \\u{ord(half.group()):04x} escape on its own (half "
+                               f"of a character pair), which the Vulkan loader drops or refuses")
+
+
+def _loader_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """`loader-json-v1`: one JSON object as the Vulkan loader would see it. A key twice (ASCII
+    letters compared without regard to case, as newer loaders match them) is refused: the
+    loader uses the first copy, Python the last. Keys come back lower-cased, so every lookup
+    after this matches whatever case the file used."""
+    out: dict[str, object] = {}
+    spelled: dict[str, str] = {}
+    for key, value in pairs:
+        _loader_text(key, f'the key "{_loader_name(key)}"')
+        folded = key.translate(_ASCII_LOWER)
+        if folded in spelled:
+            first = spelled[folded]
+            also = "" if first == key else f' (once as "{_loader_name(first)}")'
+            raise _LoaderJsonError(
+                f'the key "{_loader_name(key)}" appears twice in one object{also}; the Vulkan '
+                f"loader uses the first copy and this check would read the last, so keep only "
+                f"the one you mean")
+        if isinstance(value, str):
+            _loader_text(value, f'the value of "{_loader_name(key)}"')
+        spelled[folded] = key
+        out[folded] = value
+    return out
+
+
+def _loader_json(raw: bytes, what: str, place: Path) -> object:
+    """Parse a driver/layer manifest or loader settings file (`loader-json-v1`). Raises
+    _LoaderJsonError with a one-line reason naming the file."""
+    try:
+        return json.loads(raw.decode("utf-8"), object_pairs_hook=_loader_pairs)
+    except _LoaderJsonError as exc:
+        raise _LoaderJsonError(f"the {what} ({_shown(place)}): {exc} ({LOADER_JSON_RULE})") \
+            from None
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        raise _LoaderJsonError(f"the {what} ({_shown(place)}) is not valid JSON") from None
+
+
 def _library_problems(manifest: Path, library_path: object,
                       what: str = "Vulkan driver library") -> list[str]:
     """Rule 2, second half: where the loader will look for the driver (or layer) library."""
@@ -643,6 +725,15 @@ def _layer_libraries(data: object) -> list[object] | None:
     if isinstance(data, dict):
         if isinstance(data.get("layer"), dict):
             entries.append(data["layer"])
+            if "layers" not in data:
+                # `loader-json-v1`: with one "layer" (no "layers"), the loader reads every key
+                # after it as another layer, whatever its name. Those that name a library
+                # are checked too; anything else gives the loader no library to open.
+                keys = list(data)
+                for later in keys[keys.index("layer") + 1:]:
+                    value = data[later]
+                    if isinstance(value, dict) and "library_path" in value:
+                        entries.append(value)
         if isinstance(data.get("layers"), list):
             entries.extend(data["layers"])
     if not entries:
@@ -674,9 +765,9 @@ def _manifest_problems(manifest: Path, kind: str = "driver", named_by: str = "")
         return [(f"the {what} ({_shown(manifest)}) is larger than "
                  f"{MAX_MANIFEST_BYTES // 1024} KiB")]
     try:
-        data = json.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError, RecursionError):
-        return [f"the {what} ({_shown(manifest)}) is not valid JSON"]
+        data = _loader_json(raw, what, manifest)
+    except _LoaderJsonError as exc:
+        return [str(exc)]
     if kind == "layer":
         libraries = _layer_libraries(data)
         if libraries is None:
@@ -685,7 +776,7 @@ def _manifest_problems(manifest: Path, kind: str = "driver", named_by: str = "")
         for library in libraries:
             out.extend(_library_problems(manifest, library, "Vulkan layer library"))
         return out
-    icd = data.get("ICD") if isinstance(data, dict) else None
+    icd = data.get("icd") if isinstance(data, dict) else None  # keys come lower-cased
     if not isinstance(icd, dict):
         return [f"{_shown(manifest)} is not a Vulkan driver manifest (no \"ICD\" section)"]
     return _library_problems(manifest, icd.get("library_path"))
@@ -871,9 +962,9 @@ def _settings_file_problems(settings: Path) -> list[str]:
     if len(raw) > MAX_MANIFEST_BYTES:
         return [f"the {what} ({_shown(settings)}) is larger than {MAX_MANIFEST_BYTES // 1024} KiB"]
     try:
-        entries = _settings_entries(json.loads(raw.decode("utf-8")))
-    except (UnicodeDecodeError, ValueError, RecursionError):
-        return [f"the {what} ({_shown(settings)}) is not valid JSON"]
+        entries = _settings_entries(_loader_json(raw, what, settings))
+    except _LoaderJsonError as exc:
+        return [str(exc)]
     if entries is None:
         return [(f"{_shown(settings)} is not a Vulkan loader settings file (no usable "
                  f"\"settings\" or \"settings_array\")")]

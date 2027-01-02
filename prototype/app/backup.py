@@ -41,7 +41,15 @@ mark on the ledger it puts in place and marks the one it moves aside as replaced
 `check` opens a backup without changing it and says whether it is safe to restore:
 owner-only, a real SQLite file, nothing but the ledger's own tables and indexes (no
 views, triggers or extra tables, which would run inside the live coordinator after a
-restore), `integrity_check` ok, not a shared ledger copy.
+restore), `integrity_check` ok, not a shared ledger copy, and (`backup-layout-v1`, 0.5.341)
+nothing missing: every table, and for a backup that says it is ledger format 1 or newer,
+exactly the columns and indexes every ledger of that format has (a missing column would
+come back empty after a restore and quietly change what rows mean; see the note above
+`_layout_problems`). It also says whether the backup is a practice ledger.
+
+`restore` (`restore-purpose-v1`, 0.5.342) never swaps one kind of ledger for the other: a
+practice backup over a real ledger, or a real backup over a practice ledger, is refused,
+dry run or not, and nothing is changed (see the note above `_purpose_refusal`).
 
 `restore` without `--yes` changes nothing and prints what the restore would undo. With
 `--yes`, and only when nothing else has the ledger open (app/run_lock.py), it:
@@ -53,7 +61,8 @@ restore), `integrity_check` ok, not a shared ledger copy.
   3. cancels every enrollment code that is still unused in the backup (some may have
      been used after the backup; make new ones);
   4. writes a `ledger_restored` event saying which backup, and what was lost;
-  5. moves the old ledger aside as `<ledger>.replaced-<time>` (owner-only, never deleted)
+  5. keeps the old ledger as `<ledger>.replaced-<time>` (owner-only, never deleted, never
+     put over anything: a `-2`, `-3`, ... is added if the name is taken, `restore-keep-v1`)
      together with its side files, so no stale `-wal` can be replayed into the restored
      one, and puts the restored ledger in its place in one step.
 
@@ -67,6 +76,7 @@ secret the ledger holds: keep it owner-only and encrypt it before it leaves the 
 from __future__ import annotations
 
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -84,12 +94,13 @@ from . import (
     ledger_clock,
     ledger_format,
     ledger_role,
+    lock_alias,
     out_file,
     run_lock,
     scratch_file,
     secret_file,
 )
-from .ledger import COPY_MADE_EVENT, PAUSE_EVENTS, REPORT_SIGNED_EVENT, Ledger
+from .ledger import COPY_MADE_EVENT, PAUSE_EVENTS, PRACTICE_EVENT, REPORT_SIGNED_EVENT, Ledger
 from .screen import say
 
 RULE = run_lock.RULE
@@ -97,6 +108,7 @@ BACKUP_FORMAT = "bnh-ledger-backup/1"
 RESTORED_EVENT = "ledger_restored"
 # Events that record something already shown to the outside world; never undone.
 CARRIED_EVENTS = (COPY_MADE_EVENT, REPORT_SIGNED_EVENT)
+PURPOSE_RULE = "restore-purpose-v1"
 INTEGRITY_ERRORS_SHOWN = 3
 RIGS_SHOWN = 20
 
@@ -137,13 +149,56 @@ def _fsync_folder(folder: Path) -> None:
         os.close(fd)
 
 
-def _schema_problems(db: sqlite3.Connection) -> list[str]:
-    """A backup may hold only the ledger's own tables and indexes. Older ledgers may miss
-    columns (the coordinator adds them on start); extra ones, views and triggers aren't
-    allowed: after a restore they would sit inside the live coordinator."""
+# `backup-layout-v1` (code audit two-hundred-and-twenty-ninth pass, 0.5.341). Before, a
+# backup could miss any column and any index "because older ledgers may", and had to hold
+# only five tables from a list typed by hand, which never got `job_exclusions`. Shown on
+# 0.5.340 (docs/BUILD-LOG.md): a format-4 backup without `jobs.target` passed `check` and
+# `restore` said OK; the coordinator then added the column back empty, so a hidden test
+# aimed at rig wk-b went to wk-a. Without `jobs.release_at` every held re-check came out at
+# once; without `job_exclusions`, `check` and `restore` stopped with a raw traceback.
+#
+# But the header says which format a file is (`ledger-format-v1`), and every format's
+# layout is frozen in `ledger_format.FINGERPRINTS`. A file that says format 1 or newer and
+# lacks part of that layout was not written by any version of the coordinator: it is
+# damaged or edited by hand, and restoring it would quietly change what rows mean. Only a
+# format-0 file (from before formats were numbered) may still miss columns, which the
+# coordinator adds on start; it must still have every table of today's ledger.
+
+
+def _layout_problems(db: sqlite3.Connection, found: int, want_tables: dict[str, Any],
+                     want_indexes: dict[str, Any], have: dict[str, Any]) -> list[str]:
+    """What a format-`found` backup lacks of the layout every format-`found` ledger has."""
+    if found < 1:
+        return []
+    problems: list[str] = []
+    if found == ledger_format.FORMAT:  # today's layout: name what is missing
+        for name in sorted(set(want_tables) & set(have["tables"])):
+            have_cols = {c[0]: c for c in have["tables"][name]}
+            for col in want_tables[name]:
+                if col[0] not in have_cols:
+                    problems.append(f"is missing the column {name}.{col[0]} (every "
+                                    f"format-{found} ledger has it; a restore would add it "
+                                    "back empty)")
+                elif have_cols[col[0]] != col:
+                    problems.append(f"column {name}.{col[0]} has a different type or key")
+        for name in sorted(n for n in set(want_indexes) - set(have["indexes"])
+                           if not n.startswith("sqlite_autoindex_")):
+            problems.append(f"is missing the index {name!r}")
+    if not problems and ledger_format.fingerprint(db) != ledger_format.FINGERPRINTS.get(found):
+        problems.append(f"its tables, columns or indexes are not the ones every "
+                        f"format-{found} ledger has (something is missing or changed)")
+    return problems
+
+
+def _schema_problems(db: sqlite3.Connection, found: int = ledger_format.FORMAT) -> list[str]:
+    """A backup may hold only the ledger's own tables and indexes: extra ones, views and
+    triggers aren't allowed (after a restore they would sit inside the live coordinator).
+    It must have every table a ledger has, and (`backup-layout-v1`) a backup that says it
+    is format 1 or newer must have exactly that format's layout; only a format-0 one may
+    miss columns (the coordinator adds them on start)."""
     want = copy_guard.expected_schema()
     want_tables = {k: v for k, v in want["tables"].items() if k != "copy_info"}
-    found = copy_guard._schema_of(db)
+    found_format, found = found, copy_guard._schema_of(db)
     problems = [f"has a {kind} named {say(name, 60)!r} (a ledger holds tables only)"
                 for kind, name in found["others"]]
     problems += [f"has a virtual table {say(name, 60)!r}" for name in found["virtual"]]
@@ -152,9 +207,10 @@ def _schema_problems(db: sqlite3.Connection) -> list[str]:
     allowed = set(want_tables) | copy_guard.SQLITE_OWN_TABLES
     for name in sorted(set(found["tables"]) - allowed - {"copy_info"}):
         problems.append(f"has an unexpected table {say(name, 60)!r}")
-    for name in ("workers", "enrollments", "jobs", "submissions", "events"):
-        if name not in found["tables"]:
-            problems.append(f"is missing the {name!r} table")
+    # `backup-layout-v1`: every table of today's ledger, not a list typed by hand.
+    for name in sorted(n for n in set(want_tables) - set(found["tables"])
+                       if n not in copy_guard.SQLITE_OWN_TABLES):
+        problems.append(f"is missing the {name!r} table")
     for name in sorted(set(want_tables) & set(found["tables"])):
         extra = set(found["tables"][name]) - set(want_tables[name])
         if extra:
@@ -167,7 +223,9 @@ def _schema_problems(db: sqlite3.Connection) -> list[str]:
             continue
         if want["indexes"].get(name) != spec:
             problems.append(f"has an unexpected or changed index {say(name, 60)!r}")
-    return problems
+    if problems:
+        return problems
+    return _layout_problems(db, found_format, want_tables, want["indexes"], found)
 
 
 def _integrity(db: sqlite3.Connection) -> list[str]:
@@ -212,17 +270,22 @@ def vet(path: Path) -> dict[str, Any]:
             role = ledger_role.of_db(db)
             if not ledger_role.is_ours(role):
                 raise ledger_role.NotLiveLedger(role, "the backup")
-            problems = _integrity(db) or _schema_problems(db)
+            problems = _integrity(db) or _schema_problems(db, found)
             if problems:
                 raise BackupError("the backup can't be trusted: " + "; ".join(problems))
             info = _summary(db)
             info["ledger_format"] = found
             info["ledger_role"] = ledger_role.name(role)
+            info["practice_ledger"] = _is_practice(db, "main")
     except sqlite3.DatabaseError as exc:
         raise BackupError(f"not a readable ledger backup: {exc}") from None
     except (ledger_format.LedgerTooNew, ledger_role.NotLiveLedger) as exc:
         raise BackupError(str(exc)) from None
-    info["consistency_problems"] = Ledger(path, read_only=True).check_consistency()
+    try:
+        info["consistency_problems"] = Ledger(path, read_only=True).check_consistency()
+    except sqlite3.DatabaseError as exc:  # `backup-layout-v1`: a refusal, not a traceback
+        raise BackupError(f"the backup can't be read as a ledger: {say(str(exc), 160)}") \
+            from None
     return info
 
 
@@ -389,14 +452,64 @@ def _latest(db: sqlite3.Connection, schema: str) -> int | None:
     return None if row[0] is None else int(row[0])
 
 
+# `restore-purpose-v1` (code audit two-hundred-and-thirtieth pass, 0.5.342). A ledger says
+# what it is for (`practice-ledger-v1`): a practice ledger's points are never signed, and
+# the rehearsal, which makes up rigs and jobs, only runs where the health page says
+# `practice_ledger: true`. `practice_ledger make` refuses the real coordinator's ledger for
+# that reason. But until 0.5.341 a restore never looked: shown on 0.5.341,
+# `restore <practice backup> --db <real ledger> --yes` said "Restored" and the real
+# coordinator came back up on a practice ledger (health `practice_ledger: true`, so the
+# rehearsal would run against the rigs' own coordinator, and no later period could be
+# signed). The other way round put an unmarked copy of the real ledger (rig keys, hidden-test
+# answers, points) where the practice coordinator runs, and reports signed there counted.
+# Neither kind of swap has a use: a practice ledger stays practice (make a new one), and a
+# real ledger has one home. So either is refused before anything is touched. Restoring to a
+# path with no ledger yet swaps nothing and stays allowed (the new file is what the backup
+# was), so a practice backup can still be looked at in a file of its own.
+def _is_practice(db: sqlite3.Connection, schema: str) -> bool:
+    return db.execute(f"SELECT EXISTS(SELECT 1 FROM {schema}.events WHERE event=?)",
+                      (PRACTICE_EVENT,)).fetchone()[0] == 1
+
+
+def _purpose_refusal(backup_practice: bool, live_practice: bool, live: Path) -> str | None:
+    if backup_practice == live_practice:
+        return None
+    where = say(str(live), 160)
+    if backup_practice:
+        return (f"the backup is a practice ledger (made for rehearsals) and {where} is a real "
+                "ledger: restoring it would turn the real ledger into a practice one (its "
+                "points could never be signed, and the rehearsal would run against the "
+                "coordinator your rigs use). Nothing was changed. To look at the practice "
+                f"backup, restore it to a new file with --db [rule={PURPOSE_RULE}]")
+    return (f"the backup is a real ledger and {where} is a practice ledger: restoring it "
+            "would put a second copy of the real ledger (rig keys, hidden-test answers, "
+            "points) where the practice coordinator runs, and reports signed there would "
+            "count. Nothing was changed. Restore it over the real coordinator's ledger, or "
+            f"to a new file with --db [rule={PURPOSE_RULE}]")
+
+
+def _refuse_linked_ledger(live: Path) -> None:
+    """`lock-alias-v1` (app/lock_alias.py): a restore onto a symbolic link would take its
+    lock under the link's name, missing a coordinator that has the real name open, and
+    would then swap the link itself for a file, leaving the real ledger as it was."""
+    text = lock_alias.problem(live, "the ledger", "DATABASE_PATH, and --db for a tool")
+    if text is not None:
+        raise BackupError(text.replace(" [rule=", " Nothing was changed. [rule="))
+
+
 def plan_restore(backup: Path, live: Path) -> dict[str, Any]:
     """Dry run: what `restore --yes` would carry forward and lose. Changes nothing."""
     backup, live = Path(backup), Path(live)
+    _refuse_linked_ledger(live)
     info = vet(backup)
     with closing(_ro(backup)) as db:
         has_live = live.exists()
         if has_live:
-            _attach(db, live, "live")
+            _attach(db, live, "live")  # read-only, but with the -wal: it may be running
+            refusal = _purpose_refusal(info["practice_ledger"], _is_practice(db, "live"),
+                                       live)
+            if refusal:
+                raise BackupError(refusal)
         plan = _compare(db, has_live)
     return {"backup": info, **plan}
 
@@ -404,6 +517,7 @@ def plan_restore(backup: Path, live: Path) -> dict[str, Any]:
 def restore(backup: Path, live: Path, wall: Any = None) -> dict[str, Any]:
     """Put `backup` in place of the ledger at `live` (see the module docstring)."""
     backup, live = Path(backup), Path(live)
+    _refuse_linked_ledger(live)
     if live.exists() and backup.resolve() == live.resolve():
         raise BackupError("the backup and the ledger are the same file")
     backup_sha = _file_sha256(backup) if backup.exists() else None
@@ -422,6 +536,24 @@ def restore(backup: Path, live: Path, wall: Any = None) -> dict[str, Any]:
     try:
         has_live = live.exists()
         if has_live:
+            # `restore-purpose-v1`: before the live ledger is touched at all. Read-only;
+            # a -wal left by a crash is read too, and with none there, no side file is
+            # made (the exclusive lock means nobody writes meanwhile).
+            try:
+                if _side_files(live):
+                    reader = sqlite3.connect(":memory:", isolation_level=None)
+                    _attach(reader, live, "live")
+                    schema = "live"
+                else:
+                    reader, schema = _ro(live), "main"
+                with closing(reader) as db:
+                    live_practice = _is_practice(db, schema)
+            except sqlite3.DatabaseError as exc:
+                raise BackupError(f"can't read the ledger being replaced ({exc}); move it "
+                                  "aside yourself (keep it) and restore again") from None
+            refusal = _purpose_refusal(info["practice_ledger"], live_practice, live)
+            if refusal:
+                raise BackupError(refusal)
             # Fold the live ledger's -wal into it and drop the side files, so the file
             # moved aside is complete on its own and nothing stale is left to replay.
             # Safe: the exclusive lock means nobody else has it open.
@@ -490,7 +622,8 @@ def restore(backup: Path, live: Path, wall: Any = None) -> dict[str, Any]:
                 cancelled = db.execute(
                     "UPDATE main.enrollments SET expires_at=? WHERE used_at IS NULL AND "
                     "expires_at>?", (now, now)).rowcount
-                replaced_name = f"{live.name}.replaced-{now}" if has_live else None
+                # `restore-keep-v1`: a name nothing is at yet (see `_free_replaced_name`).
+                replaced_name = _free_replaced_name(live, now) if has_live else None
                 detail = {
                     "rule": RULE, "backup_sha256": backup_sha,
                     "backup_newest_time": info["newest_time"], "replaced": replaced_name,
@@ -520,8 +653,9 @@ def restore(backup: Path, live: Path, wall: Any = None) -> dict[str, Any]:
         with open(staged, "rb+") as fh:
             os.fsync(fh.fileno())
         if has_live:
-            os.replace(live, live.with_name(replaced_name))  # kept, owner-only, never deleted
-        os.replace(staged, live)
+            _swap_keeping_old(staged, live, live.with_name(replaced_name))
+        else:
+            os.replace(staged, live)
         _fsync_folder(live.parent)
         replaced_marked = bool(has_live) and _mark_replaced(live.with_name(replaced_name))
     except sqlite3.DatabaseError as exc:
@@ -535,6 +669,67 @@ def restore(backup: Path, live: Path, wall: Any = None) -> dict[str, Any]:
         plan["pause"] = json.loads(plan["pause"]["detail"] or "{}").get("reason", "")
     return {"backup": info, **plan, "codes_cancelled": cancelled, "restored_at": now,
             "replaced": replaced_name, "replaced_marked": replaced_marked}
+
+
+# `restore-keep-v1` (code audit two-hundred-and-thirty-first pass, 0.5.343). The ledger a
+# restore moves aside is kept "owner-only, never deleted" as `<ledger>.replaced-<time>`,
+# with the time in whole seconds from the tool's clock: `max(server clock, newest time in
+# the ledger)`. Until 0.5.342 it was moved there with `os.replace`, which overwrites. Shown
+# on 0.5.342 (docs/BUILD-LOG.md): restore backup A, see it was the wrong one, restore
+# backup B in the same second, and the second restore moved A's ledger onto the first
+# one's `.replaced-` name, deleting the only copy of the ledger from before both restores
+# (the one holding the work accepted after either backup). While the server clock is
+# behind the ledger, which the clock rule allows up to its limit, every restore gets the
+# ledger's newest time, so this did not even need the same second. Both said "Restored".
+#
+# Now the name is the first of `.replaced-<time>`, `-2`, `-3`, ... that nothing is at
+# (no file, folder or link, not even a dangling one), and the old ledger gets it with a
+# hard link, which never replaces a name; the restored ledger then takes the ledger's name
+# in one `os.replace`. So the ledger's own path is never missing, not even for a moment
+# (before, a crash between the two moves left no ledger at all). Where hard links don't
+# work (a FAT stick), the old ledger is copied to that name with O_EXCL instead, which
+# can't replace a name either.
+REPLACED_TRIES = 1000
+
+
+def _free_replaced_name(live: Path, now: int) -> str:
+    base = f"{live.name}.replaced-{now}"
+    for n in range(1, REPLACED_TRIES + 1):
+        name = base if n == 1 else f"{base}-{n}"
+        if not os.path.lexists(live.with_name(name)):
+            return name
+    raise BackupError(f"{REPLACED_TRIES} kept ledgers already have the time {now} in their "
+                      "name; move some elsewhere (keep them) and restore again. Nothing was "
+                      "changed")
+
+
+def _swap_keeping_old(staged: Path, live: Path, keep: Path) -> None:
+    """Put `staged` at `live`, keeping the old ledger at `keep`. Never replaces `keep`,
+    and `live` always holds a whole ledger, old or new."""
+    appeared = (f"{say(keep.name, 160)} appeared while restoring (another program saved a "
+                "file there; it was kept as it is); nothing was changed. Restore again")
+    try:
+        os.link(live, keep, follow_symlinks=False)
+    except FileExistsError:
+        raise BackupError(appeared) from None
+    except OSError as exc:
+        if exc.errno not in (errno.EPERM, errno.EOPNOTSUPP, errno.ENOTSUP, errno.EMLINK,
+                             errno.ENOSYS, errno.EXDEV):
+            raise BackupError(f"can't keep the old ledger as {say(keep.name, 160)} "
+                              f"({exc.strerror or exc}); nothing was changed") from None
+        # No hard links here (a FAT stick): an owner-only copy made with O_EXCL, which
+        # can't replace a name either. It costs a full copy; it never leaves a gap.
+        try:
+            out_file._copy_exclusive(live, keep, 0o600, "the kept ledger")
+        except out_file.OutFileError as exc2:
+            if os.path.lexists(keep):  # a failed copy removes itself: someone else's
+                raise BackupError(appeared) from None
+            raise BackupError(f"{exc2}; nothing was changed") from None
+    try:
+        os.replace(staged, live)  # the old ledger stays at `keep`
+    except BaseException:
+        keep.unlink(missing_ok=True)  # ours, made a moment ago; the ledger is still at `live`
+        raise
 
 
 def _mark_replaced(path: Path) -> bool:

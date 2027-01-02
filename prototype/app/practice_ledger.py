@@ -32,18 +32,21 @@ The rule: a ledger says what it is for. A practice ledger carries one record
 
 Start the practice coordinator with its own `DATABASE_PATH` (and port), for example:
 
-    DATABASE_PATH=./data/practice.sqlite3 uvicorn app.main:app --port 8001
+    DATABASE_PATH=./data/practice.sqlite3 python -m app.serve --port 8001
 
 Honest limits: the mark lives in the ledger file, so a coordinator that lies about its
 health page (or a ledger edited by hand) can still fool the rehearsal; this stops a slip,
 not a liar. There is no command to remove the mark; a ledger that was practice stays
 practice (make a new file for real work). A backup of a practice ledger is a practice
-ledger too, which is what you want.
+ledger too, which is what you want, and `backup restore` never swaps one kind for the other
+(`restore-purpose-v1`, app/backup.py): not a practice backup over a real ledger, not a real
+backup over a practice one.
 """
 from __future__ import annotations
 
 import argparse
 import os
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -83,7 +86,8 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         try:
             practice = Ledger(args.db, read_only=True).is_practice()
-        except (ledger_role.NotLiveLedger, OSError, ValueError) as exc:
+        except (ledger_role.NotLiveLedger, OSError, ValueError,
+                sqlite3.DatabaseError) as exc:  # `copy-read-v1`
             print(f"refusing to read {args.db}: {exc}", file=sys.stderr)
             return 2
         if practice:
@@ -104,7 +108,8 @@ def main(argv: list[str] | None = None) -> int:
     if os.path.lexists(args.db):
         try:
             already = Ledger(args.db, read_only=True).is_practice()
-        except (ledger_role.NotLiveLedger, OSError, ValueError) as exc:
+        except (ledger_role.NotLiveLedger, OSError, ValueError,
+                sqlite3.DatabaseError) as exc:  # `copy-read-v1`
             print(f"{args.db} can't be made a practice ledger: {exc}", file=sys.stderr)
             return 2
         if already:

@@ -25,6 +25,10 @@ everything that is secret or not needed:
     replaced    owner labels -> owner-1, owner-2, ... (same owner = same label)
                 payload hashes -> HMAC with a random key that is thrown away, so equal
                 inputs still look equal inside the copy but can't be matched to live jobs
+                SQLite's event counter -> the highest event id the copy keeps, not the
+                live one (`copy-columns-v1`, 0.5.340)
+    sorted      every column of every table is listed in `COPY_COLUMNS` with what the copy
+                does with it; a ledger with anything unlisted is refused (`copy-columns-v1`)
     left out    jobs created at or after `until` (except re-checks of earlier jobs),
                 events at or after `until` (except comparison events of kept jobs),
                 workers that joined later
@@ -87,6 +91,91 @@ class CopyError(ValueError):
     pass
 
 
+# `copy-columns-v1` (code audit two-hundred-and-twenty-eighth pass, 0.5.340). Every column
+# of every ledger table, sorted by what a copy does with it. Before, `_redact` blanked a
+# hand-picked list and copied everything else as it was; `copy_guard` takes its schema
+# from `ledger.py`, so a column added there later would have been published unredacted
+# and accepted by every check. Now the export refuses a ledger that has a table or column
+# not listed here (`_refuse_unsorted`), so a new column is "not shared" until someone
+# decides, and tests/test_ledger_copy.py fails until this list matches a fresh ledger.
+COPY_TREATMENTS = {
+    "kept": "copied as it is: the report, the consistency check or compare needs it",
+    "blanked": "emptied (NULL, '' or '[]')",
+    "masked": "replaced by an HMAC with a key that is thrown away",
+    "relabelled": "replaced by owner-1, owner-2, ... (same owner, same label)",
+    "rule only": "emptied, except the bare tolerance-rule name on comparison events",
+    "trimmed": "kept only if before `until`",
+    "emptied table": "every row deleted",
+}
+COPY_COLUMNS: dict[str, dict[str, tuple[str, ...]]] = {
+    "jobs": {
+        "kept": ("job_id", "task_type", "reward_points", "expires_at", "status",
+                 "worker_id", "lease_expires_at", "attempts", "max_attempts", "created_at",
+                 "updated_at", "job_kind", "audit_of", "assigned_worker", "assigned_until",
+                 "schema_version", "model_sha256",
+                 # Always NULL in a copy: a held job is still queued, and the export
+                 # refuses a period with queued jobs. Kept so compare sees any change.
+                 "release_at"),
+        "blanked": ("payload", "signature", "expected_result", "target"),
+        "masked": ("payload_hash",),
+    },
+    "submissions": {
+        "kept": ("job_id", "worker_id", "reward_points", "accepted_at", "verifier_method",
+                 "confidence", "audit_status"),
+        "blanked": ("result", "result_hash"),
+    },
+    "workers": {
+        "kept": ("worker_id", "registered_at"),
+        "blanked": ("key_hash", "capabilities", "last_seen_at"),
+        "relabelled": ("owner",),
+        "trimmed": ("revoked_at",),
+    },
+    "events": {
+        "kept": ("id", "job_id", "worker_id", "event", "at"),
+        "rule only": ("detail",),
+    },
+    "job_exclusions": {"kept": ("job_id", "worker_id")},
+    "enrollments": {"emptied table": ("code_hash", "owner", "created_at", "expires_at",
+                                      "used_at", "worker_id")},
+}
+SQLITE_OWN_TABLES = frozenset({"sqlite_sequence"})  # reset by `_reset_sequences`
+
+
+def _refuse_unsorted(db: sqlite3.Connection) -> None:
+    """`copy-columns-v1`: stop before anything is shared if the ledger has a table or a
+    column that `COPY_COLUMNS` doesn't sort."""
+    unsorted: list[str] = []
+    tables = [r[0] for r in db.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")]
+    for table in tables:
+        if table in SQLITE_OWN_TABLES:
+            continue
+        how = COPY_COLUMNS.get(table)
+        if how is None:
+            unsorted.append(f"table {table}")
+            continue
+        listed = {c for cols in how.values() for c in cols}
+        unsorted += [f"{table}.{r[1]}" for r in db.execute(f'PRAGMA table_info("{table}")')
+                     if r[1] not in listed]
+    if unsorted:
+        raise CopyError("this ledger has data nobody has decided copies may show: "
+                        + ", ".join(say(u, 80) for u in unsorted[:10])
+                        + ". Update COPY_COLUMNS in app/ledger_copy.py (and what "
+                        f"_redact does with it) first. {NOTHING_SHARED}")
+
+
+def _reset_sequences(db: sqlite3.Connection) -> None:
+    """`copy-columns-v1`: SQLite's `sqlite_sequence` keeps the highest id an AUTOINCREMENT
+    table ever used. Copied as it was, it told readers how many events the live ledger
+    wrote after `until`, up to the moment of the export. Each counter now says only what
+    the copy's own rows already show."""
+    for (name,) in db.execute("SELECT name FROM sqlite_sequence").fetchall():
+        if name not in COPY_COLUMNS:  # `_refuse_unsorted` ran first; never a stranger's
+            raise CopyError(f"unexpected counter for {say(str(name), 80)}")
+        db.execute(f'UPDATE sqlite_sequence SET seq = (SELECT COALESCE(MAX(rowid), 0) '
+                   f'FROM "{name}") WHERE name = ?', (name,))
+
+
 def _file_sha256(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as fh:
@@ -97,6 +186,7 @@ def _file_sha256(path: Path) -> str:
 
 def _redact(db: sqlite3.Connection, until: int, now: int, salt: bytes) -> dict[str, int]:
     """Trim and scrub a fresh copy in place. Raises CopyError if the period isn't settled."""
+    _refuse_unsorted(db)
     db.execute("CREATE TEMP TABLE keep(job_id TEXT PRIMARY KEY)")
     # Jobs created before `until`, plus every re-check (audit/tie-breaker) of those jobs,
     # even one created later: the settlement of an in-period result depends on it.
@@ -166,6 +256,7 @@ def _redact(db: sqlite3.Connection, until: int, now: int, salt: bytes) -> dict[s
         db.execute("UPDATE jobs SET payload = '', signature = '', expected_result = NULL, "
                    "target = NULL, payload_hash = ? WHERE job_id = ?", (masked, job_id))
     db.execute("UPDATE submissions SET result = NULL, result_hash = ''")
+    _reset_sequences(db)
 
     db.execute("CREATE TABLE copy_info (format TEXT NOT NULL, until INTEGER NOT NULL, "
                "created_at INTEGER NOT NULL, note TEXT NOT NULL)")

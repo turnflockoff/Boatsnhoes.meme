@@ -54,7 +54,7 @@ from pathlib import Path
 from typing import Any
 
 from app import code_files, json_file, out_file
-from app.worker_guard import say
+from app.screen import say  # bare-python-v1: standard library only
 
 SCHEMA_VERSION = "bnh-phase3-check/1"
 RIG_REPORT_VERSION = "rig-report-v1"

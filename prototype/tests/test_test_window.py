@@ -252,7 +252,8 @@ def test_an_asked_window_still_has_to_fit_the_job(pinned, tmp_path: Path) -> Non
         body = {"task_type": "demo:sha256", "payload": "p", "expected_result": sha256_text("p"),
                 "ttl_seconds": bad}
         r = client.post("/v1/challenges", headers=OP, json=body)
-        assert (r.status_code == 200) == (bad is None or bad == "300"), (bad, r.text)
+        # "300" (a string) was read as 300 until `plain-fields-v1` (0.5.262); now 422.
+        assert (r.status_code == 200) == (bad is None), (bad, r.text)
 
 
 def test_nothing_about_the_window_rule_reaches_rigs(tmp_path: Path) -> None:

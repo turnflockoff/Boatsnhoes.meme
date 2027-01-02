@@ -73,7 +73,9 @@ from . import (
     copy_guard,
     ledger_format,
     ledger_role,
+    lock_alias,
     owners,
+    read_guard,
     run_lock,
     secret_file,
     tasks,
@@ -610,23 +612,41 @@ class Ledger:
         self._repeats: Counter[str] = Counter()
         self._repeats_lock = threading.Lock()
         if untrusted:
-            self.read_only = True
-            copy_guard.vet(self.path)
-            with closing(self._connect()) as db:
-                ledger_format.refuse_if_newer(ledger_format.read(db), "this ledger copy")
+            self._open_as_copy()
             return
         if read_only:
             if not self.path.exists():
                 raise FileNotFoundError(self.path)
+            # `copy-read-v1`: a shared ledger copy is a file from a stranger, whichever
+            # tool opens it. `review`, `vouches` and `incident status` asked for plain
+            # read_only, so a copy with a view in place of a table, or a time kept as text,
+            # was read as if it were the operator's own ledger (and `review` crashed on the
+            # text). First look: immutable, nothing run, no side file.
+            if ledger_role.copy_in_file(self.path):
+                self._open_as_copy()
+                return
             # `ledger-format-v1`: checking a newer ledger with older code would read it
             # without the rules that version added.
             with closing(self._connect()) as db:
-                ledger_format.refuse_if_newer(ledger_format.read(db))
+                # Again from SQLite itself, for a file the first look couldn't decide on.
+                is_copy = ledger_role._has_copy_table(db)
+                if not is_copy:
+                    ledger_format.refuse_if_newer(ledger_format.read(db))
+            if is_copy:
+                self._open_as_copy()
             return
+        # `lock-alias-v1` (app/lock_alias.py): the locks below are named after this path,
+        # so opened through a symbolic link they'd miss a restore's lock on the real name.
+        # run_lock refuses it too; this says so before any other check runs.
+        lock_alias.refuse_ledger(self.path)
         # `ledger-role-v1` (app/ledger_role.py): never write into a backup or a ledger a
         # restore moved aside; a record written there never reaches the coordinator. Read
         # from the header's plain bytes first, so a refusal leaves no lock or side file.
         ledger_role.refuse_unless_live(ledger_role.of_file(self.path), "this file")
+        # `copy-write-v1`: nor into a shared ledger copy (it carries the live mark too).
+        # Before the permission check, so a published 0644 copy gets this message, not
+        # a `chmod 600` that would only let the write go ahead.
+        ledger_role.refuse_copy_file(self.path, "this file")
         self._prepare_private_files()
         # `backup-restore-v1` (app/run_lock.py): held while this ledger is open for writing,
         # so a restore can't swap the file under it (and it can't open one mid-restore).
@@ -637,6 +657,7 @@ class Ledger:
                 ledger_format.refuse_if_newer(ledger_format.read(db))
                 # Again from SQLite itself, before the WAL switch changes any byte.
                 ledger_role.refuse_unless_live(ledger_role.of_db(db), "this file")
+                ledger_role.refuse_copy_db(db, "this file")
                 self._use_wal(db)
                 self._upgrade(db)
         except BaseException:
@@ -754,12 +775,31 @@ class Ledger:
             except FileNotFoundError:
                 continue
 
+    def _open_as_copy(self) -> None:
+        """A shared ledger copy: vetted once (app/copy_guard.py), then every connection is
+        immutable and hardened. copy_guard.UnsafeCopyError (a sqlite3.DatabaseError) if
+        it isn't a plain copy of a ledger."""
+        self.read_only = True
+        self.untrusted = True
+        copy_guard.vet(self.path)
+        with closing(self._connect()) as db:
+            ledger_format.refuse_if_newer(ledger_format.read(db), "this ledger copy")
+
     def _connect(self) -> sqlite3.Connection:
         if self.untrusted:
             db = copy_guard.connect(self.path)
         elif self.read_only:
             db = sqlite3.connect(f"{self.path.resolve().as_uri()}?mode=ro", uri=True,
                                  timeout=10, isolation_level=None)
+            # `plain-read-v1` (app/read_guard.py): a file that isn't a copy (a copy with its
+            # copy_info dropped, say) still never runs code of its own while we read it.
+            # Every connection, not once: the file may change between them.
+            try:
+                read_guard.harden(db)
+                read_guard.refuse_code(db, self.path)
+            except BaseException:
+                db.close()
+                raise
         else:
             db = sqlite3.connect(self.path, timeout=10, isolation_level=None)
             # `durable-v1`: every commit is on disk before the reply says "accepted". Some

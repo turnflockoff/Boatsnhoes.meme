@@ -51,12 +51,13 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sqlite3
 import sys
 import time
 from pathlib import Path
 from typing import Any
 
-from . import code_files, config
+from . import code_files, config, read_types
 from .ledger import Ledger
 from .screen import say_lines
 
@@ -233,11 +234,21 @@ def main(argv: list[str] | None = None) -> int:
     if refusal:
         print(refusal, file=sys.stderr)
         return 2
-    report = vouch_report(Ledger(args.db, read_only=True), int(time.time()))
-    if args.json:
-        sys.stdout.write(json.dumps(report, indent=2, sort_keys=True) + "\n")
-    else:
-        sys.stdout.write(render_text(report))
+    # `copy-read-v1`: a shared copy is vetted like any stranger's file; one that fails
+    # (or a ledger SQLite can't read) gets one line, never a traceback.
+    # `plain-types-v1` (app/read_types.py): a wrong-typed value that trips the reading or
+    # the rendering is named in that same line; the text is ready before any is printed.
+    def work() -> str:
+        report = vouch_report(Ledger(args.db, read_only=True), int(time.time()))
+        if args.json:
+            return json.dumps(report, indent=2, sort_keys=True) + "\n"
+        return render_text(report)
+    try:
+        text = read_types.guarded(args.db, work)
+    except sqlite3.DatabaseError as exc:  # includes copy_guard.UnsafeCopyError
+        print(f"refusing to read {args.db}: {exc}", file=sys.stderr)
+        return 2
+    sys.stdout.write(text)
     return 0
 
 

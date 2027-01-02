@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from app import copy_guard, ledger_copy, publish_report, rewards
+from app import copy_guard, ledger_copy, ledger_role, publish_report, read_guard, rewards
 from app.copy_guard import UnsafeCopyError
 from app.ledger import Ledger
 from app.ledger_compare import CompareError, compare_copies
@@ -121,15 +121,30 @@ def test_every_query_has_a_time_limit(honest: dict) -> None:
 
 # --- code inside the file ---------------------------------------------------------------
 
-def test_a_time_bomb_view_is_refused_everywhere(honest: dict, capsys) -> None:
+def test_a_time_bomb_view_is_refused_everywhere(honest: dict, capsys,
+                                               monkeypatch) -> None:
     far, past = time_bomb(honest, "2999-01-01", "far.sqlite3"), time_bomb(
         honest, "2000-01-01", "past.sqlite3")
-    # Why it matters: read the way a plain reader would, the same kind of file shows the
-    # honest numbers until the date and inflated ones after it.
-    plain = Ledger(far, read_only=True)
-    assert rewards.verify_report(honest["report"], plain, honest["key"]) == []
-    assert rewards.verify_report(honest["report"], Ledger(past, read_only=True),
-                                 honest["key"]) != []
+    # `copy-read-v1`: a plain read-only open spots a copy and vets it too.
+    for path in (far, past):
+        with pytest.raises(UnsafeCopyError, match="view"):
+            Ledger(path, read_only=True)
+    # Why it matters: read the way a plain reader would (copy detection switched off,
+    # as before 0.5.350), the same kind of file shows the honest numbers until the date
+    # and inflated ones after it.
+    with monkeypatch.context() as m:
+        m.setattr(ledger_role, "copy_in_file", lambda path: False)
+        m.setattr(ledger_role, "_has_copy_table", lambda db: False)
+        # `plain-read-v1` (0.5.351): even taken for an ordinary ledger, a file with a view
+        # is refused. Switch that off too to see what a plain reader would get.
+        with pytest.raises(read_guard.UnsafeLedgerError, match="view"):
+            Ledger(far, read_only=True)
+        m.setattr(read_guard, "harden", lambda db: None)
+        m.setattr(read_guard, "refuse_code", lambda db, path: None)
+        plain = Ledger(far, read_only=True)
+        assert rewards.verify_report(honest["report"], plain, honest["key"]) == []
+        assert rewards.verify_report(honest["report"], Ledger(past, read_only=True),
+                                     honest["key"]) != []
     # Every tool that reads a stranger's copy refuses it instead.
     msg = refused(far, "view")
     assert "'submissions'" in msg and "missing" in msg
@@ -174,8 +189,10 @@ def test_a_slow_view_is_refused_before_it_runs(honest: dict) -> None:
      "index"),
     (("DELETE FROM copy_info",), "exactly one copy_info row"),
     (("INSERT INTO copy_info SELECT * FROM copy_info",), "exactly one copy_info row"),
-    (("UPDATE copy_info SET until = 'soon'",), "malformed"),
-    (("UPDATE copy_info SET note = x'41'",), "malformed"),
+    # Since 0.5.346 `copy-types-v1` refuses these first (the malformed-row check stays
+    # behind it as a second guard).
+    (("UPDATE copy_info SET until = 'soon'",), "wrong type"),
+    (("UPDATE copy_info SET note = x'41'",), "wrong type"),
 ])
 def test_anything_but_plain_ledger_tables_is_refused(honest: dict, sql: tuple, match: str
                                                      ) -> None:

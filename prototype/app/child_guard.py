@@ -28,6 +28,12 @@ Two fixes, both used by `app.llm_runner` and `app.gpu_run`:
     report, marked as stopped early. A signal someone set to "ignore" stays ignored, so
     `nohup python demo_worker.py` still survives a closed terminal.
 
+A third, `held_stops()` (`start-gap-v1`, 0.5.299), wraps every `Popen` that starts a program
+in its own process group: a stop that lands while `Popen` is still starting the program is
+held for those few milliseconds, then handed to the usual handler once the caller has the
+`Popen` object, so the group is stopped like any other stop (before, it came out of `Popen`
+itself and the program kept running).
+
 `die_with_parent` runs a few lines between fork and exec (`preexec_fn`). Python warns that this
 is unsafe while other threads run; the worker and `gpu_run` start their program from the main
 thread before starting any reader thread, and the function only makes one system call that was
@@ -97,6 +103,77 @@ def die_with_parent() -> Callable[[], None] | None:
 
 def _raise_stopped(signum: int, _frame) -> None:
     raise Stopped(signum)
+
+
+START_GAP_RULE = "start-gap-v1"
+HELD_SIGNALS = (signal.SIGINT, *STOP_SIGNALS)
+
+
+@contextlib.contextmanager
+def held_stops() -> Iterator[None]:
+    """`start-gap-v1`: hold Ctrl-C, SIGTERM and SIGHUP for the length of the block, then hand
+    each one that arrived to the handler that was there before, once.
+
+    Used around `subprocess.Popen(...)` for a program started in its own process group, and
+    always *inside* the `try` that stops that group. Before 0.5.298 a stop landing after the
+    program had started but before `Popen` returned came out of `Popen` itself: the caller
+    never got the object, its clean-up skipped the program, and the program (and anything it
+    started) kept running. Held, the stop is acted on a moment later, once the caller has the
+    object, so the normal clean-up runs.
+
+    Only Python handlers are held: an ignored signal stays ignored, and one the system acts on
+    directly (SIG_DFL) behaves as before. Does nothing outside the main thread, which never
+    receives these signals anyway. If a stop arrives while the handlers are being put back,
+    the rest are still put back, then the stop is raised; a handler that still couldn't be
+    put back hands its next signal on to the old one and puts it back then."""
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    arrived: list[int] = []
+    putting_back = False
+    previous: dict[int, object] = {}
+
+    def hold(signum: int, frame) -> None:
+        if not putting_back:
+            if signum not in arrived:
+                arrived.append(signum)
+            return
+        # The block is over: this signal's old handler should be back. It isn't if a stop came
+        # out half-way through putting them back. Put it back now and hand it this signal, so
+        # a left-behind `hold` never swallows a stop.
+        old = previous[signum]
+        signal.signal(signum, old)  # type: ignore[arg-type]
+        if callable(old):
+            old(signum, frame)
+
+    try:
+        for sig in HELD_SIGNALS:
+            if callable(signal.getsignal(sig)):
+                previous[sig] = signal.signal(sig, hold)
+        yield
+    finally:
+        putting_back = True
+        stop: BaseException | None = None
+        todo = list(previous.items())
+        # A stop can arrive while they go back (Python runs handlers between any two steps,
+        # and on any thread's signal), and the old handler of one already back raises then.
+        # It's kept, and putting back carries on. This held up in a full test run with other
+        # threads alive, where blocking the signals in this thread alone did not (0.5.299).
+        for _ in range(16):
+            try:
+                while todo:
+                    signal.signal(*todo[0])  # type: ignore[arg-type]
+                    del todo[0]
+                break
+            except BaseException as exc:  # noqa: BLE001 - re-raised below
+                stop = stop or exc
+        for sig in arrived:
+            try:
+                signal.raise_signal(sig)  # runs the old handler now, in this thread
+            except BaseException as exc:  # noqa: BLE001 - re-raised below
+                stop = stop or exc
+        if stop is not None:
+            raise stop
 
 
 @contextlib.contextmanager

@@ -31,6 +31,12 @@ version, after a person read it.
 Both print one line per check, write a `bnh-deps-check/1` JSON report with `--out` (never
 over an existing file), and exit 0 when nothing failed, 1 when something did, 2 on a usage
 error or a missing/unreadable file. Neither installs, downloads or changes anything.
+
+`repo-json-v1` (0.5.226): CI runs this on pull requests from anyone, so `licenses.json` is
+read with the strict `json_file` rules (no key twice, no NaN, at most 32 levels, a regular
+file of at most 4 MiB) and one package listed under two spellings is refused: a reviewer
+and this checker must never read the file differently. The lock and requirements.txt are
+read as bounded regular UTF-8 files (a named pipe is refused, not waited on).
 """
 from __future__ import annotations
 
@@ -48,8 +54,8 @@ from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
 
-from app import out_file
-from app.screen import say_lines
+from app import json_file, out_file
+from app.screen import say, say_lines
 
 SCHEMA = "bnh-deps-check/1"
 RULE = "deps-check-v1"
@@ -58,6 +64,9 @@ PROTOTYPE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_LOCK = PROTOTYPE_DIR / "requirements.lock"
 DEFAULT_REQUIREMENTS = PROTOTYPE_DIR / "requirements.txt"
 DEFAULT_LICENSES = PROTOTYPE_DIR / "licenses.json"
+# `repo-json-v1`: the lock, requirements.txt, licenses.json and vuln-exceptions.json are a
+# few KB each; nothing honest comes near this.
+MAX_REPO_FILE_BYTES = 4 * 1024 * 1024
 
 # Installed in every virtual environment by Python itself; not part of the lock.
 INSTALLER_PACKAGES = {"pip", "setuptools", "wheel"}
@@ -357,12 +366,42 @@ def compare_license(reviewed: str, md) -> tuple[str, str]:
     return "note", f"metadata names no license; licenses.json says {reviewed} (check by hand)"
 
 
+def read_repo_text(path: Path, what: str) -> str:
+    """One regular UTF-8 text file of at most MAX_REPO_FILE_BYTES (`repo-json-v1`): a named
+    pipe or device given as the lock is refused instead of waited on or read forever, and
+    bad UTF-8 is one plain line. FileNotFoundError and json_file.UnsafeJSONError (a
+    ValueError) are what callers catch."""
+    raw = json_file.read_bytes(path, what, MAX_REPO_FILE_BYTES)
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise json_file.UnsafeJSONError(
+            f"{what} {say(str(path), 120)} is not UTF-8 text (byte {exc.start + 1}); "
+            "save it as UTF-8") from None
+
+
+def load_repo_json(path: Path, what: str):
+    """A JSON file CI trusts from the repo, read with the strict rules (`repo-json-v1`): no
+    key twice (a reviewer and this checker would read different values), no NaN/Infinity,
+    no huge numbers, at most 32 levels deep, a regular file of at most MAX_REPO_FILE_BYTES."""
+    return json_file.load(path, what, MAX_REPO_FILE_BYTES)
+
+
 def load_licenses(path: Path) -> dict:
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = load_repo_json(path, "licenses.json")
     if not isinstance(data, dict) or data.get("schema") != LICENSES_SCHEMA:
         raise ValueError(f"{path.name}: expected schema {LICENSES_SCHEMA!r}")
     if not isinstance(data.get("allowed"), list) or not isinstance(data.get("packages"), dict):
         raise ValueError(f"{path.name}: needs an 'allowed' list and a 'packages' object")
+    # Two spellings of one package (`Foo_Bar`, `foo-bar`) are one package to pip; only one
+    # entry would be used, so the other could hide a refused license in plain sight.
+    spelled: dict[str, str] = {}
+    for key in data["packages"]:
+        name = canonicalize_name(str(key))
+        if name in spelled:
+            raise ValueError(f"{path.name} lists {say(name, 80)} twice (as "
+                             f"{say(spelled[name], 80)} and {say(str(key), 80)}); keep one entry")
+        spelled[name] = str(key)
     return data
 
 
@@ -507,10 +546,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"not written: {e}", file=sys.stderr)
             return 2
     try:
-        lock_text = args.lock.read_text(encoding="utf-8")
+        lock_text = read_repo_text(args.lock, "lock file")
         licenses = load_licenses(args.licenses)
         if args.cmd == "lock":
-            result = check_lock(lock_text, args.requirements.read_text(encoding="utf-8"), licenses)
+            result = check_lock(lock_text, read_repo_text(args.requirements, "requirements file"),
+                                licenses)
         else:
             result = check_installed(lock_text, licenses)
     except (ValueError, OSError) as e:

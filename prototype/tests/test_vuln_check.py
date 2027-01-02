@@ -4,10 +4,10 @@ from __future__ import annotations
 import datetime as dt
 import json
 
-import httpx
 import pytest
 
 from app import deps_check as dc
+from app import site_check as sc
 from app import vuln_check as vc
 
 H = "sha256:" + "a" * 64
@@ -227,18 +227,31 @@ def test_repo_lock_parses_and_has_no_known_problem_from_this_session():
 
 
 # ------------------------------------------------------------------ the PyPI fetcher
+# These use a fake getter (one GET -> site_check.Response). The real getter, with real
+# sockets, slow and odd servers, is tested in tests/test_pypi_fetch.py (`pypi-fetch-v1`).
 
-def client_for(handler):
-    return httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True)
+def resp(status=200, body=b"", headers=None):
+    if not isinstance(body, bytes):
+        body = json.dumps(body).encode()
+    return sc.Response(status, {k.lower(): v for k, v in (headers or {}).items()}, body)
+
+
+def getter(handler):
+    def get(url, *, deadline, max_body):
+        r = handler(url)
+        if isinstance(r, Exception):
+            raise r
+        return sc.Response(r.status, r.headers, r.body[:max_body])
+    return get
 
 
 def test_fetcher_asks_the_right_url_and_returns_json():
     seen = []
 
-    def handler(req):
-        seen.append(str(req.url))
-        return httpx.Response(200, json=answer("p", "1.0"))
-    f = vc.make_pypi_fetch(client_for(handler))
+    def handler(url):
+        seen.append(url)
+        return resp(200, answer("p", "1.0"))
+    f = vc.make_pypi_fetch(getter(handler))
     assert f("p", "1.0")["info"]["version"] == "1.0"
     assert seen == ["https://pypi.org/pypi/p/1.0/json"]
 
@@ -246,22 +259,22 @@ def test_fetcher_asks_the_right_url_and_returns_json():
 def test_fetcher_quotes_odd_characters():
     seen = []
 
-    def handler(req):
-        seen.append(req.url.raw_path)
-        return httpx.Response(200, json=answer("p", "1.0"))
-    vc.make_pypi_fetch(client_for(handler))("p", "1.0/../../x")
+    def handler(url):
+        seen.append(url)
+        return resp(200, answer("p", "1.0"))
+    vc.make_pypi_fetch(getter(handler))("p", "1.0/../../x")
     # the odd version stays one path segment under /pypi/p/, it can't climb to another URL
-    assert seen[0].startswith(b"/pypi/p/1.0%2F..%2F..%2Fx/json")
+    assert seen[0].startswith("https://pypi.org/pypi/p/1.0%2F..%2F..%2Fx/json")
 
 
 def test_fetcher_retries_once_then_fails():
     n = {"calls": 0}
     sleeps = []
 
-    def handler(req):
+    def handler(url):
         n["calls"] += 1
-        return httpx.Response(503)
-    f = vc.make_pypi_fetch(client_for(handler), sleep=sleeps.append)
+        return resp(503)
+    f = vc.make_pypi_fetch(getter(handler), sleep=sleeps.append)
     with pytest.raises(vc.LookupFailed, match="503"):
         f("p", "1.0")
     assert n["calls"] == 2 and sleeps == [2.0]
@@ -270,38 +283,42 @@ def test_fetcher_retries_once_then_fails():
 def test_fetcher_recovers_after_a_network_error():
     n = {"calls": 0}
 
-    def handler(req):
+    def handler(url):
         n["calls"] += 1
         if n["calls"] == 1:
-            raise httpx.ConnectError("boom")
-        return httpx.Response(200, json=answer("p", "1.0"))
-    assert vc.make_pypi_fetch(client_for(handler), sleep=lambda s: None)("p", "1.0")
+            return sc.FetchError("boom")
+        return resp(200, answer("p", "1.0"))
+    assert vc.make_pypi_fetch(getter(handler), sleep=lambda s: None)("p", "1.0")
 
 
 @pytest.mark.parametrize("response, words", [
-    (httpx.Response(404), "no such version"),
-    (httpx.Response(403), "403"),
-    (httpx.Response(200, content=b"<html>"), "wasn't JSON"),
-    (httpx.Response(200, json=[1, 2]), "JSON object"),
+    (resp(404), "no such version"),
+    (resp(403), "403"),
+    (resp(200, b"<html>"), "not plain JSON"),
+    (resp(200, [1, 2]), "JSON object"),
 ])
 def test_fetcher_refuses_bad_answers_without_retrying(response, words):
     n = {"calls": 0}
 
-    def handler(req):
+    def handler(url):
         n["calls"] += 1
         return response
     with pytest.raises(vc.LookupFailed, match=words):
-        vc.make_pypi_fetch(client_for(handler), sleep=lambda s: None)("p", "1.0")
+        vc.make_pypi_fetch(getter(handler), sleep=lambda s: None)("p", "1.0")
     assert n["calls"] == 1
 
 
 def test_fetcher_refuses_a_redirect_to_another_site():
-    def handler(req):
-        if req.url.host == "pypi.org":
-            return httpx.Response(302, headers={"Location": "https://evil.example/p.json"})
-        return httpx.Response(200, json=answer("p", "1.0"))
+    asked = []
+
+    def handler(url):
+        asked.append(url)
+        if url.startswith("https://pypi.org/"):
+            return resp(302, headers={"Location": "https://evil.example/p.json"})
+        return resp(200, answer("p", "1.0"))
     with pytest.raises(vc.LookupFailed, match="another site"):
-        vc.make_pypi_fetch(client_for(handler))("p", "1.0")
+        vc.make_pypi_fetch(getter(handler))("p", "1.0")
+    assert asked == ["https://pypi.org/pypi/p/1.0/json"]  # never asked the other site
 
 
 # ------------------------------------------------------------------ CLI

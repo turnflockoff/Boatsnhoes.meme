@@ -77,6 +77,16 @@ import signal
 import socket
 import subprocess
 import sys
+
+if sys.version_info < (3, 11):  # pragma: no cover - bare-python-v1, checked by running it
+    # One clear line instead of a traceback from `datetime.UTC` below. The rest of the rig
+    # tools (hw_inventory, gpu_sensors, phase3_check) and the volunteer probe run on older
+    # Pythons; recording a run needs what the worker needs.
+    print(f"python3 -m app.gpu_run needs Python 3.11 or newer; this is Python "
+          f"{sys.version.split()[0]}. Ubuntu 24.04's python3 is 3.12. Nothing was run.",
+          file=sys.stderr)
+    raise SystemExit(2)
+
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -96,7 +106,7 @@ from app import (
 )
 from app import gpu_sensors as gs
 from app.hw_inventory import _redactor
-from app.screen import say
+from app.screen import MAX_OWN_MESSAGE_CHARS, say
 
 SCHEMA_VERSION = "bnh-gpu-run/1"
 NOTE = ("This is a record of one run on one machine. It is not proof that a GPU ran AI "
@@ -439,8 +449,9 @@ def run(command: list[str], *, card: str, sysfs_root: Path = gs.DEFAULT_SYSFS,
         held = card_lock.take(None)
     except card_lock.CardBusy as exc:  # its message already says nothing was done
         raise RunRefused(str(exc)) from None
-    except (secret_file.UnsafeFileError, ValueError) as exc:
-        raise RunRefused(f"{say(str(exc))}. Nothing was run or written.") from None
+    except (secret_file.UnsafeFileError, ValueError) as exc:  # own-message-v1: kept whole
+        raise RunRefused(f"{say(str(exc), MAX_OWN_MESSAGE_CHARS)}. Nothing was run or "
+                         "written.") from None
     try:
         return _record(command, written, program_path, card=card, sysfs_root=sysfs_root,
                        timeout=timeout, interval=interval, extra_env=extra_env,
@@ -485,12 +496,17 @@ def _record(command: list[str], written: str, program_path: Path, *, card: str,
     # `stop-gap-v1`: the program is started *inside* the `try`. Before 0.5.146 it was started
     # just before it, and a stop landing while the reader threads were being started (they can
     # wait a while for a busy CPU) skipped `_stop` and the report.
+    # `start-gap-v1`: a stop landing *inside* `Popen` (the program started, `proc` not yet set)
+    # is held until `proc` is set, then lands here as a stop while running: the group is
+    # stopped and the report says so. Before 0.5.298 it came out of `Popen` itself, the
+    # program kept running and no report was written.
     try:
-        proc = subprocess.Popen([written, *command[1:]], executable=str(program_path),
-                                stdin=subprocess.DEVNULL,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=child_env,
-                                start_new_session=True, shell=False,
-                                preexec_fn=child_guard.die_with_parent())  # noqa: PLW1509 (see child_guard)
+        with child_guard.held_stops():
+            proc = subprocess.Popen([written, *command[1:]], executable=str(program_path),
+                                    stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    env=child_env, start_new_session=True, shell=False,
+                                    preexec_fn=child_guard.die_with_parent())  # noqa: PLW1509 (see child_guard)
         pumps = [threading.Thread(target=_pump, args=(proc.stdout, out_cap), daemon=True),
                  threading.Thread(target=_pump, args=(proc.stderr, err_cap), daemon=True)]
         for t in pumps:
@@ -513,7 +529,7 @@ def _record(command: list[str], written: str, program_path: Path, *, card: str,
                 _stop(proc)
                 break
     except KeyboardInterrupt:
-        if proc is None:  # stopped inside `Popen` itself: nothing to stop or report here
+        if proc is None:  # stopped before `Popen` (held inside it since 0.5.298): not started
             raise
         stopped_early = True
         _stop(proc)

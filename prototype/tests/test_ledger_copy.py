@@ -273,3 +273,115 @@ def test_cli_export_info_and_verify_leave_the_copy_unchanged(
     # Asking for a period that isn't over yet is refused by the CLI too.
     assert ledger_copy.main(["export", "--db", str(ledger.path), "--until", str(T0 + 5000),
                              "--out", str(tmp_path / "x.sqlite3")]) == 2
+
+
+# `copy-columns-v1` (0.5.340): the export used to blank a hand-picked list of columns and
+# copy everything else as it was. `copy_guard` takes its schema from `ledger.py`, so a
+# column added there later (an answer, a note, a rig address) would have been published
+# unredacted and accepted by every check. Now every column of every table is sorted in
+# `ledger_copy.COPY_COLUMNS`, and the export refuses a ledger with anything unsorted.
+
+def test_every_column_of_every_table_is_sorted_for_copies(tmp_path: Path) -> None:
+    path = tmp_path / "fresh.sqlite3"
+    Ledger(path)
+    with closing(sqlite3.connect(path)) as db:
+        tables = {r[0] for r in db.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'")}
+        real = {t: {r[1] for r in db.execute(f"PRAGMA table_info({t})")}
+                for t in tables - ledger_copy.SQLITE_OWN_TABLES}
+    assert set(ledger_copy.COPY_COLUMNS) == set(real)
+    for table, how in ledger_copy.COPY_COLUMNS.items():
+        listed = [c for cols in how.values() for c in cols]
+        assert len(listed) == len(set(listed)), (table, "a column is sorted twice")
+        assert set(listed) == real[table], (table, sorted(real[table] ^ set(listed)))
+        assert set(how) <= set(ledger_copy.COPY_TREATMENTS), (table, set(how))
+
+
+def _monkey_unsort(monkeypatch: pytest.MonkeyPatch, table: str, column: str | None) -> None:
+    columns = {t: {k: tuple(c for c in v if c != column) if t == table else v
+                   for k, v in how.items()}
+               for t, how in ledger_copy.COPY_COLUMNS.items()}
+    if column is None:
+        del columns[table]
+    monkeypatch.setattr(ledger_copy, "COPY_COLUMNS", columns)
+
+
+@pytest.mark.usefixtures("pinned")
+@pytest.mark.parametrize("table,column", [("jobs", "target"), ("submissions", "result"),
+                                          ("workers", "owner"), ("job_exclusions", None)])
+def test_a_column_nobody_sorted_stops_the_export(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, table: str, column: str | None) -> None:
+    """Stands in for a column (or table) added to `ledger.py` without deciding whether
+    copies may show it: nothing is written and nothing is recorded."""
+    client, clock, ledger = make(tmp_path)
+    busy_period(client)
+    clock.t += 200
+    _monkey_unsort(monkeypatch, table, column)
+    name = f"{table}.{column}" if column else f"table {table}"
+    with pytest.raises(CopyError, match=re.escape(name)):
+        export_copy(ledger.path, tmp_path / "copy.sqlite3", UNTIL, int(clock.t))
+    assert not (tmp_path / "copy.sqlite3").exists()
+    assert sorted(p.name for p in tmp_path.iterdir() if p.name.startswith("copy")) == []
+    assert ledger.copy_until() is None
+    assert rows(ledger.path, "SELECT COUNT(*) AS n FROM events WHERE event = "
+                "'ledger_copy_made'")[0]["n"] == 0
+
+
+@pytest.mark.usefixtures("pinned")
+def test_the_copy_does_not_count_what_happened_after_the_period(tmp_path: Path) -> None:
+    """SQLite's own `sqlite_sequence` remembers the highest event number ever used. Copied
+    as it was, it told every reader how many events the live ledger wrote after `until`
+    (up to the export), which the copy otherwise hides."""
+    client, clock, ledger = make(tmp_path)
+    busy_period(client)
+    clock.t = UNTIL + 10
+    for _ in range(6):                      # a busy stretch after the period
+        sha_job(client, "wk-a")
+    clock.t = UNTIL + 500
+    live_top = rows(ledger.path, "SELECT MAX(id) AS n FROM events")[0]["n"]
+    export_copy(ledger.path, tmp_path / "copy.sqlite3", UNTIL, int(clock.t))
+    copy = tmp_path / "copy.sqlite3"
+    kept_top = rows(copy, "SELECT MAX(id) AS n FROM events")[0]["n"]
+    assert kept_top < live_top              # the later events really are left out
+    seq = {r["name"]: r["seq"] for r in rows(copy, "SELECT name, seq FROM sqlite_sequence")}
+    assert seq.get("events", 0) == kept_top
+    assert copy_checks_clean(copy)
+
+
+def copy_checks_clean(path: Path) -> bool:
+    copy = Ledger(path, untrusted=True)
+    return copy.check_consistency() == [] and ledger_copy.copy_info(path) is not None
+
+
+@pytest.mark.usefixtures("pinned")
+def test_what_copy_columns_says_is_what_the_copy_does(tmp_path: Path) -> None:
+    """The sorting is only worth something if it's true: every column listed as blanked is
+    empty in a real copy, every emptied table has no rows, masked hashes match no live one."""
+    client, clock, ledger = make(tmp_path)
+    busy_period(client)
+    # A hidden test aimed at one rig, so `target` has something to blank.
+    aimed = client.post("/v1/challenges", headers=OP, json={
+        "task_type": "llm:generate", "payload": llm_payload("SECRET-AIMED-name-a-dinghy"),
+        "expected_result": EXPECTED, "target_worker": "wk-b"})
+    assert aimed.status_code == 200, aimed.text
+    assert claim(client, "wk-b").json()["job_id"] == aimed.json()["job_id"]
+    assert submit(client, aimed.json()["job_id"], "wk-b", EXPECTED).status_code == 200
+    clock.t += 200
+    copy = tmp_path / "copy.sqlite3"
+    export_copy(ledger.path, copy, UNTIL, int(clock.t))
+    for table, how in ledger_copy.COPY_COLUMNS.items():
+        for column in how.get("blanked", ()) + how.get("masked", ()):
+            live = rows(ledger.path, f"SELECT COUNT(*) AS n FROM {table} WHERE "
+                        f"{column} IS NOT NULL AND {column} NOT IN ('', '[]')")[0]["n"]
+            assert live > 0, (table, column, "nothing to blank, so nothing is tested")
+        assert rows(ledger.path, f"SELECT COUNT(*) AS n FROM {table}")[0]["n"] > 0, table
+        got = rows(copy, f"SELECT * FROM {table}")
+        if "emptied table" in how:
+            assert got == [], table
+            continue
+        assert got, table
+        for column in how.get("blanked", ()):
+            assert {r[column] for r in got} <= {None, "", "[]"}, (table, column)
+        for column in how.get("masked", ()):
+            live = {r[column] for r in rows(ledger.path, f"SELECT {column} FROM {table}")}
+            assert live.isdisjoint(r[column] for r in got), (table, column)

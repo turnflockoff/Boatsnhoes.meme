@@ -73,28 +73,64 @@
     }
   }
 
-  function wrap(text, maxWidth) {
-    const words = text.split(/\s+/).filter(Boolean);
+  // text-fit-v1: every word typed ends up in the picture. Before 0.5.230 the text kept at
+  // most 4 lines and never shrank, so long captions lost words (while the preview's label
+  // still read them all out), one long word ran off both edges, and big top and bottom
+  // text were drawn over each other.
+  const LINE = 1.08; // line height, as a multiple of the font size
+  const BLOCK = 0.44; // each caption keeps to its own 44% of the height, so they never meet
+  const fontAt = (px) => `900 ${px}px Impact, "Arial Black", "Helvetica Neue", sans-serif`;
+  function pieces(word) { // letters as people see them (an emoji with a skin tone stays whole)
+    if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+      return Array.from(new Intl.Segmenter().segment(word), (s) => s.segment);
+    }
+    return Array.from(word);
+  }
+  function wrap(words, maxWidth) {
+    const fits = (s) => ctx.measureText(s).width <= maxWidth;
     const lines = [];
     let line = '';
+    lines.broken = false;
     for (const word of words) {
       const next = line ? line + ' ' + word : word;
-      if (ctx.measureText(next).width <= maxWidth || !line) line = next;
-      else { lines.push(line); line = word; }
+      if (fits(next)) { line = next; continue; }
+      if (line) lines.push(line);
+      line = '';
+      for (const c of pieces(word)) { // a word wider than a whole line breaks where it must
+        if (line && !fits(line + c)) { lines.push(line); line = c; lines.broken = true; } else line += c;
+      }
     }
     if (line) lines.push(line);
-    return lines.slice(0, 4);
+    return lines;
+  }
+  // The slider sets the largest size; the text only gets smaller when it wouldn't fit.
+  function layout(text, w, h) {
+    const words = text.toUpperCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return null;
+    const wanted = Math.round((Number(size.value) / 1080) * w);
+    const floor = Math.max(8, Math.round((16 / 1080) * w));
+    let px = wanted;
+    for (;;) {
+      ctx.font = fontAt(px);
+      const lines = wrap(words, w * 0.9);
+      const room = Math.max(1, Math.floor((h * BLOCK) / (px * LINE)));
+      // A word is only broken once shrinking to 60% of the chosen size can't keep it whole.
+      const whole = !lines.broken || px <= Math.max(floor, wanted * 0.6);
+      if (lines.length <= room && whole) return { px, lines, shrunk: px < wanted, cut: false };
+      if (px <= floor) return { px, lines: lines.slice(0, room), shrunk: true, cut: true };
+      px = Math.max(floor, Math.floor(px * 0.94));
+    }
   }
 
   function drawText(text, w, h, atTop) {
-    if (!text.trim()) return;
-    const px = Math.round((Number(size.value) / 1080) * w);
-    ctx.font = `900 ${px}px Impact, "Arial Black", "Helvetica Neue", sans-serif`;
+    const fit = layout(text, w, h);
+    if (!fit) return null;
+    const { px, lines } = fit;
+    ctx.font = fontAt(px);
     ctx.textAlign = 'center';
     ctx.textBaseline = atTop ? 'top' : 'bottom';
     ctx.lineJoin = 'round';
-    const lines = wrap(text.toUpperCase(), w * 0.9);
-    const lh = px * 1.08;
+    const lh = px * LINE;
     const dark = ink.value === 'black';
     ctx.lineWidth = Math.max(4, px / 8);
     ctx.strokeStyle = dark ? '#ffffff' : '#000000';
@@ -104,6 +140,25 @@
       ctx.strokeText(line, w / 2, y);
       ctx.fillText(line, w / 2, y);
     });
+    return fit;
+  }
+
+  // Says so (once, not on every key) when the text had to get smaller or didn't all fit.
+  const SHRUNK = 'The text is smaller than the size you picked, so all of it fits.';
+  const CUT = 'Some of the text doesn\'t fit. Please shorten it.';
+  let lastNote = '';
+  function fitNote(fits) {
+    const note = fits.some((f) => f && f.cut) ? CUT : fits.some((f) => f && f.shrunk) ? SHRUNK : '';
+    if (note === lastNote) return; // only a change is news; other messages stay put
+    if (note) status.textContent = note;
+    else if (status.textContent === lastNote) status.textContent = '';
+    lastNote = note;
+  }
+  // What a screen reader hears is what the picture shows: the typed words when all of them
+  // fit, otherwise only the lines really drawn.
+  function spoken(text, fit) {
+    if (!fit) return '';
+    return fit.cut ? fit.lines.join(' ') + ' (cut short)' : text.trim().split(/\s+/).join(' ');
   }
 
   function draw() {
@@ -111,8 +166,8 @@
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     ctx.clearRect(0, 0, w, h);
     drawBackground(w, h);
-    drawText(top.value, w, h, true);
-    drawText(bottom.value, w, h, false);
+    const fitTop = drawText(top.value, w, h, true);
+    const fitBottom = drawText(bottom.value, w, h, false);
     if (mark.checked) {
       const px = Math.round(w / 45);
       ctx.font = `700 ${px}px ui-monospace, "SF Mono", monospace`;
@@ -120,8 +175,9 @@
       ctx.fillStyle = 'rgba(255,255,255,.75)';
       ctx.fillText('boatsnhoes.meme', w - px, h - px * 0.6);
     }
-    const words = [top.value, bottom.value].filter((t) => t.trim()).join(' / ');
+    const words = [spoken(top.value, fitTop), spoken(bottom.value, fitBottom)].filter(Boolean).join(' / ');
     canvas.setAttribute('aria-label', 'Meme preview' + (words ? ': ' + words : ' with no text yet'));
+    fitNote([fitTop, fitBottom]);
   }
 
   function choose(name) {
@@ -145,7 +201,9 @@
     b.addEventListener('click', () => choose(b.dataset.template)));
   [top, bottom, size, format, ink, mark].forEach((el) => el.addEventListener('input', draw));
 
+  let ownTurn = 0; // only the newest picture chosen counts, however long an older one takes
   ownFile.addEventListener('change', () => {
+    const turn = ++ownTurn;
     const file = ownFile.files && ownFile.files[0];
     if (!file) return;
     if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type) || file.size > 15 * 1024 * 1024) {
@@ -154,6 +212,7 @@
     }
     const reader = new FileReader(); // read locally; the picture never leaves this browser
     reader.onload = () => loadImage('own', reader.result).then((img) => {
+      if (turn !== ownTurn) return; // a newer choice came in while this one was loading
       own = img;
       status.textContent = img ? 'Your picture is loaded (it stays on your device).' : 'That picture could not be opened.';
       draw();

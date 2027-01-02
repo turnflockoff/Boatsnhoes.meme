@@ -1,20 +1,7 @@
 // Boats N Hoes — GPU contributor page. Everything here runs locally in the browser.
+// The phone menu and the command Copy buttons come from /assets/nav.js, loaded first.
 (() => {
   const $ = (s) => document.querySelector(s);
-
-  // Mobile menu
-  const menu = $('#menubtn'), nav = $('#navlinks');
-  menu.addEventListener('click', () => menu.setAttribute('aria-expanded', String(nav.classList.toggle('open'))));
-  nav.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => { nav.classList.remove('open'); menu.setAttribute('aria-expanded', 'false'); }));
-
-  async function copy(text, btn) {
-    try { await navigator.clipboard.writeText(text); } catch {
-      const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
-      document.execCommand('copy'); t.remove();
-    }
-    const old = btn.textContent; btn.textContent = 'Copied ✓'; setTimeout(() => { btn.textContent = old; }, 1400);
-  }
-  document.querySelectorAll('.cmd .copy').forEach((b) => b.addEventListener('click', () => copy(b.parentElement.querySelector('code').textContent, b)));
 
   // --- Device check ---------------------------------------------------------
   async function webgpuInfo() {
@@ -88,11 +75,16 @@
     $('#report').hidden = false; btn.disabled = false; btn.textContent = 'Check again';
   });
 
-  $('#copyreport').addEventListener('click', (e) => copy(reportText, e.currentTarget));
+  $('#copyreport').addEventListener('click', (e) => window.bnhCopy(reportText, e.currentTarget, null,
+    'Your browser didn\'t allow copying. Press "Add to the form" instead.'));
   $('#attachreport').addEventListener('click', () => {
     const f = $('#reportfield'); f.value = (f.value ? f.value + '\n\n' : '') + reportText;
     checkReport();
-    $('#join').scrollIntoView({ behavior: 'smooth' });
+    // motion-js-v1: a script's own `behavior: 'smooth'` overrides the stylesheet's
+    // reduced-motion rule, so the script asks the same question itself. Focus moves to the
+    // field the report went into, so a keyboard or screen-reader user lands where it is.
+    $('#join').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    f.focus({ preventScroll: true });
   });
 
   // --- What the pasted hardware output carries (0.5.77) ---------------------
@@ -124,10 +116,20 @@
   function reportProblem(text) {
     const found = findPersonal(text);
     if (found.length) return `This output still shows ${found.join(', ')}. Press "Remove them" or delete them before sending.`;
-    if (text.length > REPORT_MAX) return `This output is ${text.length.toLocaleString('en-US')} characters; the limit is 12,000. Keep the GPU and Vulkan parts.`;
+    if (text.length > REPORT_MAX) {
+      const over = text.length - REPORT_MAX;
+      return `This output is ${text.length.toLocaleString('en-US')} characters; the limit is 12,000, `
+        + `so ${over.toLocaleString('en-US')} ${over === 1 ? 'has' : 'have'} to go. Keep the GPU and Vulkan parts.`;
+    }
     return '';
   }
   const field = $('#reportfield'), status = $('#report-status'), scrub = $('#report-scrub');
+  // paste-limit-v1: with `maxlength` in place the browser kept only the first 12,000
+  // characters of a longer paste and said nothing, so the end of the output (often the
+  // project probe's JSON) was lost and the form sent the rest. With this script running,
+  // the field keeps the whole paste and the check below names the size and blocks sending.
+  // Without the script, the page's own `maxlength` is still the limit.
+  field.removeAttribute('maxlength');
   function checkReport() {
     const problem = reportProblem(field.value);
     field.setCustomValidity(problem);

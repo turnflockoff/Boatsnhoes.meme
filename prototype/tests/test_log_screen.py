@@ -72,7 +72,9 @@ def test_an_anonymous_path_reaches_the_json_log_only_as_escapes(client, caplog) 
     caplog.set_level(logging.INFO, logger="bnh")
     # %C2%9B = U+009B, %E2%80%AE = U+202E, %E2%80%A8 = U+2028, %C2%85 = U+0085
     r = client.get("/v1/jobs/%C2%9B2J%E2%80%AEevil%E2%80%A8%C2%85x")
-    assert r.status_code == 404  # nobody needed a key to get this into the log
+    # Refused since 0.5.257 (`plain-path-v1`: no path here needs a %-escape), but still
+    # logged, and nobody needed a key to get it into the log.
+    assert r.status_code == 400
     fmt = observability.JsonFormatter()
     access = [r for r in caplog.records if r.name == "bnh.access"]
     assert len(access) == 1
