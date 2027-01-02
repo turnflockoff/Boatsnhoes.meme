@@ -153,8 +153,10 @@ def test_the_device_check_missing_from_main_says_merge_the_drafts():
 
 
 def test_a_repeat_check_that_does_not_hold_or_lost_runs_fails():
-    for change in ({"current_rule_holds": False, "distinct_under_rule": 3},
-                   {"failed_runs": 2}, {"answers": 1}):
+    # Counts the repeat check can really write (`kaggle-results-v5`: 3 groups from 1 exact
+    # answer, or "holds" with 1 answer, is a contradiction, see test_kaggle_consistent.py).
+    for change in ({"current_rule_holds": False, "distinct_under_rule": 3, "distinct_exact": 3},
+                   {"failed_runs": 2}, {"answers": 1, "current_rule_holds": False}):
         rep = {**GOOD["repeat_check"], **change}
         result = judged({"repeat_check": rep})
         assert result["steps"]["repeat_check"]["status"] == "failed", change

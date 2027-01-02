@@ -30,7 +30,10 @@ Save the copied block (both `=====` lines included) as `results.txt` and run, fr
 Each step gets `ok`, `failed`, `missing` or `problem`, then four claims are ticked only when
 the steps behind them hold, e.g. "the worker's own llama-cli run used the GPU" needs
 `device_check` to say `gpu`, whatever `llama_bench` shows. The last line, about the RX 470s,
-is never ticked from Kaggle. A block cut short while copying is refused rather than judged.
+is never ticked from Kaggle. A block cut short while copying is refused rather than judged,
+and so is a paste holding two blocks (save only the one from your latest Run All; since
+0.5.348). Repeat-check numbers that contradict each other (the rule "holds" next to three
+different answers, say) are a `problem`, never a tick.
 
 Copying through a phone, chat app, email reply or Windows shell often swaps characters
 (non-breaking spaces, curly quotes, a `> ` on every line, a UTF-16 file). The notebook prints

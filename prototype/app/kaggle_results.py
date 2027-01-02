@@ -62,6 +62,18 @@ v4 (0.5.222, `kaggle-results-v4`) expects notebook v9 (`kaggle-timeouts-v1`), wh
 are real: a step stopped at its limit reads `FAILED: TimeoutError: stopped after N s, its time
 limit, with everything it started: ...` and is shown as failed like any other.
 
+v5 (0.5.348, `kaggle-results-v5`) checks that numbers agree and that a paste holds one block:
+
+    repeat_check  `app/repeat_check.py` always writes answers >= different byte for byte >=
+                  different under the rule (each at least 1 when there are answers, all 0
+                  when there are none), and `current_rule_holds` exactly when there are at
+                  least 2 answers in 1 group. Any other combination, or a count below zero,
+                  is a `problem`: it was not written by the repeat check, so the flag next
+                  to it can't be taken at its word. v4 trusted the flag alone.
+    one block     more than one `copy from here` or `copy to here` line (an old run and a
+                  new one pasted together, in either order) is refused: v4 read the first
+                  block silently, which could be the run the owner didn't mean.
+
 `about_rx470` is always false: Kaggle has NVIDIA cards and CUDA; the project's rig has AMD
 RX 470s and Vulkan. Nothing in this block says anything about them.
 
@@ -88,7 +100,7 @@ from typing import Any
 from app import code_files, json_file
 from app.screen import say
 
-VERSION = "kaggle-results-v4"
+VERSION = "kaggle-results-v5"
 SCHEMA = "bnh-kaggle-results/1"
 # What the current notebook writes. tests/test_kaggle_results.py keeps these equal to it.
 NOTEBOOK = "boatsnhoes-gpu-test v9"
@@ -169,6 +181,13 @@ def _body(text: str) -> tuple[list[str], bool]:
     """The block's lines (with their endings) and whether the ===== lines were there."""
     lines = text.splitlines(keepends=True)
     marks = [line.translate(MARK_TABLE) for line in lines]
+    # v5: one block per paste. v4 took the first block and ignored the rest.
+    blocks = max(sum(START_MARK in line for line in marks),
+                 sum(END_MARK in line for line in marks))
+    if blocks > 1:
+        raise InputError(f"the text holds {blocks} results blocks (it has more than one "
+                         "'copy from here' or 'copy to here' line); copy only the block "
+                         f"from your latest Run All, or {OUTPUT_FILE}")
     start = next((i for i, line in enumerate(marks) if START_MARK in line), None)
     if start is None:
         if any(END_MARK in line for line in marks):
@@ -488,6 +507,9 @@ def _judge_repeat(value: Any, data: dict[str, Any]) -> dict[str, str]:
     if not (isinstance(value, dict) and all(type(value.get(f)) is int for f in fields)
             and isinstance(value.get("current_rule_holds"), bool)):
         return _shape("repeat_check")
+    contradiction = _repeat_contradiction(value)
+    if contradiction:
+        return _step("problem", contradiction)
     ran_on = data.get("repeat_check_ran_on")
     summary = (f"{value['answers']} answers, {value['failed_runs']} failed runs, "
                f"{value['distinct_exact']} different byte for byte, "
@@ -498,6 +520,35 @@ def _judge_repeat(value: Any, data: dict[str, Any]) -> dict[str, str]:
         return _step("problem", f"{summary}, but it ran on {say(ran_on or 'unknown', 20)}, not "
                                 "the GPU (see device_check)")
     return _step("ok", f"{summary}, on the GPU")
+
+
+def _repeat_contradiction(value: dict[str, Any]) -> str | None:
+    """Why these counts can't have come from `app/repeat_check.py`, or None (v5).
+
+    Its report always has answers >= distinct_exact >= distinct_under_rule (different byte
+    for byte can't outnumber answers, and the rule only merges answers, never splits them),
+    all of them at least 1 when there are answers and 0 when there are none, and
+    `current_rule_holds` = at least 2 answers and 1 group under the rule."""
+    answers, failed = value["answers"], value["failed_runs"]
+    exact, rule, holds = value["distinct_exact"], value["distinct_under_rule"], \
+        value["current_rule_holds"]
+    why = "the repeat check's numbers contradict each other: "
+    if min(answers, failed, exact, rule) < 0:
+        return ("a repeat check count is below zero; the repeat check never writes that, so "
+                "the block was changed after it ran")
+    if exact > answers:
+        return why + f"{exact} different answers byte for byte out of only {answers}"
+    if rule > exact:
+        return why + (f"{rule} different under the current rule but only {exact} byte for "
+                      "byte (the rule only ever merges answers)")
+    if answers and not rule:
+        return why + f"{answers} answers but {rule} different under the current rule"
+    expected = answers >= 2 and rule == 1
+    if holds != expected:
+        return why + (f"says the current rule {'holds' if holds else 'does not hold'}, but "
+                      f"{answers} answer(s) with {rule} different under the current rule "
+                      f"means it {'holds' if expected else 'does not'}")
+    return None
 
 
 def render(result: dict[str, Any]) -> str:
