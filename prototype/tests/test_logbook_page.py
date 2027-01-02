@@ -170,7 +170,9 @@ def test_the_first_period_starts_at_the_start_of_the_test_network(published):
     assert min(p["since"] for p in published["periods"]) == 0  # what publish_report writes
     out = run("json", published)
     assert len(out["cards"]) == 2
-    assert "1970" not in out["list"]
+    # The date, not the bare year: each card also shows a random hex key fingerprint, which can
+    # hold "1970" by chance (seen once, 0.5.338); a fingerprint never holds a dash.
+    assert "1970-01-01" not in out["list"]
     oldest = out["cards"][-1]["text"]
     assert "Start of the test network → " in oldest
     newest = out["cards"][0]["text"]
@@ -292,3 +294,39 @@ def test_chromium_real_index_on_a_phone(published):
                 b.close()
     finally:
         srv.shutdown()
+
+
+# -- the weekly live check (`logbook-livecheck-v1`, 0.5.338) ----------------------------------------
+
+WORKFLOW = REPO / ".github" / "workflows" / "site-check.yml"
+RUNS = "https://github.com/turnflockoff/Boatsnhoes.meme/actions/workflows/site-check.yml"
+
+
+def _livecheck() -> str:
+    html = HTML.read_text(encoding="utf-8")
+    start = html.index('<section id="livecheck"')
+    return html[start:html.index("</section>", start)]
+
+
+def test_the_live_check_section_links_to_the_workflow_that_exists():
+    section = _livecheck()
+    assert f'href="{RUNS}"' in section
+    assert WORKFLOW.is_file()  # the link names this file; renaming it breaks the link
+
+
+def test_the_live_check_time_on_the_page_is_the_workflow_schedule():
+    crons = re.findall(r'cron:\s*"([^"]+)"', WORKFLOW.read_text(encoding="utf-8"))
+    assert crons == ["17 15 * * 1"]  # minute 17, hour 15 UTC, Mondays (day 1)
+    section = _livecheck()
+    assert "Mondays, 15:17 UTC" in section and "every Monday" in section
+
+
+def test_the_live_check_section_fetches_nothing():
+    """The page links to GitHub; it never asks GitHub for the result itself (the CSP's
+    `default-src 'self'` would block it, and visitors' browsers would contact GitHub)."""
+    section = _livecheck()
+    assert "<script" not in section and "<img" not in section and "<iframe" not in section
+    assert "api.github.com" not in HTML.read_text(encoding="utf-8")
+    assert "api.github.com" not in JS.read_text(encoding="utf-8")
+    headers = (REPO / "_headers").read_text(encoding="utf-8")
+    assert "default-src 'self'" in headers and "connect-src" not in headers

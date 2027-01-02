@@ -396,7 +396,8 @@ CI is green (prototype-ci, since `d2d0275` on 2026-12-13). Of the open items bel
 
 ## Ideas (small, noted, not built)
 - ~~Add `?v=2` version tags to share-picture URLs~~ done 0.5.205; bump the number each time the pictures change.
-- Show "last live check: date, pass/fail" on the Reports page from the weekly site-check run.
+- ~~Show "last live check: date, pass/fail" on the Reports page from the weekly site-check run.~~ done 0.5.338 as a link: the Reports page has a "Site health" section (what the check looks at, Mondays 15:17 UTC) linking to every run with its date and pass/fail on GitHub. Tests keep the time and link in step with `site-check.yml`.
+- [ ] Decide whether the Reports page should show the live-check result itself (owner decision). It would need each visitor's browser to ask GitHub's API (`api.github.com`, 60 requests an hour per visitor) and a looser security policy in `_headers` (`connect-src 'self' https://api.github.com`), so GitHub sees every visitor's address. Today's link needs neither.
 - ~~Add a link-preview check (paste the URL into each network's card checker) to the release checklist.~~ done 0.5.337: `USER_TODO.md` now opens with a release checklist (site-check run, then Facebook's Sharing Debugger, LinkedIn's Post Inspector, an unposted X draft, a private Discord/Telegram paste, and bumping `?v=` when a share picture changes). Owner steps, so nothing is automated.
 
 ## Phase 7: Launch
