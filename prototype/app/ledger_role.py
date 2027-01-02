@@ -33,6 +33,20 @@ Reading is still allowed (`backup check`, a report without `--sign`, `review`), 
 `backup restore` is the one way to turn a backup back into the live ledger: it clears
 the mark on the restored file and marks the file it moved aside.
 
+Shared ledger copies (`copy-write-v1`, code audit two-hundred-and-thirty-seventh pass,
+0.5.349). A redacted copy made by `ledger_copy export` carries the live mark too (0), so
+the rule above let every writing tool open one. Shown on 0.5.348 with a copy made for
+publishing and the `chmod 600` the ledger's own permission check asks for:
+`incident pause --db <copy>` printed "PAUSED" and exited 0 while the live coordinator kept
+handing out work, `workers enroll --db <copy>` printed a working one-time code that no real
+coordinator knows, the coordinator itself started on the copy, and merely opening it
+switched it to WAL mode and changed its bytes, so its sha256 no longer matched the one the
+public logbook lists. A copy is now recognised by its `copy_info` table and refused for
+writing like a backup: read first from a read-only, immutable look at the file (no lock or
+side file made, and before the permission check, so the message is this one and not
+"chmod"), then again from SQLite itself under the real connection, before any byte changes.
+Reading a copy is unchanged (`rewards verify`, `ledger_copy compare`, `backup check`).
+
 Honest limits: a file is only marked by these tools. A backup made with `cp` or another
 program (after stopping the coordinator) carries the live mark, and so does every backup
 made before this version; a hand-made copy of the live ledger looks live. And the mark
@@ -42,6 +56,7 @@ machines can't be told apart from inside.
 from __future__ import annotations
 
 import sqlite3
+import time
 from pathlib import Path
 
 RULE = "ledger-role-v1"
@@ -75,6 +90,70 @@ class NotLiveLedger(RuntimeError):
             msg = (f"{what} is not a $BNH ledger: its header belongs to another program "
                    f"(application id {role})")
         super().__init__(msg)
+
+
+COPY_RULE = "copy-write-v1"
+COPY_TABLE = "copy_info"  # app/ledger_copy.py writes it into every shared copy
+_COPY_QUERY = "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?"
+_LOOK_SECONDS = 5.0
+
+
+class SharedCopy(NotLiveLedger):
+    """Refused (`copy-write-v1`): the file is a redacted ledger copy made for sharing."""
+
+    def __init__(self, what: str = "this file") -> None:
+        self.role = LIVE  # the header says live; the copy_info table says otherwise
+        RuntimeError.__init__(self, (
+            f"{what} is a shared ledger copy made by `python -m app.ledger_copy export`, not "
+            "the live ledger (`copy-write-v1`). Anything written here (a pause, a one-time "
+            "code, a revocation, a signature) would never reach the coordinator, and opening "
+            "it for writing would change the file, so its sha256 would no longer match the "
+            "one published for it. Nothing was changed. Point the tool at the live ledger; "
+            "to check a copy, use `python -m app.rewards verify` or `python -m app.ledger_copy "
+            "compare`"))
+
+
+def _has_copy_table(db: sqlite3.Connection) -> bool:
+    return db.execute(_COPY_QUERY, (COPY_TABLE,)).fetchone() is not None
+
+
+def copy_in_file(path: Path) -> bool | None:
+    """True if the file at `path` is a shared ledger copy, False if it isn't, None if the
+    look couldn't decide (the caller checks again with its real connection). Read-only and
+    immutable: no lock, no side file, nothing changed; a schema someone else wrote is never
+    trusted (no views or triggers run, a time limit on the look). A missing, empty or
+    non-SQLite file is not a copy."""
+    if of_file(path) is None:
+        return False
+    try:
+        db = sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode=ro&immutable=1", uri=True,
+                             isolation_level=None)
+    except sqlite3.Error:
+        return None
+    try:
+        deadline = time.monotonic() + _LOOK_SECONDS
+        db.set_progress_handler(lambda: 1 if time.monotonic() > deadline else 0, 1000)
+        for pragma in ("trusted_schema=OFF", "query_only=ON", "mmap_size=0"):
+            db.execute(f"PRAGMA {pragma}")
+        return _has_copy_table(db)
+    except sqlite3.Error:
+        # e.g. a live ledger mid-checkpoint read without a lock: undecided, not refused.
+        return None
+    finally:
+        db.close()
+
+
+def refuse_copy_file(path: Path, what: str = "this file") -> None:
+    """`copy-write-v1`, first look: from the file, before any lock or side file exists."""
+    if copy_in_file(path):
+        raise SharedCopy(what)
+
+
+def refuse_copy_db(db: sqlite3.Connection, what: str = "this file") -> None:
+    """`copy-write-v1`, again from SQLite itself under the real connection, before the WAL
+    switch or any other write."""
+    if _has_copy_table(db):
+        raise SharedCopy(what)
 
 
 def name(role: int) -> str:

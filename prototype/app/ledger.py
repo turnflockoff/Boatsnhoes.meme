@@ -632,6 +632,10 @@ class Ledger:
         # restore moved aside; a record written there never reaches the coordinator. Read
         # from the header's plain bytes first, so a refusal leaves no lock or side file.
         ledger_role.refuse_unless_live(ledger_role.of_file(self.path), "this file")
+        # `copy-write-v1`: nor into a shared ledger copy (it carries the live mark too).
+        # Before the permission check, so a published 0644 copy gets this message, not
+        # a `chmod 600` that would only let the write go ahead.
+        ledger_role.refuse_copy_file(self.path, "this file")
         self._prepare_private_files()
         # `backup-restore-v1` (app/run_lock.py): held while this ledger is open for writing,
         # so a restore can't swap the file under it (and it can't open one mid-restore).
@@ -642,6 +646,7 @@ class Ledger:
                 ledger_format.refuse_if_newer(ledger_format.read(db))
                 # Again from SQLite itself, before the WAL switch changes any byte.
                 ledger_role.refuse_unless_live(ledger_role.of_db(db), "this file")
+                ledger_role.refuse_copy_db(db, "this file")
                 self._use_wal(db)
                 self._upgrade(db)
         except BaseException:
