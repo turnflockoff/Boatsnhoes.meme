@@ -195,6 +195,22 @@ A signed report proves who issued the numbers. To check the numbers themselves, 
 
 **Trade-off and limits:** for the closed period, the copy shows which jobs were hidden re-runs and hidden tests and how they came out (not their prompts or answers). Outsiders need that to check that no worker audited itself, but it is more than the report shows (threat model #14), so share copies with a delay. A copy proves the report matches *this* copy; an operator could still edit the ledger before exporting. Copies from many periods that later disagree, or independent observers, are what catch that. There is still no fixed public place to post reports and copies (owner decision).
 
+### Every column sorted, and no counter from after the period (since 0.5.340, `copy-columns-v1`)
+
+Code audit pass 228. **Found** (shown in tests on 0.5.339):
+- **Blank-list redaction.** The export blanked a hand-picked list of columns and copied everything else as it was. The copy check (`copy_guard`) takes its expected schema from `ledger.py`, so a column added there later (an answer, a note, a rig address) would have been published unredacted and accepted by every check. Nothing failed when that happened.
+- **SQLite's event counter leaked.** `sqlite_sequence` remembers the highest event number the live ledger ever used. It was copied as it was, so in a test copy whose last kept event was number 31 it still said 49: anyone reading it learned that 18 more events happened after the period, up to the export. The copy is meant to say nothing about that time.
+- **Two blanking rules had no test.** With `target` (which rig a hidden test was aimed at) or `capabilities` no longer blanked, every earlier test still passed.
+
+**Fixed:**
+- `COPY_COLUMNS` in `app/ledger_copy.py` lists every column of every table with what the copy does with it: kept, blanked, masked, relabelled, rule name only, trimmed at `until`, or the whole table emptied.
+- The export refuses a ledger with any table or column not listed ("nobody has decided copies may show"). Nothing is written and nothing is recorded, so a new column stays unshared until someone decides.
+- The event counter is reset to the highest event the copy keeps.
+
+**Tests:** 7 new (one checks the list matches a fresh ledger exactly; four stand in for a column or table nobody sorted; one for the counter; one checks each column marked blanked really is empty in a real copy, with data in it to begin with). Taken out one at a time, the refusal (4 tests fail), the counter reset (1), and the blanking of `target`, `capabilities` and `result_hash` (1, 1 and 2) are all caught.
+
+**Limits:** event ids are not renumbered, so a gap between two kept ids still shows that events were left out there (renumbering would break `compare` across copies). "Kept" is a decision written in the list, not something a test can judge; adding a column still means deciding, in review, whether it is safe to publish.
+
 ### Comparing copies across periods (since 0.5.30)
 
 Each copy covers everything up to its `until`, so a later copy must contain an earlier copy's history unchanged. If the operator quietly rewrote period 1 (moved points, turned a held result into a confirmed one, dropped a failed hidden test) and then shared a period-2 copy, each copy would still pass its own checks. Comparing the two catches it:
