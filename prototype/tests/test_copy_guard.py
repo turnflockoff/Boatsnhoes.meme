@@ -174,8 +174,10 @@ def test_a_slow_view_is_refused_before_it_runs(honest: dict) -> None:
      "index"),
     (("DELETE FROM copy_info",), "exactly one copy_info row"),
     (("INSERT INTO copy_info SELECT * FROM copy_info",), "exactly one copy_info row"),
-    (("UPDATE copy_info SET until = 'soon'",), "malformed"),
-    (("UPDATE copy_info SET note = x'41'",), "malformed"),
+    # Since 0.5.346 `copy-types-v1` refuses these first (the malformed-row check stays
+    # behind it as a second guard).
+    (("UPDATE copy_info SET until = 'soon'",), "wrong type"),
+    (("UPDATE copy_info SET note = x'41'",), "wrong type"),
 ])
 def test_anything_but_plain_ledger_tables_is_refused(honest: dict, sql: tuple, match: str
                                                      ) -> None:

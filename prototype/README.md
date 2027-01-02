@@ -6692,6 +6692,27 @@ A link to the **folder** still works: `<folder link>/db.sqlite3.lock` is the sam
 
 Proof: 16 tests in `tests/test_lock_alias.py`; **13 fail on 0.5.344** (the 3 that pass are the cases that must keep working: a folder link, a read-only view, a restore by the real name). 9 deliberate breaks, **8 caught**; the one missed is removing the ledger's own early check, which changes nothing because `run_lock` refuses one step later with the same message. **Limits:** a hard link (a second name made by `ln` without `-s`) isn't detected, because an interrupted restore can leave one for a moment (`restore-keep-v1`); use the same path everywhere. The one-at-a-time locks of single tools (`publish-lock-v1`, `release-lock-v1`, `pool-lock-v1`, `gallery-lock-v1`) are unchanged: there both runs would need different names for the same file typed by hand. Software only.
 
+## Every value in a shared copy has its column's type (0.5.346, `copy-types-v1`)
+
+Code audit, two-hundred-and-thirty-fourth pass (threat model #10). A ledger copy is a file from a stranger, and `copy-open-v1` (0.5.54) already refuses views, triggers, extra tables and damaged pages. But the ledger's tables aren't `STRICT`, so SQLite keeps whatever a value is given (the text `'later'` in a time column), and the schema check compares column names and types, not `NOT NULL`, so a hand-made copy can also drop `NOT NULL` and leave a time empty.
+
+**Shown on 0.5.345:**
+
+- a result with `accepted_at = 'later'` passed the copy's own consistency check and **silently dropped out of the report**: 5 entries became 4. SQLite sorts text after every number, so `accepted_at < until` never matches it;
+- `ledger_copy compare` stopped with a Python traceback (`TypeError: '<' not supported between instances of 'str' and 'int'`) on a text event time, and the same with an empty one under a dropped `NOT NULL`;
+- a text reward (`'ten'`) made every report stop with `TypeError`.
+
+**Now** `copy_guard.vet` checks every value in the pass that already read every row once: a whole number in each `INTEGER` column, text in each `TEXT` column, and empty (`NULL`) only where the ledger's own table allows it. Which columns may be empty comes from the reference ledger built by the same code, never from the copy. A copy that fails is refused with one line:
+
+```
+$ python -m app.ledger_copy info copy-bad.sqlite3
+refusing to read copy-bad.sqlite3: copy-bad.sqlite3 has values of the wrong type, which no ledger copy made by `ledger_copy export` has: submissions.accepted_at holds 1 value(s) that are text, where a ledger keeps a whole number and never leaves it empty [rule=copy-types-v1]
+```
+
+The line names the table, column, how many values and what kind they were, and never prints a value (a stranger's value could hold terminal codes). `compare`, `rewards verify --db` and `ledger_copy info` exit 2 with it, and `export` runs the same check on its own output, so a hand-edited ledger can't be shared as a copy that every checker would then refuse.
+
+Proof: 16 tests in `tests/test_copy_types.py`; **15 fail on 0.5.345** (the one that passes checks that empty values are still fine where the ledger allows them). 10 deliberate breaks of the new code, **10 caught** (no check; every column allowed empty; either kind accepted in any column; decimals passed as whole numbers; a value quoted in the message; values not counted; one table skipped; no summary past five columns; no rule name; `NOT NULL` read as "never"). Two older tests in `tests/test_copy_guard.py` (a text `until` and raw bytes in `copy_info`) are now refused by this rule first, still refused; the old "malformed copy_info" check stays behind it. **Limits:** only types and empties are checked; a value of the right type can still be wrong (that's the signed report, `check_consistency` and `compare`). `CHECK` constraints (the job status list) aren't compared by this rule either. Software only.
+
 ## One `publish_report` change at a time (0.5.125, `publish-lock-v1`)
 
 Code audit, sixty-first pass: **two `publish_report` commands changing the public logbook at once.** `add` checks a period against what is already published (no overlap, after the last one, no gap, history unchanged, key allowed by the published key history), then writes the period's folder and `reports/index.json`. Nothing stopped a second `add` (or a `keys`) from passing the same checks against the same old index. Shown on 0.5.124 with real processes, the first `add` paused after its checks (a slow disk is enough):

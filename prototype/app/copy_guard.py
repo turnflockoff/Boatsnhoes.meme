@@ -32,7 +32,14 @@ What this module does before any of our code reads a copy:
      ledger's own indexes, no views, no triggers, no virtual tables, no extra tables;
   5. `PRAGMA integrity_check` must say `ok`, and every row of every table is read once
      (a value over the size cap only fails when it is loaded);
-  6. `copy_info` must hold exactly one row.
+  6. `copy_info` must hold exactly one row;
+  7. (`copy-types-v1`, 0.5.346) every value has its column's type: a whole number in an
+     INTEGER column, text in a TEXT column, and empty (NULL) only where the ledger itself
+     allows it. The ledger's tables aren't STRICT, so SQLite would keep `'later'` as a
+     result's time, and the schema check in 4 compares column types, not NOT NULL. A
+     time kept as text sorts after every number in SQL, so a report window silently
+     skipped that result while the copy passed its own consistency check; `compare`
+     crashed on it with a traceback instead of saying what was wrong.
 
 A copy that fails any of these is refused with `UnsafeCopyError` (a `sqlite3.DatabaseError`,
 so callers that already handle unreadable files handle it too). Honest copies made by
@@ -52,6 +59,7 @@ from pathlib import Path
 from typing import Any
 
 RULE = "copy-open-v1"
+TYPES_RULE = "copy-types-v1"
 SQLITE_MAGIC = b"SQLite format 3\x00"
 MAX_COPY_BYTES = 512 * 1024 * 1024  # a copy of a busy year is a few MB; this is far above
 MAX_VALUE_BYTES = 1024 * 1024       # copies hold no prompts or answers; 1 MiB is plenty
@@ -149,15 +157,19 @@ def _schema_of(db: sqlite3.Connection) -> dict[str, Any]:
     indexes: dict[str, tuple[str, tuple[str, ...], int, int]] = {}
     others: list[tuple[str, str]] = []
     virtual: list[str] = []
+    notnull: dict[str, dict[str, bool]] = {}
     for kind, name, table, sql in db.execute(
             "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name"):
         if kind == "table":
             if (sql or "").lstrip().upper().startswith("CREATE VIRTUAL"):
                 virtual.append(name)
                 continue
-            cols = db.execute("SELECT name, upper(type), pk FROM pragma_table_info(?)",
-                              (name,)).fetchall()
+            cols = db.execute("SELECT name, upper(type), pk, \"notnull\" "
+                              "FROM pragma_table_info(?)", (name,)).fetchall()
             tables[name] = sorted((c[0], c[1], c[2]) for c in cols)
+            # `copy-types-v1`: which columns the ledger never leaves empty. Kept apart from
+            # `tables` (compared exactly above) and read only from the reference.
+            notnull[name] = {c[0]: bool(c[3]) for c in cols}
         elif kind == "index":
             cols = tuple(r[0] for r in db.execute(
                 "SELECT name FROM pragma_index_info(?) ORDER BY seqno", (name,)))
@@ -166,7 +178,47 @@ def _schema_of(db: sqlite3.Connection) -> dict[str, Any]:
             indexes[name] = (table, cols, int(flags[0]), int(flags[1]))
         else:
             others.append((kind, name))
-    return {"tables": tables, "indexes": indexes, "others": others, "virtual": virtual}
+    return {"tables": tables, "indexes": indexes, "others": others, "virtual": virtual,
+            "notnull": notnull}
+
+
+# `copy-types-v1`: what a value in a column of each declared type must be. SQLite keeps
+# whatever it is given in a column unless the table is STRICT (the ledger's aren't), and
+# its NOT NULL is only in the table's text, which the schema check above doesn't compare.
+_KINDS = {"INTEGER": (int, "a whole number"), "TEXT": (str, "text")}
+_KIND_OF = {int: "a whole number", float: "a decimal number", str: "text",
+            bytes: "raw bytes", type(None): "empty (NULL)"}
+
+
+def _type_problems(db: sqlite3.Connection, want: dict[str, Any]) -> list[str]:
+    """Every value in every ledger table must have its column's type, and be empty only
+    where the ledger allows it. Reads every row once (which the size cap needs anyway).
+    Table and column names come from the reference, never from the copy; no value is
+    quoted, only what kind it was and how many."""
+    problems: list[str] = []
+    for table in sorted(want["tables"]):
+        declared = {col: kind for col, kind, _pk in want["tables"][table]}
+        allow_null = {col: not nn for col, nn in want["notnull"].get(table, {}).items()}
+        cur = db.execute(f'SELECT * FROM "{table}"')
+        names = [d[0] for d in cur.description]
+        bad: dict[tuple[str, str], int] = {}
+        for row in cur:
+            for col, value in zip(names, row):
+                kind = _KINDS.get(declared.get(col, ""))
+                if kind is None:  # untyped (SQLite's own sqlite_sequence): not ours
+                    continue
+                if value is None:
+                    if allow_null.get(col, False):
+                        continue
+                elif type(value) is kind[0]:
+                    continue
+                key = (col, _KIND_OF.get(type(value), "something else"))
+                bad[key] = bad.get(key, 0) + 1
+        for (col, found), count in sorted(bad.items()):
+            problems.append(f"{table}.{col} holds {count} value(s) that are {found}, where "
+                            f"a ledger keeps {_KINDS[declared[col]][1]}"
+                            + ("" if allow_null.get(col, False) else " and never leaves it empty"))
+    return problems
 
 
 def _schema_problems(found: dict[str, Any]) -> list[str]:
@@ -210,9 +262,18 @@ def vet(path: Path) -> dict[str, Any]:
                 raise UnsafeCopyError(f"{path.name} is damaged: " + "; ".join(result))
             # Read every row once: a value over MAX_VALUE_BYTES only fails when it is
             # loaded, and better here than halfway through a report. Names are ours.
-            for table in sorted(expected_schema()["tables"]):
-                for _ in db.execute(f'SELECT * FROM "{table}"'):
-                    pass
+            # `copy-types-v1` (0.5.346): the same pass checks every value's type. Before,
+            # a time kept as text (`'later'`) or left empty under a dropped NOT NULL passed
+            # here: SQLite sorts text after every number, so `WHERE at < until` skipped
+            # that row in every report without a word, and `compare` stopped with a
+            # Python traceback (`'<' not supported between 'str' and 'int'`).
+            types = _type_problems(db, expected_schema())
+            if types:
+                raise UnsafeCopyError(
+                    f"{path.name} has values of the wrong type, which no ledger copy made by "
+                    f"`ledger_copy export` has: " + "; ".join(types[:5])
+                    + (f"; and {len(types) - 5} more column(s)" if len(types) > 5 else "")
+                    + f" [rule={TYPES_RULE}]")
             rows =db.execute("SELECT format, until, created_at, note FROM copy_info "
                               "LIMIT 2").fetchall()
     except UnsafeCopyError:

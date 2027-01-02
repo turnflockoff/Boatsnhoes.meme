@@ -100,8 +100,11 @@ This assumes the auditor is honest. The rest of this document is about when that
   a copy must hold exactly the plain tables `ledger_copy export` writes (no views, which
   could make the numbers depend on the date or the reader's machine; no triggers, virtual
   or extra tables), pass `integrity_check`, stay under size limits, and is opened read-only
-  and immutable, so checking it never changes it. That makes reading a copy safe, not its
-  numbers true.
+  and immutable, so checking it never changes it. Since 0.5.346 (`copy-types-v1`) every
+  value must also have its column's type (a whole number or text) and be empty only where
+  the ledger allows it: a time kept as text sorts after every number in SQL, so a result
+  with `accepted_at = 'later'` silently dropped out of every report window. That makes
+  reading a copy safe, not its numbers true.
 - **What rigs, the submitter and strangers write ends up on the operator's screen.** A rig's
   answer is any text up to 8 KiB, and the review queue shows held answers side by side.
   Before 0.5.61 the text views printed it as it was, so an answer with terminal escape
