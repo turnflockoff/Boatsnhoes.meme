@@ -41,7 +41,11 @@ mark on the ledger it puts in place and marks the one it moves aside as replaced
 `check` opens a backup without changing it and says whether it is safe to restore:
 owner-only, a real SQLite file, nothing but the ledger's own tables and indexes (no
 views, triggers or extra tables, which would run inside the live coordinator after a
-restore), `integrity_check` ok, not a shared ledger copy.
+restore), `integrity_check` ok, not a shared ledger copy, and (`backup-layout-v1`, 0.5.341)
+nothing missing: every table, and for a backup that says it is ledger format 1 or newer,
+exactly the columns and indexes every ledger of that format has (a missing column would
+come back empty after a restore and quietly change what rows mean; see the note above
+`_layout_problems`).
 
 `restore` without `--yes` changes nothing and prints what the restore would undo. With
 `--yes`, and only when nothing else has the ledger open (app/run_lock.py), it:
@@ -137,13 +141,56 @@ def _fsync_folder(folder: Path) -> None:
         os.close(fd)
 
 
-def _schema_problems(db: sqlite3.Connection) -> list[str]:
-    """A backup may hold only the ledger's own tables and indexes. Older ledgers may miss
-    columns (the coordinator adds them on start); extra ones, views and triggers aren't
-    allowed: after a restore they would sit inside the live coordinator."""
+# `backup-layout-v1` (code audit two-hundred-and-twenty-ninth pass, 0.5.341). Before, a
+# backup could miss any column and any index "because older ledgers may", and had to hold
+# only five tables from a list typed by hand, which never got `job_exclusions`. Shown on
+# 0.5.340 (docs/BUILD-LOG.md): a format-4 backup without `jobs.target` passed `check` and
+# `restore` said OK; the coordinator then added the column back empty, so a hidden test
+# aimed at rig wk-b went to wk-a. Without `jobs.release_at` every held re-check came out at
+# once; without `job_exclusions`, `check` and `restore` stopped with a raw traceback.
+#
+# But the header says which format a file is (`ledger-format-v1`), and every format's
+# layout is frozen in `ledger_format.FINGERPRINTS`. A file that says format 1 or newer and
+# lacks part of that layout was not written by any version of the coordinator: it is
+# damaged or edited by hand, and restoring it would quietly change what rows mean. Only a
+# format-0 file (from before formats were numbered) may still miss columns, which the
+# coordinator adds on start; it must still have every table of today's ledger.
+
+
+def _layout_problems(db: sqlite3.Connection, found: int, want_tables: dict[str, Any],
+                     want_indexes: dict[str, Any], have: dict[str, Any]) -> list[str]:
+    """What a format-`found` backup lacks of the layout every format-`found` ledger has."""
+    if found < 1:
+        return []
+    problems: list[str] = []
+    if found == ledger_format.FORMAT:  # today's layout: name what is missing
+        for name in sorted(set(want_tables) & set(have["tables"])):
+            have_cols = {c[0]: c for c in have["tables"][name]}
+            for col in want_tables[name]:
+                if col[0] not in have_cols:
+                    problems.append(f"is missing the column {name}.{col[0]} (every "
+                                    f"format-{found} ledger has it; a restore would add it "
+                                    "back empty)")
+                elif have_cols[col[0]] != col:
+                    problems.append(f"column {name}.{col[0]} has a different type or key")
+        for name in sorted(n for n in set(want_indexes) - set(have["indexes"])
+                           if not n.startswith("sqlite_autoindex_")):
+            problems.append(f"is missing the index {name!r}")
+    if not problems and ledger_format.fingerprint(db) != ledger_format.FINGERPRINTS.get(found):
+        problems.append(f"its tables, columns or indexes are not the ones every "
+                        f"format-{found} ledger has (something is missing or changed)")
+    return problems
+
+
+def _schema_problems(db: sqlite3.Connection, found: int = ledger_format.FORMAT) -> list[str]:
+    """A backup may hold only the ledger's own tables and indexes: extra ones, views and
+    triggers aren't allowed (after a restore they would sit inside the live coordinator).
+    It must have every table a ledger has, and (`backup-layout-v1`) a backup that says it
+    is format 1 or newer must have exactly that format's layout; only a format-0 one may
+    miss columns (the coordinator adds them on start)."""
     want = copy_guard.expected_schema()
     want_tables = {k: v for k, v in want["tables"].items() if k != "copy_info"}
-    found = copy_guard._schema_of(db)
+    found_format, found = found, copy_guard._schema_of(db)
     problems = [f"has a {kind} named {say(name, 60)!r} (a ledger holds tables only)"
                 for kind, name in found["others"]]
     problems += [f"has a virtual table {say(name, 60)!r}" for name in found["virtual"]]
@@ -152,9 +199,10 @@ def _schema_problems(db: sqlite3.Connection) -> list[str]:
     allowed = set(want_tables) | copy_guard.SQLITE_OWN_TABLES
     for name in sorted(set(found["tables"]) - allowed - {"copy_info"}):
         problems.append(f"has an unexpected table {say(name, 60)!r}")
-    for name in ("workers", "enrollments", "jobs", "submissions", "events"):
-        if name not in found["tables"]:
-            problems.append(f"is missing the {name!r} table")
+    # `backup-layout-v1`: every table of today's ledger, not a list typed by hand.
+    for name in sorted(n for n in set(want_tables) - set(found["tables"])
+                       if n not in copy_guard.SQLITE_OWN_TABLES):
+        problems.append(f"is missing the {name!r} table")
     for name in sorted(set(want_tables) & set(found["tables"])):
         extra = set(found["tables"][name]) - set(want_tables[name])
         if extra:
@@ -167,7 +215,9 @@ def _schema_problems(db: sqlite3.Connection) -> list[str]:
             continue
         if want["indexes"].get(name) != spec:
             problems.append(f"has an unexpected or changed index {say(name, 60)!r}")
-    return problems
+    if problems:
+        return problems
+    return _layout_problems(db, found_format, want_tables, want["indexes"], found)
 
 
 def _integrity(db: sqlite3.Connection) -> list[str]:
@@ -212,7 +262,7 @@ def vet(path: Path) -> dict[str, Any]:
             role = ledger_role.of_db(db)
             if not ledger_role.is_ours(role):
                 raise ledger_role.NotLiveLedger(role, "the backup")
-            problems = _integrity(db) or _schema_problems(db)
+            problems = _integrity(db) or _schema_problems(db, found)
             if problems:
                 raise BackupError("the backup can't be trusted: " + "; ".join(problems))
             info = _summary(db)
@@ -222,7 +272,11 @@ def vet(path: Path) -> dict[str, Any]:
         raise BackupError(f"not a readable ledger backup: {exc}") from None
     except (ledger_format.LedgerTooNew, ledger_role.NotLiveLedger) as exc:
         raise BackupError(str(exc)) from None
-    info["consistency_problems"] = Ledger(path, read_only=True).check_consistency()
+    try:
+        info["consistency_problems"] = Ledger(path, read_only=True).check_consistency()
+    except sqlite3.DatabaseError as exc:  # `backup-layout-v1`: a refusal, not a traceback
+        raise BackupError(f"the backup can't be read as a ledger: {say(str(exc), 160)}") \
+            from None
     return info
 
 
