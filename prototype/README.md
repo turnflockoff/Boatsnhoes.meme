@@ -6672,6 +6672,26 @@ Now:
 
 After: the same paused rotation, `report --sign` → exit 2 with the message above, no file written, no signed period recorded; `show` → "a key rotation is running"; the rotation finishes and a report signed afterwards uses the new key and passes the publish check. Proof: 22 tests in `tests/test_key_read.py` (real second processes, one of them a real `rotate` paused at exactly that moment), **15 fail on the old code**; the other 7 check what must stay true. 16 deliberate breaks of the new code, **15 caught**; the one missed (`load` back to `load_or_create`) changes nothing unless the key file is deleted in the instant between two lines. **Limits:** same as `key-lock-v1` (advisory `flock`, one machine, nothing on Windows); `GET /v1/rewards/report?sign=true` signs with the coordinator's key in memory, which the coordinator's own lock already covers; a script of your own that reads the key isn't stopped. Software only.
 
+## The ledger and the signing key are locked under one name only (0.5.345, `lock-alias-v1`)
+
+Code audit, two-hundred-and-thirty-third pass. The three locks above (`backup-restore-v1`, `one-coordinator-v1`, `key-lock-v1`) are each a file named after the path a program was given: `<ledger>.lock`, `<ledger>.coordinator.lock`, `<key>.lock`. A symbolic link gives a file a second name, and the locks only compared names.
+
+**Shown on 0.5.344**, with `alias.sqlite3 -> db.sqlite3` and `alias.key -> sign.key`:
+
+- a ledger opened as `alias.sqlite3` held `alias.sqlite3.lock`; `run_lock.exclusive("db.sqlite3")`, the lock `backup restore --db db.sqlite3 --yes` takes, was **granted** while that ledger was open (the case that damages the ledger, 0.5.67);
+- a coordinator lock on each name: **both granted**, so the "one coordinator per ledger" rule didn't hold;
+- a coordinator serving with `alias.key`: `key_lock.rotating("sign.key")` was **granted**.
+
+**Now** the ledger (before it is opened for writing), both ledger locks, the key's three locks (`serving`, `rotating`, `reading`) and `backup restore` (dry run and `--yes`) refuse a path whose last part is a symbolic link, before anything is made or changed:
+
+```
+the ledger .../data/alias.sqlite3 is a symbolic link (to db.sqlite3). The locks that keep a restore, a key rotation or a second coordinator away from a file in use are named after its path, so a program using the link and one using the real name wouldn't see each other. Use the real path everywhere (DATABASE_PATH, and --db for a tool): .../data/db.sqlite3. A link to the folder is fine. [rule=lock-alias-v1]
+```
+
+A link to the **folder** still works: `<folder link>/db.sqlite3.lock` is the same file as `<real folder>/db.sqlite3.lock`, so both sides still meet (tested). Read-only views take no lock and may still go through a link. The refusal is a `secret_file.UnsafeFileError`, which the coordinator's start-up and every tool already print as a plain message (exit 2 from `backup`).
+
+Proof: 16 tests in `tests/test_lock_alias.py`; **13 fail on 0.5.344** (the 3 that pass are the cases that must keep working: a folder link, a read-only view, a restore by the real name). 9 deliberate breaks, **8 caught**; the one missed is removing the ledger's own early check, which changes nothing because `run_lock` refuses one step later with the same message. **Limits:** a hard link (a second name made by `ln` without `-s`) isn't detected, because an interrupted restore can leave one for a moment (`restore-keep-v1`); use the same path everywhere. The one-at-a-time locks of single tools (`publish-lock-v1`, `release-lock-v1`, `pool-lock-v1`, `gallery-lock-v1`) are unchanged: there both runs would need different names for the same file typed by hand. Software only.
+
 ## One `publish_report` change at a time (0.5.125, `publish-lock-v1`)
 
 Code audit, sixty-first pass: **two `publish_report` commands changing the public logbook at once.** `add` checks a period against what is already published (no overlap, after the last one, no gap, history unchanged, key allowed by the published key history), then writes the period's folder and `reports/index.json`. Nothing stopped a second `add` (or a `keys`) from passing the same checks against the same old index. Shown on 0.5.124 with real processes, the first `add` paused after its checks (a slow disk is enough):

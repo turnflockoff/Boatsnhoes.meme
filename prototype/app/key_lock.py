@@ -60,7 +60,7 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
-from . import secret_file
+from . import lock_alias, secret_file
 from .screen import say
 from .signing import SigningKeyError
 
@@ -167,6 +167,8 @@ class ServingLock:
     """The shared lock a serving coordinator holds on its signing key. Never waits."""
 
     def __init__(self, key_path: str | os.PathLike[str]) -> None:
+        # `lock-alias-v1`: a rotation of the key's real name would get a lock of its own.
+        lock_alias.refuse_key(key_path)
         self.path = lock_path(key_path)
         self._fd: int | None = None
         if fcntl is None:
@@ -223,6 +225,7 @@ def not_started() -> dict[str, object]:
 def rotating(key_path: str | os.PathLike[str]) -> Iterator[None]:
     """Hold the key's exclusive lock for the `with` block. Never waits: raises KeyBusy if a
     coordinator serves with this key or another rotation runs."""
+    lock_alias.refuse_key(key_path)  # `lock-alias-v1`
     if fcntl is None:
         yield
         return
@@ -259,6 +262,7 @@ def reading(key_path: str | os.PathLike[str], role: str) -> Iterator[None]:
     note of a coordinator that serves on keeps naming it."""
     if role not in _WHAT:
         raise ValueError(f"unknown reader role {role!r}")
+    lock_alias.refuse_key(key_path)  # `lock-alias-v1`
     if fcntl is None:
         yield
         return

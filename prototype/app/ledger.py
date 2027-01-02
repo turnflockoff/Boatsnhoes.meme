@@ -73,6 +73,7 @@ from . import (
     copy_guard,
     ledger_format,
     ledger_role,
+    lock_alias,
     owners,
     run_lock,
     secret_file,
@@ -623,6 +624,10 @@ class Ledger:
             with closing(self._connect()) as db:
                 ledger_format.refuse_if_newer(ledger_format.read(db))
             return
+        # `lock-alias-v1` (app/lock_alias.py): the locks below are named after this path,
+        # so opened through a symbolic link they'd miss a restore's lock on the real name.
+        # run_lock refuses it too; this says so before any other check runs.
+        lock_alias.refuse_ledger(self.path)
         # `ledger-role-v1` (app/ledger_role.py): never write into a backup or a ledger a
         # restore moved aside; a record written there never reaches the coordinator. Read
         # from the header's plain bytes first, so a refusal leaves no lock or side file.

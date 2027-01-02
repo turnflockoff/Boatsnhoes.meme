@@ -94,6 +94,7 @@ from . import (
     ledger_clock,
     ledger_format,
     ledger_role,
+    lock_alias,
     out_file,
     run_lock,
     scratch_file,
@@ -487,9 +488,19 @@ def _purpose_refusal(backup_practice: bool, live_practice: bool, live: Path) -> 
             f"to a new file with --db [rule={PURPOSE_RULE}]")
 
 
+def _refuse_linked_ledger(live: Path) -> None:
+    """`lock-alias-v1` (app/lock_alias.py): a restore onto a symbolic link would take its
+    lock under the link's name, missing a coordinator that has the real name open, and
+    would then swap the link itself for a file, leaving the real ledger as it was."""
+    text = lock_alias.problem(live, "the ledger", "DATABASE_PATH, and --db for a tool")
+    if text is not None:
+        raise BackupError(text.replace(" [rule=", " Nothing was changed. [rule="))
+
+
 def plan_restore(backup: Path, live: Path) -> dict[str, Any]:
     """Dry run: what `restore --yes` would carry forward and lose. Changes nothing."""
     backup, live = Path(backup), Path(live)
+    _refuse_linked_ledger(live)
     info = vet(backup)
     with closing(_ro(backup)) as db:
         has_live = live.exists()
@@ -506,6 +517,7 @@ def plan_restore(backup: Path, live: Path) -> dict[str, Any]:
 def restore(backup: Path, live: Path, wall: Any = None) -> dict[str, Any]:
     """Put `backup` in place of the ledger at `live` (see the module docstring)."""
     backup, live = Path(backup), Path(live)
+    _refuse_linked_ledger(live)
     if live.exists() and backup.resolve() == live.resolve():
         raise BackupError("the backup and the ledger are the same file")
     backup_sha = _file_sha256(backup) if backup.exists() else None

@@ -30,7 +30,7 @@ import re
 import time
 from pathlib import Path
 
-from . import secret_file
+from . import lock_alias, secret_file
 from .screen import say
 
 try:
@@ -94,6 +94,9 @@ class CoordinatorLock:
 
     def __init__(self, ledger: str | os.PathLike[str],
                  now: float | None = None) -> None:
+        # `lock-alias-v1`: a second coordinator on the ledger's other name would get a lock
+        # of its own.
+        lock_alias.refuse_ledger(ledger)
         self.path = lock_path(ledger)
         self._fd: int | None = None
         if fcntl is None:
