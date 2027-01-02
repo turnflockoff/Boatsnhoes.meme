@@ -1,6 +1,9 @@
 """Limits for reading JSON from strangers, standard library only (`bare-python-v1`, 0.5.236).
 
-  MAX_JSON_DEPTH / json_depth   how deeply brackets nest, counted without parsing.
+  MAX_JSON_DEPTH / json_depth   how deeply brackets nest, counted without parsing, in time
+                                in step with the body's size (`linear-depth-v1`, 0.5.347:
+                                a string that never closed made it quadratic, ~5 minutes
+                                for one 256 KB request body).
   parser_encoding               which encoding Python's JSON reader would read bytes in
                                 (`utf8-body-v1`, 0.5.253: UTF-16/32 hid nesting from the count).
   strict_problem                a key twice or `NaN` in bytes Python's reader would take
@@ -23,7 +26,18 @@ import re
 # No coordinator request nests deeper than 2 (an object holding a list of names).
 MAX_JSON_DEPTH = 32
 
-_STRING = re.compile(rb'"(?:[^"\\]|\\.)*"', re.DOTALL)
+# `linear-depth-v1` (0.5.347): a string runs to its closing quote or, if it never closes, to
+# the end of the body (group 1 is then empty or one backslash). Up to 0.5.346 only a closed
+# string matched, so on `"` followed by many `\"` pairs every quote started an attempt that
+# read to the end and failed: n^2/2 steps, about five minutes for one 256 KB request. Now
+# every attempt succeeds, so none is repeated.
+_STRING = re.compile(rb'"(?:[^"\\]|\\.)*("|\\?\Z)', re.DOTALL)
+
+
+def _drop_closed_string(match: re.Match[bytes]) -> bytes:
+    """A closed string's brackets aren't structure; an unclosed one's are still counted,
+    as they always were (the JSON reader refuses the body there anyway)."""
+    return b"" if match.group(1) == b'"' else match.group(0)
 _NOT_BRACKETS = bytes(b for b in range(256) if b not in b"[]{}")
 
 
@@ -48,7 +62,7 @@ def json_depth(raw: bytes) -> int:
             raw = raw.decode(encoding).encode("utf-8")
         except UnicodeDecodeError:
             pass  # the parser can't read it either; count what is there
-    brackets = _STRING.sub(b"", raw).translate(None, _NOT_BRACKETS)
+    brackets = _STRING.sub(_drop_closed_string, raw).translate(None, _NOT_BRACKETS)
     depth = deepest = 0
     for b in brackets:
         depth += 1 if b in (0x5B, 0x7B) else -1  # [ {  vs  ] }
