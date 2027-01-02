@@ -61,7 +61,8 @@ dry run or not, and nothing is changed (see the note above `_purpose_refusal`).
   3. cancels every enrollment code that is still unused in the backup (some may have
      been used after the backup; make new ones);
   4. writes a `ledger_restored` event saying which backup, and what was lost;
-  5. moves the old ledger aside as `<ledger>.replaced-<time>` (owner-only, never deleted)
+  5. keeps the old ledger as `<ledger>.replaced-<time>` (owner-only, never deleted, never
+     put over anything: a `-2`, `-3`, ... is added if the name is taken, `restore-keep-v1`)
      together with its side files, so no stale `-wal` can be replayed into the restored
      one, and puts the restored ledger in its place in one step.
 
@@ -75,6 +76,7 @@ secret the ledger holds: keep it owner-only and encrypt it before it leaves the 
 from __future__ import annotations
 
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -608,7 +610,8 @@ def restore(backup: Path, live: Path, wall: Any = None) -> dict[str, Any]:
                 cancelled = db.execute(
                     "UPDATE main.enrollments SET expires_at=? WHERE used_at IS NULL AND "
                     "expires_at>?", (now, now)).rowcount
-                replaced_name = f"{live.name}.replaced-{now}" if has_live else None
+                # `restore-keep-v1`: a name nothing is at yet (see `_free_replaced_name`).
+                replaced_name = _free_replaced_name(live, now) if has_live else None
                 detail = {
                     "rule": RULE, "backup_sha256": backup_sha,
                     "backup_newest_time": info["newest_time"], "replaced": replaced_name,
@@ -638,8 +641,9 @@ def restore(backup: Path, live: Path, wall: Any = None) -> dict[str, Any]:
         with open(staged, "rb+") as fh:
             os.fsync(fh.fileno())
         if has_live:
-            os.replace(live, live.with_name(replaced_name))  # kept, owner-only, never deleted
-        os.replace(staged, live)
+            _swap_keeping_old(staged, live, live.with_name(replaced_name))
+        else:
+            os.replace(staged, live)
         _fsync_folder(live.parent)
         replaced_marked = bool(has_live) and _mark_replaced(live.with_name(replaced_name))
     except sqlite3.DatabaseError as exc:
@@ -653,6 +657,67 @@ def restore(backup: Path, live: Path, wall: Any = None) -> dict[str, Any]:
         plan["pause"] = json.loads(plan["pause"]["detail"] or "{}").get("reason", "")
     return {"backup": info, **plan, "codes_cancelled": cancelled, "restored_at": now,
             "replaced": replaced_name, "replaced_marked": replaced_marked}
+
+
+# `restore-keep-v1` (code audit two-hundred-and-thirty-first pass, 0.5.343). The ledger a
+# restore moves aside is kept "owner-only, never deleted" as `<ledger>.replaced-<time>`,
+# with the time in whole seconds from the tool's clock: `max(server clock, newest time in
+# the ledger)`. Until 0.5.342 it was moved there with `os.replace`, which overwrites. Shown
+# on 0.5.342 (docs/BUILD-LOG.md): restore backup A, see it was the wrong one, restore
+# backup B in the same second, and the second restore moved A's ledger onto the first
+# one's `.replaced-` name, deleting the only copy of the ledger from before both restores
+# (the one holding the work accepted after either backup). While the server clock is
+# behind the ledger, which the clock rule allows up to its limit, every restore gets the
+# ledger's newest time, so this did not even need the same second. Both said "Restored".
+#
+# Now the name is the first of `.replaced-<time>`, `-2`, `-3`, ... that nothing is at
+# (no file, folder or link, not even a dangling one), and the old ledger gets it with a
+# hard link, which never replaces a name; the restored ledger then takes the ledger's name
+# in one `os.replace`. So the ledger's own path is never missing, not even for a moment
+# (before, a crash between the two moves left no ledger at all). Where hard links don't
+# work (a FAT stick), the old ledger is copied to that name with O_EXCL instead, which
+# can't replace a name either.
+REPLACED_TRIES = 1000
+
+
+def _free_replaced_name(live: Path, now: int) -> str:
+    base = f"{live.name}.replaced-{now}"
+    for n in range(1, REPLACED_TRIES + 1):
+        name = base if n == 1 else f"{base}-{n}"
+        if not os.path.lexists(live.with_name(name)):
+            return name
+    raise BackupError(f"{REPLACED_TRIES} kept ledgers already have the time {now} in their "
+                      "name; move some elsewhere (keep them) and restore again. Nothing was "
+                      "changed")
+
+
+def _swap_keeping_old(staged: Path, live: Path, keep: Path) -> None:
+    """Put `staged` at `live`, keeping the old ledger at `keep`. Never replaces `keep`,
+    and `live` always holds a whole ledger, old or new."""
+    appeared = (f"{say(keep.name, 160)} appeared while restoring (another program saved a "
+                "file there; it was kept as it is); nothing was changed. Restore again")
+    try:
+        os.link(live, keep, follow_symlinks=False)
+    except FileExistsError:
+        raise BackupError(appeared) from None
+    except OSError as exc:
+        if exc.errno not in (errno.EPERM, errno.EOPNOTSUPP, errno.ENOTSUP, errno.EMLINK,
+                             errno.ENOSYS, errno.EXDEV):
+            raise BackupError(f"can't keep the old ledger as {say(keep.name, 160)} "
+                              f"({exc.strerror or exc}); nothing was changed") from None
+        # No hard links here (a FAT stick): an owner-only copy made with O_EXCL, which
+        # can't replace a name either. It costs a full copy; it never leaves a gap.
+        try:
+            out_file._copy_exclusive(live, keep, 0o600, "the kept ledger")
+        except out_file.OutFileError as exc2:
+            if os.path.lexists(keep):  # a failed copy removes itself: someone else's
+                raise BackupError(appeared) from None
+            raise BackupError(f"{exc2}; nothing was changed") from None
+    try:
+        os.replace(staged, live)  # the old ledger stays at `keep`
+    except BaseException:
+        keep.unlink(missing_ok=True)  # ours, made a moment ago; the ledger is still at `live`
+        raise
 
 
 def _mark_replaced(path: Path) -> bool:
