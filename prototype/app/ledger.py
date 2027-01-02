@@ -611,18 +611,28 @@ class Ledger:
         self._repeats: Counter[str] = Counter()
         self._repeats_lock = threading.Lock()
         if untrusted:
-            self.read_only = True
-            copy_guard.vet(self.path)
-            with closing(self._connect()) as db:
-                ledger_format.refuse_if_newer(ledger_format.read(db), "this ledger copy")
+            self._open_as_copy()
             return
         if read_only:
             if not self.path.exists():
                 raise FileNotFoundError(self.path)
+            # `copy-read-v1`: a shared ledger copy is a file from a stranger, whichever
+            # tool opens it. `review`, `vouches` and `incident status` asked for plain
+            # read_only, so a copy with a view in place of a table, or a time kept as text,
+            # was read as if it were the operator's own ledger (and `review` crashed on the
+            # text). First look: immutable, nothing run, no side file.
+            if ledger_role.copy_in_file(self.path):
+                self._open_as_copy()
+                return
             # `ledger-format-v1`: checking a newer ledger with older code would read it
             # without the rules that version added.
             with closing(self._connect()) as db:
-                ledger_format.refuse_if_newer(ledger_format.read(db))
+                # Again from SQLite itself, for a file the first look couldn't decide on.
+                is_copy = ledger_role._has_copy_table(db)
+                if not is_copy:
+                    ledger_format.refuse_if_newer(ledger_format.read(db))
+            if is_copy:
+                self._open_as_copy()
             return
         # `lock-alias-v1` (app/lock_alias.py): the locks below are named after this path,
         # so opened through a symbolic link they'd miss a restore's lock on the real name.
@@ -763,6 +773,16 @@ class Ledger:
                                        folder=False)
             except FileNotFoundError:
                 continue
+
+    def _open_as_copy(self) -> None:
+        """A shared ledger copy: vetted once (app/copy_guard.py), then every connection is
+        immutable and hardened. copy_guard.UnsafeCopyError (a sqlite3.DatabaseError) if
+        it isn't a plain copy of a ledger."""
+        self.read_only = True
+        self.untrusted = True
+        copy_guard.vet(self.path)
+        with closing(self._connect()) as db:
+            ledger_format.refuse_if_newer(ledger_format.read(db), "this ledger copy")
 
     def _connect(self) -> sqlite3.Connection:
         if self.untrusted:

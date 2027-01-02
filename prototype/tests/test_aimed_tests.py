@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from app.config import Settings
+from app.copy_guard import UnsafeCopyError
 from app.ledger import Ledger, parse_target
 from app.ledger_copy import export_copy
 from app.main import create_app
@@ -248,6 +249,15 @@ def test_copies_made_before_aimed_tests_still_check_cleanly(tmp_path: Path) -> N
     export_copy(ledger.path, out, until, int(clock.t))
     with closing(sqlite3.connect(out)) as db:  # what a 0.5.20 copy looks like
         db.execute("ALTER TABLE jobs DROP COLUMN target")
+        db.commit()
+    # A copy is vetted against today's copy schema by every reader (`copy-open-v1` for
+    # `rewards verify`, `copy-read-v1` for plain read-only opens too), so an old-shaped
+    # copy is refused rather than half-read.
+    with pytest.raises(UnsafeCopyError, match="different columns"):
+        Ledger(out, read_only=True)
+    # The consistency check itself still copes with a ledger from before aimed tests.
+    with closing(sqlite3.connect(out)) as db:
+        db.execute("DROP TABLE copy_info")
         db.commit()
     assert Ledger(out, read_only=True).check_consistency() == []
 

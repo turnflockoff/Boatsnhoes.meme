@@ -46,6 +46,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -85,7 +86,8 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         try:
             practice = Ledger(args.db, read_only=True).is_practice()
-        except (ledger_role.NotLiveLedger, OSError, ValueError) as exc:
+        except (ledger_role.NotLiveLedger, OSError, ValueError,
+                sqlite3.DatabaseError) as exc:  # `copy-read-v1`
             print(f"refusing to read {args.db}: {exc}", file=sys.stderr)
             return 2
         if practice:
@@ -106,7 +108,8 @@ def main(argv: list[str] | None = None) -> int:
     if os.path.lexists(args.db):
         try:
             already = Ledger(args.db, read_only=True).is_practice()
-        except (ledger_role.NotLiveLedger, OSError, ValueError) as exc:
+        except (ledger_role.NotLiveLedger, OSError, ValueError,
+                sqlite3.DatabaseError) as exc:  # `copy-read-v1`
             print(f"{args.db} can't be made a practice ledger: {exc}", file=sys.stderr)
             return 2
         if already:

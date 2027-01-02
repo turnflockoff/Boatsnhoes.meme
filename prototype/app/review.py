@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import sys
 import time
 from pathlib import Path
@@ -284,7 +285,13 @@ def main(argv: list[str] | None = None) -> int:
     if refusal:
         print(refusal, file=sys.stderr)
         return 2
-    queue = review_queue(Ledger(args.db, read_only=True), int(time.time()))
+    # `copy-read-v1`: a shared copy is vetted like any stranger's file; one that fails
+    # (or a ledger SQLite can't read) gets one line, never a traceback.
+    try:
+        queue = review_queue(Ledger(args.db, read_only=True), int(time.time()))
+    except sqlite3.DatabaseError as exc:  # includes copy_guard.UnsafeCopyError
+        print(f"refusing to read {args.db}: {exc}", file=sys.stderr)
+        return 2
     if args.json:
         sys.stdout.write(json.dumps(queue, indent=2, sort_keys=True) + "\n")
     else:

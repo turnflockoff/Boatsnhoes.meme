@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import sys
 import time
 from pathlib import Path
@@ -100,7 +101,12 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     now = int(time.time())
     if args.cmd == "status":
-        state = status(Ledger(args.db, read_only=True), now)
+        # `copy-read-v1`: a shared copy is vetted like any stranger's file.
+        try:
+            state = status(Ledger(args.db, read_only=True), now)
+        except sqlite3.DatabaseError as exc:  # includes copy_guard.UnsafeCopyError
+            print(f"refusing to read {args.db}: {exc}", file=sys.stderr)
+            return 2
         if args.json:
             sys.stdout.write(json.dumps(state, indent=2, sort_keys=True) + "\n")
         else:

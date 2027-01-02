@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from app import copy_guard, ledger_copy, publish_report, rewards
+from app import copy_guard, ledger_copy, ledger_role, publish_report, rewards
 from app.copy_guard import UnsafeCopyError
 from app.ledger import Ledger
 from app.ledger_compare import CompareError, compare_copies
@@ -121,15 +121,24 @@ def test_every_query_has_a_time_limit(honest: dict) -> None:
 
 # --- code inside the file ---------------------------------------------------------------
 
-def test_a_time_bomb_view_is_refused_everywhere(honest: dict, capsys) -> None:
+def test_a_time_bomb_view_is_refused_everywhere(honest: dict, capsys,
+                                               monkeypatch) -> None:
     far, past = time_bomb(honest, "2999-01-01", "far.sqlite3"), time_bomb(
         honest, "2000-01-01", "past.sqlite3")
-    # Why it matters: read the way a plain reader would, the same kind of file shows the
-    # honest numbers until the date and inflated ones after it.
-    plain = Ledger(far, read_only=True)
-    assert rewards.verify_report(honest["report"], plain, honest["key"]) == []
-    assert rewards.verify_report(honest["report"], Ledger(past, read_only=True),
-                                 honest["key"]) != []
+    # `copy-read-v1`: a plain read-only open spots a copy and vets it too.
+    for path in (far, past):
+        with pytest.raises(UnsafeCopyError, match="view"):
+            Ledger(path, read_only=True)
+    # Why it matters: read the way a plain reader would (copy detection switched off,
+    # as before 0.5.350), the same kind of file shows the honest numbers until the date
+    # and inflated ones after it.
+    with monkeypatch.context() as m:
+        m.setattr(ledger_role, "copy_in_file", lambda path: False)
+        m.setattr(ledger_role, "_has_copy_table", lambda db: False)
+        plain = Ledger(far, read_only=True)
+        assert rewards.verify_report(honest["report"], plain, honest["key"]) == []
+        assert rewards.verify_report(honest["report"], Ledger(past, read_only=True),
+                                     honest["key"]) != []
     # Every tool that reads a stranger's copy refuses it instead.
     msg = refused(far, "view")
     assert "'submissions'" in msg and "missing" in msg
