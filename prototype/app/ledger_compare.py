@@ -57,7 +57,12 @@ MAX_LISTED = 50  # problems listed one by one; the total count is always exact
 JOB_COLUMNS = ("task_type", "payload", "reward_points", "expires_at", "signature", "status",
                "worker_id", "lease_expires_at", "attempts", "max_attempts", "created_at",
                "updated_at", "job_kind", "audit_of", "expected_result", "assigned_worker",
-               "assigned_until", "schema_version", "model_sha256", "target")
+               "assigned_until", "schema_version", "model_sha256", "target",
+               # `compare-columns-v1` (0.5.339): added to jobs by `recheck-release-v1`
+               # but never compared, so a newer copy could mark an old job "held" and
+               # hide it from `status_counts()`. A test now fails when a ledger column is
+               # neither listed here nor handled by shape or the revocation rule.
+               "release_at")
 SUBMISSION_COLUMNS = ("worker_id", "result_hash", "reward_points", "accepted_at",
                       "verifier_method", "confidence", "result", "audit_status")
 WORKER_COLUMNS = ("capabilities", "registered_at", "key_hash", "last_seen_at")
